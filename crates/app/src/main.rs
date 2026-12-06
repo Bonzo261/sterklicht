@@ -1,10 +1,11 @@
 //! Sterklicht: lichttafel voor kleinschalig theater.
 //!
-//! Fase 1: stuurt DMX via Art-Net en/of sACN en toont een testpagina met
-//! faders in de browser.
+//! Stuurt DMX via Art-Net en/of sACN, toont een bedienpagina met faders in de
+//! browser en koppelt een Behringer BCF2000 (fase 2).
 
 mod network;
 mod settings;
+mod surface;
 mod web;
 
 use std::net::{Ipv4Addr, SocketAddr};
@@ -14,7 +15,7 @@ use clap::Parser;
 use settings::NetworkSettings;
 use sterklicht_core::{DmxState, OutputEngine, DEFAULT_FPS};
 
-/// Sterklicht lichttafel (fase 1: DMX-uitvoer en testfaders)
+/// Sterklicht lichttafel (fase 2: DMX-uitvoer, testfaders en BCF2000)
 ///
 /// De netwerkinstellingen kies je op de bedienpagina onder "Netwerk"; ze
 /// worden bewaard. De opties hieronder gelden alleen voor deze keer.
@@ -60,6 +61,10 @@ struct Args {
     /// Browser niet automatisch openen
     #[arg(long)]
     no_browser: bool,
+
+    /// Niet zoeken naar een BCF2000
+    #[arg(long)]
+    no_bcf2000: bool,
 }
 
 impl Args {
@@ -129,8 +134,9 @@ async fn main() {
         }
     }
 
-    let app = web::router(web::AppState::new(
-        state,
+    let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo::new()));
+    let app_state = web::AppState::new(
+        state.clone(),
         engine.status_handle(),
         args.universes,
         web::NetworkControl {
@@ -139,7 +145,18 @@ async fn main() {
             settings_path,
             warnings: Arc::new(std::sync::Mutex::new(plan.warnings)),
         },
-    ));
+        surface_info.clone(),
+    );
+    if args.no_bcf2000 {
+        log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
+    } else {
+        let (events_tx, events_rx) = std::sync::mpsc::channel();
+        let device = sterklicht_control::start_bcf2000(Default::default(), events_tx);
+        let link = surface::Link::new(state.clone(), surface_info, args.universes);
+        surface::spawn(link, events_rx, device, app_state.sender());
+        log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
+    }
+    let app = web::router(app_state);
     let server = axum::serve(listener, app).with_graceful_shutdown(async {
         let _ = tokio::signal::ctrl_c().await;
         log::info!("Stoppen...");

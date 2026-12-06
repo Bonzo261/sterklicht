@@ -20,6 +20,7 @@ use tokio::sync::broadcast;
 
 use crate::network::{self, Interface};
 use crate::settings::{self, NetworkSettings, Settings};
+use crate::surface::{self as panel, SharedInfo, SurfaceInfo};
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
@@ -41,6 +42,7 @@ pub struct AppState {
     status: Arc<Mutex<Vec<OutputStatus>>>,
     universes: u16,
     net: NetworkControl,
+    surface: SharedInfo,
     tx: broadcast::Sender<String>,
 }
 
@@ -50,9 +52,15 @@ impl AppState {
         status: Arc<Mutex<Vec<OutputStatus>>>,
         universes: u16,
         net: NetworkControl,
+        surface: SharedInfo,
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
-        Self { dmx, status, universes, net, tx }
+        Self { dmx, status, universes, net, surface, tx }
+    }
+
+    /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
+    pub fn sender(&self) -> broadcast::Sender<String> {
+        self.tx.clone()
     }
 }
 
@@ -72,18 +80,40 @@ pub enum ClientMsg {
     Network {
         settings: NetworkSettings,
     },
+    /// Verplaats de bank van het bedieningspaneel.
+    Bank {
+        universe: u16,
+        first_channel: u16,
+    },
 }
 
 /// Berichten van de kern naar de schermen.
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMsg {
-    Hello { universes: u16, values: Vec<Vec<u8>> },
-    Set { universe: u16, channel: u16, value: u8 },
+    Hello {
+        universes: u16,
+        values: Vec<Vec<u8>>,
+    },
+    Set {
+        universe: u16,
+        channel: u16,
+        value: u8,
+    },
     Clear,
-    Status { outputs: Vec<StatusItem> },
-    Network { interfaces: Vec<Interface>, settings: NetworkSettings, warnings: Vec<String> },
-    Error { message: String },
+    Status {
+        outputs: Vec<StatusItem>,
+    },
+    Network {
+        interfaces: Vec<Interface>,
+        settings: NetworkSettings,
+        warnings: Vec<String>,
+    },
+    /// Stand van het bedieningspaneel (BCF2000).
+    Surface(SurfaceInfo),
+    Error {
+        message: String,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -103,7 +133,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn to_json(msg: &ServerMsg) -> String {
+pub(crate) fn to_json(msg: &ServerMsg) -> String {
     serde_json::to_string(msg).expect("bericht is altijd te serialiseren")
 }
 
@@ -143,6 +173,12 @@ fn network_msg(state: &AppState) -> ServerMsg {
         settings: state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
         warnings: state.net.warnings.lock().map(|w| w.clone()).unwrap_or_default(),
     }
+}
+
+fn surface_msg(state: &AppState) -> ServerMsg {
+    ServerMsg::Surface(
+        state.surface.lock().map(|i| i.clone()).unwrap_or_else(|_| SurfaceInfo::new()),
+    )
 }
 
 /// Past nieuwe netwerkinstellingen toe zonder het licht te onderbreken, en
@@ -185,6 +221,12 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<ServerMsg, String> {
         }
         ClientMsg::GetNetwork => Ok(network_msg(state)),
         ClientMsg::Network { settings } => apply_network(state, settings),
+        ClientMsg::Bank { universe, first_channel } => {
+            if !panel::set_bank(&state.surface, state.universes, universe, first_channel) {
+                return Err(format!("universe {universe} bestaat niet"));
+            }
+            Ok(surface_msg(state))
+        }
     }
 }
 
@@ -197,8 +239,12 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     let mut rx = state.tx.subscribe();
     let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
 
-    let first =
-        [to_json(&hello(&state)), to_json(&status_msg(&state)), to_json(&network_msg(&state))];
+    let first = [
+        to_json(&hello(&state)),
+        to_json(&status_msg(&state)),
+        to_json(&network_msg(&state)),
+        to_json(&surface_msg(&state)),
+    ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
             return;
@@ -260,7 +306,13 @@ mod tests {
             settings_path: path,
             warnings: Arc::new(Mutex::new(vec![])),
         };
-        AppState::new(Arc::new(RwLock::new(DmxState::new(2))), Arc::new(Mutex::new(vec![])), 2, net)
+        AppState::new(
+            Arc::new(RwLock::new(DmxState::new(2))),
+            Arc::new(Mutex::new(vec![])),
+            2,
+            net,
+            Arc::new(Mutex::new(SurfaceInfo::new())),
+        )
     }
 
     fn state() -> AppState {
@@ -317,6 +369,20 @@ mod tests {
         assert_eq!(e, "universe 3 bestaat niet");
         let e = apply(&s, ClientMsg::Set { universe: 1, channel: 0, value: 1 }).unwrap_err();
         assert_eq!(e, "kanaal 0 bestaat niet (1 t/m 512)");
+    }
+
+    #[test]
+    fn bank_verplaatsen_vanaf_het_scherm() {
+        let s = state();
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"bank","universe":2,"first_channel":12}"#).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&to_json(&apply(&s, m).unwrap())).unwrap();
+        assert_eq!(v["type"], "surface");
+        assert_eq!(v["universe"], 2);
+        assert_eq!(v["first_channel"], 9);
+        assert_eq!(v["name"], serde_json::Value::Null);
+        let e = apply(&s, ClientMsg::Bank { universe: 5, first_channel: 1 }).unwrap_err();
+        assert_eq!(e, "universe 5 bestaat niet");
     }
 
     #[test]

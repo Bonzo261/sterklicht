@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/output", "crates/app"]
+members = ["crates/core", "crates/output", "crates/control", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,3 +11,4 @@ publish = false
 [workspace.dependencies]
 sterklicht-core = { path = "crates/core" }
 sterklicht-output = { path = "crates/output" }
+sterklicht-control = { path = "crates/control" }

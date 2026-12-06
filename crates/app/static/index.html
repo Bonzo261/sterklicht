@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sterklicht · testfaders</title>
+<title>Sterklicht</title>
 <style>
   :root {
     --bg: #0E0F11; --panel: #17191D; --line: #2A2D33; --btn: #22252A; --btn-line: #3A3E45;
@@ -38,6 +38,12 @@
   .fader { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px;
     background: var(--btn); border: 1px solid var(--line); border-radius: 10px; }
   .fader.lit { border-color: var(--yellow); }
+  .fader.bank { background: var(--navy); }
+  .fader.bank .num { color: #fff; font-weight: 700; }
+  #panel { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
+  #panel .name { font-size: 14px; color: var(--muted); white-space: nowrap; }
+  #panel .bankinfo { font-weight: 700; min-width: 92px; text-align: center; white-space: nowrap; }
+  #panel button { padding: 0 14px; }
   .fader .num { font-size: 14px; color: var(--muted); }
   .fader .val { font-size: 20px; font-weight: 700; min-height: 26px; }
   .fader.lit .val { color: var(--yellow); }
@@ -69,6 +75,13 @@
     <img class="word" src="/logo.png" alt="Sterklicht">
   </div>
   <div class="status" id="status"><span><span class="dot"></span>Verbinden…</span></div>
+  <div id="panel" aria-label="Bedieningspaneel">
+    <span class="name"><span class="dot" id="paneldot"></span><span id="panelname">BCF2000</span></span>
+    <button type="button" id="bankprev" aria-label="Vorige 8 kanalen">◀</button>
+    <span class="bankinfo" id="bankinfo">–</span>
+    <button type="button" id="banknext" aria-label="Volgende 8 kanalen">▶</button>
+    <button type="button" id="bankhere" title="Paneel naar de kanalen op dit scherm">Hierheen</button>
+  </div>
   <button id="netbtn" type="button">Netwerk</button>
 </header>
 
@@ -114,7 +127,7 @@
 <script>
 "use strict";
 const PAGE = 24;
-const state = { universes: 0, values: [], universe: 1, page: 0, dragging: new Set() };
+const state = { universes: 0, values: [], universe: 1, page: 0, dragging: new Set(), panel: null };
 let ws = null, retry = 500;
 const $ = (id) => document.getElementById(id);
 
@@ -155,6 +168,29 @@ function updateFader(ch) {
   el.classList.toggle("lit", v > 0);
 }
 
+function inBank(ch) {
+  const p = state.panel;
+  return !!p && p.universe === state.universe && ch >= p.first_channel && ch < p.first_channel + p.size;
+}
+
+function renderPanel() {
+  const p = state.panel; if (!p) return;
+  $("paneldot").className = "dot " + (p.name ? "ok" : "");
+  $("panelname").textContent = p.name ? "BCF2000" : "Geen BCF2000";
+  $("panelname").title = p.name || "Sluit een BCF2000 aan via USB";
+  $("bankinfo").textContent = "U" + p.universe + " · " + p.first_channel + "–" + (p.first_channel + p.size - 1);
+  document.querySelectorAll(".fader").forEach((f) => f.classList.toggle("bank", inBank(Number(f.dataset.ch))));
+}
+
+function moveBank(universe, first) {
+  if (!state.panel) return;
+  first = Math.max(1, Math.min(512 - state.panel.size + 1, first));
+  send({ type: "bank", universe, first_channel: first });
+}
+$("bankprev").onclick = () => state.panel && moveBank(state.panel.universe, state.panel.first_channel - state.panel.size);
+$("banknext").onclick = () => state.panel && moveBank(state.panel.universe, state.panel.first_channel + state.panel.size);
+$("bankhere").onclick = () => moveBank(state.universe, state.page * PAGE + 1);
+
 function renderFaders() {
   const box = $("faders"); box.replaceChildren();
   if (!state.values.length) return;
@@ -180,6 +216,7 @@ function renderFaders() {
     box.append(f);
     updateFader(ch);
   }
+  renderPanel();
 }
 
 // Stuur hooguit één waarde per kanaal per beeldverversing.
@@ -239,6 +276,9 @@ function connect() {
       netInfo = m;
       showWarnings();
       if ($("netdlg").open && !netDirty) fillNetwork();
+    } else if (m.type === "surface") {
+      state.panel = m;
+      renderPanel();
     } else if (m.type === "error") {
       message(m.message, true);
     }
