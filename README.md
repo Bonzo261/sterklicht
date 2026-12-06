@@ -141,6 +141,13 @@ op zwart (de knop knippert rood zolang blackout aan staat).
 Onderaan elk scherm (behalve op Afspelen) staan altijd de huidige cue, **GO**,
 **Back** en **Blackout**.
 
+### Uitvoer
+
+Wat er nu echt naar buiten gaat, per DMX-kanaal, als percentage of 0–255: alles
+samen (cuelijst, programmer, submasters, losse kanalen, grandmaster en
+blackout). Een gele streep markeert het begin van elk armatuur; tik een kanaal
+aan om te zien bij welk armatuur het hoort.
+
 ### Kanalen
 
 De losse DMX-kanalen van fase 1, en de bank van de BCF2000. Losse kanalen gaan
@@ -169,8 +176,8 @@ Elk browservenster is een **scherm** met zijn eigen tabbladen. Standaard:
 | Scherm | Tabbladen |
 | --- | --- |
 | 1 · Afspelen | alles |
-| 2 · Programmeren | Programmeren, Patch, Kanalen |
-| 3 · Faders | Faders, Kanalen |
+| 2 · Programmeren | Programmeren, Patch, Kanalen, Uitvoer |
+| 3 · Faders | Faders, Kanalen, Uitvoer |
 
 Rechtsboven zie (en wissel) je welk scherm een venster is. Onder **Beheer** ›
 **Schermen** pas je namen en tabbladen aan, en open je een scherm in een nieuw

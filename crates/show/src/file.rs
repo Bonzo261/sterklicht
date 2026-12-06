@@ -26,12 +26,12 @@ pub const VERSION: u32 = 1;
 pub struct Screen {
     pub id: u32,
     pub name: String,
-    /// Tabbladen in volgorde: "play", "prog", "faders", "patch", "chan".
+    /// Tabbladen in volgorde: "play", "prog", "faders", "patch", "chan", "out".
     pub tabs: Vec<String>,
 }
 
 /// Bekende tabbladen.
-pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan"];
+pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out"];
 
 /// Standaard: drie schermen zoals in het plan. Met één venster zie je scherm 1
 /// met alle tabbladen.
@@ -42,9 +42,9 @@ pub fn default_screens() -> Vec<Screen> {
         tabs: tabs.iter().map(|t| t.to_string()).collect(),
     };
     vec![
-        s(1, "Afspelen", &["play", "prog", "faders", "patch", "chan"]),
-        s(2, "Programmeren", &["prog", "patch", "chan"]),
-        s(3, "Faders", &["faders", "chan"]),
+        s(1, "Afspelen", &["play", "prog", "faders", "patch", "chan", "out"]),
+        s(2, "Programmeren", &["prog", "patch", "chan", "out"]),
+        s(3, "Faders", &["faders", "chan", "out"]),
     ]
 }
 

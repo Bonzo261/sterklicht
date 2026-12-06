@@ -18,7 +18,7 @@ use sterklicht_core::{DmxOutput, DmxState, OutputEngine, Renderer, CHANNELS};
 use sterklicht_show::Show;
 
 use crate::actions::{self, Action};
-use crate::show::{ShowCmd, ShowControl, ShowRenderer};
+use crate::show::{ShowCmd, ShowControl};
 
 #[derive(Default)]
 struct Stats {
@@ -74,7 +74,7 @@ fn soak() {
     }
     let dmx = Arc::new(RwLock::new(DmxState::new(2)));
     let stats = Arc::new(Mutex::new(Stats::default()));
-    let renderer: Arc<dyn Renderer> = Arc::new(ShowRenderer(show.core.clone()));
+    let renderer: Arc<dyn Renderer> = Arc::new(show.renderer());
     let mut engine = OutputEngine::start_with(
         dmx.clone(),
         vec![Box::new(Counter(stats.clone()))],

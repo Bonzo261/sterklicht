@@ -241,3 +241,19 @@ fieldset.screen legend { font-weight: 700; padding: 0 6px; }
 .tabchecks .row { color: var(--text); font-size: 14px; }
 .form label.row { flex-direction: row; align-items: center; color: var(--text); font-size: 15px; }
 .tabchecks .row { font-size: 14px !important; }
+
+/* Uitvoer */
+.outgrid { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(32, minmax(44px, 1fr));
+  grid-auto-rows: minmax(40px, 1fr); gap: 3px; }
+.oc { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between; padding: 2px 4px; cursor: pointer; --lvl: 0%; }
+.oc::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lvl); background: #FFED0033; }
+.oc.fa { background: #161d33; } .oc.fb { background: #1b1e24; }
+.oc.start { box-shadow: inset 3px 0 0 var(--yellow); }
+.oc .ch { position: relative; font-size: 10px; color: var(--muted); }
+.oc .val { position: relative; font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.oc.on .val { color: var(--yellow); }
+.oc .fx { position: absolute; right: 3px; top: 1px; font-size: 10px; color: var(--yellow); font-weight: 700; }
+.seg2 { display: flex; gap: 4px; }
+.seg2 button, #out-universes button { min-height: 40px; min-width: 52px; }
+#out-universes { display: flex; gap: 4px; }

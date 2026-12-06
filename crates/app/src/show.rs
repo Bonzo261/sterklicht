@@ -90,14 +90,26 @@ fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
 }
 
 /// Laat de uitvoer-thread de armaturen in de DMX-frames zetten.
-pub struct ShowRenderer(pub SharedCore);
+pub struct ShowRenderer {
+    core: SharedCore,
+    frames: SharedFrames,
+}
+
+/// De laatste DMX-frames zoals ze echt naar buiten gingen (voor het uitvoerscherm).
+pub type SharedFrames = Arc<Mutex<Vec<(u16, [u8; CHANNELS])>>>;
 
 impl Renderer for ShowRenderer {
     fn render(&self, now: Instant, frames: &mut [(u16, [u8; CHANNELS])]) {
-        let mut core = lock(&self.0);
-        scale_direct(frames, core.grandmaster, core.blackout);
-        let levels = core.levels(now);
-        render(&core.show, &levels, frames);
+        {
+            let mut core = lock(&self.core);
+            scale_direct(frames, core.grandmaster, core.blackout);
+            let levels = core.levels(now);
+            render(&core.show, &levels, frames);
+        }
+        if let Ok(mut last) = self.frames.lock() {
+            last.clear();
+            last.extend_from_slice(frames);
+        }
     }
 }
 
@@ -254,6 +266,8 @@ const MASTERS: Changed = Changed { show: false, programmer: false, playback: fal
 #[derive(Clone)]
 pub struct ShowControl {
     pub core: SharedCore,
+    /// Wat er bij het laatste frame naar buiten ging.
+    pub frames: SharedFrames,
     pub path: Option<PathBuf>,
     pub universes: u16,
 }
@@ -285,7 +299,22 @@ fn number(s: &str) -> Result<CueNumber, String> {
 
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
-        Self { core: Arc::new(Mutex::new(Core::new(show))), path, universes }
+        Self {
+            core: Arc::new(Mutex::new(Core::new(show))),
+            frames: Arc::new(Mutex::new(Vec::new())),
+            path,
+            universes,
+        }
+    }
+
+    /// De renderer voor de uitvoerlus.
+    pub fn renderer(&self) -> ShowRenderer {
+        ShowRenderer { core: self.core.clone(), frames: self.frames.clone() }
+    }
+
+    /// De DMX-waarden van het laatste frame, per universe (leeg als de uitvoer nog niet liep).
+    pub fn dmx_out(&self) -> Vec<Vec<u8>> {
+        self.frames.lock().map(|f| f.iter().map(|(_, d)| d.to_vec()).collect()).unwrap_or_default()
     }
 
     /// Map met automatische back-ups (naast het show-bestand).
@@ -1006,14 +1035,18 @@ mod tests {
         assert!(c.programmer().message.unwrap().contains("50%"));
         // Uitvoer: 1 en 2 op 50%.
         let mut frames = vec![(1u16, [0u8; CHANNELS]), (2u16, [0u8; CHANNELS])];
-        ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+        c.renderer().render(Instant::now(), &mut frames);
         assert_eq!(&frames[0].1[..3], &[128, 128, 0]);
+        // Het uitvoerscherm ziet hetzelfde als wat naar buiten ging.
+        let shown = c.dmx_out();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(&shown[0][..3], &[128, 128, 0]);
         // Opnemen als cue 1: programmer leeg, licht blijft gelijk.
         c.apply(cmd(r#"{"op":"record","number":null,"mode":"track"}"#)).unwrap();
         assert!(c.lock().programmer.is_empty());
         assert_eq!(c.playback().current, Some("1".parse().unwrap()));
         let mut frames = vec![(1u16, [0u8; CHANNELS])];
-        ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+        c.renderer().render(Instant::now(), &mut frames);
         assert_eq!(frames[0].1[0], 128);
         // Cue 2 maken en terug naar het begin.
         c.apply(cmd(r#"{"op":"command","text":"3 @ vol"}"#)).unwrap();
@@ -1081,7 +1114,7 @@ mod tests {
         let out = |c: &ShowControl| {
             let mut frames = vec![(1u16, [0u8; CHANNELS])];
             frames[0].1[1] = 200; // los kanaal 2
-            ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+            c.renderer().render(Instant::now(), &mut frames);
             (frames[0].1[0], frames[0].1[1])
         };
         assert_eq!(out(&c), (0, 200));

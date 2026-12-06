@@ -43,6 +43,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -183,6 +184,10 @@ pub enum ServerMsg {
     Output {
         levels: sterklicht_show::Levels,
     },
+    /// Wat er echt naar buiten gaat: DMX-waarden per universe, na alles.
+    Dmxout {
+        values: Vec<Vec<u8>>,
+    },
     /// Grandmaster, blackout en submasterfaders.
     Masters(Masters),
     Backups {
@@ -281,6 +286,7 @@ fn spawn_show_ticker(state: AppState) {
         let mut tick = tokio::time::interval(Duration::from_millis(100));
         let mut last_play = String::new();
         let mut last_out = String::new();
+        let mut last_dmx = String::new();
         loop {
             tick.tick().await;
             let play = to_json(&ServerMsg::Playback(state.show.playback()));
@@ -292,6 +298,11 @@ fn spawn_show_ticker(state: AppState) {
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
+            }
+            let dmx = to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() });
+            if dmx != last_dmx {
+                let _ = state.tx.send(dmx.clone());
+                last_dmx = dmx;
             }
         }
     });
@@ -478,6 +489,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&ServerMsg::Playback(state.show.playback())),
         to_json(&ServerMsg::Output { levels: state.show.output() }),
         to_json(&state.midi.msg()),
+        to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
         to_json(&ServerMsg::Masters(state.show.masters())),
     ];
     for m in first {

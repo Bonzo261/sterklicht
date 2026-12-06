@@ -19,6 +19,7 @@
     <button type="button" data-tab="faders">Faders</button>
     <button type="button" data-tab="patch">Patch</button>
     <button type="button" data-tab="chan">Kanalen</button>
+    <button type="button" data-tab="out">Uitvoer</button>
   </nav>
   <div class="status" id="status"><span><span class="dot"></span>Verbinden…</span></div>
   <div id="panel" aria-label="Bedieningspaneel">
@@ -214,6 +215,25 @@
   <main id="faders" aria-label="Kanaalfaders"></main>
 </section>
 
+<!-- ======================== UITVOER ======================= -->
+<section class="page" id="page-out">
+  <div class="card grow">
+    <div class="cardhead">
+      <h2>Uitvoer</h2>
+      <span class="muted small">Wat er nu echt naar buiten gaat, per DMX-kanaal: cuelijst, programmer, submasters, losse kanalen, grandmaster en blackout samen.</span>
+      <span class="spacer"></span>
+      <span class="label muted small">UNIVERSE</span>
+      <div class="group" id="out-universes"></div>
+      <div class="seg2" id="out-unit">
+        <button type="button" data-unit="pct">%</button>
+        <button type="button" data-unit="dmx">0–255</button>
+      </div>
+    </div>
+    <div class="outgrid" id="outgrid"></div>
+    <p class="muted small" id="out-legend">Een gele streep links = begin van een armatuur (met zijn nummer). Tik een kanaal aan voor details.</p>
+  </div>
+</section>
+
 <!-- ========================= BEHEER ======================= -->
 <section class="page" id="page-admin">
   <div class="admincol">
@@ -337,6 +357,7 @@
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/output.js"></script>
 <script>connect();</script>
 </body>
 </html>

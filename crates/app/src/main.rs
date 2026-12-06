@@ -128,8 +128,7 @@ async fn main() {
         let core = show_control.lock();
         show_control.backup(&core.show, "bij-start");
     }
-    let renderer: Arc<dyn sterklicht_core::Renderer> =
-        Arc::new(show::ShowRenderer(show_control.core.clone()));
+    let renderer: Arc<dyn sterklicht_core::Renderer> = Arc::new(show_control.renderer());
     let mut engine = OutputEngine::start_with(state.clone(), outputs, args.fps, Some(renderer));
     log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
 
