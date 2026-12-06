@@ -6,6 +6,7 @@
 //! - [`palette`]: groepen en presets;
 //! - [`programmer`] en [`command`]: armaturen klaarzetten, ook via de commandoregel;
 //! - [`cue`] en [`playback`]: de cuelijst met tracking, en afspelen met fades;
+//! - [`master`]: submasters, grandmaster en blackout;
 //! - [`render`]: van attributen naar DMX-kanalen;
 //! - [`file`]: het show-bestand opslaan en openen.
 
@@ -13,6 +14,7 @@ pub mod command;
 pub mod cue;
 pub mod file;
 pub mod fixture;
+pub mod master;
 pub mod ofl;
 pub mod palette;
 pub mod patch;
@@ -24,6 +26,7 @@ pub mod values;
 pub use cue::{Cue, CueList, CueNumber, RecordMode};
 pub use file::Show;
 pub use fixture::{builtin_types, Attribute, Channel, FixtureType, Group, Mode, Range, FULL};
+pub use master::{Submaster, Submasters};
 pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{Patch, PatchedFixture, Resolved};
 pub use playback::{Playback, PlaybackStatus};

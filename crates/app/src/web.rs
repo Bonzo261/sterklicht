@@ -20,7 +20,7 @@ use tokio::sync::broadcast;
 
 use crate::network::{self, Interface};
 use crate::settings::{self, NetworkSettings, Settings};
-use crate::show::{ProgrammerData, ShowCmd, ShowControl, ShowData};
+use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
 use crate::surface::{self as panel, SharedInfo, SurfaceInfo};
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
@@ -106,6 +106,8 @@ pub enum ClientMsg {
     Show {
         cmd: ShowCmd,
     },
+    /// Vraag de lijst met automatische back-ups op.
+    GetBackups,
 }
 
 /// Berichten van de kern naar de schermen.
@@ -139,6 +141,11 @@ pub enum ServerMsg {
     /// Uitvoer per armatuur en attribuut (voor de tegels op het scherm).
     Output {
         levels: sterklicht_show::Levels,
+    },
+    /// Grandmaster, blackout en submasterfaders.
+    Masters(Masters),
+    Backups {
+        list: Vec<BackupInfo>,
     },
     Error {
         message: String,
@@ -193,6 +200,25 @@ fn spawn_status_ticker(state: AppState) {
 
 /// Tien keer per seconde: voortgang van fades en de uitvoer per armatuur, alleen als die veranderd is.
 fn spawn_show_ticker(state: AppState) {
+    // Elke 10 minuten een back-up als de show is veranderd.
+    let backup = state.show.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(600));
+        tick.tick().await;
+        let mut last_rev = backup.lock().rev;
+        loop {
+            tick.tick().await;
+            let (rev, show) = {
+                let core = backup.lock();
+                (core.rev, core.show.clone())
+            };
+            if rev != last_rev {
+                last_rev = rev;
+                let b = backup.clone();
+                let _ = tokio::task::spawn_blocking(move || b.backup(&show, "automatisch")).await;
+            }
+        }
+    });
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_millis(100));
         let mut last_play = String::new();
@@ -242,16 +268,20 @@ async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
     )
 }
 
-fn show_msgs(state: &AppState, c: crate::show::Changed) -> Vec<ServerMsg> {
+/// Berichten voor de schermen na een showcommando.
+pub(crate) fn show_msgs(show: &ShowControl, c: crate::show::Changed) -> Vec<ServerMsg> {
     let mut out = Vec::new();
     if c.show {
-        out.push(ServerMsg::ShowData(state.show.data()));
+        out.push(ServerMsg::ShowData(show.data()));
     }
     if c.programmer || c.show {
-        out.push(ServerMsg::Programmer(state.show.programmer()));
+        out.push(ServerMsg::Programmer(show.programmer()));
     }
     if c.playback || c.show {
-        out.push(ServerMsg::Playback(state.show.playback()));
+        out.push(ServerMsg::Playback(show.playback()));
+    }
+    if c.masters {
+        out.push(ServerMsg::Masters(show.masters()));
     }
     out
 }
@@ -326,8 +356,9 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::Show { cmd } => {
             let changed = state.show.apply(cmd)?;
-            return Ok(show_msgs(state, changed));
+            return Ok(show_msgs(&state.show, changed));
         }
+        ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
     };
     Ok(vec![one])
 }
@@ -350,6 +381,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&ServerMsg::Programmer(state.show.programmer())),
         to_json(&ServerMsg::Playback(state.show.playback())),
         to_json(&ServerMsg::Output { levels: state.show.output() }),
+        to_json(&ServerMsg::Masters(state.show.masters())),
     ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {

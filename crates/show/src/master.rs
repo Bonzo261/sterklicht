@@ -1,0 +1,203 @@
+//! Submasters, grandmaster en blackout.
+//!
+//! - Een **submaster** is een fader met een vaste inhoud (bijv. "Zaallicht" of
+//!   "Werklicht"). Intensiteit telt op als de hoogste waarde wint (HTP) en
+//!   schaalt mee met de fader; kleur en positie gelden zodra de fader boven 0
+//!   staat.
+//! - De **grandmaster** schaalt alle intensiteit; **blackout** zet alles uit.
+//!   Kleur en positie blijven gewoon staan, zodat het licht na een blackout
+//!   precies terugkomt.
+
+use serde::{Deserialize, Serialize};
+
+use sterklicht_core::CHANNELS;
+
+use crate::fixture::{Attribute, FULL};
+use crate::palette::Palettes;
+use crate::values::{Levels, Values};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Submaster {
+    pub id: u32,
+    pub name: String,
+    pub values: Values,
+}
+
+/// Alle submasters van een show.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Submasters {
+    #[serde(default)]
+    pub list: Vec<Submaster>,
+}
+
+impl Submasters {
+    pub fn get(&self, id: u32) -> Option<&Submaster> {
+        self.list.iter().find(|s| s.id == id)
+    }
+
+    /// Bewaart waarden op submaster `id` (vervangt de inhoud, of voegt toe bij `merge`).
+    pub fn store(
+        &mut self,
+        id: u32,
+        name: String,
+        values: Values,
+        merge: bool,
+    ) -> Result<(), String> {
+        if id == 0 || id > 99 {
+            return Err("submasters gaan van 1 tot 99".into());
+        }
+        if values.is_empty() {
+            return Err("de programmer is leeg; zet eerst iets klaar".into());
+        }
+        if let Some(s) = self.list.iter_mut().find(|s| s.id == id) {
+            if !name.trim().is_empty() {
+                s.name = name;
+            }
+            if merge {
+                crate::values::merge(&mut s.values, &values);
+            } else {
+                s.values = values;
+            }
+            return Ok(());
+        }
+        let name = if name.trim().is_empty() { format!("Sub {id}") } else { name };
+        self.list.push(Submaster { id, name, values });
+        self.list.sort_by_key(|s| s.id);
+        Ok(())
+    }
+
+    pub fn remove(&mut self, id: u32) -> bool {
+        let n = self.list.len();
+        self.list.retain(|s| s.id != id);
+        n != self.list.len()
+    }
+
+    pub fn uses_preset(&self, id: u32) -> Option<u32> {
+        self.list
+            .iter()
+            .find(|s| {
+                s.values
+                    .values()
+                    .any(|m| m.values().any(|v| *v == crate::values::Value::Preset { preset: id }))
+            })
+            .map(|s| s.id)
+    }
+}
+
+/// Zet de submasters over de cuelijst heen. `levels` per submaster: 0..=65535.
+pub fn apply_submasters(
+    base: &mut Levels,
+    subs: &Submasters,
+    faders: &dyn Fn(u32) -> u16,
+    palettes: &Palettes,
+) {
+    for s in &subs.list {
+        let level = faders(s.id);
+        if level == 0 {
+            continue;
+        }
+        let resolved = palettes.resolve_all(&s.values);
+        for (f, attrs) in resolved {
+            let Some(entry) = base.get_mut(&f) else { continue };
+            for (a, v) in attrs {
+                if !entry.contains_key(&a) {
+                    continue;
+                }
+                if a == Attribute::Dimmer {
+                    let scaled = (v as u32 * level as u32 / FULL as u32) as u16;
+                    let cur = entry.get(&a).copied().unwrap_or(0);
+                    entry.insert(a, cur.max(scaled));
+                } else {
+                    entry.insert(a, v);
+                }
+            }
+        }
+    }
+}
+
+/// Grandmaster en blackout op de armaturen.
+pub fn apply_master(levels: &mut Levels, grandmaster: u16, blackout: bool) {
+    if grandmaster == FULL && !blackout {
+        return;
+    }
+    for attrs in levels.values_mut() {
+        if let Some(d) = attrs.get_mut(&Attribute::Dimmer) {
+            *d = if blackout { 0 } else { (*d as u32 * grandmaster as u32 / FULL as u32) as u16 };
+        }
+    }
+}
+
+/// Grandmaster en blackout op de losse kanalen (die gelden als dimmers).
+pub fn scale_direct(frames: &mut [(u16, [u8; CHANNELS])], grandmaster: u16, blackout: bool) {
+    if grandmaster == FULL && !blackout {
+        return;
+    }
+    for (_, data) in frames.iter_mut() {
+        for b in data.iter_mut() {
+            *b = if blackout { 0 } else { (*b as u32 * grandmaster as u32 / FULL as u32) as u8 };
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::values::Value;
+
+    fn base() -> Levels {
+        let mut l = Levels::new();
+        l.entry(1).or_default().insert(Attribute::Dimmer, 1000);
+        l.entry(1).or_default().insert(Attribute::Red, 5);
+        l.entry(2).or_default().insert(Attribute::Dimmer, 0);
+        l
+    }
+
+    #[test]
+    fn submaster_htp_en_ltp() {
+        let mut subs = Submasters::default();
+        let mut v = Values::new();
+        v.entry(1).or_default().insert(Attribute::Dimmer, Value::Raw(FULL));
+        v.entry(1).or_default().insert(Attribute::Red, Value::Raw(99));
+        v.entry(2).or_default().insert(Attribute::Dimmer, Value::Raw(FULL));
+        subs.store(1, String::new(), v, false).unwrap();
+        assert_eq!(subs.get(1).unwrap().name, "Sub 1");
+        let p = Palettes::default();
+
+        let mut l = base();
+        apply_submasters(&mut l, &subs, &|_| 0, &p);
+        assert_eq!(l, base(), "fader op 0 doet niets");
+
+        let mut l = base();
+        apply_submasters(&mut l, &subs, &|_| FULL / 2, &p);
+        assert_eq!(l[&2][&Attribute::Dimmer], FULL / 2);
+        assert_eq!(l[&1][&Attribute::Dimmer], FULL / 2, "hoogste wint");
+        assert_eq!(l[&1][&Attribute::Red], 99);
+
+        let mut l = base();
+        apply_submasters(&mut l, &subs, &|_| 10, &p);
+        assert_eq!(l[&1][&Attribute::Dimmer], 1000, "cuelijst is hoger");
+    }
+
+    #[test]
+    fn grandmaster_en_blackout() {
+        let mut l = base();
+        apply_master(&mut l, FULL / 2, false);
+        assert_eq!(l[&1][&Attribute::Dimmer], 499);
+        assert_eq!(l[&1][&Attribute::Red], 5, "kleur blijft");
+        apply_master(&mut l, FULL, true);
+        assert_eq!(l[&1][&Attribute::Dimmer], 0);
+        let mut frames = vec![(1u16, [200u8; CHANNELS])];
+        scale_direct(&mut frames, FULL / 2, false);
+        assert_eq!(frames[0].1[0], 99);
+        scale_direct(&mut frames, FULL, true);
+        assert_eq!(frames[0].1[0], 0);
+    }
+
+    #[test]
+    fn grenzen() {
+        let mut s = Submasters::default();
+        assert!(s.store(0, String::new(), Values::new(), false).is_err());
+        assert!(s.store(1, String::new(), Values::new(), false).unwrap_err().contains("leeg"));
+        assert!(!s.remove(1));
+    }
+}

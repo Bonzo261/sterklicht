@@ -148,6 +148,7 @@ fn run_loop(
     let period = Duration::from_secs_f64(1.0 / fps as f64);
     let mut next = Instant::now();
     let mut frame: Vec<(u16, [u8; CHANNELS])> = Vec::new();
+    let mut render_failed = false;
 
     while running.load(Ordering::SeqCst) {
         // Nieuwe uitgangen overnemen (bijv. een andere netwerkkaart gekozen).
@@ -178,7 +179,23 @@ fn run_loop(
         }
 
         if let Some(r) = &renderer {
-            r.render(Instant::now(), &mut frame);
+            // Een fout in de show mag de uitvoer nooit stoppen: dan gaan alleen
+            // de losse kanalen van dit frame naar buiten, en het volgende frame
+            // probeert het opnieuw.
+            let backup = frame.clone();
+            let now = Instant::now();
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                r.render(now, &mut frame)
+            }));
+            if result.is_err() {
+                frame = backup;
+                if !render_failed {
+                    log::error!("Fout bij het uitrekenen van de show; de uitvoer loopt door");
+                    render_failed = true;
+                }
+            } else {
+                render_failed = false;
+            }
         }
 
         for (i, out) in outputs.iter_mut().enumerate() {
@@ -312,6 +329,31 @@ mod tests {
         thread::sleep(Duration::from_millis(60));
         engine.stop();
         assert!(rec.lock().unwrap().frames.contains(&(1, 42)));
+    }
+
+    struct Crashing;
+    impl Renderer for Crashing {
+        fn render(&self, _: Instant, _: &mut [(u16, [u8; CHANNELS])]) {
+            panic!("expres kapot");
+        }
+    }
+
+    #[test]
+    fn uitvoer_loopt_door_als_de_show_crasht() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(1)));
+        state.write().unwrap().set(1, 1, 9).unwrap();
+        let rec = Arc::new(Mutex::new(Recorded::default()));
+        let mut engine = OutputEngine::start_with(
+            state,
+            vec![Box::new(TestOutput(rec.clone()))],
+            44,
+            Some(Arc::new(Crashing)),
+        );
+        thread::sleep(Duration::from_millis(100));
+        engine.stop();
+        let r = rec.lock().unwrap();
+        assert!(r.frames.len() >= 3, "frames gaan door: {}", r.frames.len());
+        assert!(r.frames.iter().all(|f| *f == (1, 9)));
     }
 
     #[test]

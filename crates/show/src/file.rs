@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cue::{CueList, CueNumber};
 use crate::fixture::builtin_types;
+use crate::master::Submasters;
 use crate::palette::Palettes;
 use crate::patch::Patch;
 
@@ -19,6 +20,33 @@ use crate::patch::Patch;
 pub const FORMAT: &str = "sterklicht-show";
 /// Huidige versie van het bestandsformaat.
 pub const VERSION: u32 = 1;
+
+/// Eén scherm (venster) met zijn tabbladen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Screen {
+    pub id: u32,
+    pub name: String,
+    /// Tabbladen in volgorde: "play", "prog", "faders", "patch", "chan".
+    pub tabs: Vec<String>,
+}
+
+/// Bekende tabbladen.
+pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan"];
+
+/// Standaard: drie schermen zoals in het plan. Met één venster zie je scherm 1
+/// met alle tabbladen.
+pub fn default_screens() -> Vec<Screen> {
+    let s = |id: u32, name: &str, tabs: &[&str]| Screen {
+        id,
+        name: name.into(),
+        tabs: tabs.iter().map(|t| t.to_string()).collect(),
+    };
+    vec![
+        s(1, "Afspelen", &["play", "prog", "faders", "patch", "chan"]),
+        s(2, "Programmeren", &["prog", "patch", "chan"]),
+        s(3, "Faders", &["faders", "chan"]),
+    ]
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Show {
@@ -32,6 +60,11 @@ pub struct Show {
     pub palettes: Palettes,
     #[serde(default)]
     pub cues: CueList,
+    #[serde(default)]
+    pub submasters: Submasters,
+    /// Indeling van de schermen (welke tabbladen op welk scherm).
+    #[serde(default = "default_screens")]
+    pub screens: Vec<Screen>,
     /// De cue die actief was bij het opslaan; na een herstart gaat Sterklicht
     /// daar direct verder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -47,6 +80,8 @@ impl Default for Show {
             patch: Patch { types: builtin_types(), fixtures: Vec::new() },
             palettes: Palettes::default(),
             cues: CueList::default(),
+            submasters: Submasters::default(),
+            screens: default_screens(),
             active_cue: None,
         }
     }

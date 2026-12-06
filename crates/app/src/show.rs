@@ -13,10 +13,12 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
 use sterklicht_show::file::load_with_backup;
+use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
 use sterklicht_show::{
+    file::{Screen, TABS},
     ofl, Attribute, CueNumber, Group, Levels, PatchedFixture, Playback, PlaybackStatus, PresetKind,
-    Programmer, Range, RecordMode, Show, Value, Values,
+    Programmer, Range, RecordMode, Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -28,6 +30,10 @@ pub struct Core {
     pub playback: Playback,
     /// Laatste melding van de commandoregel.
     pub message: Option<String>,
+    /// Stand van de submasterfaders (0..=65535). Begint altijd op 0.
+    pub sub_levels: BTreeMap<u32, u16>,
+    pub grandmaster: u16,
+    pub blackout: bool,
 }
 
 impl Core {
@@ -38,6 +44,9 @@ impl Core {
             programmer: Programmer::default(),
             playback: Playback::default(),
             message: None,
+            sub_levels: BTreeMap::new(),
+            grandmaster: FULL,
+            blackout: false,
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -48,12 +57,29 @@ impl Core {
         core
     }
 
-    /// Alle waarden zoals ze nu naar buiten gaan (cuelijst + programmer).
+    /// Alle waarden zoals ze nu naar buiten gaan: cuelijst, submasters,
+    /// programmer, en daarna grandmaster en blackout.
     pub fn levels(&mut self, now: Instant) -> Levels {
-        let Core { show, rev, programmer, playback, .. } = self;
-        let pb = playback.levels(show, *rev, now);
+        let Core { show, rev, programmer, playback, sub_levels, grandmaster, blackout, .. } = self;
+        let mut pb = playback.levels(show, *rev, now);
+        apply_submasters(
+            &mut pb,
+            &show.submasters,
+            &|id| sub_levels.get(&id).copied().unwrap_or(0),
+            &show.palettes,
+        );
         let prog = show.palettes.resolve_all(&programmer.values);
-        combine(&pb, &prog)
+        let mut out = combine(&pb, &prog);
+        apply_master(&mut out, *grandmaster, *blackout);
+        out
+    }
+
+    pub fn masters(&self) -> Masters {
+        Masters {
+            grandmaster: self.grandmaster,
+            blackout: self.blackout,
+            subs: self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect(),
+        }
     }
 }
 
@@ -69,6 +95,7 @@ pub struct ShowRenderer(pub SharedCore);
 impl Renderer for ShowRenderer {
     fn render(&self, now: Instant, frames: &mut [(u16, [u8; CHANNELS])]) {
         let mut core = lock(&self.0);
+        scale_direct(frames, core.grandmaster, core.blackout);
         let levels = core.levels(now);
         render(&core.show, &levels, frames);
     }
@@ -172,6 +199,33 @@ pub enum ShowCmd {
         fade_out: Option<f64>,
         delay: Option<f64>,
     },
+    // Submasters en masters
+    StoreSub {
+        id: Option<u32>,
+        name: String,
+        merge: bool,
+    },
+    DeleteSub {
+        id: u32,
+    },
+    SubLevel {
+        id: u32,
+        level: u16,
+    },
+    Grandmaster {
+        level: u16,
+    },
+    Blackout {
+        on: Option<bool>,
+    },
+    // Schermen
+    Screens {
+        screens: Vec<Screen>,
+    },
+    // Back-ups
+    RestoreBackup {
+        name: String,
+    },
     // Afspelen
     Go,
     Back,
@@ -188,11 +242,13 @@ pub struct Changed {
     pub show: bool,
     pub programmer: bool,
     pub playback: bool,
+    pub masters: bool,
 }
 
-const SHOW: Changed = Changed { show: true, programmer: true, playback: true };
-const PROG: Changed = Changed { show: false, programmer: true, playback: false };
-const PLAY: Changed = Changed { show: false, programmer: false, playback: true };
+const SHOW: Changed = Changed { show: true, programmer: true, playback: true, masters: true };
+const PROG: Changed = Changed { show: false, programmer: true, playback: false, masters: false };
+const PLAY: Changed = Changed { show: false, programmer: false, playback: true, masters: false };
+const MASTERS: Changed = Changed { show: false, programmer: false, playback: false, masters: true };
 
 /// De show met opslag.
 #[derive(Clone)]
@@ -232,6 +288,62 @@ impl ShowControl {
         Self { core: Arc::new(Mutex::new(Core::new(show))), path, universes }
     }
 
+    /// Map met automatische back-ups (naast het show-bestand).
+    pub fn backup_dir(&self) -> Option<PathBuf> {
+        self.path.as_ref().and_then(|p| p.parent()).map(|d| d.join("back-ups"))
+    }
+
+    fn backup_file(&self, name: &str) -> Result<PathBuf, String> {
+        if name.contains(['/', '\\']) || name.contains("..") || !name.ends_with(".json") {
+            return Err("ongeldige naam".into());
+        }
+        let path = self.backup_dir().ok_or("geen back-upmap")?.join(name);
+        if !path.exists() {
+            return Err(format!("back-up {name} bestaat niet"));
+        }
+        Ok(path)
+    }
+
+    /// Maakt een back-up met datum en tijd in de naam. Bewaart de laatste 50.
+    pub fn backup(&self, show: &Show, reason: &str) {
+        let Some(dir) = self.backup_dir() else { return };
+        if show.patch.fixtures.is_empty() && show.cues.cues.is_empty() {
+            return; // lege show: niets om te bewaren
+        }
+        let name = format!("{}-{reason}.json", timestamp(std::time::SystemTime::now()));
+        if let Err(e) = std::fs::create_dir_all(&dir)
+            .and_then(|_| std::fs::write(dir.join(&name), show.to_json()))
+        {
+            log::warn!("Back-up mislukt: {e}");
+            return;
+        }
+        let mut list = self.backups();
+        while list.len() > 50 {
+            if let Some(old) = list.pop() {
+                let _ = std::fs::remove_file(dir.join(old.name));
+            }
+        }
+    }
+
+    /// Alle back-ups, nieuwste eerst.
+    pub fn backups(&self) -> Vec<BackupInfo> {
+        let Some(dir) = self.backup_dir() else { return Vec::new() };
+        let Ok(entries) = std::fs::read_dir(&dir) else { return Vec::new() };
+        let mut out: Vec<BackupInfo> = entries
+            .filter_map(|e| e.ok())
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".json") {
+                    return None;
+                }
+                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                Some(BackupInfo { name, size })
+            })
+            .collect();
+        out.sort_by(|a, b| b.name.cmp(&a.name));
+        out
+    }
+
     pub fn lock(&self) -> MutexGuard<'_, Core> {
         lock(&self.core)
     }
@@ -265,11 +377,13 @@ impl ShowControl {
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         let universes = self.universes;
-        let Core { show, rev, programmer, playback, message } = core;
+        let Core { show, rev, programmer, playback, message, sub_levels, grandmaster, blackout } =
+            core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
         Ok(match cmd {
             ShowCmd::NewShow => {
+                self.backup(show, "voor-nieuwe-show");
                 *show = Show::default();
                 programmer.clear();
                 *playback = Playback::default();
@@ -277,6 +391,7 @@ impl ShowControl {
             }
             ShowCmd::OpenShow { text } => {
                 let new = Show::from_json(&text)?;
+                self.backup(show, "voor-openen");
                 *show = new;
                 programmer.clear();
                 *playback = Playback::default();
@@ -403,6 +518,9 @@ impl ShowControl {
                 if let Some(n) = show.cues.uses_preset(id) {
                     return Err(format!("preset {id} wordt nog gebruikt in cue {n}"));
                 }
+                if let Some(n) = show.submasters.uses_preset(id) {
+                    return Err(format!("preset {id} wordt nog gebruikt in submaster {n}"));
+                }
                 if show.palettes.preset_used_in(id, &programmer.values) {
                     return Err(format!("preset {id} staat nog in de programmer"));
                 }
@@ -472,6 +590,53 @@ impl ShowControl {
                 }
                 SHOW
             }
+            ShowCmd::StoreSub { id, name, merge } => {
+                let id = id.unwrap_or_else(|| {
+                    show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
+                });
+                let values = std::mem::take(&mut programmer.values);
+                if let Err(e) = show.submasters.store(id, name, values.clone(), merge) {
+                    programmer.values = values;
+                    return Err(e);
+                }
+                *message = Some(format!("Submaster {id} opgeslagen"));
+                SHOW
+            }
+            ShowCmd::DeleteSub { id } => {
+                show.submasters.remove(id);
+                sub_levels.remove(&id);
+                SHOW
+            }
+            ShowCmd::SubLevel { id, level } => {
+                if show.submasters.get(id).is_none() {
+                    return Err(format!("submaster {id} bestaat niet"));
+                }
+                sub_levels.insert(id, level);
+                MASTERS
+            }
+            ShowCmd::Grandmaster { level } => {
+                *grandmaster = level;
+                MASTERS
+            }
+            ShowCmd::Blackout { on } => {
+                *blackout = on.unwrap_or(!*blackout);
+                MASTERS
+            }
+            ShowCmd::Screens { screens } => {
+                check_screens(&screens)?;
+                show.screens = screens;
+                SHOW
+            }
+            ShowCmd::RestoreBackup { name } => {
+                let path = self.backup_file(&name)?;
+                let new = Show::load(&path)?;
+                self.backup(show, "voor-herstel");
+                *show = new;
+                programmer.clear();
+                *playback = Playback::default();
+                *message = Some(format!("Back-up {name} teruggezet"));
+                SHOW
+            }
             ShowCmd::Go => {
                 playback.go(show, *rev, now)?;
                 PLAY
@@ -512,6 +677,10 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             message,
         }
+    }
+
+    pub fn masters(&self) -> Masters {
+        self.lock().masters()
     }
 
     pub fn playback(&self) -> PlaybackStatus {
@@ -570,6 +739,63 @@ fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u
             *f = to;
         }
     }
+}
+
+/// Tijd als "2026-12-06_14-05-09" (UTC), zonder extra bibliotheek.
+pub fn timestamp(t: std::time::SystemTime) -> String {
+    let secs = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Van dagen sinds 1970 naar jaar-maand-dag (algoritme van Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}_{:02}-{:02}-{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+fn check_screens(screens: &[Screen]) -> Result<(), String> {
+    if screens.is_empty() || screens.len() > 6 {
+        return Err("kies 1 tot 6 schermen".into());
+    }
+    for (i, s) in screens.iter().enumerate() {
+        if s.id != i as u32 + 1 {
+            return Err("schermen moeten genummerd zijn vanaf 1".into());
+        }
+        if s.tabs.is_empty() {
+            return Err(format!("scherm {} heeft geen tabbladen", s.id));
+        }
+        if let Some(t) = s.tabs.iter().find(|t| !TABS.contains(&t.as_str())) {
+            return Err(format!("onbekend tabblad \"{t}\""));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupInfo {
+    pub name: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Masters {
+    pub grandmaster: u16,
+    pub blackout: bool,
+    /// Alleen submasters die boven 0 staan.
+    pub subs: BTreeMap<u32, u16>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SubInfo {
+    pub id: u32,
+    pub name: String,
+    pub fixtures: Vec<u32>,
 }
 
 // --- Gegevens voor de schermen ---------------------------------------------
@@ -639,6 +865,8 @@ pub struct ShowData {
     pub groups: Vec<sterklicht_show::FixtureGroup>,
     pub presets: Vec<PresetInfo>,
     pub cues: Vec<CueInfo>,
+    pub submasters: Vec<SubInfo>,
+    pub screens: Vec<Screen>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -744,6 +972,17 @@ pub fn show_data(show: &Show) -> ShowData {
         groups: show.palettes.groups.clone(),
         presets,
         cues,
+        submasters: show
+            .submasters
+            .list
+            .iter()
+            .map(|s| SubInfo {
+                id: s.id,
+                name: s.name.clone(),
+                fixtures: s.values.keys().copied().collect(),
+            })
+            .collect(),
+        screens: show.screens.clone(),
     }
 }
 
@@ -829,6 +1068,66 @@ mod tests {
         assert_eq!(c2.playback().current, Some("1".parse().unwrap()));
         assert_eq!(c2.data().cues.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn submasters_grandmaster_en_blackout() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_sub","id":null,"name":"Zaal","merge":false}"#)).unwrap();
+        assert!(c.lock().programmer.is_empty());
+        assert_eq!(c.data().submasters[0].name, "Zaal");
+        let out = |c: &ShowControl| {
+            let mut frames = vec![(1u16, [0u8; CHANNELS])];
+            frames[0].1[1] = 200; // los kanaal 2
+            ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+            (frames[0].1[0], frames[0].1[1])
+        };
+        assert_eq!(out(&c), (0, 200));
+        c.apply(cmd(r#"{"op":"sub_level","id":1,"level":32768}"#)).unwrap();
+        assert_eq!(out(&c), (128, 200));
+        c.apply(cmd(r#"{"op":"grandmaster","level":32768}"#)).unwrap();
+        assert_eq!(out(&c), (64, 100));
+        c.apply(cmd(r#"{"op":"blackout","on":null}"#)).unwrap();
+        assert_eq!(out(&c), (0, 0));
+        assert!(c.masters().blackout);
+        c.apply(cmd(r#"{"op":"blackout","on":null}"#)).unwrap();
+        assert_eq!(out(&c), (64, 100));
+        assert!(c.apply(cmd(r#"{"op":"sub_level","id":9,"level":1}"#)).is_err());
+    }
+
+    #[test]
+    fn schermen_en_back_ups() {
+        let dir = std::env::temp_dir().join(format!("sterklicht-app-bak-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let c = ShowControl::new(Show::default(), Some(dir.join("show.json")), 1);
+        assert!(c.apply(cmd(r#"{"op":"screens","screens":[]}"#)).is_err());
+        assert!(c
+            .apply(cmd(r#"{"op":"screens","screens":[{"id":1,"name":"A","tabs":["play","nee"]}]}"#))
+            .unwrap_err()
+            .contains("onbekend"));
+        c.apply(cmd(r#"{"op":"screens","screens":[{"id":1,"name":"A","tabs":["play"]},{"id":2,"name":"B","tabs":["prog"]}]}"#)).unwrap();
+        assert_eq!(c.data().screens.len(), 2);
+        // Back-up bij een nieuwe show, en terugzetten.
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":5,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"new_show"}"#)).unwrap();
+        assert!(c.data().fixtures.is_empty());
+        let list = c.backups();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].name.ends_with("-voor-nieuwe-show.json"));
+        let name = list[0].name.clone();
+        c.apply(ShowCmd::RestoreBackup { name }).unwrap();
+        assert_eq!(c.data().fixtures[0].fixture.number, 5);
+        assert!(c.apply(ShowCmd::RestoreBackup { name: "../show.json".into() }).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tijdstempel() {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_796_565_909);
+        assert_eq!(timestamp(t), "2026-12-06_14-05-09");
+        assert_eq!(timestamp(std::time::UNIX_EPOCH), "1970-01-01_00-00-00");
     }
 
     #[test]
