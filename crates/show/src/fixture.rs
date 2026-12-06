@@ -263,6 +263,81 @@ impl FixtureType {
     }
 }
 
+impl FixtureType {
+    /// Controleert een zelfgemaakt (of gewijzigd) type. Geeft een uitleg bij een fout.
+    pub fn check(&self) -> Result<(), String> {
+        if self.name.trim().is_empty() {
+            return Err("geef het armatuur een naam".into());
+        }
+        if self.modes.is_empty() {
+            return Err("een armatuur heeft minstens één modus nodig".into());
+        }
+        for (i, m) in self.modes.iter().enumerate() {
+            let mname =
+                if m.name.trim().is_empty() { format!("modus {}", i + 1) } else { m.name.clone() };
+            if m.name.trim().is_empty() {
+                return Err(format!("{mname} heeft geen naam"));
+            }
+            if self.modes[..i].iter().any(|x| x.name == m.name) {
+                return Err(format!("er zijn twee modi met de naam \"{}\"", m.name));
+            }
+            if m.channels.is_empty() {
+                return Err(format!("modus \"{mname}\" heeft nog geen kanalen"));
+            }
+            if m.channels.len() > 512 {
+                return Err(format!("modus \"{mname}\" heeft meer dan 512 kanalen"));
+            }
+            for (k, c) in m.channels.iter().enumerate() {
+                let label = format!("kanaal {} van \"{mname}\"", k + 1);
+                if c.name.trim().is_empty() {
+                    return Err(format!("{label} heeft geen naam"));
+                }
+                if let Attribute::Other(n) = &c.attribute {
+                    if n.trim().is_empty() {
+                        return Err(format!("{label}: geef de functie een naam"));
+                    }
+                }
+                let earlier = &m.channels[..k];
+                let same = |x: &&Channel| x.attribute == c.attribute;
+                if c.fine {
+                    if !earlier.iter().any(|x| same(&x) && !x.fine) {
+                        return Err(format!(
+                            "{label} is een fijn-kanaal, maar er staat geen grof kanaal voor {} vóór",
+                            c.attribute.label()
+                        ));
+                    }
+                    if earlier.iter().any(|x| same(&x) && x.fine) {
+                        return Err(format!(
+                            "{label}: {} heeft al een fijn-kanaal",
+                            c.attribute.label()
+                        ));
+                    }
+                } else if earlier.iter().any(|x| same(&x) && !x.fine) {
+                    return Err(format!(
+                        "{label}: {} komt twee keer voor (maak er een fijn-kanaal van, of kies een andere functie)",
+                        c.attribute.label()
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Maakt een sleutel voor een eigen armatuur, bijv. "eigen/acme-par-7".
+pub fn custom_key(manufacturer: &str, name: &str) -> String {
+    let mut slug = String::new();
+    for c in format!("{manufacturer} {name}").to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_end_matches('-');
+    format!("eigen/{}", if slug.is_empty() { "armatuur" } else { slug })
+}
+
 fn ch(name: &str, attribute: Attribute, default: u16) -> Channel {
     Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new() }
 }

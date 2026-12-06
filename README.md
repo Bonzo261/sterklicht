@@ -94,6 +94,16 @@ Voor andere armaturen (zoals moving heads): zoek de armatuur op
 **Download** › **Open Fixture Library JSON**, en lees dat bestand in met
 **OFL-profiel inlezen…**. Het profiel wordt in de show bewaard.
 
+Staat je armatuur er niet tussen, maak hem dan zelf met **Eigen armatuur
+maken…**: geef fabrikant en naam, en per kanaal een naam en een functie
+(intensiteit, rood, pan, gobo, … of een eigen naam). Een 16-bits functie
+(bijv. Pan met Pan fijn) maak je met een tweede kanaal met dezelfde functie en
+het vinkje **Fijn**. Bij **Begin** zet je de beginwaarde (kleurkanalen staan
+standaard op 255), en bij **Bereiken** kun je vaste standen opgeven, zoals
+`Open=0, Strobe=128`; die verschijnen als knoppen bij het programmeren. Een
+armatuur kan meerdere modi hebben. Met **Bewerken** pas je later een profiel
+aan (ook een ingelezen OFL-profiel), met **Kopie** maak je er een variant van.
+
 ### Programmeren
 
 Tik armaturen aan, of typ op de commandoregel (ook met het toetsenbord):

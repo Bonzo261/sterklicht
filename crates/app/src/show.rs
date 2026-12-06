@@ -133,6 +133,11 @@ pub enum ShowCmd {
     RemoveType {
         key: String,
     },
+    /// Eigen armatuur opslaan (fixture builder). Zonder `key`: nieuw type.
+    SaveType {
+        key: Option<String>,
+        fixture_type: sterklicht_show::FixtureType,
+    },
     PatchAdd {
         fixture: PatchedFixture,
         count: u32,
@@ -444,8 +449,66 @@ impl ShowControl {
                 let key = key.rsplit('/').next().unwrap_or("").to_string();
                 let t = ofl::parse(&text, &format!("ofl/{key}"))?;
                 let name = t.name.clone();
+                let key = t.key.clone();
+                let before = show.patch.clone();
                 show.patch.add_type(t)?;
+                // Gepatchte armaturen van dit type moeten nog passen (meer kanalen = mogelijk overlap).
+                let users: Vec<_> =
+                    show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
+                for f in users {
+                    if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
+                        show.patch = before;
+                        return Err(format!("armatuur {} past niet meer: {e}", f.number));
+                    }
+                }
                 *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+                SHOW
+            }
+            ShowCmd::SaveType { key, fixture_type } => {
+                let mut t = fixture_type;
+                t.name = t.name.trim().to_string();
+                t.manufacturer = t.manufacturer.trim().to_string();
+                if t.manufacturer.is_empty() {
+                    t.manufacturer = "Eigen".into();
+                }
+                for m in &mut t.modes {
+                    m.name = m.name.trim().to_string();
+                    for c in &mut m.channels {
+                        c.name = c.name.trim().to_string();
+                        c.ranges.retain(|r| !r.name.trim().is_empty());
+                    }
+                }
+                t.check()?;
+                t.key = match key {
+                    Some(k) if k.starts_with("sterklicht/") => {
+                        return Err("ingebouwde typen kun je niet wijzigen; maak een kopie".into())
+                    }
+                    Some(k) => k,
+                    None => {
+                        let base = sterklicht_show::fixture::custom_key(&t.manufacturer, &t.name);
+                        let mut k = base.clone();
+                        let mut i = 2;
+                        while show.patch.kind(&k).is_some() {
+                            k = format!("{base}-{i}");
+                            i += 1;
+                        }
+                        k
+                    }
+                };
+                let name = t.name.clone();
+                let key = t.key.clone();
+                let before = show.patch.clone();
+                show.patch.add_type(t)?;
+                // Gepatchte armaturen van dit type moeten nog passen (meer kanalen = mogelijk overlap).
+                let users: Vec<_> =
+                    show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
+                for f in users {
+                    if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
+                        show.patch = before;
+                        return Err(format!("armatuur {} past niet meer: {e}", f.number));
+                    }
+                }
+                *message = Some(format!("Armatuur \"{name}\" opgeslagen"));
                 SHOW
             }
             ShowCmd::RemoveType { key } => {
@@ -1042,6 +1105,49 @@ mod tests {
 
     fn cmd(json: &str) -> ShowCmd {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn eigen_armatuur_maken_en_wijzigen() {
+        let c = control();
+        let par = r#"{"op":"save_type","key":null,"fixture_type":{"key":"","manufacturer":"Acme","name":"Par 7",
+            "categories":["Color Changer"],"modes":[{"name":"4-kanaals","channels":[
+            {"name":"Dimmer","attribute":"dimmer"},{"name":"Rood","attribute":"red","default":65535},
+            {"name":"Groen","attribute":"green","default":65535},{"name":"Strobe","attribute":"shutter",
+             "ranges":[{"name":"Open","value":0},{"name":"Strobe","value":128}]}]}]}}"#;
+        c.apply(cmd(par)).unwrap();
+        let key = "eigen/acme-par-7";
+        assert!(c.lock().show.patch.kind(key).is_some());
+        // Nog een keer: krijgt een eigen sleutel.
+        c.apply(cmd(par)).unwrap();
+        assert!(c.lock().show.patch.kind("eigen/acme-par-7-2").is_some());
+        // Patchen en gebruiken.
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"eigen/acme-par-7","mode":"4-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":2,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":5}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        let mut frames = vec![(1u16, [0u8; CHANNELS])];
+        c.renderer().render(Instant::now(), &mut frames);
+        assert_eq!(&frames[0].1[..4], &[255, 255, 255, 0]);
+        // Een kanaal erbij zou over armatuur 2 heen vallen: geweigerd, type blijft gelijk.
+        let bigger = par
+            .replace(
+                r#"{"name":"Dimmer","attribute":"dimmer"},"#,
+                r#"{"name":"Dimmer","attribute":"dimmer"},{"name":"Blauw","attribute":"blue"},"#,
+            )
+            .replace(r#""key":null"#, r#""key":"eigen/acme-par-7""#);
+        let e = c.apply(cmd(&bigger)).unwrap_err();
+        assert!(e.contains("armatuur 1 past niet meer"), "{e}");
+        assert_eq!(c.lock().show.patch.kind(key).unwrap().modes[0].footprint(), 4);
+        // Ingebouwd type wijzigen mag niet; fouten in het type worden uitgelegd.
+        let builtin = par.replace(r#""key":null"#, r#""key":"sterklicht/dimmer""#);
+        assert!(c.apply(cmd(&builtin)).is_err());
+        let twice = par.replace(r#""attribute":"green""#, r#""attribute":"red""#);
+        assert!(c.apply(cmd(&twice)).unwrap_err().contains("twee keer"));
+        let fine = par.replace(
+            r#"{"name":"Dimmer","attribute":"dimmer"}"#,
+            r#"{"name":"Pan fijn","attribute":"pan","fine":true}"#,
+        );
+        assert!(c.apply(cmd(&fine)).unwrap_err().contains("fijn-kanaal"));
     }
 
     #[test]

@@ -45,6 +45,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
+    ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -171,6 +172,11 @@ pub enum ClientMsg {
     Remote {
         on: bool,
     },
+    /// Volledig armatuurtype opvragen (voor de fixture builder).
+    #[serde(rename = "get_type")]
+    GetType {
+        key: String,
+    },
     /// Keuze op het welkomstscherm: "continue" of "new" (openen gaat via open_show).
     Welcome {
         choice: String,
@@ -222,6 +228,10 @@ pub enum ServerMsg {
     Midi(MidiInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
+    /// Volledig armatuurtype (antwoord op get_type).
+    Fixturetype {
+        fixture_type: sterklicht_show::FixtureType,
+    },
     /// Welkomstscherm: tonen (`pending`) of bij iedereen sluiten.
     Welcome(WelcomeInfo),
     Error {
@@ -510,6 +520,12 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
         ClientMsg::GetAdmin => admin_msg(state),
+        ClientMsg::GetType { key } => {
+            let t = state.show.lock().show.patch.kind(&key).cloned();
+            ServerMsg::Fixturetype {
+                fixture_type: t.ok_or_else(|| format!("onbekend type \"{key}\""))?,
+            }
+        }
         ClientMsg::Welcome { choice } => {
             let mut out = match choice.as_str() {
                 "continue" => Vec::new(),

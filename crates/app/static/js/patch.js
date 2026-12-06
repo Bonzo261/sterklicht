@@ -123,10 +123,12 @@ function renderTypes() {
     if (t.builtin) continue;
     ul.append(el("li", null,
       el("div", { class: "grow" }, el("div", null, t.name), el("div", { class: "muted small" }, t.manufacturer + " · " + t.modes.length + " modus/modi")),
+      el("button", { type: "button", onclick: () => editType(t.key) }, "Bewerken"),
+      el("button", { type: "button", onclick: () => copyType(t.key) }, "Kopie"),
       used.has(t.key) ? el("span", { class: "muted small" }, "in gebruik")
-        : el("button", { type: "button", onclick: () => cmd("remove_type", { key: t.key }) }, "Verwijderen")));
+        : el("button", { type: "button", class: "danger", onclick: () => cmd("remove_type", { key: t.key }) }, "Weg")));
   }
-  if (!ul.children.length) ul.append(el("li", { class: "muted small" }, "Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB."));
+  if (!ul.children.length) ul.append(el("li", { class: "muted small" }, "Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB. Lees een OFL-profiel in of maak er zelf een."));
 }
 
 on("hello", () => { fillUniverses(); autoFill(); });

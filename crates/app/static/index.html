@@ -159,7 +159,10 @@
       <h2>Profielen</h2>
       <p class="muted small">Download een armatuur op <a href="https://open-fixture-library.org" target="_blank" rel="noopener">open-fixture-library.org</a>
         (knop <i>Download</i> › <i>Open Fixture Library JSON</i>) en lees het bestand hier in.</p>
-      <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
+      <div class="actions wrap">
+        <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
+        <button type="button" id="fb-new" class="primary">Eigen armatuur maken…</button>
+      </div>
       <ul class="types" id="types"></ul>
     </div>
   </div>
@@ -340,6 +343,44 @@
   </form>
 </dialog>
 
+<dialog id="fbdlg" aria-labelledby="fb-title">
+  <div class="fb">
+    <div class="cardhead">
+      <h2 id="fb-title">Eigen armatuur</h2>
+      <span class="spacer"></span>
+      <label class="row small">Begin met een kopie van <select id="fb-base"></select></label>
+    </div>
+    <div class="fbtop">
+      <label class="field">Fabrikant <input type="text" id="fb-maker" placeholder="bijv. Showtec"></label>
+      <label class="field">Naam <input type="text" id="fb-name" placeholder="bijv. LED Par 7x10W"></label>
+      <label class="field">Soort <select id="fb-cat"></select></label>
+    </div>
+    <div class="fbmodes">
+      <span class="label muted small">MODI</span>
+      <div class="group" id="fb-modes"></div>
+      <button type="button" id="fb-addmode">+ Modus</button>
+      <button type="button" id="fb-copymode">Modus kopiëren</button>
+      <button type="button" id="fb-delmode" class="danger">Modus weg</button>
+    </div>
+    <label class="field fbmname">Naam van deze modus <input type="text" id="fb-mname" placeholder="bijv. 7-kanaals"></label>
+    <div class="tablewrap fbtable">
+      <table class="fbch">
+        <thead><tr><th>Kanaal</th><th>Naam</th><th>Functie</th><th>Fijn</th><th>Begin (0–255)</th><th>Bereiken (naam=waarde, …)</th><th></th></tr></thead>
+        <tbody id="fb-rows"></tbody>
+      </table>
+    </div>
+    <div class="actions wrap">
+      <button type="button" id="fb-addch">+ Kanaal</button>
+      <span class="muted small grow">"Fijn" = het tweede kanaal van een 16-bits functie (bijv. Pan fijn), direct na of ergens na het grove kanaal. Bereiken zijn optioneel, bijv. <code>Open=0, Strobe=128</code>.</span>
+    </div>
+    <p id="fb-err" class="warn" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="fb-cancel">Annuleren</button>
+      <button type="button" id="fb-save" class="primary">Opslaan</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="welcome" aria-labelledby="wl-title">
   <div class="wl">
     <img class="wllogo" src="/logo.png" alt="Sterklicht">
@@ -381,6 +422,7 @@
 <script src="/js/admin.js"></script>
 <script src="/js/output.js"></script>
 <script src="/js/welcome.js"></script>
+<script src="/js/fixture.js"></script>
 <script>connect();</script>
 </body>
 </html>
