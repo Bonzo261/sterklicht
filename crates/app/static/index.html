@@ -4,69 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sterklicht</title>
-<style>
-  :root {
-    --bg: #0E0F11; --panel: #17191D; --line: #2A2D33; --btn: #22252A; --btn-line: #3A3E45;
-    --text: #E6E7E9; --muted: #9AA0A6; --yellow: #FFED00; --navy: #1A2C67; --ok: #4CC38A; --bad: #E5534B;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-  body { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
-  button { font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--btn-line);
-    border-radius: 10px; cursor: pointer; min-height: 48px; padding: 0 18px; touch-action: manipulation; }
-  button:active { filter: brightness(1.3); }
-  button.on { background: var(--navy); border-color: var(--yellow); color: #fff; font-weight: 600; }
-  header, .bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
-  header .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
-  header .brand img.icon { height: 44px; }
-  header .brand img.word { height: 30px; }
-  .status { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
-  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
-  .label { font-size: 14px; color: var(--muted); font-weight: 600; }
-  .group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .bar { flex-wrap: nowrap; }
-  #pages { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-  #pages button { padding: 0 12px; flex: none; }
-  #blackout { flex: none; }
-  #faders { flex: 1; min-height: 0; display: grid; gap: 10px;
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow: auto; }
-  @media (min-width: 1500px) { #faders { grid-template-columns: repeat(24, minmax(0, 1fr)); } }
-  .fader { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px;
-    background: var(--btn); border: 1px solid var(--line); border-radius: 10px; }
-  .fader.lit { border-color: var(--yellow); }
-  .fader.bank { background: var(--navy); }
-  .fader.bank .num { color: #fff; font-weight: 700; }
-  #panel { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
-  #panel .name { font-size: 14px; color: var(--muted); white-space: nowrap; }
-  #panel .bankinfo { font-weight: 700; min-width: 92px; text-align: center; white-space: nowrap; }
-  #panel button { padding: 0 14px; }
-  .fader .num { font-size: 14px; color: var(--muted); }
-  .fader .val { font-size: 20px; font-weight: 700; min-height: 26px; }
-  .fader.lit .val { color: var(--yellow); }
-  .fader input { writing-mode: vertical-lr; direction: rtl; width: 44px; height: 260px; accent-color: var(--yellow); }
-  .fader button { min-height: 40px; width: 100%; padding: 0; font-size: 14px; }
-  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--btn-line); border-radius: 14px;
-    padding: 24px; width: min(560px, 92vw); }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
-  dialog h2 { margin: 0 0 16px; font-size: 22px; }
-  fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 14px; padding: 12px 16px; }
-  legend { padding: 0 6px; font-weight: 600; }
-  .row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-  .row input[type=radio], .row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--yellow); }
-  select, input[type=text] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--btn-line);
-    border-radius: 8px; min-height: 44px; padding: 0 12px; }
-  select { width: 100%; }
-  input[type=text] { width: 170px; }
-  .warn { color: var(--yellow); font-size: 14px; margin: 0 0 12px; }
-  .actions { display: flex; justify-content: flex-end; gap: 10px; }
-  .actions .primary { background: var(--yellow); color: #141414; border: 0; font-weight: 700; }
-  #message { min-height: 20px; font-size: 14px; color: var(--muted); }
-  #message.bad { color: var(--bad); }
-</style>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
 <header>
@@ -74,16 +13,184 @@
     <img class="icon" src="/icon.png" alt="">
     <img class="word" src="/logo.png" alt="Sterklicht">
   </div>
+  <nav class="tabs" id="tabs" aria-label="Schermen">
+    <button type="button" data-tab="play">Afspelen</button>
+    <button type="button" data-tab="prog">Programmeren</button>
+    <button type="button" data-tab="patch">Patch</button>
+    <button type="button" data-tab="chan">Kanalen</button>
+  </nav>
   <div class="status" id="status"><span><span class="dot"></span>Verbinden…</span></div>
   <div id="panel" aria-label="Bedieningspaneel">
     <span class="name"><span class="dot" id="paneldot"></span><span id="panelname">BCF2000</span></span>
+  </div>
+  <button id="netbtn" type="button">Netwerk</button>
+</header>
+
+<!-- ======================= AFSPELEN ======================= -->
+<section class="page" id="page-play">
+  <div class="cuelist card">
+    <div class="cardhead">
+      <h2 id="showname">Show</h2>
+      <span class="muted" id="cuecount"></span>
+    </div>
+    <div class="tablewrap">
+      <table class="cues">
+        <thead><tr><th>Cue</th><th>Label</th><th>In</th><th>Uit</th><th>Delay</th><th></th></tr></thead>
+        <tbody id="cuerows"></tbody>
+      </table>
+      <p class="empty" id="cueempty">Nog geen cues. Zet op <b>Programmeren</b> iets klaar en druk op <b>Opnemen</b>.</p>
+    </div>
+    <form class="cueedit" id="cueedit" hidden>
+      <label>Cue <input type="text" id="ce-number" inputmode="decimal" size="6"></label>
+      <label class="grow">Label <input type="text" id="ce-label"></label>
+      <label>In (s) <input type="number" id="ce-in" min="0" max="3600" step="0.1"></label>
+      <label>Uit (s) <input type="number" id="ce-out" min="0" max="3600" step="0.1"></label>
+      <label>Delay (s) <input type="number" id="ce-delay" min="0" max="3600" step="0.1"></label>
+      <button type="button" id="ce-save" class="primary">Opslaan</button>
+      <button type="button" id="ce-goto">Ga naar</button>
+      <button type="button" id="ce-delete" class="danger">Verwijderen</button>
+    </form>
+  </div>
+  <div class="playside">
+    <div class="card now">
+      <div class="label">HUIDIGE CUE</div>
+      <div class="big" id="pl-current">–</div>
+      <div class="sub" id="pl-current-label"></div>
+      <div class="progress"><div id="pl-progress"></div></div>
+      <div class="label">VOLGENDE</div>
+      <div class="mid" id="pl-next">–</div>
+    </div>
+    <button type="button" class="go" id="pl-go">GO</button>
+    <div class="row2">
+      <button type="button" id="pl-back">Back</button>
+      <button type="button" id="pl-pause">Pause</button>
+    </div>
+    <button type="button" id="pl-reset">Alles naar beginstand</button>
+    <p class="muted small" id="pl-prog"></p>
+  </div>
+</section>
+
+<!-- ===================== PROGRAMMEREN ===================== -->
+<section class="page" id="page-prog">
+  <div class="progmain">
+    <div class="card">
+      <div class="cardhead">
+        <h2>Groepen</h2>
+        <button type="button" id="grp-store">Selectie als groep opslaan</button>
+      </div>
+      <div class="chips" id="groups"></div>
+    </div>
+    <div class="card grow">
+      <div class="cardhead">
+        <h2>Armaturen</h2>
+        <span class="muted small">Tik om te selecteren · geel = in de programmer</span>
+        <span class="spacer"></span>
+        <button type="button" id="sel-all">Alles</button>
+        <button type="button" id="sel-none">Geen</button>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <p class="empty" id="tilesempty">Nog geen armaturen. Patch ze eerst op het tabblad <b>Patch</b>.</p>
+    </div>
+    <div class="card recbar">
+      <input type="text" id="rec-number" inputmode="decimal" placeholder="Cue (auto)" aria-label="Cuenummer" size="8">
+      <button type="button" class="primary" id="rec-record">Opnemen</button>
+      <button type="button" id="rec-update">Bijwerken</button>
+      <label class="row"><input type="checkbox" id="rec-cueonly"> Alleen deze cue</label>
+      <span class="spacer"></span>
+      <button type="button" id="prog-home">Home</button>
+      <button type="button" id="prog-release">Selectie loslaten</button>
+      <button type="button" id="prog-clear" class="danger">Clear</button>
+    </div>
+  </div>
+  <div class="progside">
+    <div class="card">
+      <div class="cmdline" id="cmdline" aria-live="polite"><span id="cmdtext"></span><span class="caret"></span></div>
+      <div class="cmdmsg" id="cmdmsg"></div>
+      <div class="keypad" id="keypad"></div>
+    </div>
+    <div class="card attrs" id="attrs"></div>
+  </div>
+</section>
+
+<!-- ========================= PATCH ======================== -->
+<section class="page" id="page-patch">
+  <div class="card grow">
+    <div class="cardhead">
+      <h2>Patch</h2>
+      <span class="muted" id="patchcount"></span>
+      <span class="spacer"></span>
+      <button type="button" id="patch-edit">Wijzigen</button>
+      <button type="button" id="patch-remove" class="danger">Verwijderen</button>
+    </div>
+    <div class="tablewrap">
+      <table class="patch">
+        <thead><tr><th></th><th>Nr</th><th>Naam</th><th>Type</th><th>Modus</th><th>Adres</th><th>Kanalen</th></tr></thead>
+        <tbody id="patchrows"></tbody>
+      </table>
+      <p class="empty" id="patchempty">Nog niets gepatcht. Voeg rechts armaturen toe.</p>
+    </div>
+  </div>
+  <div class="patchside">
+    <form class="card form" id="pf">
+      <h2 id="pf-title">Armaturen toevoegen</h2>
+      <label>Type <select id="pf-type"></select></label>
+      <label>Modus <select id="pf-mode"></select></label>
+      <div class="cols">
+        <label>Aantal <input type="number" id="pf-count" min="1" max="512" value="1"></label>
+        <label>Eerste nummer <input type="number" id="pf-number" min="1"></label>
+      </div>
+      <div class="cols">
+        <label>Universe <select id="pf-universe"></select></label>
+        <label>Adres <input type="number" id="pf-address" min="1" max="512"></label>
+      </div>
+      <label>Naam <input type="text" id="pf-label" placeholder="bijv. Front"></label>
+      <p class="muted small" id="pf-info"></p>
+      <div class="actions">
+        <button type="button" id="pf-cancel" hidden>Annuleren</button>
+        <button type="button" id="pf-submit" class="primary">Toevoegen</button>
+      </div>
+    </form>
+    <div class="card form">
+      <h2>Profielen</h2>
+      <p class="muted small">Download een armatuur op <a href="https://open-fixture-library.org" target="_blank" rel="noopener">open-fixture-library.org</a>
+        (knop <i>Download</i> › <i>Open Fixture Library JSON</i>) en lees het bestand hier in.</p>
+      <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
+      <ul class="types" id="types"></ul>
+    </div>
+    <div class="card form">
+      <h2>Show</h2>
+      <label>Naam <input type="text" id="show-name"></label>
+      <div class="actions wrap">
+        <a class="btn" href="/show.json" download>Downloaden</a>
+        <label class="filebtn">Openen…<input type="file" id="show-file" accept=".json,application/json"></label>
+        <button type="button" id="show-new" class="danger">Nieuwe show</button>
+      </div>
+      <p class="muted small">De show wordt na elke wijziging vanzelf bewaard. Downloaden maakt een kopie, bijv. voor een andere computer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================== KANALEN ======================= -->
+<section class="page" id="page-chan">
+  <div class="bar">
+    <span class="label">UNIVERSE</span>
+    <div class="group" id="universes"></div>
+    <span class="label">KANALEN</span>
+    <div class="group" id="pages"></div>
+    <button id="blackout" type="button">Alles uit</button>
+  </div>
+  <div class="bar small">
+    <span class="label">BCF2000</span>
     <button type="button" id="bankprev" aria-label="Vorige 8 kanalen">◀</button>
     <span class="bankinfo" id="bankinfo">–</span>
     <button type="button" id="banknext" aria-label="Volgende 8 kanalen">▶</button>
     <button type="button" id="bankhere" title="Paneel naar de kanalen op dit scherm">Hierheen</button>
+    <span class="muted small">Losse kanalen gaan boven op de armaturen (de hoogste waarde wint).</span>
   </div>
-  <button id="netbtn" type="button">Netwerk</button>
-</header>
+  <main id="faders" aria-label="Kanaalfaders"></main>
+</section>
+
+<div id="message" role="status"></div>
 
 <dialog id="netdlg" aria-labelledby="nettitle">
   <form method="dialog" id="netform">
@@ -113,248 +220,22 @@
   </form>
 </dialog>
 
-<div class="bar">
-  <span class="label">UNIVERSE</span>
-  <div class="group" id="universes"></div>
-  <span class="label">KANALEN</span>
-  <div class="group" id="pages"></div>
-  <button id="blackout" type="button">Alles uit</button>
-</div>
+<dialog id="askdlg" aria-labelledby="asktitle">
+  <form method="dialog" id="askform">
+    <h2 id="asktitle"></h2>
+    <div id="askbody"></div>
+    <div class="actions">
+      <button type="button" id="askcancel">Annuleren</button>
+      <button type="submit" id="askok" class="primary">OK</button>
+    </div>
+  </form>
+</dialog>
 
-<main id="faders" aria-label="Kanaalfaders"></main>
-<div id="message" role="status"></div>
-
-<script>
-"use strict";
-const PAGE = 24;
-const state = { universes: 0, values: [], universe: 1, page: 0, dragging: new Set(), panel: null };
-let ws = null, retry = 500;
-const $ = (id) => document.getElementById(id);
-
-function pct(v) { return v === 0 ? "–" : Math.round(v / 2.55) + "%"; }
-
-function message(text, bad) {
-  $("message").textContent = text || "";
-  $("message").className = bad ? "bad" : "";
-}
-
-function renderNav() {
-  const u = $("universes"); u.replaceChildren();
-  for (let i = 1; i <= state.universes; i++) {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = "U" + i;
-    b.className = i === state.universe ? "on" : "";
-    b.onclick = () => { state.universe = i; renderNav(); renderFaders(); };
-    u.append(b);
-  }
-  const p = $("pages"); p.replaceChildren();
-  for (let i = 0; i < 512 / PAGE; i++) {
-    const first = i * PAGE + 1, last = Math.min(first + PAGE - 1, 512);
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = first + "–" + last;
-    b.className = i === state.page ? "on" : "";
-    b.onclick = () => { state.page = i; renderNav(); renderFaders(); };
-    p.append(b);
-  }
-}
-
-function faderEl(ch) { return document.querySelector('.fader[data-ch="' + ch + '"]'); }
-
-function updateFader(ch) {
-  const el = faderEl(ch); if (!el) return;
-  const v = state.values[state.universe - 1][ch - 1];
-  if (!state.dragging.has(ch)) el.querySelector("input").value = v;
-  el.querySelector(".val").textContent = pct(v);
-  el.classList.toggle("lit", v > 0);
-}
-
-function inBank(ch) {
-  const p = state.panel;
-  return !!p && p.universe === state.universe && ch >= p.first_channel && ch < p.first_channel + p.size;
-}
-
-function renderPanel() {
-  const p = state.panel; if (!p) return;
-  $("paneldot").className = "dot " + (p.name ? "ok" : "");
-  $("panelname").textContent = p.name ? "BCF2000" : "Geen BCF2000";
-  $("panelname").title = p.name || "Sluit een BCF2000 aan via USB";
-  $("bankinfo").textContent = "U" + p.universe + " · " + p.first_channel + "–" + (p.first_channel + p.size - 1);
-  document.querySelectorAll(".fader").forEach((f) => f.classList.toggle("bank", inBank(Number(f.dataset.ch))));
-}
-
-function moveBank(universe, first) {
-  if (!state.panel) return;
-  first = Math.max(1, Math.min(512 - state.panel.size + 1, first));
-  send({ type: "bank", universe, first_channel: first });
-}
-$("bankprev").onclick = () => state.panel && moveBank(state.panel.universe, state.panel.first_channel - state.panel.size);
-$("banknext").onclick = () => state.panel && moveBank(state.panel.universe, state.panel.first_channel + state.panel.size);
-$("bankhere").onclick = () => moveBank(state.universe, state.page * PAGE + 1);
-
-function renderFaders() {
-  const box = $("faders"); box.replaceChildren();
-  if (!state.values.length) return;
-  const first = state.page * PAGE + 1, last = Math.min(first + PAGE - 1, 512);
-  for (let ch = first; ch <= last; ch++) {
-    const f = document.createElement("div");
-    f.className = "fader"; f.dataset.ch = ch;
-    const num = document.createElement("span"); num.className = "num"; num.textContent = ch;
-    const val = document.createElement("span"); val.className = "val";
-    const input = document.createElement("input");
-    input.type = "range"; input.min = 0; input.max = 255;
-    input.setAttribute("aria-label", "Kanaal " + ch);
-    input.addEventListener("pointerdown", () => state.dragging.add(ch));
-    const release = () => state.dragging.delete(ch);
-    input.addEventListener("pointerup", release);
-    input.addEventListener("pointercancel", release);
-    input.addEventListener("input", () => set(ch, Number(input.value)));
-    const full = document.createElement("button");
-    full.type = "button"; full.textContent = "Full"; full.onclick = () => set(ch, 255);
-    const zero = document.createElement("button");
-    zero.type = "button"; zero.textContent = "0"; zero.onclick = () => set(ch, 0);
-    f.append(num, val, input, full, zero);
-    box.append(f);
-    updateFader(ch);
-  }
-  renderPanel();
-}
-
-// Stuur hooguit één waarde per kanaal per beeldverversing.
-const pending = new Map();
-let scheduled = false;
-function set(ch, value) {
-  state.values[state.universe - 1][ch - 1] = value;
-  updateFader(ch);
-  pending.set(state.universe + ":" + ch, { universe: state.universe, channel: ch, value });
-  if (!scheduled) {
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      for (const m of pending.values()) send({ type: "set", ...m });
-      pending.clear();
-    });
-  }
-}
-
-function send(obj) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
-}
-
-function renderStatus(outputs) {
-  const s = $("status"); s.replaceChildren();
-  if (!outputs.length) {
-    s.textContent = "Geen uitgang actief: er gaat geen DMX naar buiten";
-    return;
-  }
-  for (const o of outputs) {
-    const span = document.createElement("span");
-    const dot = document.createElement("span");
-    dot.className = "dot " + (o.ok ? "ok" : "bad");
-    span.append(dot, o.name + (o.ok ? "" : ": " + (o.error || "fout")));
-    s.append(span);
-  }
-}
-
-function connect() {
-  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onopen = () => { retry = 500; message(""); };
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.type === "hello") {
-      state.universes = m.universes; state.values = m.values;
-      if (state.universe > state.universes) state.universe = 1;
-      renderNav(); renderFaders();
-    } else if (m.type === "set") {
-      state.values[m.universe - 1][m.channel - 1] = m.value;
-      if (m.universe === state.universe) updateFader(m.channel);
-    } else if (m.type === "clear") {
-      state.values = state.values.map((u) => u.map(() => 0));
-      renderFaders();
-    } else if (m.type === "status") {
-      renderStatus(m.outputs);
-    } else if (m.type === "network") {
-      netInfo = m;
-      showWarnings();
-      if ($("netdlg").open && !netDirty) fillNetwork();
-    } else if (m.type === "surface") {
-      state.panel = m;
-      renderPanel();
-    } else if (m.type === "error") {
-      message(m.message, true);
-    }
-  };
-  ws.onclose = () => {
-    message("Verbinding met Sterklicht verbroken. Opnieuw verbinden…", true);
-    $("status").textContent = "Niet verbonden";
-    setTimeout(connect, retry);
-    retry = Math.min(retry * 2, 5000);
-  };
-}
-
-// --- Netwerk ---------------------------------------------------------------
-let netInfo = null, netDirty = false;
-const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
-
-function showWarnings() {
-  const w = netInfo ? netInfo.warnings : [];
-  if (w.length) message(w.join(" "), true); else if ($("message").className === "bad") message("");
-  const box = $("netwarn"); box.replaceChildren();
-  for (const t of w) { const p = document.createElement("p"); p.className = "warn"; p.textContent = t; box.append(p); }
-}
-
-function fillNetwork() {
-  if (!netInfo) return;
-  const s = netInfo.settings, sel = $("iface");
-  sel.replaceChildren(new Option("Automatisch (het systeem kiest)", ""));
-  for (const i of netInfo.interfaces) sel.append(new Option(i.name + " · " + i.ip, i.ip));
-  if (s.interface && !netInfo.interfaces.some((i) => i.ip === s.interface)) {
-    sel.append(new Option("Niet gevonden: " + s.interface, s.interface));
-  }
-  sel.value = s.interface || "";
-  $("artnet").checked = s.artnet;
-  document.querySelector('[name=artmode][value=' + (s.artnet_target ? "node" : "broadcast") + ']').checked = true;
-  $("arttarget").value = s.artnet_target || "";
-  $("sacn").checked = s.sacn;
-  document.querySelector('[name=sacnmode][value=' + (s.sacn_target ? "node" : "multicast") + ']').checked = true;
-  $("sacntarget").value = s.sacn_target || "";
-  $("neterr").textContent = "";
-  netDirty = false;
-}
-
-function readNetwork() {
-  const node = (mode, input, label) => {
-    if (document.querySelector("[name=" + mode + "]:checked").value !== "node") return null;
-    const v = $(input).value.trim();
-    if (!IP.test(v)) throw new Error("Vul bij " + label + " een geldig IP-adres in, bijvoorbeeld 2.0.0.10.");
-    return v;
-  };
-  return {
-    interface: $("iface").value || null,
-    artnet: $("artnet").checked,
-    artnet_target: $("artnet").checked ? node("artmode", "arttarget", "Art-Net") : null,
-    sacn: $("sacn").checked,
-    sacn_target: $("sacn").checked ? node("sacnmode", "sacntarget", "sACN") : null,
-  };
-}
-
-$("netform").addEventListener("input", () => { netDirty = true; });
-$("arttarget").addEventListener("focus", () => { document.querySelector("[name=artmode][value=node]").checked = true; });
-$("sacntarget").addEventListener("focus", () => { document.querySelector("[name=sacnmode][value=node]").checked = true; });
-$("netbtn").onclick = () => { netDirty = false; fillNetwork(); $("netdlg").showModal(); send({ type: "getnetwork" }); };
-$("netcancel").onclick = () => $("netdlg").close();
-$("netsave").onclick = () => {
-  try {
-    const settings = readNetwork();
-    send({ type: "network", settings });
-    netDirty = false;
-    $("netdlg").close();
-  } catch (e) {
-    $("neterr").textContent = e.message;
-  }
-};
-
-$("blackout").onclick = () => send({ type: "clear" });
-connect();
-</script>
+<script src="/js/core.js"></script>
+<script src="/js/channels.js"></script>
+<script src="/js/playback.js"></script>
+<script src="/js/programmer.js"></script>
+<script src="/js/patch.js"></script>
+<script>connect();</script>
 </body>
 </html>

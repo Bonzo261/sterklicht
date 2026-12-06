@@ -27,6 +27,20 @@ const INDEX_HTML: &str = include_str!("../static/index.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
+/// Overige bestanden van de bedienpagina: pad, type en inhoud.
+const FILES: &[(&str, &str, &str)] = &[
+    ("/app.css", "text/css; charset=utf-8", include_str!("../static/app.css")),
+    ("/js/core.js", "text/javascript; charset=utf-8", include_str!("../static/js/core.js")),
+    ("/js/channels.js", "text/javascript; charset=utf-8", include_str!("../static/js/channels.js")),
+    ("/js/playback.js", "text/javascript; charset=utf-8", include_str!("../static/js/playback.js")),
+    (
+        "/js/programmer.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/js/programmer.js"),
+    ),
+    ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
+];
+
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
 #[derive(Clone)]
 pub struct NetworkControl {
@@ -147,6 +161,7 @@ pub fn router(state: AppState) -> Router {
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
         .route("/show.json", get(download_show))
+        .fallback(static_file)
         .with_state(state)
 }
 
@@ -196,6 +211,13 @@ fn spawn_show_ticker(state: AppState) {
             }
         }
     });
+}
+
+async fn static_file(uri: axum::http::Uri) -> axum::response::Response {
+    match FILES.iter().find(|(p, _, _)| *p == uri.path()) {
+        Some((_, mime, body)) => ([(header::CONTENT_TYPE, *mime)], *body).into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
+    }
 }
 
 async fn download_show(State(state): State<AppState>) -> impl IntoResponse {

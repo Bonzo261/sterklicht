@@ -2,9 +2,11 @@
 
 Lichttafel-software voor kleinschalige theaterproducties, voor Windows en Linux.
 
-> **Status: fase 2 van 6.** Sterklicht kan nu DMX versturen via Art-Net en sACN,
-> heeft een testpagina met faders en werkt met een Behringer BCF2000. Cuelijst, patch en programmer volgen in
-> fase 3. Zie het [plan](https://claude.ai/artifact/86H2grXuGLisb7xdzhwUP5).
+> **Status: fase 3 van 6.** Sterklicht heeft nu een patch (ook moving heads via
+> de Open Fixture Library), een programmer met commandoregel, groepen en presets,
+> en een cuelijst met tracking, GO/Back en fades. Werkt met een Behringer
+> BCF2000 en stuurt DMX via Art-Net en sACN. Meerdere schermen volgen in fase 4.
+> Zie het [plan](https://claude.ai/artifact/86H2grXuGLisb7xdzhwUP5).
 
 ## Downloaden
 
@@ -71,6 +73,78 @@ Universes en kanalen tellen vanaf 1, zoals op een lichttafel.
 | Universe 1 | Net 0, subnet 0, universe 0 | Universe 1 |
 | Universe 2 | Net 0, subnet 0, universe 1 | Universe 2 |
 
+## Werken met Sterklicht
+
+De bedienpagina heeft vier tabbladen.
+
+### Patch
+
+Kies rechts een type, modus, aantal, nummer en adres, en druk op
+**Toevoegen**. Nummer en adres vult Sterklicht zelf in met de eerste vrije.
+Ingebouwd zijn een dimmer, LED RGB, LED RGBW en LED dimmer + RGB.
+
+Voor andere armaturen (zoals moving heads): zoek de armatuur op
+[open-fixture-library.org](https://open-fixture-library.org), kies
+**Download** › **Open Fixture Library JSON**, en lees dat bestand in met
+**OFL-profiel inlezen…**. Het profiel wordt in de show bewaard.
+
+### Programmeren
+
+Tik armaturen aan, of typ op de commandoregel (ook met het toetsenbord):
+
+| Invoer | Betekenis |
+| --- | --- |
+| `1 thru 10 @ 70` | armatuur 1 t/m 10 op 70% |
+| `1 + 3 + 5 @ vol` | 1, 3 en 5 vol |
+| `1 thru 10 - 4 @ 30` | 1 t/m 10 behalve 4 op 30% |
+| `groep 2 @ 50` | groep 2 op 50% |
+| `@ uit` | de selectie uit |
+| `1 thru 4 preset 3` | preset 3 op armatuur 1 t/m 4 |
+| `5 home` | moving head 5 naar de beginstand |
+| `clear` | programmer leeg |
+
+Op het toetsenbord: `t` = thru, `f` = vol, `o` = uit, `g` = groep, `p` =
+preset, `h` = home, Enter = uitvoeren, Esc = regel wissen.
+
+Rechts staan intensiteit, kleur (met snelle kleuren), positie (een vlak voor
+pan/tilt) en beam (gobo, shutter, …) van de selectie. Wat in de programmer staat
+gaat voor de cuelijst; tegels met een gele rand hebben waarden in de programmer.
+
+- **Groepen**: selecteer armaturen en druk op *Selectie als groep opslaan*.
+- **Presets**: zet kleur, positie, beam of intensiteit klaar en druk bij dat
+  onderdeel op *Preset opslaan*. Cues onthouden welke preset ze gebruiken: pas
+  je de preset later aan, dan veranderen al die cues mee.
+- Groepen en presets verwijder je door er lang op te drukken (of rechts te klikken).
+
+**Opnemen** maakt een nieuwe cue (nummer leeg = automatisch, of typ bijv.
+`2.5`). **Bijwerken** voegt de programmer toe aan de huidige (of getypte) cue.
+Na opnemen is de programmer leeg en staat de cuelijst op die cue, dus het
+toneel blijft gelijk. Een cue bewaart alleen wat hij verandert; de rest loopt
+door uit eerdere cues (tracking). Met **Alleen deze cue** geldt een wijziging
+alleen in die ene cue.
+
+### Afspelen
+
+**GO** (of de spatiebalk) start de volgende cue, **Back** gaat terug,
+**Pause** zet een fade stil (GO of nog eens Pause gaat verder). Tik een cue aan
+om label, nummer of tijden te wijzigen, of om er direct naartoe te gaan.
+
+### Kanalen
+
+De losse DMX-kanalen van fase 1, en de bank van de BCF2000. Losse kanalen gaan
+boven op de armaturen: de hoogste waarde wint.
+
+### De show bewaren
+
+Sterklicht bewaart de show na elke wijziging vanzelf, met de vorige versie als
+back-up, en gaat na een herstart verder bij de cue waar hij was:
+
+- Windows: `%APPDATA%\Sterklicht\show.json`
+- Linux: `~/.config/Sterklicht/show.json`
+
+Onder **Patch** › **Show** kun je de show downloaden (bijv. voor een andere
+computer), een show openen of een nieuwe beginnen.
+
 ## Behringer BCF2000
 
 Sluit de BCF2000 met USB aan (zet hem in de USB-stand, preset 1 zoals af
@@ -104,6 +178,18 @@ Fase 1 is klaar als een lamp of DMX-tester reageert via een Art-Net- of sACN-nod
 5. Open de pagina in een tweede browservenster: de faders bewegen in beide vensters mee.
 6. Druk op **Alles uit**: alles moet uitgaan.
 
+## Test voor fase 3
+
+Fase 3 is klaar als een testshow van 20 cues met dimmers en een moving head
+foutloos doorloopt, ook na herstarten:
+
+1. Lees onder **Patch** het OFL-profiel van je moving head in en patch hem, plus een paar dimmers (of LED-pars), op de adressen van je lampen.
+2. Maak op **Programmeren** een groep van de dimmers en een kleur- en positiepreset voor de moving head.
+3. Maak 20 cues: wissel intensiteit, kleur (ook via de preset), positie en gobo. Geef een paar cues andere fade-tijden.
+4. Speel de show af met **GO** op **Afspelen**: alle cues kloppen, fades lopen soepel en Back werkt.
+5. Pas de kleurpreset aan (*Preset opslaan* › bijwerken): de cues die hem gebruiken, veranderen mee.
+6. Sluit Sterklicht midden in de show af en start opnieuw: hij gaat verder bij dezelfde cue en de show is compleet.
+
 ## Test voor fase 2
 
 Fase 2 is klaar als de BCF2000 en het scherm elkaar volgen:
@@ -123,9 +209,10 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 
 | Map | Inhoud |
 | --- | --- |
-| `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread) |
+| `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten |
 | `crates/control` | Bedieningspanelen: de abstractielaag en de BCF2000-driver |
+| `crates/show` | Armaturen, OFL-import, patch, groepen, presets, programmer, cuelijst en afspelen |
 | `crates/app` | Het programma: opties, webserver en bedienpagina |
 
 Voor ontwikkelaars: op Linux is `libasound2-dev` nodig om te bouwen. `cargo test` draait alle tests, `cargo run -p sterklicht` start het programma.

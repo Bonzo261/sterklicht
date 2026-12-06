@@ -1,0 +1,213 @@
+"use strict";
+// Tabblad Patch: armaturen toevoegen, wijzigen en verwijderen; profielen en show-bestand.
+
+const patchSel = new Set();
+let editing = null;        // nummer van de armatuur die wordt gewijzigd
+let addressTouched = false;
+let numberTouched = false;
+
+function types() { return S.show ? S.show.types : []; }
+function typeByKey(k) { return types().find((t) => t.key === k); }
+
+function footprint() {
+  const t = typeByKey($("pf-type").value);
+  const m = t && t.modes.find((x) => x.name === $("pf-mode").value);
+  return m ? Math.max(1, m.footprint) : 1;
+}
+
+/** Eerste vrije adres in een universe voor `count` armaturen van `fp` kanalen (zonder de armatuur die wordt gewijzigd). */
+function freeAddress(universe, fp, count) {
+  const need = fp * count;
+  const used = fixtures()
+    .filter((f) => f.universe === universe && f.number !== editing)
+    .map((f) => [f.address, f.address + Math.max(1, f.footprint) - 1])
+    .sort((a, b) => a[0] - b[0]);
+  let cand = 1;
+  for (const [s, e] of used) {
+    if (cand + need - 1 < s) break;
+    cand = Math.max(cand, e + 1);
+  }
+  return cand + need - 1 <= 512 ? cand : null;
+}
+
+function nextNumber() { return fixtures().reduce((m, f) => Math.max(m, f.number), 0) + 1; }
+
+function fillTypes() {
+  const sel = $("pf-type"), keep = sel.value;
+  sel.replaceChildren();
+  const groups = new Map();
+  for (const t of types()) {
+    const g = t.builtin ? "Ingebouwd" : (t.manufacturer || "Overig");
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(t);
+  }
+  for (const [g, list] of groups) {
+    const og = el("optgroup", { label: g });
+    for (const t of list) og.append(new Option(t.name + (t.moving_head ? " (moving head)" : ""), t.key));
+    sel.append(og);
+  }
+  if (keep && typeByKey(keep)) sel.value = keep;
+  fillModes();
+}
+
+function fillModes() {
+  const t = typeByKey($("pf-type").value);
+  const sel = $("pf-mode"), keep = sel.value;
+  sel.replaceChildren();
+  for (const m of t ? t.modes : []) sel.append(new Option(m.name + " (" + m.footprint + " kan.)", m.name));
+  if (t && t.modes.some((m) => m.name === keep)) sel.value = keep;
+  autoFill();
+}
+
+function fillUniverses() {
+  const sel = $("pf-universe"), keep = sel.value || "1";
+  sel.replaceChildren();
+  for (let u = 1; u <= Math.max(1, chan.universes); u++) sel.append(new Option("U" + u, String(u)));
+  sel.value = keep;
+}
+
+function autoFill() {
+  const count = editing ? 1 : Math.max(1, Number($("pf-count").value) || 1);
+  if (!numberTouched && !editing) $("pf-number").value = nextNumber();
+  if (!addressTouched) {
+    const a = freeAddress(Number($("pf-universe").value) || 1, footprint(), count);
+    $("pf-address").value = a || "";
+  }
+  const addr = Number($("pf-address").value) || 0;
+  const last = addr + footprint() * count - 1;
+  $("pf-info").textContent = addr
+    ? count + " × " + footprint() + " kanalen: adres " + addr + " t/m " + last + (last > 512 ? " (past niet!)" : "")
+    : "Er is geen ruimte meer in deze universe.";
+}
+
+function resetForm() {
+  editing = null; addressTouched = false; numberTouched = false;
+  $("pf-title").textContent = "Armaturen toevoegen";
+  $("pf-submit").textContent = "Toevoegen";
+  $("pf-cancel").hidden = true;
+  $("pf-count").disabled = false;
+  $("pf-count").value = 1;
+  $("pf-label").value = "";
+  autoFill();
+}
+
+function renderPatch() {
+  if (!S.show) return;
+  const list = fixtures();
+  for (const n of [...patchSel]) if (!list.some((f) => f.number === n)) patchSel.delete(n);
+  $("patchempty").hidden = list.length > 0;
+  $("patchcount").textContent = list.length === 1 ? "1 armatuur" : list.length + " armaturen";
+  const body = $("patchrows"); body.replaceChildren();
+  for (const f of list) {
+    const box = el("input", { type: "checkbox", "aria-label": "Selecteer " + f.number });
+    box.checked = patchSel.has(f.number);
+    const toggle = () => { if (patchSel.has(f.number)) patchSel.delete(f.number); else patchSel.add(f.number); renderPatch(); };
+    box.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+    body.append(el("tr", { class: patchSel.has(f.number) ? "sel" : "", onclick: toggle },
+      el("td", null, box),
+      el("td", null, el("b", null, String(f.number))),
+      el("td", null, f.label || el("span", { class: "muted" }, "–")),
+      el("td", null, f.type_name),
+      el("td", { class: "muted" }, f.mode),
+      el("td", null, f.universe + "." + f.address),
+      el("td", { class: "muted" }, String(f.footprint))));
+  }
+  $("patch-edit").disabled = patchSel.size !== 1;
+  $("patch-remove").disabled = patchSel.size === 0;
+}
+
+function renderTypes() {
+  const ul = $("types"); ul.replaceChildren();
+  const used = new Set(fixtures().map((f) => f.type_key));
+  for (const t of types()) {
+    if (t.builtin) continue;
+    ul.append(el("li", null,
+      el("div", { class: "grow" }, el("div", null, t.name), el("div", { class: "muted small" }, t.manufacturer + " · " + t.modes.length + " modus/modi")),
+      used.has(t.key) ? el("span", { class: "muted small" }, "in gebruik")
+        : el("button", { type: "button", onclick: () => cmd("remove_type", { key: t.key }) }, "Verwijderen")));
+  }
+  if (!ul.children.length) ul.append(el("li", { class: "muted small" }, "Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB."));
+}
+
+on("hello", () => { fillUniverses(); autoFill(); });
+on("showdata", () => {
+  fillTypes(); renderPatch(); renderTypes();
+  if (document.activeElement !== $("show-name")) $("show-name").value = S.show.name;
+});
+
+$("pf-type").onchange = () => { fillModes(); };
+$("pf-mode").onchange = autoFill;
+$("pf-universe").onchange = () => { addressTouched = false; autoFill(); };
+$("pf-count").oninput = autoFill;
+$("pf-address").oninput = () => { addressTouched = true; autoFill(); };
+$("pf-number").oninput = () => { numberTouched = true; };
+$("pf-cancel").onclick = resetForm;
+$("pf-submit").onclick = () => {
+  const fixture = {
+    number: Number($("pf-number").value),
+    label: $("pf-label").value.trim(),
+    type_key: $("pf-type").value,
+    mode: $("pf-mode").value,
+    universe: Number($("pf-universe").value),
+    address: Number($("pf-address").value),
+  };
+  if (!fixture.number || !fixture.address) { message("Vul een nummer en adres in.", true); return; }
+  if (editing) cmd("patch_update", { number: editing, fixture });
+  else cmd("patch_add", { fixture, count: Math.max(1, Number($("pf-count").value) || 1) });
+  numberTouched = false; addressTouched = false;
+  if (editing) resetForm(); else $("pf-label").value = "";
+};
+on("showdata", () => { if (!editing) autoFill(); });
+
+$("patch-edit").onclick = () => {
+  const n = [...patchSel][0], f = fixtures().find((x) => x.number === n);
+  if (!f) return;
+  editing = n; addressTouched = true; numberTouched = true;
+  $("pf-title").textContent = "Armatuur " + n + " wijzigen";
+  $("pf-submit").textContent = "Opslaan";
+  $("pf-cancel").hidden = false;
+  $("pf-type").value = f.type_key; fillModes();
+  $("pf-mode").value = f.mode;
+  $("pf-count").value = 1; $("pf-count").disabled = true;
+  $("pf-number").value = f.number;
+  $("pf-universe").value = String(f.universe);
+  $("pf-address").value = f.address;
+  $("pf-label").value = f.label;
+  autoFill();
+};
+$("patch-remove").onclick = async () => {
+  const list = [...patchSel].sort((a, b) => a - b);
+  if (!list.length) return;
+  const ok = await ask(list.length === 1 ? "Armatuur " + list[0] + " verwijderen?" : list.length + " armaturen verwijderen?",
+    [{ text: "Hun waarden blijven in de cues staan, maar doen niets meer tot je weer een armatuur met dat nummer patcht." }], "Verwijderen");
+  if (ok) { cmd("patch_remove", { numbers: list }); patchSel.clear(); }
+};
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsText(file);
+  });
+}
+
+$("ofl-file").onchange = async (e) => {
+  for (const f of e.target.files) {
+    try { cmd("import_ofl", { filename: f.name, text: await readFile(f) }); }
+    catch (err) { message("Kon " + f.name + " niet lezen: " + err, true); }
+  }
+  e.target.value = "";
+};
+$("show-name").onchange = () => cmd("rename", { name: $("show-name").value });
+$("show-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (!await ask("Show \"" + f.name + "\" openen?", [{ text: "De huidige show wordt vervangen. Download hem eerst als je hem wilt bewaren." }], "Openen")) return;
+  cmd("open_show", { text: await readFile(f) });
+};
+$("show-new").onclick = async () => {
+  if (await ask("Nieuwe, lege show beginnen?", [{ text: "Patch, groepen, presets en cues van de huidige show worden gewist. Download hem eerst als je hem wilt bewaren." }], "Nieuwe show")) cmd("new_show");
+};
+
+on("programmer", (m) => { if (m.message && /Profiel/.test(m.message)) message(m.message); });

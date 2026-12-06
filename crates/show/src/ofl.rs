@@ -27,6 +27,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         .or_else(|| v["manufacturer"]["name"].as_str())
         .map(str::to_string)
         .unwrap_or_else(|| fallback_key.split('/').next().unwrap_or("").to_string());
+    let manufacturer = pretty(&manufacturer);
     let key = match (v["manufacturerKey"].as_str(), v["fixtureKey"].as_str()) {
         (Some(m), Some(f)) => format!("{m}/{f}"),
         _ if !fallback_key.is_empty() => fallback_key.to_string(),
@@ -112,6 +113,23 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         return Err("het profiel heeft geen modi".into());
     }
     Ok(FixtureType { key, manufacturer, name, categories, modes })
+}
+
+/// "american-dj" → "American Dj"; een lege of "ofl"-sleutel wordt "Onbekend".
+fn pretty(key: &str) -> String {
+    if key.is_empty() || key == "ofl" {
+        return "Onbekend".into();
+    }
+    if key.chars().any(|c| c.is_uppercase() || c == ' ') {
+        return key.to_string();
+    }
+    key.split('-')
+        .map(|w| {
+            let mut c = w.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn slug(s: &str) -> String {
@@ -389,7 +407,7 @@ mod tests {
     fn leest_een_moving_head() {
         let t = parse(MOVING_HEAD, "eurolite/led-tmh-7").unwrap();
         assert_eq!(t.key, "eurolite/led-tmh-7");
-        assert_eq!(t.manufacturer, "eurolite");
+        assert_eq!(t.manufacturer, "Eurolite");
         assert!(t.is_moving_head());
         let m = t.mode("10-channel").unwrap();
         assert_eq!(m.footprint(), 10);
@@ -438,6 +456,6 @@ mod tests {
           "modes":[{"name":"1ch","channels":["Dim"]}]}"#;
         let t = parse(json, "").unwrap();
         assert_eq!(t.key, "cameo/par-64");
-        assert_eq!(t.manufacturer, "cameo");
+        assert_eq!(t.manufacturer, "Cameo");
     }
 }

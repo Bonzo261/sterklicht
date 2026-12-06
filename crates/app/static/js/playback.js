@@ -1,0 +1,100 @@
+"use strict";
+// Tabblad Afspelen: cuelijst, GO, Back, Pause en cues bewerken.
+
+let selectedCue = null;
+
+function secs(t) { return (Math.round(t * 10) / 10).toString().replace(".", ",") + " s"; }
+
+function renderCues() {
+  if (!S.show) return;
+  const cues = S.show.cues;
+  $("showname").textContent = S.show.name || "Show";
+  $("cuecount").textContent = cues.length === 1 ? "1 cue" : cues.length + " cues";
+  $("cueempty").hidden = cues.length > 0;
+  const body = $("cuerows"); body.replaceChildren();
+  const cur = S.play && S.play.current, next = S.play && S.play.next;
+  for (const c of cues) {
+    const cls = [c.number === cur ? "current" : "", c.number === next ? "next" : "", c.number === selectedCue ? "sel" : ""].join(" ");
+    body.append(el("tr", { class: cls, onclick: () => selectCue(c.number) },
+      el("td", null, c.number),
+      el("td", null, c.label || el("span", { class: "muted" }, "–")),
+      el("td", { class: "num" }, secs(c.fade_in)),
+      el("td", { class: "num" }, secs(c.fade_out)),
+      el("td", { class: "num" }, c.delay ? secs(c.delay) : "–"),
+      el("td", { class: "num" }, c.changes + " wijz.")));
+  }
+  if (selectedCue && !cues.some((c) => c.number === selectedCue)) selectCue(null);
+}
+
+function selectCue(n) {
+  selectedCue = selectedCue === n ? null : n;
+  const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
+  $("cueedit").hidden = !c;
+  if (c) {
+    $("ce-number").value = c.number;
+    $("ce-label").value = c.label;
+    $("ce-in").value = c.fade_in;
+    $("ce-out").value = c.fade_out;
+    $("ce-delay").value = c.delay;
+  }
+  renderCues();
+}
+
+function cueLabel(n) {
+  const c = S.show && n ? S.show.cues.find((x) => x.number === n) : null;
+  return c ? c.label : "";
+}
+
+function renderPlayback() {
+  const p = S.play; if (!p) return;
+  $("pl-current").textContent = p.current || "–";
+  $("pl-current-label").textContent = p.current ? cueLabel(p.current) : "Nog geen cue";
+  $("pl-next").textContent = p.next ? p.next + (cueLabel(p.next) ? " · " + cueLabel(p.next) : "") : "Einde van de lijst";
+  $("pl-progress").style.width = Math.round(p.progress * 100) + "%";
+  $("pl-pause").classList.toggle("paused", p.paused);
+  $("pl-pause").textContent = p.paused ? "Verder" : "Pause";
+  $("pl-go").disabled = !p.next && !p.paused;
+}
+
+function renderProgHint() {
+  const n = S.prog ? Object.keys(S.prog.values).length : 0;
+  $("pl-prog").textContent = n ? "Let op: de programmer heeft waarden voor " + n + " armatuur/armaturen; die gaan voor de cuelijst. Clear ze op Programmeren." : "";
+}
+
+on("showdata", () => { renderCues(); renderPlayback(); });
+on("playback", () => { renderPlayback(); renderCues(); });
+on("programmer", renderProgHint);
+
+$("pl-go").onclick = () => cmd("go");
+$("pl-back").onclick = () => cmd("back");
+$("pl-pause").onclick = () => cmd("pause");
+$("pl-reset").onclick = async () => {
+  if (await ask("Alles naar de beginstand?", [{ text: "Alle armaturen gaan in 2 seconden naar hun beginstand (uit). De cuelijst begint daarna weer bij de eerste cue." }], "Naar beginstand")) cmd("reset");
+};
+$("ce-save").onclick = () => {
+  const num = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v.replace(",", ".")); };
+  const n = $("ce-number").value.trim();
+  cmd("edit_cue", {
+    number: selectedCue,
+    new_number: n && n !== selectedCue ? n : null,
+    label: $("ce-label").value,
+    fade_in: num("ce-in"), fade_out: num("ce-out"), delay: num("ce-delay"),
+  });
+  if (n) selectedCue = n.replace(",", ".");
+};
+$("ce-goto").onclick = () => selectedCue && cmd("goto", { number: selectedCue });
+$("ce-delete").onclick = async () => {
+  if (!selectedCue) return;
+  if (await ask("Cue " + selectedCue + " verwijderen?", [{ text: "Wat deze cue veranderde, loopt dan niet meer door naar de volgende cues." }], "Verwijderen")) {
+    cmd("delete_cue", { number: selectedCue });
+  }
+};
+
+// Spatie = GO op het tabblad Afspelen (niet tijdens typen).
+document.addEventListener("keydown", (e) => {
+  if (currentTab !== "play" || e.repeat) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (document.querySelector("dialog[open]")) return;
+  if (e.code === "Space") { e.preventDefault(); cmd("go"); }
+});
