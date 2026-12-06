@@ -56,7 +56,6 @@ pub fn start_midi_inputs(skip: Vec<String>, events: Sender<MidiInMsg>) {
                     .filter_map(|p| Some((lister.port_name(&p).ok()?, p)))
                     .filter(|(n, _)| !skip_port(n, &skip))
                     .collect();
-                drop(lister);
                 let before: Vec<String> = open.keys().cloned().collect();
                 open.retain(|name, _| names.iter().any(|(n, _)| n == name));
                 for (name, port) in names {
