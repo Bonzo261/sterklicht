@@ -4,11 +4,16 @@
 //! (patch, programmer, cuelijst en losse kanalen) en koppelt een Behringer
 //! BCF2000.
 
+mod actions;
+mod midi;
 mod network;
 mod settings;
 mod show;
 mod surface;
 mod web;
+
+#[cfg(test)]
+mod soak;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, RwLock};
@@ -104,6 +109,7 @@ async fn main() {
         log::info!("Instellingen: {}", p.display());
     }
     args.apply_to(&mut saved.network);
+    let saved_remote = saved.remote;
     let mut plan = network::plan(&saved.network, &network::list_interfaces());
     let outputs = network::build_outputs(&mut plan);
     for o in &outputs {
@@ -127,7 +133,11 @@ async fn main() {
     let mut engine = OutputEngine::start_with(state.clone(), outputs, args.fps, Some(renderer));
     log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
 
-    let host = if args.network { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
+    let remote = args.network || saved_remote;
+    if remote && !args.network {
+        log::info!("Tablet-toegang staat aan (Beheer)");
+    }
+    let host = if remote { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
     let addr = SocketAddr::from((host, args.port));
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(l) => l,
@@ -142,7 +152,7 @@ async fn main() {
     };
     let url = format!("http://localhost:{}", args.port);
     log::info!("Bedienpagina: {url}");
-    if args.network {
+    if remote {
         log::info!("Ook bereikbaar via het IP-adres van deze computer, poort {}", args.port);
     }
     if !args.no_browser {
@@ -165,17 +175,23 @@ async fn main() {
             )),
         },
         surface_info.clone(),
-        show_control,
-    );
+        show_control.clone(),
+    )
+    .with_server(args.port, remote);
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
     } else {
         let (events_tx, events_rx) = std::sync::mpsc::channel();
         let device = sterklicht_control::start_bcf2000(Default::default(), events_tx);
-        let link = surface::Link::new(state.clone(), surface_info, args.universes);
+        let link =
+            surface::Link::new(state.clone(), surface_info, show_control.clone(), args.universes);
         surface::spawn(link, events_rx, device, app_state.sender());
         log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
     }
+    let (midi_tx, midi_rx) = std::sync::mpsc::channel();
+    let skip = if args.no_bcf2000 { vec![] } else { vec!["BCF2000".to_string()] };
+    sterklicht_control::start_midi_inputs(skip, midi_tx);
+    midi::spawn(app_state.midi(), midi_rx, app_state.sender());
     let app = web::router(app_state);
     let server = axum::serve(listener, app).with_graceful_shutdown(async {
         let _ = tokio::signal::ctrl_c().await;

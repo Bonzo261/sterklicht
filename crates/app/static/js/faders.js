@@ -1,0 +1,123 @@
+"use strict";
+// Tabblad Faders (submasters, grandmaster, blackout, stand van de BCF2000)
+// en de balk onderaan met GO en Back die op elk scherm staat.
+
+const subInputs = new Map();   // id -> input
+const dragging = new Set();    // faders die je nu vasthoudt
+
+function subLevel(id) { return (S.masters && S.masters.subs[id]) || 0; }
+
+function renderSubs() {
+  if (!S.show) return;
+  const list = S.show.submasters || [];
+  $("subsempty").hidden = list.length > 0;
+  const box = $("subs");
+  const ids = list.map((x) => x.id).join(",");
+  if (box.dataset.ids !== ids || list.some((x) => box.querySelector('[data-id="' + x.id + '"] .vname').textContent !== x.name)) {
+    box.dataset.ids = ids;
+    box.replaceChildren();
+    subInputs.clear();
+    for (const sub of list) {
+      const input = el("input", { type: "range", min: 0, max: FULL, step: 257, "aria-label": "Submaster " + sub.id });
+      input.value = subLevel(sub.id);
+      input.addEventListener("pointerdown", () => dragging.add(input));
+      input.addEventListener("pointerup", () => dragging.delete(input));
+      input.addEventListener("pointercancel", () => dragging.delete(input));
+      input.oninput = () => {
+        cmdThrottled("sub" + sub.id, "sub_level", { id: sub.id, level: Number(input.value) });
+        input.parentElement.querySelector(".v").textContent = pctLabel(Number(input.value));
+      };
+      subInputs.set(sub.id, input);
+      const flash = el("button", { type: "button", class: "flash",
+        onclick: () => cmd("sub_level", { id: sub.id, level: subLevel(sub.id) > 0 ? 0 : FULL }) }, "Vol / uit");
+      const del = el("button", { type: "button", class: "x", title: "Verwijderen", "aria-label": "Submaster " + sub.id + " verwijderen",
+        onclick: async () => {
+          if (await ask("Submaster " + sub.id + " verwijderen?", [{ text: "“" + sub.name + "” wordt verwijderd. Cues blijven zoals ze zijn." }], "Verwijderen")) cmd("delete_sub", { id: sub.id });
+        } }, "×");
+      box.append(el("div", { class: "vfader", dataset: { id: sub.id } },
+        el("div", { class: "vnum" }, String(sub.id), del),
+        el("div", { class: "vname", title: sub.fixtures.length + " armaturen" }, sub.name),
+        input,
+        el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
+        flash));
+    }
+  }
+  renderMasters();
+}
+
+function renderMasters() {
+  const m = S.masters; if (!m) return;
+  for (const [id, input] of subInputs) {
+    const v = subLevel(id);
+    if (!dragging.has(input)) input.value = v;
+    const f = input.parentElement;
+    f.querySelector(".v").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
+    f.classList.toggle("up", v > 0);
+  }
+  if (!dragging.has($("gm"))) $("gm").value = m.grandmaster;
+  $("gm-v").textContent = pctLabel(m.grandmaster);
+  for (const b of [$("bo"), $("q-bo")]) {
+    b.classList.toggle("active", m.blackout);
+    b.textContent = m.blackout ? "BLACKOUT" : "Blackout";
+  }
+  $("q-gm").textContent = m.grandmaster < FULL ? "GM " + pctLabel(m.grandmaster) : "";
+  document.body.classList.toggle("blackout", m.blackout);
+}
+
+$("gm").addEventListener("pointerdown", () => dragging.add($("gm")));
+$("gm").addEventListener("pointerup", () => dragging.delete($("gm")));
+$("gm").oninput = () => {
+  cmdThrottled("gm", "grandmaster", { level: Number($("gm").value) });
+  $("gm-v").textContent = pctLabel(Number($("gm").value));
+};
+$("bo").onclick = $("q-bo").onclick = () => cmd("blackout", { on: null });
+
+$("sub-store").onclick = async () => {
+  if (!S.prog || !Object.keys(S.prog.values).length) {
+    message("De programmer is leeg. Zet eerst iets klaar op Programmeren.", true);
+    return;
+  }
+  const list = (S.show && S.show.submasters) || [];
+  const next = list.reduce((a, x) => Math.max(a, x.id), 0) + 1;
+  const r = await ask("Programmer opslaan op submaster", [
+    { id: "id", label: "Submaster (1–99)", value: String(next), type: "number" },
+    { id: "name", label: "Naam", value: "" },
+    { id: "merge", label: "Toevoegen aan wat er al op staat (anders vervangen)", type: "checkbox", value: false },
+  ], "Opslaan");
+  if (!r) return;
+  const id = Number(r.id);
+  const name = r.name.trim() || (list.find((x) => x.id === id) || {}).name || "Submaster " + id;
+  cmd("store_sub", { id, name, merge: r.merge });
+};
+
+// --- BCF2000-stand ------------------------------------------------------------
+function renderPanelMode() {
+  const p = S.panel; if (!p) return;
+  for (const b of document.querySelectorAll(".panelmode .seg button")) b.classList.toggle("on", b.dataset.mode === p.mode);
+  const first = p.sub_page * 7 + 1;
+  $("panelhint").textContent = p.mode === "masters"
+    ? "Faders 1–7 = submasters " + first + "–" + (first + 6) + ", fader 8 = grandmaster. Bovenste knop 8 = blackout. Onderste knoppen 5/6 = andere submasters."
+    : "Faders = losse kanalen (zie Kanalen). Achtste draaiknop indrukken wisselt de stand.";
+}
+for (const b of document.querySelectorAll(".panelmode .seg button")) {
+  b.onclick = () => send({ type: "panel", mode: b.dataset.mode });
+}
+
+// --- Balk onderaan ------------------------------------------------------------
+function renderQuick() {
+  const p = S.play; if (!p) return;
+  $("q-cur").textContent = p.current || "–";
+  const lab = (n) => { const c = S.show && n ? S.show.cues.find((x) => x.number === n) : null; return c && c.label ? " " + c.label : ""; };
+  $("q-cur").title = lab(p.current);
+  $("q-next").textContent = p.next ? "volgende: " + p.next + lab(p.next) : "einde van de lijst";
+  $("q-progress").style.width = Math.round(p.progress * 100) + "%";
+  $("q-go").disabled = !p.next && !p.paused;
+  $("q-go").textContent = p.paused ? "GO (verder)" : "GO";
+}
+$("q-go").onclick = () => cmd("go");
+$("q-back").onclick = () => cmd("back");
+
+on("showdata", () => { renderSubs(); renderQuick(); });
+on("masters", renderMasters);
+on("surface", renderPanelMode);
+on("playback", renderQuick);

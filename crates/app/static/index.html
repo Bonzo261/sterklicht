@@ -16,6 +16,7 @@
   <nav class="tabs" id="tabs" aria-label="Schermen">
     <button type="button" data-tab="play">Afspelen</button>
     <button type="button" data-tab="prog">Programmeren</button>
+    <button type="button" data-tab="faders">Faders</button>
     <button type="button" data-tab="patch">Patch</button>
     <button type="button" data-tab="chan">Kanalen</button>
   </nav>
@@ -23,7 +24,9 @@
   <div id="panel" aria-label="Bedieningspaneel">
     <span class="name"><span class="dot" id="paneldot"></span><span id="panelname">BCF2000</span></span>
   </div>
-  <button id="netbtn" type="button">Netwerk</button>
+  <button id="screenbtn" type="button" title="Welk scherm is dit?">Scherm 1</button>
+  <button id="fullbtn" type="button" title="Volledig scherm (F11)" aria-label="Volledig scherm">⛶</button>
+  <button id="adminbtn" type="button" data-tab="admin">Beheer</button>
 </header>
 
 <!-- ======================= AFSPELEN ======================= -->
@@ -157,15 +160,36 @@
       <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
       <ul class="types" id="types"></ul>
     </div>
-    <div class="card form">
-      <h2>Show</h2>
-      <label>Naam <input type="text" id="show-name"></label>
-      <div class="actions wrap">
-        <a class="btn" href="/show.json" download>Downloaden</a>
-        <label class="filebtn">Openen…<input type="file" id="show-file" accept=".json,application/json"></label>
-        <button type="button" id="show-new" class="danger">Nieuwe show</button>
+  </div>
+</section>
+
+<!-- ========================= FADERS ======================= -->
+<section class="page" id="page-faders">
+  <div class="card grow">
+    <div class="cardhead">
+      <h2>Submasters</h2>
+      <span class="muted small">Een submaster onthoudt armaturen met hun waarden; met de fader zet je ze erbij.</span>
+      <span class="spacer"></span>
+      <button type="button" id="sub-store" class="primary">Programmer opslaan op submaster…</button>
+    </div>
+    <div class="subs" id="subs"></div>
+    <p class="empty" id="subsempty">Nog geen submasters. Zet op <b>Programmeren</b> iets klaar en druk hierboven op <b>Programmer opslaan op submaster</b>.</p>
+  </div>
+  <div class="card masters">
+    <h2>Masters</h2>
+    <div class="vfader gm">
+      <div class="vname">Grandmaster</div>
+      <input type="range" id="gm" min="0" max="65535" step="257" aria-label="Grandmaster">
+      <div class="v" id="gm-v">Vol</div>
+    </div>
+    <button type="button" id="bo" class="bo">Blackout</button>
+    <div class="panelmode">
+      <div class="label">BCF2000</div>
+      <div class="seg">
+        <button type="button" data-mode="channels">Kanalen</button>
+        <button type="button" data-mode="masters">Masters</button>
       </div>
-      <p class="muted small">De show wordt na elke wijziging vanzelf bewaard. Downloaden maakt een kopie, bijv. voor een andere computer.</p>
+      <p class="muted small" id="panelhint"></p>
     </div>
   </div>
 </section>
@@ -189,6 +213,81 @@
   </div>
   <main id="faders" aria-label="Kanaalfaders"></main>
 </section>
+
+<!-- ========================= BEHEER ======================= -->
+<section class="page" id="page-admin">
+  <div class="admincol">
+    <div class="card form">
+      <h2>Netwerk (DMX naar de nodes)</h2>
+      <p class="muted small" id="adm-net"></p>
+      <div class="actions"><button type="button" id="netbtn">Netwerk instellen…</button></div>
+    </div>
+    <div class="card form">
+      <h2>Showbestand</h2>
+      <label>Naam <input type="text" id="show-name"></label>
+      <div class="actions wrap">
+        <a class="btn" href="/show.json" download>Downloaden</a>
+        <label class="filebtn">Openen…<input type="file" id="show-file" accept=".json,application/json"></label>
+        <button type="button" id="show-new" class="danger">Nieuwe show</button>
+      </div>
+      <p class="muted small">De show wordt na elke wijziging vanzelf bewaard. Downloaden maakt een kopie, bijv. voor een andere computer.</p>
+    </div>
+    <div class="card form grow">
+      <div class="cardhead">
+        <h2>Back-ups</h2>
+        <span class="spacer"></span>
+        <button type="button" id="bk-refresh">Vernieuwen</button>
+      </div>
+      <p class="muted small">Elke 10 minuten (als er iets is veranderd), bij het starten en vóór openen of terugzetten. De nieuwste 50 blijven bewaard.</p>
+      <div class="tablewrap"><table class="backups"><tbody id="backups"></tbody></table></div>
+    </div>
+  </div>
+  <div class="admincol">
+    <div class="card form">
+      <h2>MIDI-apparaten</h2>
+      <p class="muted small" id="midi-ports"></p>
+      <div class="learn">
+        <select id="midi-fn" aria-label="Functie"></select>
+        <input type="number" id="midi-sub" min="1" max="99" value="1" aria-label="Submasternummer">
+        <button type="button" id="midi-learn" class="primary">Leren</button>
+      </div>
+      <p class="learning" id="midi-learning" hidden>Beweeg nu de knop of fader op het apparaat… <button type="button" id="midi-cancel">Stoppen</button></p>
+      <p class="muted small" id="midi-last"></p>
+      <div class="tablewrap"><table class="maps"><tbody id="midi-maps"></tbody></table></div>
+      <p class="muted small">De BCF2000 heeft een eigen vaste indeling (zie <b>Faders</b>) en staat hier niet tussen.</p>
+    </div>
+    <div class="card form">
+      <h2>Tablet</h2>
+      <label class="row"><input type="checkbox" id="remote"> Bedienpagina ook bereikbaar vanaf andere apparaten in het netwerk</label>
+      <p class="muted small" id="remote-info"></p>
+      <ul class="addr" id="remote-addr"></ul>
+    </div>
+  </div>
+  <div class="admincol">
+    <div class="card form">
+      <h2>Schermen</h2>
+      <p class="muted small">Elk scherm (venster) toont alleen zijn eigen tabbladen. GO en Back staan onderaan op elk scherm.</p>
+      <div id="screens"></div>
+      <div class="actions"><button type="button" id="scr-save" class="primary">Indeling bewaren</button></div>
+    </div>
+    <div class="card form">
+      <h2>Bestanden</h2>
+      <dl class="paths" id="paths"></dl>
+    </div>
+  </div>
+</section>
+
+<footer id="quick">
+  <span class="label">CUE</span>
+  <span class="qcue" id="q-cur">–</span>
+  <span class="muted" id="q-next"></span>
+  <div class="qprog"><div id="q-progress"></div></div>
+  <span class="spacer"></span>
+  <span class="qm" id="q-gm"></span>
+  <button type="button" id="q-bo" class="bo">Blackout</button>
+  <button type="button" id="q-back">Back</button>
+  <button type="button" id="q-go" class="go">GO</button>
+</footer>
 
 <div id="message" role="status"></div>
 
@@ -236,6 +335,8 @@
 <script src="/js/playback.js"></script>
 <script src="/js/programmer.js"></script>
 <script src="/js/patch.js"></script>
+<script src="/js/faders.js"></script>
+<script src="/js/admin.js"></script>
 <script>connect();</script>
 </body>
 </html>

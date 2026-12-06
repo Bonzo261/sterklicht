@@ -37,7 +37,9 @@ function inBank(ch) {
 
 function renderBank() {
   const p = S.panel; if (!p) return;
-  $("bankinfo").textContent = "U" + p.universe + " · " + p.first_channel + "–" + (p.first_channel + p.size - 1);
+  $("bankinfo").textContent = p.mode === "masters"
+    ? "Paneel staat op Masters (zie Faders)"
+    : "U" + p.universe + " · " + p.first_channel + "–" + (p.first_channel + p.size - 1);
   document.querySelectorAll(".fader").forEach((f) => f.classList.toggle("bank", inBank(Number(f.dataset.ch))));
 }
 

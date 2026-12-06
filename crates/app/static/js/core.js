@@ -9,6 +9,8 @@ const S = {
   play: null,      // afspelen
   output: {},      // uitvoer per armatuur en attribuut
   panel: null,     // BCF2000
+  masters: null,   // grandmaster, blackout, submasterfaders
+  midi: null,      // andere MIDI-apparaten
 };
 const handlers = {};
 let ws = null, retry = 500;
@@ -57,16 +59,62 @@ function cmdThrottled(key, op, extra) {
   }
 }
 
-// --- Tabbladen -------------------------------------------------------------
-let currentTab = localStorage.getItem("sterklicht-tab") || "play";
+// --- Schermen en tabbladen -------------------------------------------------
+// Elk venster is een "scherm" (1, 2 of 3) met zijn eigen tabbladen. Het nummer
+// staat in het adres (?scherm=2) of wordt onthouden in deze browser.
+const TAB_NAMES = { play: "Afspelen", prog: "Programmeren", faders: "Faders", patch: "Patch", chan: "Kanalen" };
+let screenNo = Number(new URLSearchParams(location.search).get("scherm")) || Number(localStorage.getItem("sterklicht-scherm")) || 1;
+let currentTab = null;
+
+function screenDef() {
+  const list = (S.show && S.show.screens) || [];
+  return list.find((x) => x.id === screenNo) || list[0] || { id: 1, name: "Scherm", tabs: Object.keys(TAB_NAMES) };
+}
+
+function setScreen(n) {
+  screenNo = n;
+  localStorage.setItem("sterklicht-scherm", String(n));
+  const url = new URL(location.href);
+  url.searchParams.set("scherm", String(n));
+  history.replaceState(null, "", url);
+  applyScreen();
+}
+
+function applyScreen() {
+  const def = screenDef();
+  for (const b of document.querySelectorAll("#tabs button")) b.hidden = !def.tabs.includes(b.dataset.tab);
+  $("screenbtn").textContent = def.id + " · " + def.name;
+  document.title = "Sterklicht · " + def.name;
+  const saved = localStorage.getItem("sterklicht-tab-" + screenNo);
+  let tab = currentTab || saved;
+  if (tab !== "admin" && !def.tabs.includes(tab)) tab = def.tabs.includes(saved) ? saved : def.tabs[0];
+  showTab(tab);
+}
+
 function showTab(tab) {
   currentTab = tab;
-  localStorage.setItem("sterklicht-tab", tab);
-  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
+  localStorage.setItem("sterklicht-tab-" + screenNo, tab);
+  for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const p of document.querySelectorAll(".page")) p.classList.toggle("active", p.id === "page-" + tab);
+  // Op Afspelen staan GO en Back al groot in beeld.
+  $("quick").hidden = tab === "play";
+  for (const fn of handlers["tab"] || []) fn(tab);
 }
-for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
-showTab(currentTab);
+for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.onclick = () => showTab(b.dataset.tab);
+
+$("screenbtn").onclick = async () => {
+  const list = (S.show && S.show.screens) || [];
+  const r = await ask("Welk scherm is dit venster?", [
+    { text: "Elk scherm toont zijn eigen tabbladen. De indeling pas je aan bij Beheer › Schermen." },
+    { id: "n", label: "Scherm", value: String(screenNo), options: list.map((x) => [String(x.id), x.id + " · " + x.name]) },
+  ], "Kiezen");
+  if (r) setScreen(Number(r.n));
+};
+$("fullbtn").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => message("Volledig scherm lukt hier niet; druk op F11.", true));
+};
+applyScreen();
 
 // --- Vraagvenster ----------------------------------------------------------
 /** Toont een venster met velden. `fields`: [{id, label, value, type, options}]. Geeft de waarden of null. */
@@ -131,7 +179,9 @@ on("surface", (m) => {
   $("panelname").title = m.name || "Sluit een BCF2000 aan via USB";
 });
 on("error", (m) => message(m.message, true));
-on("showdata", (m) => { S.show = m; });
+on("showdata", (m) => { S.show = m; applyScreen(); });
+on("masters", (m) => { S.masters = m; });
+on("midi", (m) => { S.midi = m; });
 on("programmer", (m) => { S.prog = m; });
 on("playback", (m) => { S.play = m; });
 on("output", (m) => { S.output = m.levels; });

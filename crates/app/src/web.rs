@@ -18,10 +18,12 @@ use serde::{Deserialize, Serialize};
 use sterklicht_core::{replace_outputs, OutputStatus, PendingOutputs, SharedState};
 use tokio::sync::broadcast;
 
+use crate::actions::Action;
+use crate::midi::{MidiCtx, MidiInfo};
 use crate::network::{self, Interface};
 use crate::settings::{self, NetworkSettings, Settings};
 use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
-use crate::surface::{self as panel, SharedInfo, SurfaceInfo};
+use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
@@ -39,6 +41,8 @@ const FILES: &[(&str, &str, &str)] = &[
         include_str!("../static/js/programmer.js"),
     ),
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
+    ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
+    ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -59,6 +63,9 @@ pub struct AppState {
     net: NetworkControl,
     surface: SharedInfo,
     show: ShowControl,
+    midi: MidiCtx,
+    port: u16,
+    remote: bool,
     tx: broadcast::Sender<String>,
 }
 
@@ -72,7 +79,19 @@ impl AppState {
         show: ShowControl,
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
-        Self { dmx, status, universes, net, surface, show, tx }
+        let midi = MidiCtx::new(show.clone(), net.settings.clone(), net.settings_path.clone());
+        Self { dmx, status, universes, net, surface, show, midi, port: 8080, remote: false, tx }
+    }
+
+    /// Poort en of de bedienpagina ook vanaf het netwerk bereikbaar is.
+    pub fn with_server(mut self, port: u16, remote: bool) -> Self {
+        self.port = port;
+        self.remote = remote;
+        self
+    }
+
+    pub fn midi(&self) -> MidiCtx {
+        self.midi.clone()
     }
 
     /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
@@ -108,6 +127,28 @@ pub enum ClientMsg {
     },
     /// Vraag de lijst met automatische back-ups op.
     GetBackups,
+    /// Stand van het bedieningspaneel: kanalen of masters.
+    Panel {
+        mode: PanelMode,
+        #[serde(default)]
+        sub_page: Option<u32>,
+    },
+    /// MIDI-functie leren (of stoppen met `null`).
+    #[serde(rename = "midi_learn")]
+    MidiLearn {
+        action: Option<Action>,
+    },
+    #[serde(rename = "midi_delete")]
+    MidiDelete {
+        index: usize,
+    },
+    /// Gegevens voor het Beheer-scherm.
+    #[serde(rename = "get_admin")]
+    GetAdmin,
+    /// Tablet: bedienpagina ook via het netwerk (na opnieuw starten).
+    Remote {
+        on: bool,
+    },
 }
 
 /// Berichten van de kern naar de schermen.
@@ -147,9 +188,26 @@ pub enum ServerMsg {
     Backups {
         list: Vec<BackupInfo>,
     },
+    /// Andere MIDI-apparaten en hun functies.
+    Midi(MidiInfo),
+    /// Beheer: tablet, mappen.
+    Admin(AdminInfo),
     Error {
         message: String,
     },
+}
+
+#[derive(Debug, Serialize)]
+pub struct AdminInfo {
+    /// Nu bereikbaar vanaf het netwerk?
+    pub remote_active: bool,
+    /// Zo ingesteld voor de volgende start.
+    pub remote_saved: bool,
+    /// Adressen om op een tablet in te typen.
+    pub addresses: Vec<String>,
+    pub show_file: Option<String>,
+    pub backup_dir: Option<String>,
+    pub settings_file: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -302,6 +360,33 @@ fn network_msg(state: &AppState) -> ServerMsg {
     }
 }
 
+fn admin_msg(state: &AppState) -> ServerMsg {
+    let show_path = |p: Option<&PathBuf>| p.map(|p| p.display().to_string());
+    ServerMsg::Admin(AdminInfo {
+        remote_active: state.remote,
+        remote_saved: state.net.settings.lock().map(|s| s.remote).unwrap_or(false),
+        addresses: network::list_interfaces()
+            .into_iter()
+            .map(|i| format!("http://{}:{}", i.ip, state.port))
+            .collect(),
+        show_file: show_path(state.show.path.as_ref()),
+        backup_dir: show_path(state.show.backup_dir().as_ref()),
+        settings_file: show_path(state.net.settings_path.as_ref()),
+    })
+}
+
+fn save_settings(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    let saved = {
+        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        change(&mut s);
+        s.clone()
+    };
+    if let Some(path) = &state.net.settings_path {
+        settings::save(path, &saved).map_err(|e| format!("Instellingen niet bewaard: {e}"))?;
+    }
+    Ok(())
+}
+
 fn surface_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Surface(
         state.surface.lock().map(|i| i.clone()).unwrap_or_else(|_| SurfaceInfo::new()),
@@ -359,6 +444,17 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
+        ClientMsg::Panel { mode, sub_page } => {
+            panel::set_mode(&state.surface, mode, sub_page);
+            surface_msg(state)
+        }
+        ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
+        ClientMsg::MidiDelete { index } => return state.midi.delete(index),
+        ClientMsg::GetAdmin => admin_msg(state),
+        ClientMsg::Remote { on } => {
+            save_settings(state, |s| s.remote = on)?;
+            admin_msg(state)
+        }
     };
     Ok(vec![one])
 }
@@ -381,6 +477,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&ServerMsg::Programmer(state.show.programmer())),
         to_json(&ServerMsg::Playback(state.show.playback())),
         to_json(&ServerMsg::Output { levels: state.show.output() }),
+        to_json(&state.midi.msg()),
         to_json(&ServerMsg::Masters(state.show.masters())),
     ];
     for m in first {

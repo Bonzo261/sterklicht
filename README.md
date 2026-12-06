@@ -2,10 +2,11 @@
 
 Lichttafel-software voor kleinschalige theaterproducties, voor Windows en Linux.
 
-> **Status: fase 3 van 6.** Sterklicht heeft nu een patch (ook moving heads via
+> **Status: fase 4 van 6.** Sterklicht heeft een patch (ook moving heads via
 > de Open Fixture Library), een programmer met commandoregel, groepen en presets,
-> en een cuelijst met tracking, GO/Back en fades. Werkt met een Behringer
-> BCF2000 en stuurt DMX via Art-Net en sACN. Meerdere schermen volgen in fase 4.
+> een cuelijst met tracking, GO/Back en fades, submasters, grandmaster en
+> blackout. Werkt op meerdere schermen, met een Behringer BCF2000 en met andere
+> MIDI-apparaten, en stuurt DMX via Art-Net en sACN. Effecten volgen in fase 5.
 > Zie het [plan](https://claude.ai/artifact/86H2grXuGLisb7xdzhwUP5).
 
 ## Downloaden
@@ -129,6 +130,17 @@ alleen in die ene cue.
 **Pause** zet een fade stil (GO of nog eens Pause gaat verder). Tik een cue aan
 om label, nummer of tijden te wijzigen, of om er direct naartoe te gaan.
 
+### Faders
+
+Submasters, grandmaster en blackout. Zet op **Programmeren** iets klaar en druk
+hier op **Programmer opslaan op submaster**. Met de fader zet je die armaturen
+erbij (de hoogste intensiteit wint; kleur en positie neemt de submaster over
+zodra hij boven 0 staat). De **grandmaster** dimt alles, **Blackout** zet alles
+op zwart (de knop knippert rood zolang blackout aan staat).
+
+Onderaan elk scherm (behalve op Afspelen) staan altijd de huidige cue, **GO**,
+**Back** en **Blackout**.
+
 ### Kanalen
 
 De losse DMX-kanalen van fase 1, en de bank van de BCF2000. Losse kanalen gaan
@@ -142,8 +154,44 @@ back-up, en gaat na een herstart verder bij de cue waar hij was:
 - Windows: `%APPDATA%\Sterklicht\show.json`
 - Linux: `~/.config/Sterklicht/show.json`
 
-Onder **Patch** › **Show** kun je de show downloaden (bijv. voor een andere
-computer), een show openen of een nieuwe beginnen.
+Onder **Beheer** › **Showbestand** kun je de show downloaden (bijv. voor een
+andere computer), een show openen of een nieuwe beginnen.
+
+Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
+minuten als er iets is veranderd, en vóór een show wordt geopend of
+teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
+Onder **Beheer** › **Back-ups** zet je er een terug.
+
+### Meerdere schermen
+
+Elk browservenster is een **scherm** met zijn eigen tabbladen. Standaard:
+
+| Scherm | Tabbladen |
+| --- | --- |
+| 1 · Afspelen | alles |
+| 2 · Programmeren | Programmeren, Patch, Kanalen |
+| 3 · Faders | Faders, Kanalen |
+
+Rechtsboven zie (en wissel) je welk scherm een venster is. Onder **Beheer** ›
+**Schermen** pas je namen en tabbladen aan, en open je een scherm in een nieuw
+venster. Sleep dat venster naar het juiste beeldscherm en druk op ⛶ (of F11)
+voor volledig scherm. Een venster onthoudt zijn nummer; je kunt ook direct
+`http://localhost:8080/?scherm=2` openen.
+
+### Beheer
+
+Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
+**Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
+waar de bestanden staan.
+
+**Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
+apparaat aan, kies bij **MIDI-apparaten** een functie (GO, Back, Pause,
+Blackout, Grandmaster of een submaster), druk op **Leren** en beweeg de knop of
+fader. De koppeling wordt bewaard.
+
+**Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
+**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk). Doe dit
+alleen op het eigen netwerk van de voorstelling: er is (nog) geen wachtwoord.
 
 ## Behringer BCF2000
 
@@ -151,9 +199,20 @@ Sluit de BCF2000 met USB aan (zet hem in de USB-stand, preset 1 zoals af
 fabriek). Sterklicht vindt hem vanzelf, ook als je hem later aansluit of even
 lostrekt. Bovenin de pagina staat dan een groen bolletje bij **BCF2000**.
 
-De 8 faders bedienen 8 kanalen tegelijk, een "bank". Op het scherm zijn die
-kanalen blauw. Met ◀ ▶ bovenin, of **Hierheen** (naar de kanalen op het
-scherm), verplaats je de bank.
+Het paneel heeft twee standen: **Kanalen** en **Masters**. Wissel door de
+**achtste draaiknop in te drukken**, of op het tabblad **Faders**.
+
+In beide standen:
+
+| Op de BCF2000 | Wat het doet |
+| --- | --- |
+| Onderste knoppenrij 1 | Back |
+| Onderste knoppenrij 2 | GO |
+| Onderste knoppenrij 3 | Pause (lampje brandt als gepauzeerd) |
+
+**Stand Kanalen**: de 8 faders bedienen 8 DMX-kanalen tegelijk, een "bank". Op
+het scherm zijn die kanalen blauw. Met ◀ ▶ op **Kanalen**, of **Hierheen**,
+verplaats je de bank.
 
 | Op de BCF2000 | Wat het doet |
 | --- | --- |
@@ -162,7 +221,17 @@ scherm), verplaats je de bank.
 | Onderste knoppenrij 5 en 6 | Vorige / volgende universe |
 | Onderste knoppenrij 7 en 8 | Vorige / volgende 8 kanalen |
 
-Verandert een kanaal op een scherm, dan schuiven de motorfaders mee.
+**Stand Masters**:
+
+| Op de BCF2000 | Wat het doet |
+| --- | --- |
+| Fader 1–7 | Submaster 1–7 (of 8–14 enz., zie hieronder) |
+| Fader 8 | Grandmaster |
+| Bovenste knoppenrij 1–7 | Submaster vol, of weer uit |
+| Bovenste knoppenrij 8 | Blackout aan/uit (lampje = blackout) |
+| Onderste knoppenrij 5 en 6 | Vorige / volgende 7 submasters |
+
+Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
 **Linux:** werkt de BCF2000 niet, controleer dan dat je gebruiker in de groep
 `audio` zit.
@@ -190,6 +259,21 @@ foutloos doorloopt, ook na herstarten:
 5. Pas de kleurpreset aan (*Preset opslaan* › bijwerken): de cues die hem gebruiken, veranderen mee.
 6. Sluit Sterklicht midden in de show af en start opnieuw: hij gaat verder bij dezelfde cue en de show is compleet.
 
+## Test voor fase 4
+
+Fase 4 is klaar als een echte (kleine) voorstelling of generale ermee draait op
+twee schermen:
+
+1. Sluit twee schermen aan. Open in het eerste venster **Beheer** › **Schermen** en klik bij scherm 2 op **Openen in nieuw venster**. Zet dat venster op het tweede scherm en druk op ⛶.
+2. Maak twee submasters (bijv. "Front" en "Zaal") en test ze op **Faders**, ook samen met een lopende cue.
+3. Druk op de BCF2000 de achtste draaiknop in: het paneel gaat naar Masters en de motorfaders springen naar de submasters en de grandmaster (fader 8). Schuif ze en kijk of het scherm meegaat.
+4. Druk op de BCF2000 onderste knop 2 (GO) en 1 (Back); de cuelijst gaat mee op beide schermen.
+5. Blackout (bovenste knop 8 in Masters, of de knop op het scherm): alles zwart, ook de losse kanalen. Nog eens: alles terug.
+6. Optioneel: koppel bij **Beheer** › **MIDI-apparaten** een GO-knop op een ander MIDI-apparaat.
+7. Optioneel: zet **Tablet** aan, start opnieuw en open het adres op een tablet.
+8. **Duurtest**: laat de show 4 uur aan staan (met af en toe een cue). Het licht mag in die tijd nergens haperen. Kijk daarna bij **Back-ups** of er elke 10 minuten (na een wijziging) een back-up bij is gekomen.
+9. Draai een generale of kleine voorstelling.
+
 ## Test voor fase 2
 
 Fase 2 is klaar als de BCF2000 en het scherm elkaar volgen:
@@ -211,8 +295,9 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 | --- | --- |
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten |
-| `crates/control` | Bedieningspanelen: de abstractielaag en de BCF2000-driver |
+| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver en andere MIDI-apparaten |
 | `crates/show` | Armaturen, OFL-import, patch, groepen, presets, programmer, cuelijst en afspelen |
 | `crates/app` | Het programma: opties, webserver en bedienpagina |
 
 Voor ontwikkelaars: op Linux is `libasound2-dev` nodig om te bouwen. `cargo test` draait alle tests, `cargo run -p sterklicht` start het programma.
+De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
