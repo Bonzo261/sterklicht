@@ -1,0 +1,12 @@
+[package]
+name = "sterklicht-output"
+description = "Art-Net- en sACN-uitvoer voor Sterklicht"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+sterklicht-core.workspace = true
+socket2 = "0.5"
+log = "0.4"

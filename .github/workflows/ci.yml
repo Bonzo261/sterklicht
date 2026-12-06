@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Testen (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Opmaak controleren
+        if: runner.os == 'Linux'
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --all
+
+  build:
+    name: Bouwen (${{ matrix.name }})
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            bin: sterklicht.exe
+          - os: ubuntu-latest
+            name: linux
+            bin: sterklicht
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Release bouwen
+        run: cargo build --release -p sterklicht
+      - name: Uploaden
+        uses: actions/upload-artifact@v4
+        with:
+          name: sterklicht-${{ matrix.name }}
+          path: target/release/${{ matrix.bin }}
+          retention-days: 30

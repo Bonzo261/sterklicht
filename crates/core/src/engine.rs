@@ -1,0 +1,238 @@
+//! De uitvoerlus: stuurt alle universes met een vaste snelheid naar de uitgangen.
+//!
+//! De lus draait in een eigen thread, los van het scherm en het netwerk van de
+//! bediening. Een trage of hangende gebruikersinterface kan het licht dus
+//! nooit laten haperen.
+
+use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use crate::dmx::{DmxState, CHANNELS};
+
+/// Standaard verversing in frames per seconde (maximum voor DMX512 is circa 44).
+pub const DEFAULT_FPS: u32 = 44;
+
+/// Een uitgang die DMX-frames verstuurt, zoals Art-Net of sACN.
+pub trait DmxOutput: Send {
+    /// Naam voor in het statusoverzicht, bijv. "Art-Net naar 2.0.0.10".
+    fn name(&self) -> String;
+
+    /// Verstuur één universe (Sterklicht-nummering, vanaf 1).
+    fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()>;
+
+    /// Wordt één keer aangeroepen bij het stoppen, met alle universes.
+    fn shutdown(&mut self, _universes: &[u16]) {}
+}
+
+/// Status van één uitgang, om op het scherm te tonen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputStatus {
+    pub name: String,
+    pub ok: bool,
+    pub last_error: Option<String>,
+    pub frames: u64,
+}
+
+/// Gedeelde, thread-veilige DMX-gegevens.
+pub type SharedState = Arc<RwLock<DmxState>>;
+
+/// Draaiende uitvoerlus. Stopt netjes bij `stop()` of als hij wordt opgeruimd.
+pub struct OutputEngine {
+    running: Arc<AtomicBool>,
+    status: Arc<Mutex<Vec<OutputStatus>>>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl OutputEngine {
+    /// Start de lus met de gegeven uitgangen en snelheid.
+    pub fn start(state: SharedState, outputs: Vec<Box<dyn DmxOutput>>, fps: u32) -> Self {
+        let fps = fps.clamp(1, 60);
+        let running = Arc::new(AtomicBool::new(true));
+        let status = Arc::new(Mutex::new(
+            outputs
+                .iter()
+                .map(|o| OutputStatus {
+                    name: o.name(),
+                    ok: true,
+                    last_error: None,
+                    frames: 0,
+                })
+                .collect(),
+        ));
+        let handle = {
+            let running = running.clone();
+            let status = status.clone();
+            thread::Builder::new()
+                .name("dmx-uitvoer".into())
+                .spawn(move || run_loop(state, outputs, fps, running, status))
+                .expect("kan de uitvoer-thread niet starten")
+        };
+        Self {
+            running,
+            status,
+            handle: Some(handle),
+        }
+    }
+
+    /// Huidige status van alle uitgangen.
+    pub fn status(&self) -> Vec<OutputStatus> {
+        self.status.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Een kloon van de status-handle, voor andere threads.
+    pub fn status_handle(&self) -> Arc<Mutex<Vec<OutputStatus>>> {
+        self.status.clone()
+    }
+
+    /// Stop de lus en wacht tot hij klaar is.
+    pub fn stop(&mut self) {
+        self.running.store(false, Ordering::SeqCst);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+impl Drop for OutputEngine {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn run_loop(
+    state: SharedState,
+    mut outputs: Vec<Box<dyn DmxOutput>>,
+    fps: u32,
+    running: Arc<AtomicBool>,
+    status: Arc<Mutex<Vec<OutputStatus>>>,
+) {
+    let period = Duration::from_secs_f64(1.0 / fps as f64);
+    let mut next = Instant::now();
+    let mut frame: Vec<(u16, [u8; CHANNELS])> = Vec::new();
+
+    while running.load(Ordering::SeqCst) {
+        // Kopieer de huidige waarden en laat het slot direct weer los,
+        // zodat de bediening nooit op het netwerk hoeft te wachten.
+        frame.clear();
+        match state.read() {
+            Ok(s) => frame.extend(s.iter().map(|(n, u)| (n, *u.as_slice()))),
+            Err(poisoned) => {
+                let s = poisoned.into_inner();
+                frame.extend(s.iter().map(|(n, u)| (n, *u.as_slice())));
+            }
+        }
+
+        for (i, out) in outputs.iter_mut().enumerate() {
+            let mut error = None;
+            for (n, data) in &frame {
+                if let Err(e) = out.send(*n, data) {
+                    error = Some(e.to_string());
+                }
+            }
+            if let Ok(mut st) = status.lock() {
+                if let Some(s) = st.get_mut(i) {
+                    match &error {
+                        Some(e) if s.ok || s.last_error.as_deref() != Some(e) => {
+                            log::warn!("{}: {e}", s.name);
+                        }
+                        None if !s.ok => log::info!("{}: werkt weer", s.name),
+                        _ => {}
+                    }
+                    s.ok = error.is_none();
+                    if error.is_some() {
+                        s.last_error = error;
+                    }
+                    s.frames += 1;
+                }
+            }
+        }
+
+        next += period;
+        let now = Instant::now();
+        if next > now {
+            thread::sleep(next - now);
+        } else if now - next > period * 4 {
+            // Ver achter (bijv. na slaapstand): niet inhalen, opnieuw beginnen.
+            next = now;
+        }
+    }
+
+    let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
+    for out in outputs.iter_mut() {
+        out.shutdown(&universes);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Recorded {
+        frames: Vec<(u16, u8)>,
+        shutdown: bool,
+    }
+
+    struct TestOutput(Arc<Mutex<Recorded>>);
+
+    impl DmxOutput for TestOutput {
+        fn name(&self) -> String {
+            "test".into()
+        }
+        fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
+            self.0.lock().unwrap().frames.push((universe, data[0]));
+            Ok(())
+        }
+        fn shutdown(&mut self, _universes: &[u16]) {
+            self.0.lock().unwrap().shutdown = true;
+        }
+    }
+
+    struct FailingOutput;
+
+    impl DmxOutput for FailingOutput {
+        fn name(&self) -> String {
+            "kapot".into()
+        }
+        fn send(&mut self, _: u16, _: &[u8; CHANNELS]) -> io::Result<()> {
+            Err(io::Error::other("netwerk onbereikbaar"))
+        }
+    }
+
+    #[test]
+    fn stuurt_alle_universes_en_volgt_wijzigingen() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(2)));
+        let rec = Arc::new(Mutex::new(Recorded::default()));
+        let mut engine =
+            OutputEngine::start(state.clone(), vec![Box::new(TestOutput(rec.clone()))], 44);
+
+        state.write().unwrap().set(2, 1, 200).unwrap();
+        thread::sleep(Duration::from_millis(150));
+        engine.stop();
+
+        let r = rec.lock().unwrap();
+        assert!(r.shutdown, "uitgang moet netjes worden afgesloten");
+        assert!(r.frames.iter().any(|f| f.0 == 1));
+        assert!(
+            r.frames.contains(&(2, 200)),
+            "wijziging moet worden verstuurd"
+        );
+        // Bij 44 fps horen er in 150 ms ruwweg 6 frames van 2 universes te zijn.
+        assert!(r.frames.len() >= 6, "te weinig frames: {}", r.frames.len());
+    }
+
+    #[test]
+    fn fouten_komen_in_de_status() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(1)));
+        let mut engine = OutputEngine::start(state, vec![Box::new(FailingOutput)], 44);
+        thread::sleep(Duration::from_millis(60));
+        let st = engine.status();
+        engine.stop();
+        assert_eq!(st.len(), 1);
+        assert!(!st[0].ok);
+        assert_eq!(st[0].last_error.as_deref(), Some("netwerk onbereikbaar"));
+    }
+}

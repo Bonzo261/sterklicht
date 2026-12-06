@@ -1,0 +1,10 @@
+[package]
+name = "sterklicht-core"
+description = "Kern van Sterklicht: DMX-universes en de uitvoerlus"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+log = "0.4"

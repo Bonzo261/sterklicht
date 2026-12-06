@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/output", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Bonzo261"]
+publish = false
+
+[workspace.dependencies]
+sterklicht-core = { path = "crates/core" }
+sterklicht-output = { path = "crates/output" }

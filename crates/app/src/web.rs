@@ -1,0 +1,312 @@
+//! Bedienpagina en WebSocket.
+//!
+//! Elke browser (scherm, later tablet) praat via dezelfde WebSocket met de
+//! kern. Een wijziging van het ene scherm gaat direct naar alle andere.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::http::header;
+use axum::response::{Html, IntoResponse};
+use axum::routing::get;
+use axum::Router;
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use sterklicht_core::{OutputStatus, SharedState};
+use tokio::sync::broadcast;
+
+const INDEX_HTML: &str = include_str!("../static/index.html");
+const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
+const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
+
+/// Gedeelde gegevens voor alle verbindingen.
+#[derive(Clone)]
+pub struct AppState {
+    dmx: SharedState,
+    status: Arc<Mutex<Vec<OutputStatus>>>,
+    universes: u16,
+    tx: broadcast::Sender<String>,
+}
+
+impl AppState {
+    pub fn new(dmx: SharedState, status: Arc<Mutex<Vec<OutputStatus>>>, universes: u16) -> Self {
+        let (tx, _) = broadcast::channel(1024);
+        Self {
+            dmx,
+            status,
+            universes,
+            tx,
+        }
+    }
+}
+
+/// Berichten van een scherm naar de kern.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ClientMsg {
+    Set {
+        universe: u16,
+        channel: u16,
+        value: u8,
+    },
+    Clear,
+}
+
+/// Berichten van de kern naar de schermen.
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ServerMsg {
+    Hello {
+        universes: u16,
+        values: Vec<Vec<u8>>,
+    },
+    Set {
+        universe: u16,
+        channel: u16,
+        value: u8,
+    },
+    Clear,
+    Status {
+        outputs: Vec<StatusItem>,
+    },
+    Error {
+        message: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct StatusItem {
+    name: String,
+    ok: bool,
+    error: Option<String>,
+}
+
+pub fn router(state: AppState) -> Router {
+    spawn_status_ticker(state.clone());
+    Router::new()
+        .route("/", get(|| async { Html(INDEX_HTML) }))
+        .route(
+            "/logo.png",
+            get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }),
+        )
+        .route(
+            "/icon.png",
+            get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }),
+        )
+        .route("/ws", get(ws_handler))
+        .with_state(state)
+}
+
+fn to_json(msg: &ServerMsg) -> String {
+    serde_json::to_string(msg).expect("bericht is altijd te serialiseren")
+}
+
+fn status_msg(state: &AppState) -> ServerMsg {
+    let outputs = state
+        .status
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| StatusItem {
+            name: s.name,
+            ok: s.ok,
+            error: s.last_error.filter(|_| !s.ok),
+        })
+        .collect();
+    ServerMsg::Status { outputs }
+}
+
+fn spawn_status_ticker(state: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            let _ = state.tx.send(to_json(&status_msg(&state)));
+        }
+    });
+}
+
+fn hello(state: &AppState) -> ServerMsg {
+    let values = match state.dmx.read() {
+        Ok(d) => d.iter().map(|(_, u)| u.as_slice().to_vec()).collect(),
+        Err(_) => Vec::new(),
+    };
+    ServerMsg::Hello {
+        universes: state.universes,
+        values,
+    }
+}
+
+/// Voert een bericht van een scherm uit. Geeft het bericht terug dat naar
+/// alle schermen moet, of een foutmelding voor alleen dit scherm.
+pub fn apply(state: &AppState, msg: ClientMsg) -> Result<ServerMsg, String> {
+    let mut dmx = state.dmx.write().map_err(|_| "interne fout".to_string())?;
+    match msg {
+        ClientMsg::Set {
+            universe,
+            channel,
+            value,
+        } => {
+            dmx.set(universe, channel, value)
+                .map_err(|e| e.to_string())?;
+            Ok(ServerMsg::Set {
+                universe,
+                channel,
+                value,
+            })
+        }
+        ClientMsg::Clear => {
+            dmx.clear();
+            Ok(ServerMsg::Clear)
+        }
+    }
+}
+
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_socket(socket, state))
+}
+
+async fn handle_socket(socket: WebSocket, state: AppState) {
+    let (mut sender, mut receiver) = socket.split();
+    let mut rx = state.tx.subscribe();
+    let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
+
+    let first = [to_json(&hello(&state)), to_json(&status_msg(&state))];
+    for m in first {
+        if sender.send(Message::Text(m.into())).await.is_err() {
+            return;
+        }
+    }
+
+    let mut send_task = tokio::spawn(async move {
+        loop {
+            let text = tokio::select! {
+                m = rx.recv() => match m {
+                    Ok(t) => t,
+                    // Te ver achter: stuur de volledige stand opnieuw.
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                },
+                m = direct_rx.recv() => match m { Some(t) => t, None => break },
+            };
+            if sender.send(Message::Text(text.into())).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    let recv_state = state.clone();
+    let mut recv_task = tokio::spawn(async move {
+        while let Some(Ok(msg)) = receiver.next().await {
+            let Message::Text(text) = msg else { continue };
+            let reply = match serde_json::from_str::<ClientMsg>(text.as_str()) {
+                Ok(m) => apply(&recv_state, m),
+                Err(e) => Err(format!("onbekend bericht: {e}")),
+            };
+            match reply {
+                Ok(out) => {
+                    let _ = recv_state.tx.send(to_json(&out));
+                }
+                Err(message) => {
+                    let _ = direct_tx.send(to_json(&ServerMsg::Error { message })).await;
+                }
+            }
+        }
+    });
+
+    tokio::select! {
+        _ = &mut send_task => recv_task.abort(),
+        _ = &mut recv_task => send_task.abort(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::RwLock;
+    use sterklicht_core::DmxState;
+
+    fn state() -> AppState {
+        AppState::new(
+            Arc::new(RwLock::new(DmxState::new(2))),
+            Arc::new(Mutex::new(vec![])),
+            2,
+        )
+    }
+
+    #[test]
+    fn berichten_worden_gelezen() {
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"set","universe":1,"channel":5,"value":200}"#).unwrap();
+        assert_eq!(
+            m,
+            ClientMsg::Set {
+                universe: 1,
+                channel: 5,
+                value: 200
+            }
+        );
+        let m: ClientMsg = serde_json::from_str(r#"{"type":"clear"}"#).unwrap();
+        assert_eq!(m, ClientMsg::Clear);
+        assert!(serde_json::from_str::<ClientMsg>(
+            r#"{"type":"set","universe":1,"channel":5,"value":300}"#
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn set_en_clear_wijzigen_de_dmx() {
+        let s = state();
+        apply(
+            &s,
+            ClientMsg::Set {
+                universe: 2,
+                channel: 10,
+                value: 77,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(77));
+        apply(&s, ClientMsg::Clear).unwrap();
+        assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(0));
+    }
+
+    #[test]
+    fn ongeldige_invoer_geeft_een_nette_fout() {
+        let s = state();
+        let e = apply(
+            &s,
+            ClientMsg::Set {
+                universe: 3,
+                channel: 1,
+                value: 1,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(e, "universe 3 bestaat niet");
+        let e = apply(
+            &s,
+            ClientMsg::Set {
+                universe: 1,
+                channel: 0,
+                value: 1,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(e, "kanaal 0 bestaat niet (1 t/m 512)");
+    }
+
+    #[test]
+    fn hello_bevat_alle_universes() {
+        let s = state();
+        let json = to_json(&hello(&s));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["type"], "hello");
+        assert_eq!(v["universes"], 2);
+        assert_eq!(v["values"].as_array().unwrap().len(), 2);
+        assert_eq!(v["values"][0].as_array().unwrap().len(), 512);
+    }
+}
