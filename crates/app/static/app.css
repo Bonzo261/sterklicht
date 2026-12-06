@@ -257,3 +257,22 @@ fieldset.screen legend { font-weight: 700; padding: 0 6px; }
 .seg2 { display: flex; gap: 4px; }
 .seg2 button, #out-universes button { min-height: 40px; min-width: 52px; }
 #out-universes { display: flex; gap: 4px; }
+
+/* Kleurwiel */
+.colorrow { display: flex; gap: 14px; align-items: flex-start; }
+.colorrow .swatches { flex: 1; align-content: flex-start; }
+.wheel { position: relative; width: 240px; height: 240px; flex: none; touch-action: none; }
+.wheel canvas { width: 240px; height: 240px; border-radius: 50%; cursor: crosshair; touch-action: none; display: block; }
+.wheelmark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+  border: 3px solid #fff; box-shadow: 0 0 0 2px #000a; pointer-events: none; }
+
+/* Welkomstscherm */
+#welcome { width: 640px; }
+#welcome::backdrop { background: #000c; }
+.wl { display: flex; flex-direction: column; gap: 14px; padding: 8px; }
+.wllogo { height: 44px; align-self: center; margin-bottom: 4px; }
+.wl h2 { text-align: center; font-size: 22px; }
+.wlbig { flex-direction: column; align-items: flex-start !important; gap: 4px; min-height: 84px; padding: 12px 18px; text-align: left; }
+.wlbig .t { font-size: 20px; font-weight: 700; }
+.wlbig .s { font-size: 14px; opacity: .8; font-weight: 400; }
+button.link { background: none; border: 0; color: var(--muted); text-decoration: underline; min-height: 40px; }

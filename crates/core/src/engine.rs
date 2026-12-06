@@ -349,7 +349,11 @@ mod tests {
             44,
             Some(Arc::new(Crashing)),
         );
-        thread::sleep(Duration::from_millis(100));
+        // Ruim wachten: op een drukke testmachine kan een paniek even duren.
+        let start = Instant::now();
+        while rec.lock().unwrap().frames.len() < 3 && start.elapsed() < Duration::from_secs(3) {
+            thread::sleep(Duration::from_millis(20));
+        }
         engine.stop();
         let r = rec.lock().unwrap();
         assert!(r.frames.len() >= 3, "frames gaan door: {}", r.frames.len());

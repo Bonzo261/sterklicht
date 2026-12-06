@@ -176,7 +176,8 @@ async fn main() {
         surface_info.clone(),
         show_control.clone(),
     )
-    .with_server(args.port, remote);
+    .with_server(args.port, remote)
+    .with_welcome();
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
     } else {

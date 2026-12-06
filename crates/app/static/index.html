@@ -52,6 +52,7 @@
       <label>Delay (s) <input type="number" id="ce-delay" min="0" max="3600" step="0.1"></label>
       <button type="button" id="ce-save" class="primary">Opslaan</button>
       <button type="button" id="ce-goto">Ga naar</button>
+      <button type="button" id="ce-copy">Kopiëren…</button>
       <button type="button" id="ce-delete" class="danger">Verwijderen</button>
     </form>
   </div>
@@ -339,6 +340,27 @@
   </form>
 </dialog>
 
+<dialog id="welcome" aria-labelledby="wl-title">
+  <div class="wl">
+    <img class="wllogo" src="/logo.png" alt="Sterklicht">
+    <h2 id="wl-title">Welkom</h2>
+    <button type="button" class="wlbig primary" id="wl-continue">
+      <span class="t">Verder met <b id="wl-name"></b></span>
+      <span class="s" id="wl-info"></span>
+    </button>
+    <button type="button" class="wlbig" id="wl-new">
+      <span class="t">Nieuwe show</span>
+      <span class="s">Lege show beginnen. Van de huidige show wordt eerst een back-up gemaakt.</span>
+    </button>
+    <label class="wlbig filebtn">
+      <span class="t">Show openen…</span>
+      <span class="s">Een showbestand (.json) van deze of een andere computer.</span>
+      <input type="file" id="wl-file" accept=".json,application/json">
+    </label>
+    <button type="button" class="link" id="wl-backup">Of zet een back-up terug</button>
+  </div>
+</dialog>
+
 <dialog id="askdlg" aria-labelledby="asktitle">
   <form method="dialog" id="askform">
     <h2 id="asktitle"></h2>
@@ -358,6 +380,7 @@
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
 <script src="/js/output.js"></script>
+<script src="/js/welcome.js"></script>
 <script>connect();</script>
 </body>
 </html>

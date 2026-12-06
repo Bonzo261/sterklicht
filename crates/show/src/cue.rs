@@ -196,6 +196,38 @@ impl CueList {
         Ok(index)
     }
 
+    /// Kopieert cue `from` naar een nieuwe cue `to`: met precies hetzelfde beeld
+    /// (alle getrackte waarden), label en tijden. De cues erna blijven zoals ze
+    /// waren ("alleen deze cue").
+    pub fn copy(
+        &mut self,
+        from: CueNumber,
+        to: CueNumber,
+        default: &dyn Fn(u32, &Attribute) -> u16,
+    ) -> Result<usize, String> {
+        let src = self.index_of(from).ok_or_else(|| format!("cue {from} bestaat niet"))?;
+        let (label, times) = {
+            let c = &self.cues[src];
+            (c.label.clone(), (c.fade_in, c.fade_out, c.delay))
+        };
+        let mut values = self.tracked(src);
+        // Wat op de nieuwe plek nog aan staat maar in de bron niet: terug naar beginwaarde.
+        let at = self.cues.iter().position(|c| c.number > to).unwrap_or(self.cues.len());
+        if let Some(prev) = at.checked_sub(1) {
+            for (f, attrs) in self.tracked(prev) {
+                for a in attrs.into_keys() {
+                    let d = default(f, &a);
+                    values.entry(f).or_default().entry(a).or_insert(Value::Raw(d));
+                }
+            }
+        }
+        let index = self.record(to, values, RecordMode::CueOnly, default)?;
+        let c = &mut self.cues[index];
+        c.label = label;
+        (c.fade_in, c.fade_out, c.delay) = times;
+        Ok(index)
+    }
+
     /// Voegt waarden toe aan een bestaande cue.
     pub fn update(
         &mut self,
@@ -361,6 +393,31 @@ mod tests {
         let s = l.tracked(2);
         assert_eq!(get(&s, 2, Dimmer), Some(99));
         assert_eq!(get(&s, 1, Dimmer), Some(0));
+    }
+
+    #[test]
+    fn cue_kopieren_geeft_hetzelfde_beeld() {
+        use Attribute::Dimmer;
+        let mut l = CueList::default();
+        l.record(n("1"), vals(&[(1, Dimmer, 100)]), RecordMode::Track, &|_, _| 0).unwrap();
+        l.record(n("2"), vals(&[(1, Dimmer, 0), (2, Dimmer, 50)]), RecordMode::Track, &|_, _| 0)
+            .unwrap();
+        l.record(n("3"), vals(&[(3, Dimmer, 70)]), RecordMode::Track, &|_, _| 0).unwrap();
+        l.cues[0].label = "Opening".into();
+        l.cues[0].fade_in = 5.0;
+        let i = l.copy(n("1"), n("2.5"), &|_, _| 0).unwrap();
+        assert_eq!(l.cues[i].label, "Opening");
+        assert_eq!(l.cues[i].fade_in, 5.0);
+        let s = l.tracked(i);
+        assert_eq!(get(&s, 1, Dimmer), Some(100));
+        assert_eq!(get(&s, 2, Dimmer), Some(0), "wat in cue 1 uit was, is uit");
+        // Cue 3 ziet er hetzelfde uit als vóór het kopiëren.
+        let s3 = l.tracked(i + 1);
+        assert_eq!(get(&s3, 1, Dimmer), Some(0));
+        assert_eq!(get(&s3, 2, Dimmer), Some(50));
+        assert_eq!(get(&s3, 3, Dimmer), Some(70));
+        assert!(l.copy(n("9"), n("10"), &|_, _| 0).is_err());
+        assert!(l.copy(n("1"), n("2"), &|_, _| 0).is_err(), "bestaat al");
     }
 
     #[test]

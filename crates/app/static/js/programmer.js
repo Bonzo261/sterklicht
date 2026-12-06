@@ -260,7 +260,7 @@ function xyPad(fixtureNo) {
   return pad;
 }
 
-function quickColor(spec, controls) {
+function quickColor(spec, controls, drag) {
   const attrs = COLOR_MIX.filter((a) => controls.has(a));
   const cmy = attrs.includes("cyan") || attrs.includes("magenta") || attrs.includes("yellow");
   for (const a of attrs) {
@@ -269,13 +269,86 @@ function quickColor(spec, controls) {
       const src = { cyan: "red", magenta: "green", yellow: "blue" }[a];
       v = 1 - (spec[src] || 0);
     }
-    cmd("set", { attr: a, value: Math.round(v * FULL) });
+    if (drag) cmdThrottled("col:" + a, "set", { attr: a, value: Math.round(v * FULL) });
+    else cmd("set", { attr: a, value: Math.round(v * FULL) });
   }
+}
+
+// --- Kleurwiel ---------------------------------------------------------------
+// Rondom = kleur (tint), van midden naar rand = verzadiging (midden is wit).
+// De helderheid regel je met de intensiteit.
+let wheelEl = null;
+const WHEEL = 240;
+
+function hsvToRgb(h, s, v) {
+  const f = (n) => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5), f(3), f(1)];
+}
+function rgbToHs(r, g, b) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6; if (h < 0) h += 1;
+  }
+  return [h, max === 0 ? 0 : d / max];
+}
+
+function colorWheel(controls, fixtureNo) {
+  const canvas = el("canvas", { width: WHEEL, height: WHEEL, class: "wheelc", "aria-label": "Kleurwiel" });
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(WHEEL, WHEEL), R = WHEEL / 2;
+  for (let y = 0; y < WHEEL; y++) for (let x = 0; x < WHEEL; x++) {
+    const dx = x - R + 0.5, dy = y - R + 0.5, d = Math.hypot(dx, dy), i = (y * WHEEL + x) * 4;
+    if (d > R) continue;
+    const h = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1;
+    const [r, g, b] = hsvToRgb(h, d / R, 1);
+    img.data[i] = r * 255; img.data[i + 1] = g * 255; img.data[i + 2] = b * 255;
+    img.data[i + 3] = d > R - 1 ? 128 : 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const mark = el("div", { class: "wheelmark" });
+  const wrap = el("div", { class: "wheel" }, canvas, mark);
+  const place = (h, sat) => {
+    const a = h * 2 * Math.PI, rr = sat * (R - 2);
+    mark.style.left = (R + Math.cos(a) * rr) + "px";
+    mark.style.top = (R + Math.sin(a) * rr) + "px";
+    mark.hidden = false;
+  };
+  const pick = (e) => {
+    const b = canvas.getBoundingClientRect();
+    const dx = (e.clientX - b.left) / b.width * WHEEL - R, dy = (e.clientY - b.top) / b.height * WHEEL - R;
+    const h = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) % 1, sat = Math.min(1, Math.hypot(dx, dy) / R);
+    const [r, g, bl] = hsvToRgb(h, sat, 1);
+    place(h, sat);
+    quickColor({ red: r, green: g, blue: bl }, controls, true);
+  };
+  canvas.addEventListener("pointerdown", (e) => { draggingAttr = "wheel"; canvas.setPointerCapture(e.pointerId); pick(e); });
+  canvas.addEventListener("pointermove", (e) => { if (draggingAttr === "wheel") pick(e); });
+  const up = () => { if (draggingAttr === "wheel") draggingAttr = null; };
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  mark.hidden = true;
+  wheelEl = { place, mark, fixture: fixtureNo };
+  return wrap;
+}
+
+function updateWheel() {
+  if (!wheelEl || draggingAttr === "wheel") return;
+  const n = wheelEl.fixture, get = (a) => valueOf(n, a);
+  let r = get("red"), g = get("green"), b = get("blue");
+  if (r === null && get("cyan") !== null) { r = FULL - get("cyan"); g = FULL - (get("magenta") || 0); b = FULL - (get("yellow") || 0); }
+  if (r === null || g === null || b === null) { wheelEl.mark.hidden = true; return; }
+  if (Math.max(r, g, b) === 0) { wheelEl.mark.hidden = true; return; }
+  const [h, sat] = rgbToHs(r / FULL, g / FULL, b / FULL);
+  wheelEl.place(h, sat);
 }
 
 function renderAttrs() {
   const box = $("attrs"); box.replaceChildren();
-  sliderEls.clear(); xyEl = null;
+  sliderEls.clear(); xyEl = null; wheelEl = null;
   const controls = selectedControls();
   if (!selection().length) {
     box.append(el("p", { class: "empty" }, "Selecteer armaturen met de tegels of de commandoregel, bijv. 1 thru 4 Enter."));
@@ -293,7 +366,8 @@ function renderAttrs() {
       for (const [name, css, spec] of QUICK_COLORS) {
         sw.append(el("button", { type: "button", title: name, style: "background:" + css, onclick: () => quickColor(spec, controls) }));
       }
-      box.append(sw);
+      const mixer = [...controls.values()].find((c) => COLOR_MIX.includes(c.attr));
+      box.append(el("div", { class: "colorrow" }, colorWheel(controls, mixer.fixture), sw));
     }
     if (group === "position" && controls.has("pan") && controls.has("tilt")) {
       box.append(xyPad(controls.get("pan").fixture));
@@ -307,6 +381,7 @@ function renderAttrs() {
 }
 
 function updateAttrs() {
+  updateWheel();
   for (const [attr, s] of sliderEls) {
     const val = valueOf(s.fixture, attr);
     const inProg = selection().some((n) => progValues(n)[attr] !== undefined);

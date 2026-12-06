@@ -63,7 +63,10 @@ function renderProgHint() {
 
 on("showdata", () => { renderCues(); renderPlayback(); });
 on("playback", () => { renderPlayback(); renderCues(); });
-on("programmer", renderProgHint);
+on("programmer", (m) => {
+  renderProgHint();
+  if (m.message && currentTab === "play") message(m.message);
+});
 
 $("pl-go").onclick = () => cmd("go");
 $("pl-back").onclick = () => cmd("back");
@@ -81,6 +84,16 @@ $("ce-save").onclick = () => {
     fade_in: num("ce-in"), fade_out: num("ce-out"), delay: num("ce-delay"),
   });
   if (n) selectedCue = n.replace(",", ".");
+};
+$("ce-copy").onclick = async () => {
+  if (!selectedCue || !S.show) return;
+  const cues = S.show.cues;
+  const last = cues.length ? Math.floor(Number(cues[cues.length - 1].number)) + 1 : 1;
+  const r = await ask("Cue " + selectedCue + " kopiëren", [
+    { text: "De nieuwe cue krijgt precies hetzelfde beeld, label en tijden. Cues erna blijven zoals ze zijn. Een nummer tussen twee cues (bijv. 2.5) kan ook." },
+    { id: "to", label: "Nieuw cuenummer", value: String(last), inputmode: "decimal" },
+  ], "Kopiëren");
+  if (r) cmd("copy_cue", { number: selectedCue, new_number: r.to.trim() || null });
 };
 $("ce-goto").onclick = () => selectedCue && cmd("goto", { number: selectedCue });
 $("ce-delete").onclick = async () => {

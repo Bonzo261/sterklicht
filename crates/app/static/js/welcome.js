@@ -1,0 +1,23 @@
+"use strict";
+// Welkomstscherm bij het starten: verder, nieuwe show of show openen.
+
+function closeWelcome() { if ($("welcome").open) $("welcome").close(); }
+
+on("welcome", (m) => {
+  if (!m.pending) { closeWelcome(); return; }
+  $("wl-name").textContent = m.show_name || "de show";
+  const parts = [m.fixtures === 1 ? "1 armatuur" : m.fixtures + " armaturen", m.cues === 1 ? "1 cue" : m.cues + " cues"];
+  if (m.cue) parts.push("verder bij cue " + m.cue);
+  $("wl-info").textContent = parts.join(" · ");
+  if (!$("welcome").open) $("welcome").showModal();
+});
+$("welcome").addEventListener("cancel", (e) => e.preventDefault());
+$("wl-continue").onclick = () => send({ type: "welcome", choice: "continue" });
+$("wl-new").onclick = () => send({ type: "welcome", choice: "new" });
+$("wl-backup").onclick = () => { send({ type: "welcome", choice: "continue" }); showTab("admin"); };
+$("wl-file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  cmd("open_show", { text: await f.text() });
+  send({ type: "welcome", choice: "continue" });
+  e.target.value = "";
+};

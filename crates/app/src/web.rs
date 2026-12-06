@@ -44,6 +44,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
+    ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -67,6 +68,8 @@ pub struct AppState {
     midi: MidiCtx,
     port: u16,
     remote: bool,
+    /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
+    welcome: Arc<std::sync::atomic::AtomicBool>,
     tx: broadcast::Sender<String>,
 }
 
@@ -81,13 +84,31 @@ impl AppState {
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
         let midi = MidiCtx::new(show.clone(), net.settings.clone(), net.settings_path.clone());
-        Self { dmx, status, universes, net, surface, show, midi, port: 8080, remote: false, tx }
+        Self {
+            dmx,
+            status,
+            universes,
+            net,
+            surface,
+            show,
+            midi,
+            port: 8080,
+            remote: false,
+            welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            tx,
+        }
     }
 
     /// Poort en of de bedienpagina ook vanaf het netwerk bereikbaar is.
     pub fn with_server(mut self, port: u16, remote: bool) -> Self {
         self.port = port;
         self.remote = remote;
+        self
+    }
+
+    /// Bij het starten: eerst vragen of je verder wilt, een nieuwe show wilt of er een opent.
+    pub fn with_welcome(self) -> Self {
+        self.welcome.store(true, std::sync::atomic::Ordering::SeqCst);
         self
     }
 
@@ -150,6 +171,10 @@ pub enum ClientMsg {
     Remote {
         on: bool,
     },
+    /// Keuze op het welkomstscherm: "continue" of "new" (openen gaat via open_show).
+    Welcome {
+        choice: String,
+    },
 }
 
 /// Berichten van de kern naar de schermen.
@@ -197,9 +222,21 @@ pub enum ServerMsg {
     Midi(MidiInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
+    /// Welkomstscherm: tonen (`pending`) of bij iedereen sluiten.
+    Welcome(WelcomeInfo),
     Error {
         message: String,
     },
+}
+
+#[derive(Debug, Serialize)]
+pub struct WelcomeInfo {
+    pub pending: bool,
+    pub show_name: String,
+    pub fixtures: usize,
+    pub cues: usize,
+    /// Cue waar de show verder gaat.
+    pub cue: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -386,6 +423,17 @@ fn admin_msg(state: &AppState) -> ServerMsg {
     })
 }
 
+fn welcome_msg(state: &AppState) -> ServerMsg {
+    let core = state.show.lock();
+    ServerMsg::Welcome(WelcomeInfo {
+        pending: state.welcome.load(std::sync::atomic::Ordering::SeqCst),
+        show_name: core.show.name.clone(),
+        fixtures: core.show.patch.fixtures.len(),
+        cues: core.show.cues.cues.len(),
+        cue: core.show.active_cue.map(|n| n.to_string()),
+    })
+}
+
 fn save_settings(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
     let saved = {
         let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
@@ -462,6 +510,16 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
         ClientMsg::GetAdmin => admin_msg(state),
+        ClientMsg::Welcome { choice } => {
+            let mut out = match choice.as_str() {
+                "continue" => Vec::new(),
+                "new" => show_msgs(&state.show, state.show.apply(ShowCmd::NewShow)?),
+                _ => return Err(format!("onbekende keuze: {choice}")),
+            };
+            state.welcome.store(false, std::sync::atomic::Ordering::SeqCst);
+            out.push(welcome_msg(state));
+            return Ok(out);
+        }
         ClientMsg::Remote { on } => {
             save_settings(state, |s| s.remote = on)?;
             admin_msg(state)
@@ -491,6 +549,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&state.midi.msg()),
         to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
         to_json(&ServerMsg::Masters(state.show.masters())),
+        to_json(&welcome_msg(&state)),
     ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
@@ -654,6 +713,17 @@ mod tests {
         assert!(out[0].contains(r#""message":"1 op 5%""#), "{}", out[0]);
         let m: ClientMsg = serde_json::from_str(r#"{"type":"show","cmd":{"op":"go"}}"#).unwrap();
         assert_eq!(apply(&s, m).unwrap_err(), "de cuelijst is nog leeg");
+    }
+
+    #[test]
+    fn welkomstscherm_sluit_na_een_keuze() {
+        let s = state().with_welcome();
+        let ServerMsg::Welcome(w) = welcome_msg(&s) else { panic!() };
+        assert!(w.pending);
+        assert!(apply(&s, ClientMsg::Welcome { choice: "iets".into() }).is_err());
+        let out = apply(&s, ClientMsg::Welcome { choice: "new".into() }).unwrap();
+        assert!(matches!(out.last(), Some(ServerMsg::Welcome(w)) if !w.pending));
+        assert!(matches!(out.first(), Some(ServerMsg::ShowData(_))));
     }
 
     #[test]

@@ -203,6 +203,12 @@ pub enum ShowCmd {
     DeleteCue {
         number: String,
     },
+    /// Cue kopiëren naar een nieuwe cue (zonder nummer: achteraan).
+    CopyCue {
+        number: String,
+        #[serde(default)]
+        new_number: Option<String>,
+    },
     EditCue {
         number: String,
         new_number: Option<String>,
@@ -608,6 +614,17 @@ impl ShowControl {
                 if show.active_cue == Some(n) {
                     show.active_cue = None;
                 }
+                SHOW
+            }
+            ShowCmd::CopyCue { number, new_number } => {
+                let n = self::number(&number)?;
+                let to = match new_number.filter(|s| !s.trim().is_empty()) {
+                    Some(s) => self::number(&s)?,
+                    None => show.cues.next_number(),
+                };
+                let defaults = defaults(show);
+                show.cues.copy(n, to, &|f, a| default_from(&defaults, f, a))?;
+                *message = Some(format!("Cue {n} gekopieerd naar cue {to}"));
                 SHOW
             }
             ShowCmd::EditCue { number, new_number, label, fade_in, fade_out, delay } => {

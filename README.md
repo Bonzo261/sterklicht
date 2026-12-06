@@ -76,7 +76,12 @@ Universes en kanalen tellen vanaf 1, zoals op een lichttafel.
 
 ## Werken met Sterklicht
 
-De bedienpagina heeft vier tabbladen.
+Bij het starten vraagt Sterklicht wat je wilt: **verder** met de show van de
+vorige keer (bij de cue waar je was), een **nieuwe show** beginnen, of een
+**show openen** (een showbestand). Heb je meerdere schermen open, dan sluit het
+welkomstscherm op allemaal zodra je op één ervan kiest.
+
+De bedienpagina heeft deze tabbladen.
 
 ### Patch
 
@@ -107,7 +112,8 @@ Tik armaturen aan, of typ op de commandoregel (ook met het toetsenbord):
 Op het toetsenbord: `t` = thru, `f` = vol, `o` = uit, `g` = groep, `p` =
 preset, `h` = home, Enter = uitvoeren, Esc = regel wissen.
 
-Rechts staan intensiteit, kleur (met snelle kleuren), positie (een vlak voor
+Rechts staan intensiteit, kleur (een **kleurwiel** en snelle kleuren; in het
+wiel bepaal je rondom de kleur en van midden naar rand hoe verzadigd), positie (een vlak voor
 pan/tilt) en beam (gobo, shutter, …) van de selectie. Wat in de programmer staat
 gaat voor de cuelijst; tegels met een gele rand hebben waarden in de programmer.
 
@@ -128,7 +134,10 @@ alleen in die ene cue.
 
 **GO** (of de spatiebalk) start de volgende cue, **Back** gaat terug,
 **Pause** zet een fade stil (GO of nog eens Pause gaat verder). Tik een cue aan
-om label, nummer of tijden te wijzigen, of om er direct naartoe te gaan.
+om label, nummer of tijden te wijzigen, om er direct naartoe te gaan, of om hem
+te **kopiëren** naar een nieuwe cue. De kopie krijgt precies hetzelfde beeld,
+label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
+cues (bijv. `2.5`) kan ook.
 
 ### Faders
 
