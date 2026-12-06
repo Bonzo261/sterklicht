@@ -43,10 +43,8 @@ impl ArtNetOutput {
     /// `target`: IP van de node, of een broadcast-adres zoals 2.255.255.255.
     /// `bind`: optioneel het IP van de netwerkkaart die naar de nodes gaat.
     pub fn new(target: Ipv4Addr, bind: Option<Ipv4Addr>) -> io::Result<Self> {
-        let socket = UdpSocket::bind(SocketAddr::new(
-            IpAddr::V4(bind.unwrap_or(Ipv4Addr::UNSPECIFIED)),
-            0,
-        ))?;
+        let socket =
+            UdpSocket::bind(SocketAddr::new(IpAddr::V4(bind.unwrap_or(Ipv4Addr::UNSPECIFIED)), 0))?;
         socket.set_broadcast(true)?;
         socket.set_nonblocking(true)?;
         Ok(Self {
@@ -121,8 +119,7 @@ mod tests {
     #[test]
     fn verstuurt_echt_over_udp() {
         let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
-        rx.set_read_timeout(Some(std::time::Duration::from_secs(2)))
-            .unwrap();
+        rx.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
         let mut out = ArtNetOutput::new(Ipv4Addr::LOCALHOST, None).unwrap();
         out.target = rx.local_addr().unwrap();
         let mut data = [0u8; CHANNELS];

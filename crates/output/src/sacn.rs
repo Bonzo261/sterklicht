@@ -139,15 +139,8 @@ impl SacnOutput {
 
     fn send_packet(&mut self, universe: u16, options: u8, data: &[u8; CHANNELS]) -> io::Result<()> {
         let seq = self.next_sequence(universe);
-        let p = build_packet(
-            &self.cid,
-            &self.source_name,
-            self.priority,
-            seq,
-            options,
-            universe,
-            data,
-        );
+        let p =
+            build_packet(&self.cid, &self.source_name, self.priority, seq, options, universe, data);
         match self.socket.send_to(&p, &self.target(universe).into()) {
             Ok(_) => Ok(()),
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(()),
@@ -234,8 +227,7 @@ mod tests {
     #[test]
     fn verstuurt_unicast_over_udp() {
         let rx = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-        rx.set_read_timeout(Some(std::time::Duration::from_secs(2)))
-            .unwrap();
+        rx.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
         let port = rx.local_addr().unwrap().port();
         let out = SacnOutput::new(Some(Ipv4Addr::LOCALHOST), None, 100).unwrap();
         // Testpoort in plaats van 5568, zodat de test niets op het netwerk stoort.
@@ -243,10 +235,7 @@ mod tests {
         data[3] = 99;
         let p = build_packet(&out.cid, &out.source_name, 100, 1, 0, 1, &data);
         out.socket
-            .send_to(
-                &p,
-                &SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port).into(),
-            )
+            .send_to(&p, &SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port).into())
             .unwrap();
         let mut buf = [0u8; 700];
         let (n, _) = rx.recv_from(&mut buf).unwrap();

@@ -28,7 +28,7 @@
   .label { font-size: 14px; color: var(--muted); font-weight: 600; }
   .group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .bar { flex-wrap: nowrap; }
-  #pages { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  #pages { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
   #pages button { padding: 0 12px; flex: none; }
   #blackout { flex: none; }
   #faders { flex: 1; min-height: 0; display: grid; gap: 10px;
@@ -43,6 +43,21 @@
   .fader.lit .val { color: var(--yellow); }
   .fader input { writing-mode: vertical-lr; direction: rtl; width: 44px; height: 260px; accent-color: var(--yellow); }
   .fader button { min-height: 40px; width: 100%; padding: 0; font-size: 14px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--btn-line); border-radius: 14px;
+    padding: 24px; width: min(560px, 92vw); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  dialog h2 { margin: 0 0 16px; font-size: 22px; }
+  fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 14px; padding: 12px 16px; }
+  legend { padding: 0 6px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .row input[type=radio], .row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--yellow); }
+  select, input[type=text] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--btn-line);
+    border-radius: 8px; min-height: 44px; padding: 0 12px; }
+  select { width: 100%; }
+  input[type=text] { width: 170px; }
+  .warn { color: var(--yellow); font-size: 14px; margin: 0 0 12px; }
+  .actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .actions .primary { background: var(--yellow); color: #141414; border: 0; font-weight: 700; }
   #message { min-height: 20px; font-size: 14px; color: var(--muted); }
   #message.bad { color: var(--bad); }
 </style>
@@ -54,7 +69,36 @@
     <img class="word" src="/logo.png" alt="Sterklicht">
   </div>
   <div class="status" id="status"><span><span class="dot"></span>Verbinden…</span></div>
+  <button id="netbtn" type="button">Netwerk</button>
 </header>
+
+<dialog id="netdlg" aria-labelledby="nettitle">
+  <form method="dialog" id="netform">
+    <h2 id="nettitle">Netwerk</h2>
+    <div id="netwarn"></div>
+    <fieldset>
+      <legend>Netwerkkaart naar de nodes</legend>
+      <select id="iface" aria-label="Netwerkkaart"></select>
+    </fieldset>
+    <fieldset>
+      <legend><label class="row"><input type="checkbox" id="artnet"> Art-Net</label></legend>
+      <label class="row"><input type="radio" name="artmode" value="broadcast" checked> Broadcast op deze netwerkkaart</label>
+      <label class="row"><input type="radio" name="artmode" value="node"> Naar één node:
+        <input type="text" id="arttarget" inputmode="decimal" placeholder="2.0.0.10" aria-label="IP-adres Art-Net-node"></label>
+    </fieldset>
+    <fieldset>
+      <legend><label class="row"><input type="checkbox" id="sacn"> sACN</label></legend>
+      <label class="row"><input type="radio" name="sacnmode" value="multicast" checked> Multicast</label>
+      <label class="row"><input type="radio" name="sacnmode" value="node"> Naar één node:
+        <input type="text" id="sacntarget" inputmode="decimal" placeholder="2.0.0.10" aria-label="IP-adres sACN-node"></label>
+    </fieldset>
+    <p id="neterr" class="warn" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="netcancel">Annuleren</button>
+      <button type="button" id="netsave" class="primary">Toepassen en bewaren</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="bar">
   <span class="label">UNIVERSE</span>
@@ -191,6 +235,10 @@ function connect() {
       renderFaders();
     } else if (m.type === "status") {
       renderStatus(m.outputs);
+    } else if (m.type === "network") {
+      netInfo = m;
+      showWarnings();
+      if ($("netdlg").open && !netDirty) fillNetwork();
     } else if (m.type === "error") {
       message(m.message, true);
     }
@@ -202,6 +250,68 @@ function connect() {
     retry = Math.min(retry * 2, 5000);
   };
 }
+
+// --- Netwerk ---------------------------------------------------------------
+let netInfo = null, netDirty = false;
+const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
+function showWarnings() {
+  const w = netInfo ? netInfo.warnings : [];
+  if (w.length) message(w.join(" "), true); else if ($("message").className === "bad") message("");
+  const box = $("netwarn"); box.replaceChildren();
+  for (const t of w) { const p = document.createElement("p"); p.className = "warn"; p.textContent = t; box.append(p); }
+}
+
+function fillNetwork() {
+  if (!netInfo) return;
+  const s = netInfo.settings, sel = $("iface");
+  sel.replaceChildren(new Option("Automatisch (het systeem kiest)", ""));
+  for (const i of netInfo.interfaces) sel.append(new Option(i.name + " · " + i.ip, i.ip));
+  if (s.interface && !netInfo.interfaces.some((i) => i.ip === s.interface)) {
+    sel.append(new Option("Niet gevonden: " + s.interface, s.interface));
+  }
+  sel.value = s.interface || "";
+  $("artnet").checked = s.artnet;
+  document.querySelector('[name=artmode][value=' + (s.artnet_target ? "node" : "broadcast") + ']').checked = true;
+  $("arttarget").value = s.artnet_target || "";
+  $("sacn").checked = s.sacn;
+  document.querySelector('[name=sacnmode][value=' + (s.sacn_target ? "node" : "multicast") + ']').checked = true;
+  $("sacntarget").value = s.sacn_target || "";
+  $("neterr").textContent = "";
+  netDirty = false;
+}
+
+function readNetwork() {
+  const node = (mode, input, label) => {
+    if (document.querySelector("[name=" + mode + "]:checked").value !== "node") return null;
+    const v = $(input).value.trim();
+    if (!IP.test(v)) throw new Error("Vul bij " + label + " een geldig IP-adres in, bijvoorbeeld 2.0.0.10.");
+    return v;
+  };
+  return {
+    interface: $("iface").value || null,
+    artnet: $("artnet").checked,
+    artnet_target: $("artnet").checked ? node("artmode", "arttarget", "Art-Net") : null,
+    sacn: $("sacn").checked,
+    sacn_target: $("sacn").checked ? node("sacnmode", "sacntarget", "sACN") : null,
+  };
+}
+
+$("netform").addEventListener("input", () => { netDirty = true; });
+$("arttarget").addEventListener("focus", () => { document.querySelector("[name=artmode][value=node]").checked = true; });
+$("sacntarget").addEventListener("focus", () => { document.querySelector("[name=sacnmode][value=node]").checked = true; });
+$("netbtn").onclick = () => { netDirty = false; fillNetwork(); $("netdlg").showModal(); send({ type: "getnetwork" }); };
+$("netcancel").onclick = () => $("netdlg").close();
+$("netsave").onclick = () => {
+  try {
+    const settings = readNetwork();
+    send({ type: "network", settings });
+    netDirty = false;
+    $("netdlg").close();
+  } catch (e) {
+    $("neterr").textContent = e.message;
+  }
+};
 
 $("blackout").onclick = () => send({ type: "clear" });
 connect();

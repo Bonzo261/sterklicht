@@ -43,7 +43,18 @@ pub type SharedState = Arc<RwLock<DmxState>>;
 pub struct OutputEngine {
     running: Arc<AtomicBool>,
     status: Arc<Mutex<Vec<OutputStatus>>>,
+    pending: PendingOutputs,
     handle: Option<JoinHandle<()>>,
+}
+
+/// Nieuwe uitgangen die de lus bij het volgende frame overneemt.
+pub type PendingOutputs = Arc<Mutex<Option<Vec<Box<dyn DmxOutput>>>>>;
+
+fn initial_status(outputs: &[Box<dyn DmxOutput>]) -> Vec<OutputStatus> {
+    outputs
+        .iter()
+        .map(|o| OutputStatus { name: o.name(), ok: true, last_error: None, frames: 0 })
+        .collect()
 }
 
 impl OutputEngine {
@@ -51,30 +62,29 @@ impl OutputEngine {
     pub fn start(state: SharedState, outputs: Vec<Box<dyn DmxOutput>>, fps: u32) -> Self {
         let fps = fps.clamp(1, 60);
         let running = Arc::new(AtomicBool::new(true));
-        let status = Arc::new(Mutex::new(
-            outputs
-                .iter()
-                .map(|o| OutputStatus {
-                    name: o.name(),
-                    ok: true,
-                    last_error: None,
-                    frames: 0,
-                })
-                .collect(),
-        ));
+        let status = Arc::new(Mutex::new(initial_status(&outputs)));
+        let pending: PendingOutputs = Arc::new(Mutex::new(None));
         let handle = {
             let running = running.clone();
             let status = status.clone();
+            let pending = pending.clone();
             thread::Builder::new()
                 .name("dmx-uitvoer".into())
-                .spawn(move || run_loop(state, outputs, fps, running, status))
+                .spawn(move || run_loop(state, outputs, fps, running, status, pending))
                 .expect("kan de uitvoer-thread niet starten")
         };
-        Self {
-            running,
-            status,
-            handle: Some(handle),
-        }
+        Self { running, status, pending, handle: Some(handle) }
+    }
+
+    /// Een handle waarmee andere threads de uitgangen kunnen vervangen.
+    pub fn outputs_handle(&self) -> PendingOutputs {
+        self.pending.clone()
+    }
+
+    /// Vervang alle uitgangen terwijl de lus doorloopt. De oude uitgangen
+    /// worden netjes afgesloten; het licht blijft branden.
+    pub fn set_outputs(&self, outputs: Vec<Box<dyn DmxOutput>>) {
+        replace_outputs(&self.pending, outputs);
     }
 
     /// Huidige status van alle uitgangen.
@@ -102,18 +112,42 @@ impl Drop for OutputEngine {
     }
 }
 
+/// Zet nieuwe uitgangen klaar via een handle van [`OutputEngine::outputs_handle`].
+pub fn replace_outputs(pending: &PendingOutputs, outputs: Vec<Box<dyn DmxOutput>>) {
+    if let Ok(mut p) = pending.lock() {
+        *p = Some(outputs);
+    }
+}
+
 fn run_loop(
     state: SharedState,
     mut outputs: Vec<Box<dyn DmxOutput>>,
     fps: u32,
     running: Arc<AtomicBool>,
     status: Arc<Mutex<Vec<OutputStatus>>>,
+    pending: PendingOutputs,
 ) {
     let period = Duration::from_secs_f64(1.0 / fps as f64);
     let mut next = Instant::now();
     let mut frame: Vec<(u16, [u8; CHANNELS])> = Vec::new();
 
     while running.load(Ordering::SeqCst) {
+        // Nieuwe uitgangen overnemen (bijv. een andere netwerkkaart gekozen).
+        let replacement = pending.lock().ok().and_then(|mut p| p.take());
+        if let Some(new_outputs) = replacement {
+            let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
+            for out in outputs.iter_mut() {
+                out.shutdown(&universes);
+            }
+            outputs = new_outputs;
+            if let Ok(mut st) = status.lock() {
+                *st = initial_status(&outputs);
+            }
+            for o in &outputs {
+                log::info!("Uitgang: {}", o.name());
+            }
+        }
+
         // Kopieer de huidige waarden en laat het slot direct weer los,
         // zodat de bediening nooit op het netwerk hoeft te wachten.
         frame.clear();
@@ -216,12 +250,24 @@ mod tests {
         let r = rec.lock().unwrap();
         assert!(r.shutdown, "uitgang moet netjes worden afgesloten");
         assert!(r.frames.iter().any(|f| f.0 == 1));
-        assert!(
-            r.frames.contains(&(2, 200)),
-            "wijziging moet worden verstuurd"
-        );
+        assert!(r.frames.contains(&(2, 200)), "wijziging moet worden verstuurd");
         // Bij 44 fps horen er in 150 ms ruwweg 6 frames van 2 universes te zijn.
         assert!(r.frames.len() >= 6, "te weinig frames: {}", r.frames.len());
+    }
+
+    #[test]
+    fn uitgangen_wisselen_zonder_te_stoppen() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(1)));
+        let first = Arc::new(Mutex::new(Recorded::default()));
+        let second = Arc::new(Mutex::new(Recorded::default()));
+        let mut engine = OutputEngine::start(state, vec![Box::new(TestOutput(first.clone()))], 44);
+        thread::sleep(Duration::from_millis(60));
+        engine.set_outputs(vec![Box::new(TestOutput(second.clone()))]);
+        thread::sleep(Duration::from_millis(80));
+        engine.stop();
+        assert!(first.lock().unwrap().shutdown, "oude uitgang moet worden afgesloten");
+        assert!(!second.lock().unwrap().frames.is_empty(), "nieuwe uitgang moet frames krijgen");
+        assert!(second.lock().unwrap().shutdown);
     }
 
     #[test]

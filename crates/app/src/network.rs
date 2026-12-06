@@ -1,0 +1,187 @@
+//! Netwerkkaarten opzoeken en de uitgangen opbouwen uit de instellingen.
+
+use std::net::Ipv4Addr;
+
+use serde::Serialize;
+use sterklicht_core::DmxOutput;
+use sterklicht_output::{ArtNetOutput, SacnOutput};
+
+use crate::settings::NetworkSettings;
+
+/// Een netwerkkaart met een IPv4-adres.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Interface {
+    pub name: String,
+    pub ip: Ipv4Addr,
+    pub broadcast: Option<Ipv4Addr>,
+}
+
+/// Alle netwerkkaarten met een IPv4-adres, zonder de interne (loopback).
+pub fn list_interfaces() -> Vec<Interface> {
+    let mut list: Vec<Interface> = if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !i.is_loopback())
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(v4) => Some(Interface {
+                name: i.name.clone(),
+                ip: v4.ip,
+                broadcast: v4.broadcast.or_else(|| Some(directed_broadcast(v4.ip, v4.netmask))),
+            }),
+            _ => None,
+        })
+        .collect();
+    list.sort_by(|a, b| a.name.cmp(&b.name).then(a.ip.cmp(&b.ip)));
+    list
+}
+
+/// Broadcast-adres van een subnet, bijv. 2.0.0.1/255.0.0.0 wordt 2.255.255.255.
+pub fn directed_broadcast(ip: Ipv4Addr, netmask: Ipv4Addr) -> Ipv4Addr {
+    Ipv4Addr::from(u32::from(ip) | !u32::from(netmask))
+}
+
+/// Wat er werkelijk gebeurt met de gekozen instellingen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    /// Netwerkkaart om vanaf te versturen; `None` = het besturingssysteem kiest.
+    pub bind: Option<Ipv4Addr>,
+    /// Art-Net-bestemming, of `None` als Art-Net uit staat.
+    pub artnet: Option<Ipv4Addr>,
+    /// sACN: `None` = uit, `Some(None)` = multicast, `Some(Some(ip))` = naar één node.
+    pub sacn: Option<Option<Ipv4Addr>>,
+    /// Meldingen voor op het scherm.
+    pub warnings: Vec<String>,
+}
+
+/// Vertaalt instellingen naar concrete adressen. Een netwerkkaart die er niet
+/// (meer) is, valt terug op automatisch, zodat er altijd licht blijft.
+pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
+    let mut warnings = Vec::new();
+    let chosen = settings.interface.and_then(|ip| {
+        let found = interfaces.iter().find(|i| i.ip == ip).cloned();
+        if found.is_none() {
+            warnings.push(format!(
+                "Netwerkkaart {ip} niet gevonden (kabel los?). Er is automatisch een kaart gekozen."
+            ));
+        }
+        found
+    });
+
+    let artnet = settings.artnet.then(|| {
+        settings.artnet_target.unwrap_or_else(|| {
+            chosen.as_ref().and_then(|i| i.broadcast).unwrap_or(Ipv4Addr::BROADCAST)
+        })
+    });
+    let sacn = settings.sacn.then_some(settings.sacn_target);
+    if artnet.is_none() && sacn.is_none() {
+        warnings.push("Art-Net en sACN staan allebei uit: er gaat geen DMX naar buiten.".into());
+    }
+    Plan { bind: chosen.map(|i| i.ip), artnet, sacn, warnings }
+}
+
+/// Bouwt de uitgangen volgens een plan. Fouten komen bij de meldingen.
+pub fn build_outputs(plan: &mut Plan) -> Vec<Box<dyn DmxOutput>> {
+    let mut outputs: Vec<Box<dyn DmxOutput>> = Vec::new();
+    if let Some(target) = plan.artnet {
+        match ArtNetOutput::new(target, plan.bind) {
+            Ok(o) => outputs.push(Box::new(o)),
+            Err(e) => plan.warnings.push(format!("Art-Net kan niet starten: {e}")),
+        }
+    }
+    if let Some(unicast) = plan.sacn {
+        match SacnOutput::new(unicast, plan.bind, 100) {
+            Ok(o) => outputs.push(Box::new(o)),
+            Err(e) => plan.warnings.push(format!("sACN kan niet starten: {e}")),
+        }
+    }
+    for w in &plan.warnings {
+        log::warn!("{w}");
+    }
+    outputs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ifaces() -> Vec<Interface> {
+        vec![
+            Interface {
+                name: "Ethernet".into(),
+                ip: Ipv4Addr::new(2, 0, 0, 1),
+                broadcast: Some(Ipv4Addr::new(2, 255, 255, 255)),
+            },
+            Interface {
+                name: "Wi-Fi".into(),
+                ip: Ipv4Addr::new(192, 168, 1, 20),
+                broadcast: Some(Ipv4Addr::new(192, 168, 1, 255)),
+            },
+        ]
+    }
+
+    #[test]
+    fn broadcast_adres_uit_netmasker() {
+        let b = directed_broadcast(Ipv4Addr::new(2, 0, 0, 1), Ipv4Addr::new(255, 0, 0, 0));
+        assert_eq!(b, Ipv4Addr::new(2, 255, 255, 255));
+        let b = directed_broadcast(Ipv4Addr::new(10, 1, 2, 3), Ipv4Addr::new(255, 255, 255, 0));
+        assert_eq!(b, Ipv4Addr::new(10, 1, 2, 255));
+    }
+
+    #[test]
+    fn standaard_is_artnet_broadcast_automatisch() {
+        let p = plan(&NetworkSettings::default(), &ifaces());
+        assert_eq!(p.bind, None);
+        assert_eq!(p.artnet, Some(Ipv4Addr::BROADCAST));
+        assert_eq!(p.sacn, None);
+        assert!(p.warnings.is_empty());
+    }
+
+    #[test]
+    fn gekozen_kaart_geeft_broadcast_op_die_kaart() {
+        let s =
+            NetworkSettings { interface: Some(Ipv4Addr::new(2, 0, 0, 1)), ..Default::default() };
+        let p = plan(&s, &ifaces());
+        assert_eq!(p.bind, Some(Ipv4Addr::new(2, 0, 0, 1)));
+        assert_eq!(p.artnet, Some(Ipv4Addr::new(2, 255, 255, 255)));
+    }
+
+    #[test]
+    fn vaste_node_gaat_voor_broadcast() {
+        let s = NetworkSettings {
+            interface: Some(Ipv4Addr::new(2, 0, 0, 1)),
+            artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),
+            sacn: true,
+            ..Default::default()
+        };
+        let p = plan(&s, &ifaces());
+        assert_eq!(p.artnet, Some(Ipv4Addr::new(2, 0, 0, 10)));
+        assert_eq!(p.sacn, Some(None), "sACN via multicast");
+    }
+
+    #[test]
+    fn verdwenen_kaart_valt_terug_op_automatisch() {
+        let s =
+            NetworkSettings { interface: Some(Ipv4Addr::new(10, 0, 0, 5)), ..Default::default() };
+        let p = plan(&s, &ifaces());
+        assert_eq!(p.bind, None);
+        assert_eq!(p.artnet, Some(Ipv4Addr::BROADCAST));
+        assert_eq!(p.warnings.len(), 1);
+        assert!(p.warnings[0].contains("10.0.0.5"));
+    }
+
+    #[test]
+    fn alles_uit_geeft_een_waarschuwing() {
+        let s = NetworkSettings { artnet: false, ..Default::default() };
+        let p = plan(&s, &ifaces());
+        assert_eq!(p.artnet, None);
+        assert_eq!(p.sacn, None);
+        assert_eq!(p.warnings.len(), 1);
+    }
+
+    #[test]
+    fn netwerkkaarten_opzoeken_werkt() {
+        // Op elke machine moet dit zonder fout lukken; loopback zit er nooit in.
+        let list = list_interfaces();
+        assert!(list.iter().all(|i| !i.ip.is_loopback()));
+    }
+}

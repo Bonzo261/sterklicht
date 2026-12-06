@@ -1,0 +1,123 @@
+//! Instellingen die bewaard blijven tussen twee keer opstarten.
+//!
+//! Ze staan in een leesbaar JSON-bestand:
+//! - Windows: `%APPDATA%\Sterklicht\instellingen.json`
+//! - Linux: `~/.config/Sterklicht/instellingen.json`
+
+use std::fs;
+use std::io;
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+/// Waar DMX naartoe gaat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NetworkSettings {
+    /// IP van de netwerkkaart die naar de nodes gaat; `None` = automatisch.
+    pub interface: Option<Ipv4Addr>,
+    /// Art-Net aan of uit.
+    pub artnet: bool,
+    /// Art-Net naar één node; `None` = broadcast op de gekozen kaart.
+    pub artnet_target: Option<Ipv4Addr>,
+    /// sACN aan of uit.
+    pub sacn: bool,
+    /// sACN naar één node; `None` = multicast.
+    pub sacn_target: Option<Ipv4Addr>,
+}
+
+impl Default for NetworkSettings {
+    fn default() -> Self {
+        Self { interface: None, artnet: true, artnet_target: None, sacn: false, sacn_target: None }
+    }
+}
+
+/// Alle bewaarde instellingen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub network: NetworkSettings,
+}
+
+/// Standaardlocatie van het instellingenbestand.
+pub fn default_path() -> Option<PathBuf> {
+    dirs::config_dir().map(|d| d.join("Sterklicht").join("instellingen.json"))
+}
+
+/// Leest de instellingen. Ontbreekt het bestand of is het beschadigd, dan
+/// gelden de standaardinstellingen; een beschadigd bestand wordt gemeld.
+pub fn load(path: &Path) -> Settings {
+    match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+            log::warn!(
+                "Instellingen in {} zijn onleesbaar ({e}); standaard gebruikt",
+                path.display()
+            );
+            Settings::default()
+        }),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Settings::default(),
+        Err(e) => {
+            log::warn!("Kan {} niet lezen ({e}); standaard gebruikt", path.display());
+            Settings::default()
+        }
+    }
+}
+
+/// Bewaart de instellingen. Schrijft eerst naar een tijdelijk bestand, zodat
+/// een stroomstoring halverwege nooit een half bestand achterlaat.
+pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_file(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sterklicht-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join("sub").join("instellingen.json")
+    }
+
+    #[test]
+    fn opslaan_en_teruglezen() {
+        let path = temp_file("roundtrip");
+        let s = Settings {
+            network: NetworkSettings {
+                interface: Some(Ipv4Addr::new(2, 0, 0, 1)),
+                artnet: true,
+                artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),
+                sacn: true,
+                sacn_target: None,
+            },
+        };
+        save(&path, &s).unwrap();
+        assert_eq!(load(&path), s);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"2.0.0.1\""), "IP-adressen staan leesbaar in het bestand");
+    }
+
+    #[test]
+    fn ontbrekend_of_kapot_bestand_geeft_standaard() {
+        let path = temp_file("missing");
+        assert_eq!(load(&path), Settings::default());
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "{ dit is geen json").unwrap();
+        assert_eq!(load(&path), Settings::default());
+    }
+
+    #[test]
+    fn ontbrekende_velden_krijgen_standaard() {
+        let s: Settings = serde_json::from_str(r#"{"network":{"sacn":true}}"#).unwrap();
+        assert!(s.network.sacn);
+        assert!(s.network.artnet, "Art-Net staat standaard aan");
+    }
+}

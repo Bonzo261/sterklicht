@@ -37,9 +37,7 @@ pub struct Universe {
 
 impl Default for Universe {
     fn default() -> Self {
-        Self {
-            values: [0; CHANNELS],
-        }
+        Self { values: [0; CHANNELS] }
     }
 }
 
@@ -90,9 +88,7 @@ pub struct DmxState {
 impl DmxState {
     /// Een show met `count` lege universes (1 t/m `count`).
     pub fn new(count: u16) -> Self {
-        Self {
-            universes: vec![Universe::default(); count as usize],
-        }
+        Self { universes: vec![Universe::default(); count as usize] }
     }
 
     /// Aantal universes.
@@ -133,10 +129,7 @@ impl DmxState {
 
     /// Loopt langs alle universes met hun nummer (1-gebaseerd).
     pub fn iter(&self) -> impl Iterator<Item = (u16, &Universe)> {
-        self.universes
-            .iter()
-            .enumerate()
-            .map(|(i, u)| (i as u16 + 1, u))
+        self.universes.iter().enumerate().map(|(i, u)| (i as u16 + 1, u))
     }
 }
 

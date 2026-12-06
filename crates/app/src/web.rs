@@ -3,6 +3,7 @@
 //! Elke browser (scherm, later tablet) praat via dezelfde WebSocket met de
 //! kern. Een wijziging van het ene scherm gaat direct naar alle andere.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,12 +15,24 @@ use axum::routing::get;
 use axum::Router;
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
-use sterklicht_core::{OutputStatus, SharedState};
+use sterklicht_core::{replace_outputs, OutputStatus, PendingOutputs, SharedState};
 use tokio::sync::broadcast;
+
+use crate::network::{self, Interface};
+use crate::settings::{self, NetworkSettings, Settings};
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
+
+/// Alles wat nodig is om de netwerkuitgang te wisselen.
+#[derive(Clone)]
+pub struct NetworkControl {
+    pub outputs: PendingOutputs,
+    pub settings: Arc<Mutex<Settings>>,
+    pub settings_path: Option<PathBuf>,
+    pub warnings: Arc<Mutex<Vec<String>>>,
+}
 
 /// Gedeelde gegevens voor alle verbindingen.
 #[derive(Clone)]
@@ -27,18 +40,19 @@ pub struct AppState {
     dmx: SharedState,
     status: Arc<Mutex<Vec<OutputStatus>>>,
     universes: u16,
+    net: NetworkControl,
     tx: broadcast::Sender<String>,
 }
 
 impl AppState {
-    pub fn new(dmx: SharedState, status: Arc<Mutex<Vec<OutputStatus>>>, universes: u16) -> Self {
+    pub fn new(
+        dmx: SharedState,
+        status: Arc<Mutex<Vec<OutputStatus>>>,
+        universes: u16,
+        net: NetworkControl,
+    ) -> Self {
         let (tx, _) = broadcast::channel(1024);
-        Self {
-            dmx,
-            status,
-            universes,
-            tx,
-        }
+        Self { dmx, status, universes, net, tx }
     }
 }
 
@@ -52,28 +66,24 @@ pub enum ClientMsg {
         value: u8,
     },
     Clear,
+    /// Vraag de lijst met netwerkkaarten opnieuw op.
+    GetNetwork,
+    /// Nieuwe netwerkinstellingen: direct toepassen en bewaren.
+    Network {
+        settings: NetworkSettings,
+    },
 }
 
 /// Berichten van de kern naar de schermen.
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMsg {
-    Hello {
-        universes: u16,
-        values: Vec<Vec<u8>>,
-    },
-    Set {
-        universe: u16,
-        channel: u16,
-        value: u8,
-    },
+    Hello { universes: u16, values: Vec<Vec<u8>> },
+    Set { universe: u16, channel: u16, value: u8 },
     Clear,
-    Status {
-        outputs: Vec<StatusItem>,
-    },
-    Error {
-        message: String,
-    },
+    Status { outputs: Vec<StatusItem> },
+    Network { interfaces: Vec<Interface>, settings: NetworkSettings, warnings: Vec<String> },
+    Error { message: String },
 }
 
 #[derive(Debug, Serialize)]
@@ -87,14 +97,8 @@ pub fn router(state: AppState) -> Router {
     spawn_status_ticker(state.clone());
     Router::new()
         .route("/", get(|| async { Html(INDEX_HTML) }))
-        .route(
-            "/logo.png",
-            get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }),
-        )
-        .route(
-            "/icon.png",
-            get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }),
-        )
+        .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
+        .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
         .with_state(state)
 }
@@ -110,11 +114,7 @@ fn status_msg(state: &AppState) -> ServerMsg {
         .map(|s| s.clone())
         .unwrap_or_default()
         .into_iter()
-        .map(|s| StatusItem {
-            name: s.name,
-            ok: s.ok,
-            error: s.last_error.filter(|_| !s.ok),
-        })
+        .map(|s| StatusItem { name: s.name, ok: s.ok, error: s.last_error.filter(|_| !s.ok) })
         .collect();
     ServerMsg::Status { outputs }
 }
@@ -134,34 +134,57 @@ fn hello(state: &AppState) -> ServerMsg {
         Ok(d) => d.iter().map(|(_, u)| u.as_slice().to_vec()).collect(),
         Err(_) => Vec::new(),
     };
-    ServerMsg::Hello {
-        universes: state.universes,
-        values,
+    ServerMsg::Hello { universes: state.universes, values }
+}
+
+fn network_msg(state: &AppState) -> ServerMsg {
+    ServerMsg::Network {
+        interfaces: network::list_interfaces(),
+        settings: state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
+        warnings: state.net.warnings.lock().map(|w| w.clone()).unwrap_or_default(),
     }
+}
+
+/// Past nieuwe netwerkinstellingen toe zonder het licht te onderbreken, en
+/// bewaart ze voor de volgende keer.
+fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, String> {
+    let mut plan = network::plan(&new, &network::list_interfaces());
+    let outputs = network::build_outputs(&mut plan);
+    replace_outputs(&state.net.outputs, outputs);
+    if let Ok(mut w) = state.net.warnings.lock() {
+        *w = plan.warnings;
+    }
+    let saved = {
+        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        s.network = new;
+        s.clone()
+    };
+    if let Some(path) = &state.net.settings_path {
+        if let Err(e) = settings::save(path, &saved) {
+            log::warn!("Instellingen niet bewaard: {e}");
+            if let Ok(mut w) = state.net.warnings.lock() {
+                w.push(format!("Instellingen konden niet worden bewaard: {e}"));
+            }
+        }
+    }
+    Ok(network_msg(state))
 }
 
 /// Voert een bericht van een scherm uit. Geeft het bericht terug dat naar
 /// alle schermen moet, of een foutmelding voor alleen dit scherm.
 pub fn apply(state: &AppState, msg: ClientMsg) -> Result<ServerMsg, String> {
-    let mut dmx = state.dmx.write().map_err(|_| "interne fout".to_string())?;
+    let dmx = || state.dmx.write().map_err(|_| "interne fout".to_string());
     match msg {
-        ClientMsg::Set {
-            universe,
-            channel,
-            value,
-        } => {
-            dmx.set(universe, channel, value)
-                .map_err(|e| e.to_string())?;
-            Ok(ServerMsg::Set {
-                universe,
-                channel,
-                value,
-            })
+        ClientMsg::Set { universe, channel, value } => {
+            dmx()?.set(universe, channel, value).map_err(|e| e.to_string())?;
+            Ok(ServerMsg::Set { universe, channel, value })
         }
         ClientMsg::Clear => {
-            dmx.clear();
+            dmx()?.clear();
             Ok(ServerMsg::Clear)
         }
+        ClientMsg::GetNetwork => Ok(network_msg(state)),
+        ClientMsg::Network { settings } => apply_network(state, settings),
     }
 }
 
@@ -174,7 +197,8 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     let mut rx = state.tx.subscribe();
     let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
 
-    let first = [to_json(&hello(&state)), to_json(&status_msg(&state))];
+    let first =
+        [to_json(&hello(&state)), to_json(&status_msg(&state)), to_json(&network_msg(&state))];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
             return;
@@ -229,26 +253,46 @@ mod tests {
     use std::sync::RwLock;
     use sterklicht_core::DmxState;
 
+    fn state_with_path(path: Option<PathBuf>) -> AppState {
+        let net = NetworkControl {
+            outputs: Arc::new(Mutex::new(None)),
+            settings: Arc::new(Mutex::new(Settings::default())),
+            settings_path: path,
+            warnings: Arc::new(Mutex::new(vec![])),
+        };
+        AppState::new(Arc::new(RwLock::new(DmxState::new(2))), Arc::new(Mutex::new(vec![])), 2, net)
+    }
+
     fn state() -> AppState {
-        AppState::new(
-            Arc::new(RwLock::new(DmxState::new(2))),
-            Arc::new(Mutex::new(vec![])),
-            2,
+        state_with_path(None)
+    }
+
+    #[test]
+    fn netwerkinstellingen_worden_toegepast_en_bewaard() {
+        let dir = std::env::temp_dir().join(format!("sterklicht-web-{}", std::process::id()));
+        let path = dir.join("instellingen.json");
+        let s = state_with_path(Some(path.clone()));
+        let msg: ClientMsg = serde_json::from_str(
+            r#"{"type":"network","settings":{"interface":null,"artnet":true,"artnet_target":"127.0.0.1","sacn":false,"sacn_target":null}}"#,
         )
+        .unwrap();
+        let reply = to_json(&apply(&s, msg).unwrap());
+        assert!(reply.contains(r#""artnet_target":"127.0.0.1""#), "{reply}");
+        let pending = s.net.outputs.lock().unwrap().take().expect("nieuwe uitgangen klaargezet");
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].name(), "Art-Net naar 127.0.0.1");
+        assert_eq!(
+            settings::load(&path).network.artnet_target,
+            Some(std::net::Ipv4Addr::LOCALHOST)
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn berichten_worden_gelezen() {
         let m: ClientMsg =
             serde_json::from_str(r#"{"type":"set","universe":1,"channel":5,"value":200}"#).unwrap();
-        assert_eq!(
-            m,
-            ClientMsg::Set {
-                universe: 1,
-                channel: 5,
-                value: 200
-            }
-        );
+        assert_eq!(m, ClientMsg::Set { universe: 1, channel: 5, value: 200 });
         let m: ClientMsg = serde_json::from_str(r#"{"type":"clear"}"#).unwrap();
         assert_eq!(m, ClientMsg::Clear);
         assert!(serde_json::from_str::<ClientMsg>(
@@ -260,15 +304,7 @@ mod tests {
     #[test]
     fn set_en_clear_wijzigen_de_dmx() {
         let s = state();
-        apply(
-            &s,
-            ClientMsg::Set {
-                universe: 2,
-                channel: 10,
-                value: 77,
-            },
-        )
-        .unwrap();
+        apply(&s, ClientMsg::Set { universe: 2, channel: 10, value: 77 }).unwrap();
         assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(77));
         apply(&s, ClientMsg::Clear).unwrap();
         assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(0));
@@ -277,25 +313,9 @@ mod tests {
     #[test]
     fn ongeldige_invoer_geeft_een_nette_fout() {
         let s = state();
-        let e = apply(
-            &s,
-            ClientMsg::Set {
-                universe: 3,
-                channel: 1,
-                value: 1,
-            },
-        )
-        .unwrap_err();
+        let e = apply(&s, ClientMsg::Set { universe: 3, channel: 1, value: 1 }).unwrap_err();
         assert_eq!(e, "universe 3 bestaat niet");
-        let e = apply(
-            &s,
-            ClientMsg::Set {
-                universe: 1,
-                channel: 0,
-                value: 1,
-            },
-        )
-        .unwrap_err();
+        let e = apply(&s, ClientMsg::Set { universe: 1, channel: 0, value: 1 }).unwrap_err();
         assert_eq!(e, "kanaal 0 bestaat niet (1 t/m 512)");
     }
 

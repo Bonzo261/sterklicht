@@ -26,11 +26,26 @@ moet het bestand misschien uitvoerbaar worden gemaakt: `chmod +x sterklicht`.
 
 Opent de browser niet vanzelf, ga dan naar <http://localhost:8080>.
 
+### Netwerk kiezen
+
+Klik rechtsboven op **Netwerk**. Daar kies je:
+
+- de **netwerkkaart** die naar de nodes gaat, bijvoorbeeld de kabel naar je node en niet de wifi;
+- **Art-Net**: aan of uit, en broadcast op die kaart of naar één node (IP-adres);
+- **sACN**: aan of uit, en multicast of naar één node.
+
+Je keuze werkt direct, zonder dat het licht uitvalt, en wordt bewaard voor de
+volgende keer in `%APPDATA%\Sterklicht\instellingen.json` (Windows) of
+`~/.config/Sterklicht/instellingen.json` (Linux). Is de gekozen kaart er bij het
+opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
+
+Standaard staat Art-Net aan, als broadcast, met 2 universes.
+
 ### Opties
 
-Standaard verstuurt Sterklicht Art-Net naar het hele netwerk (broadcast) voor
-2 universes. Andere instellingen geef je mee bij het starten, bijvoorbeeld
-`sterklicht.exe --artnet 2.0.0.10 --universes 4`.
+Bij het starten kun je ook opties meegeven, bijvoorbeeld
+`sterklicht.exe --artnet 2.0.0.10 --universes 4`. Netwerkopties gelden dan
+alleen voor die keer en gaan voor de bewaarde keuze.
 
 | Optie | Wat het doet |
 | --- | --- |
@@ -60,7 +75,7 @@ Universes en kanalen tellen vanaf 1, zoals op een lichttafel.
 Fase 1 is klaar als een lamp of DMX-tester reageert via een Art-Net- of sACN-node:
 
 1. Sluit de node aan op het netwerk van de computer en zet hem op Art-Net, universe 0 (of sACN, universe 1).
-2. Start Sterklicht, met `--artnet <IP van de node>` als broadcast niet werkt.
+2. Start Sterklicht en kies onder **Netwerk** de netwerkkaart naar de node. Werkt broadcast niet, kies dan "Naar één node" met het IP van de node.
 3. Controleer bovenin de pagina dat de uitgang een groen bolletje heeft.
 4. Schuif de fader van het DMX-adres van een lamp omhoog. De lamp moet meegaan, zonder haperen.
 5. Open de pagina in een tweede browservenster: de faders bewegen in beide vensters mee.
