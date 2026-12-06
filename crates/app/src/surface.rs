@@ -330,15 +330,14 @@ impl Link {
         }
         let mut faders = [0u8; 8];
         let mut leds = [false; 8];
-        let paused;
-        match info.mode {
+        let paused = match info.mode {
             PanelMode::Channels => {
                 for i in 0..8u8 {
                     let v = self.value(info.universe, info.first_channel + i as u16);
                     faders[i as usize] = v;
                     leds[i as usize] = v > 0;
                 }
-                paused = self.show.lock().playback.paused();
+                self.show.lock().playback.paused()
             }
             PanelMode::Masters => {
                 let core = self.show.lock();
@@ -349,9 +348,9 @@ impl Link {
                 }
                 faders[7] = level8(core.grandmaster);
                 leds[7] = core.blackout;
-                paused = core.playback.paused();
+                core.playback.paused()
             }
-        }
+        };
         for i in 0..8u8 {
             let k = i as usize;
             let v = faders[k];
