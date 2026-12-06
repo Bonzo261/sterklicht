@@ -27,6 +27,13 @@ pub trait DmxOutput: Send {
     fn shutdown(&mut self, _universes: &[u16]) {}
 }
 
+/// Rekent bij elk frame extra waarden uit (bijv. armaturen uit de cuelijst) en
+/// voegt ze toe aan de frames. Wordt in de uitvoer-thread aangeroepen, dus moet
+/// snel zijn.
+pub trait Renderer: Send + Sync {
+    fn render(&self, now: Instant, frames: &mut [(u16, [u8; CHANNELS])]);
+}
+
 /// Status van één uitgang, om op het scherm te tonen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutputStatus {
@@ -60,6 +67,16 @@ fn initial_status(outputs: &[Box<dyn DmxOutput>]) -> Vec<OutputStatus> {
 impl OutputEngine {
     /// Start de lus met de gegeven uitgangen en snelheid.
     pub fn start(state: SharedState, outputs: Vec<Box<dyn DmxOutput>>, fps: u32) -> Self {
+        Self::start_with(state, outputs, fps, None)
+    }
+
+    /// Als [`start`](Self::start), met een [`Renderer`] die elk frame aanvult.
+    pub fn start_with(
+        state: SharedState,
+        outputs: Vec<Box<dyn DmxOutput>>,
+        fps: u32,
+        renderer: Option<Arc<dyn Renderer>>,
+    ) -> Self {
         let fps = fps.clamp(1, 60);
         let running = Arc::new(AtomicBool::new(true));
         let status = Arc::new(Mutex::new(initial_status(&outputs)));
@@ -70,7 +87,7 @@ impl OutputEngine {
             let pending = pending.clone();
             thread::Builder::new()
                 .name("dmx-uitvoer".into())
-                .spawn(move || run_loop(state, outputs, fps, running, status, pending))
+                .spawn(move || run_loop(state, outputs, fps, running, status, pending, renderer))
                 .expect("kan de uitvoer-thread niet starten")
         };
         Self { running, status, pending, handle: Some(handle) }
@@ -126,6 +143,7 @@ fn run_loop(
     running: Arc<AtomicBool>,
     status: Arc<Mutex<Vec<OutputStatus>>>,
     pending: PendingOutputs,
+    renderer: Option<Arc<dyn Renderer>>,
 ) {
     let period = Duration::from_secs_f64(1.0 / fps as f64);
     let mut next = Instant::now();
@@ -157,6 +175,10 @@ fn run_loop(
                 let s = poisoned.into_inner();
                 frame.extend(s.iter().map(|(n, u)| (n, *u.as_slice())));
             }
+        }
+
+        if let Some(r) = &renderer {
+            r.render(Instant::now(), &mut frame);
         }
 
         for (i, out) in outputs.iter_mut().enumerate() {
@@ -268,6 +290,28 @@ mod tests {
         assert!(first.lock().unwrap().shutdown, "oude uitgang moet worden afgesloten");
         assert!(!second.lock().unwrap().frames.is_empty(), "nieuwe uitgang moet frames krijgen");
         assert!(second.lock().unwrap().shutdown);
+    }
+
+    struct Fixed;
+    impl Renderer for Fixed {
+        fn render(&self, _: Instant, frames: &mut [(u16, [u8; CHANNELS])]) {
+            frames[0].1[0] = frames[0].1[0].max(42);
+        }
+    }
+
+    #[test]
+    fn renderer_vult_de_frames_aan() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(1)));
+        let rec = Arc::new(Mutex::new(Recorded::default()));
+        let mut engine = OutputEngine::start_with(
+            state,
+            vec![Box::new(TestOutput(rec.clone()))],
+            44,
+            Some(Arc::new(Fixed)),
+        );
+        thread::sleep(Duration::from_millis(60));
+        engine.stop();
+        assert!(rec.lock().unwrap().frames.contains(&(1, 42)));
     }
 
     #[test]

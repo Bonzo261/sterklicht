@@ -20,6 +20,7 @@ use tokio::sync::broadcast;
 
 use crate::network::{self, Interface};
 use crate::settings::{self, NetworkSettings, Settings};
+use crate::show::{ProgrammerData, ShowCmd, ShowControl, ShowData};
 use crate::surface::{self as panel, SharedInfo, SurfaceInfo};
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
@@ -43,6 +44,7 @@ pub struct AppState {
     universes: u16,
     net: NetworkControl,
     surface: SharedInfo,
+    show: ShowControl,
     tx: broadcast::Sender<String>,
 }
 
@@ -53,9 +55,10 @@ impl AppState {
         universes: u16,
         net: NetworkControl,
         surface: SharedInfo,
+        show: ShowControl,
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
-        Self { dmx, status, universes, net, surface, tx }
+        Self { dmx, status, universes, net, surface, show, tx }
     }
 
     /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
@@ -85,6 +88,10 @@ pub enum ClientMsg {
         universe: u16,
         first_channel: u16,
     },
+    /// Alles van de show: patch, programmer, cues en afspelen.
+    Show {
+        cmd: ShowCmd,
+    },
 }
 
 /// Berichten van de kern naar de schermen.
@@ -111,6 +118,14 @@ pub enum ServerMsg {
     },
     /// Stand van het bedieningspaneel (BCF2000).
     Surface(SurfaceInfo),
+    /// Patch, groepen, presets en cuelijst.
+    ShowData(ShowData),
+    Programmer(ProgrammerData),
+    Playback(sterklicht_show::PlaybackStatus),
+    /// Uitvoer per armatuur en attribuut (voor de tegels op het scherm).
+    Output {
+        levels: sterklicht_show::Levels,
+    },
     Error {
         message: String,
     },
@@ -125,11 +140,13 @@ pub struct StatusItem {
 
 pub fn router(state: AppState) -> Router {
     spawn_status_ticker(state.clone());
+    spawn_show_ticker(state.clone());
     Router::new()
         .route("/", get(|| async { Html(INDEX_HTML) }))
         .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
+        .route("/show.json", get(download_show))
         .with_state(state)
 }
 
@@ -157,6 +174,64 @@ fn spawn_status_ticker(state: AppState) {
             let _ = state.tx.send(to_json(&status_msg(&state)));
         }
     });
+}
+
+/// Tien keer per seconde: voortgang van fades en de uitvoer per armatuur, alleen als die veranderd is.
+fn spawn_show_ticker(state: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(100));
+        let mut last_play = String::new();
+        let mut last_out = String::new();
+        loop {
+            tick.tick().await;
+            let play = to_json(&ServerMsg::Playback(state.show.playback()));
+            if play != last_play {
+                let _ = state.tx.send(play.clone());
+                last_play = play;
+            }
+            let out = to_json(&ServerMsg::Output { levels: state.show.output() });
+            if out != last_out {
+                let _ = state.tx.send(out.clone());
+                last_out = out;
+            }
+        }
+    });
+}
+
+async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
+    let (name, text) = {
+        let core = state.show.lock();
+        (core.show.name.clone(), core.show.to_json())
+    };
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+        .collect();
+    let file = if safe.trim().is_empty() { "show".to_string() } else { safe.trim().to_string() };
+    (
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{file}.sterklicht.json\""),
+            ),
+        ],
+        text,
+    )
+}
+
+fn show_msgs(state: &AppState, c: crate::show::Changed) -> Vec<ServerMsg> {
+    let mut out = Vec::new();
+    if c.show {
+        out.push(ServerMsg::ShowData(state.show.data()));
+    }
+    if c.programmer || c.show {
+        out.push(ServerMsg::Programmer(state.show.programmer()));
+    }
+    if c.playback || c.show {
+        out.push(ServerMsg::Playback(state.show.playback()));
+    }
+    out
 }
 
 fn hello(state: &AppState) -> ServerMsg {
@@ -206,28 +281,33 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
     Ok(network_msg(state))
 }
 
-/// Voert een bericht van een scherm uit. Geeft het bericht terug dat naar
-/// alle schermen moet, of een foutmelding voor alleen dit scherm.
-pub fn apply(state: &AppState, msg: ClientMsg) -> Result<ServerMsg, String> {
+/// Voert een bericht van een scherm uit. Geeft de berichten terug die naar
+/// alle schermen moeten, of een foutmelding voor alleen dit scherm.
+pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String> {
     let dmx = || state.dmx.write().map_err(|_| "interne fout".to_string());
-    match msg {
+    let one = match msg {
         ClientMsg::Set { universe, channel, value } => {
             dmx()?.set(universe, channel, value).map_err(|e| e.to_string())?;
-            Ok(ServerMsg::Set { universe, channel, value })
+            ServerMsg::Set { universe, channel, value }
         }
         ClientMsg::Clear => {
             dmx()?.clear();
-            Ok(ServerMsg::Clear)
+            ServerMsg::Clear
         }
-        ClientMsg::GetNetwork => Ok(network_msg(state)),
-        ClientMsg::Network { settings } => apply_network(state, settings),
+        ClientMsg::GetNetwork => network_msg(state),
+        ClientMsg::Network { settings } => apply_network(state, settings)?,
         ClientMsg::Bank { universe, first_channel } => {
             if !panel::set_bank(&state.surface, state.universes, universe, first_channel) {
                 return Err(format!("universe {universe} bestaat niet"));
             }
-            Ok(surface_msg(state))
+            surface_msg(state)
         }
-    }
+        ClientMsg::Show { cmd } => {
+            let changed = state.show.apply(cmd)?;
+            return Ok(show_msgs(state, changed));
+        }
+    };
+    Ok(vec![one])
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
@@ -244,6 +324,10 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&status_msg(&state)),
         to_json(&network_msg(&state)),
         to_json(&surface_msg(&state)),
+        to_json(&ServerMsg::ShowData(state.show.data())),
+        to_json(&ServerMsg::Programmer(state.show.programmer())),
+        to_json(&ServerMsg::Playback(state.show.playback())),
+        to_json(&ServerMsg::Output { levels: state.show.output() }),
     ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
@@ -278,7 +362,9 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
             };
             match reply {
                 Ok(out) => {
-                    let _ = recv_state.tx.send(to_json(&out));
+                    for m in out {
+                        let _ = recv_state.tx.send(to_json(&m));
+                    }
                 }
                 Err(message) => {
                     let _ = direct_tx.send(to_json(&ServerMsg::Error { message })).await;
@@ -312,6 +398,7 @@ mod tests {
             2,
             net,
             Arc::new(Mutex::new(SurfaceInfo::new())),
+            ShowControl::new(sterklicht_show::Show::default(), None, 2),
         )
     }
 
@@ -328,7 +415,7 @@ mod tests {
             r#"{"type":"network","settings":{"interface":null,"artnet":true,"artnet_target":"127.0.0.1","sacn":false,"sacn_target":null}}"#,
         )
         .unwrap();
-        let reply = to_json(&apply(&s, msg).unwrap());
+        let reply = to_json(&apply(&s, msg).unwrap()[0]);
         assert!(reply.contains(r#""artnet_target":"127.0.0.1""#), "{reply}");
         let pending = s.net.outputs.lock().unwrap().take().expect("nieuwe uitgangen klaargezet");
         assert_eq!(pending.len(), 1);
@@ -376,13 +463,34 @@ mod tests {
         let s = state();
         let m: ClientMsg =
             serde_json::from_str(r#"{"type":"bank","universe":2,"first_channel":12}"#).unwrap();
-        let v: serde_json::Value = serde_json::from_str(&to_json(&apply(&s, m).unwrap())).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&to_json(&apply(&s, m).unwrap()[0])).unwrap();
         assert_eq!(v["type"], "surface");
         assert_eq!(v["universe"], 2);
         assert_eq!(v["first_channel"], 9);
         assert_eq!(v["name"], serde_json::Value::Null);
         let e = apply(&s, ClientMsg::Bank { universe: 5, first_channel: 1 }).unwrap_err();
         assert_eq!(e, "universe 5 bestaat niet");
+    }
+
+    #[test]
+    fn showcommando_via_de_websocket() {
+        let s = state();
+        let m: ClientMsg = serde_json::from_str(
+            r#"{"type":"show","cmd":{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}}"#,
+        )
+        .unwrap();
+        let out: Vec<String> = apply(&s, m).unwrap().iter().map(to_json).collect();
+        assert!(out[0].starts_with(r#"{"type":"showdata""#), "{}", out[0]);
+        assert!(out[0].contains(r#""type_name":"LED RGB""#));
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"show","cmd":{"op":"command","text":"1 @ 5"}}"#)
+                .unwrap();
+        let out: Vec<String> = apply(&s, m).unwrap().iter().map(to_json).collect();
+        assert_eq!(out.len(), 1);
+        assert!(out[0].contains(r#""message":"1 op 5%""#), "{}", out[0]);
+        let m: ClientMsg = serde_json::from_str(r#"{"type":"show","cmd":{"op":"go"}}"#).unwrap();
+        assert_eq!(apply(&s, m).unwrap_err(), "de cuelijst is nog leeg");
     }
 
     #[test]

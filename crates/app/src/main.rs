@@ -1,10 +1,12 @@
 //! Sterklicht: lichttafel voor kleinschalig theater.
 //!
-//! Stuurt DMX via Art-Net en/of sACN, toont een bedienpagina met faders in de
-//! browser en koppelt een Behringer BCF2000 (fase 2).
+//! Stuurt DMX via Art-Net en/of sACN, toont de bedienpagina in de browser
+//! (patch, programmer, cuelijst en losse kanalen) en koppelt een Behringer
+//! BCF2000.
 
 mod network;
 mod settings;
+mod show;
 mod surface;
 mod web;
 
@@ -15,7 +17,7 @@ use clap::Parser;
 use settings::NetworkSettings;
 use sterklicht_core::{DmxState, OutputEngine, DEFAULT_FPS};
 
-/// Sterklicht lichttafel (fase 2: DMX-uitvoer, testfaders en BCF2000)
+/// Sterklicht lichttafel
 ///
 /// De netwerkinstellingen kies je op de bedienpagina onder "Netwerk"; ze
 /// worden bewaard. De opties hieronder gelden alleen voor deze keer.
@@ -107,7 +109,18 @@ async fn main() {
     for o in &outputs {
         log::info!("Uitgang: {}", o.name());
     }
-    let mut engine = OutputEngine::start(state.clone(), outputs, args.fps);
+    let show_path = show::default_path();
+    let (loaded, show_warning) = show::load(show_path.as_ref());
+    if let Some(p) = &show_path {
+        log::info!("Show: {} ({})", loaded.name, p.display());
+    }
+    if let Some(w) = &show_warning {
+        log::warn!("{w}");
+    }
+    let show_control = show::ShowControl::new(loaded, show_path, args.universes);
+    let renderer: Arc<dyn sterklicht_core::Renderer> =
+        Arc::new(show::ShowRenderer(show_control.core.clone()));
+    let mut engine = OutputEngine::start_with(state.clone(), outputs, args.fps, Some(renderer));
     log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
 
     let host = if args.network { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
@@ -143,9 +156,12 @@ async fn main() {
             outputs: engine.outputs_handle(),
             settings: Arc::new(std::sync::Mutex::new(saved)),
             settings_path,
-            warnings: Arc::new(std::sync::Mutex::new(plan.warnings)),
+            warnings: Arc::new(std::sync::Mutex::new(
+                plan.warnings.into_iter().chain(show_warning).collect(),
+            )),
         },
         surface_info.clone(),
+        show_control,
     );
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");

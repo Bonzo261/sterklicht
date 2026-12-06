@@ -10,6 +10,7 @@ publish.workspace = true
 sterklicht-core.workspace = true
 sterklicht-output.workspace = true
 sterklicht-control.workspace = true
+sterklicht-show.workspace = true
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "signal"] }
 serde = { version = "1", features = ["derive"] }

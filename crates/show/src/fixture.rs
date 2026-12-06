@@ -1,0 +1,344 @@
+//! Armatuurtypen: welke kanalen een lamp heeft en wat ze doen.
+//!
+//! Elk kanaal hoort bij een [`Attribute`], zoals intensiteit, rood of pan. De
+//! programmer en de cuelijst werken alleen met attributen; pas bij de uitvoer
+//! worden die omgezet naar DMX-kanalen. Waarden zijn altijd 16 bits
+//! (0..=65535), zodat pan en tilt met een fijn-kanaal nauwkeurig kunnen.
+
+use std::fmt;
+use std::str::FromStr;
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// Volle waarde van een attribuut.
+pub const FULL: u16 = u16::MAX;
+
+/// Wat een kanaal regelt.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Attribute {
+    Dimmer,
+    Red,
+    Green,
+    Blue,
+    White,
+    Amber,
+    Uv,
+    Cyan,
+    Magenta,
+    Yellow,
+    ColorWheel,
+    Pan,
+    Tilt,
+    Gobo,
+    GoboRotation,
+    Shutter,
+    Zoom,
+    Focus,
+    Iris,
+    Prism,
+    Speed,
+    /// Alle andere functies, met de naam van het kanaal.
+    Other(String),
+}
+
+/// Groepen zoals de programmer ze toont.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Group {
+    Intensity,
+    Color,
+    Position,
+    Beam,
+    Other,
+}
+
+const NAMED: &[(Attribute, &str, &str)] = &[
+    (Attribute::Dimmer, "dimmer", "Intensiteit"),
+    (Attribute::Red, "red", "Rood"),
+    (Attribute::Green, "green", "Groen"),
+    (Attribute::Blue, "blue", "Blauw"),
+    (Attribute::White, "white", "Wit"),
+    (Attribute::Amber, "amber", "Amber"),
+    (Attribute::Uv, "uv", "UV"),
+    (Attribute::Cyan, "cyan", "Cyaan"),
+    (Attribute::Magenta, "magenta", "Magenta"),
+    (Attribute::Yellow, "yellow", "Geel"),
+    (Attribute::ColorWheel, "color_wheel", "Kleurenwiel"),
+    (Attribute::Pan, "pan", "Pan"),
+    (Attribute::Tilt, "tilt", "Tilt"),
+    (Attribute::Gobo, "gobo", "Gobo"),
+    (Attribute::GoboRotation, "gobo_rotation", "Gobo draaien"),
+    (Attribute::Shutter, "shutter", "Shutter/strobe"),
+    (Attribute::Zoom, "zoom", "Zoom"),
+    (Attribute::Focus, "focus", "Focus"),
+    (Attribute::Iris, "iris", "Iris"),
+    (Attribute::Prism, "prism", "Prisma"),
+    (Attribute::Speed, "speed", "Snelheid"),
+];
+
+impl Attribute {
+    /// Sleutel zoals in het show-bestand, bijv. `"pan"` of `"other:Macro"`.
+    pub fn key(&self) -> String {
+        match self {
+            Attribute::Other(name) => format!("other:{name}"),
+            a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, k, _)| k.to_string()).unwrap(),
+        }
+    }
+
+    /// Naam voor op het scherm.
+    pub fn label(&self) -> String {
+        match self {
+            Attribute::Other(name) => name.clone(),
+            a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, _, l)| l.to_string()).unwrap(),
+        }
+    }
+
+    pub fn group(&self) -> Group {
+        use Attribute::*;
+        match self {
+            Dimmer => Group::Intensity,
+            Red | Green | Blue | White | Amber | Uv | Cyan | Magenta | Yellow | ColorWheel => {
+                Group::Color
+            }
+            Pan | Tilt => Group::Position,
+            Gobo | GoboRotation | Shutter | Zoom | Focus | Iris | Prism => Group::Beam,
+            Speed | Other(_) => Group::Other,
+        }
+    }
+
+    /// Kleurmengkanalen die met een "virtuele dimmer" mee worden geschaald.
+    pub fn is_color_mix(&self) -> bool {
+        use Attribute::*;
+        matches!(self, Red | Green | Blue | White | Amber | Uv | Cyan | Magenta | Yellow)
+    }
+}
+
+impl fmt::Display for Attribute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.key())
+    }
+}
+
+impl FromStr for Attribute {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        if let Some(name) = s.strip_prefix("other:") {
+            return Ok(Attribute::Other(name.to_string()));
+        }
+        NAMED
+            .iter()
+            .find(|(_, k, _)| *k == s)
+            .map(|(a, _, _)| a.clone())
+            .ok_or_else(|| format!("onbekend attribuut: {s}"))
+    }
+}
+
+impl Serialize for Attribute {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.key())
+    }
+}
+
+impl<'de> Deserialize<'de> for Attribute {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// Een benoemd bereik op een kanaal, zoals "Gobo 3" of "Open".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Range {
+    pub name: String,
+    /// DMX-waarde (8 bits) om te gebruiken als je hem kiest.
+    pub value: u8,
+}
+
+/// Eén DMX-kanaal van een modus.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Channel {
+    /// Naam uit het profiel, bijv. "Pan fine".
+    pub name: String,
+    pub attribute: Attribute,
+    /// `true` voor het fijn-kanaal (lage byte) van een 16-bits attribuut.
+    #[serde(default)]
+    pub fine: bool,
+    /// Beginwaarde (16 bits), ook voor "Home".
+    #[serde(default)]
+    pub default: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ranges: Vec<Range>,
+}
+
+/// Een kanaalindeling van een armatuur, bijv. "11-channel".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mode {
+    pub name: String,
+    pub channels: Vec<Channel>,
+}
+
+impl Mode {
+    /// Aantal DMX-kanalen.
+    pub fn footprint(&self) -> u16 {
+        self.channels.len() as u16
+    }
+
+    /// Alle attributen, in de volgorde van de kanalen, zonder dubbele.
+    pub fn attributes(&self) -> Vec<Attribute> {
+        let mut out: Vec<Attribute> = Vec::new();
+        for c in &self.channels {
+            if !out.contains(&c.attribute) {
+                out.push(c.attribute.clone());
+            }
+        }
+        out
+    }
+
+    /// Heeft deze modus een echt dimmerkanaal?
+    pub fn has_dimmer(&self) -> bool {
+        self.channels.iter().any(|c| c.attribute == Attribute::Dimmer)
+    }
+
+    /// Zonder dimmerkanaal maar met kleurmenging (zoals een RGB-par) krijgt de
+    /// armatuur een virtuele dimmer die de kleuren schaalt.
+    pub fn virtual_dimmer(&self) -> bool {
+        !self.has_dimmer() && self.channels.iter().any(|c| c.attribute.is_color_mix())
+    }
+
+    /// Attributen die de programmer kan zetten, inclusief een virtuele dimmer.
+    pub fn controls(&self) -> Vec<Attribute> {
+        let mut a = self.attributes();
+        if self.virtual_dimmer() {
+            a.insert(0, Attribute::Dimmer);
+        }
+        a
+    }
+
+    /// Beginwaarde van een attribuut.
+    pub fn default_of(&self, attr: &Attribute) -> u16 {
+        if *attr == Attribute::Dimmer && self.virtual_dimmer() {
+            return 0;
+        }
+        self.channels.iter().find(|c| &c.attribute == attr && !c.fine).map_or(0, |c| c.default)
+    }
+
+    /// Benoemde bereiken van een attribuut (bijv. de gobo's).
+    pub fn ranges_of(&self, attr: &Attribute) -> &[Range] {
+        self.channels
+            .iter()
+            .find(|c| &c.attribute == attr && !c.fine)
+            .map_or(&[], |c| c.ranges.as_slice())
+    }
+
+    /// Is dit attribuut 16 bits (heeft het een fijn-kanaal)?
+    pub fn is_16bit(&self, attr: &Attribute) -> bool {
+        self.channels.iter().any(|c| &c.attribute == attr && c.fine)
+    }
+}
+
+/// Een armatuurtype, met een of meer modi.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureType {
+    /// Unieke sleutel, bijv. "eurolite/led-tmh-7" of "sterklicht/dimmer".
+    pub key: String,
+    pub manufacturer: String,
+    pub name: String,
+    /// Bijv. "Moving Head", "Color Changer", "Dimmer".
+    #[serde(default)]
+    pub categories: Vec<String>,
+    pub modes: Vec<Mode>,
+}
+
+impl FixtureType {
+    pub fn mode(&self, name: &str) -> Option<&Mode> {
+        self.modes.iter().find(|m| m.name == name)
+    }
+
+    pub fn is_moving_head(&self) -> bool {
+        self.categories.iter().any(|c| c.eq_ignore_ascii_case("Moving Head"))
+            || self.modes.iter().any(|m| {
+                m.channels.iter().any(|c| c.attribute == Attribute::Pan)
+                    && m.channels.iter().any(|c| c.attribute == Attribute::Tilt)
+            })
+    }
+}
+
+fn ch(name: &str, attribute: Attribute, default: u16) -> Channel {
+    Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new() }
+}
+
+fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> FixtureType {
+    FixtureType {
+        key: format!("sterklicht/{key}"),
+        manufacturer: "Algemeen".into(),
+        name: name.into(),
+        categories: vec![category.into()],
+        modes: vec![Mode { name: format!("{}-kanaals", channels.len()), channels }],
+    }
+}
+
+/// Ingebouwde profielen, voor als er geen OFL-profiel nodig is.
+pub fn builtin_types() -> Vec<FixtureType> {
+    use Attribute::*;
+    vec![
+        builtin("dimmer", "Dimmer", "Dimmer", vec![ch("Dimmer", Dimmer, 0)]),
+        builtin(
+            "rgb",
+            "LED RGB",
+            "Color Changer",
+            vec![ch("Rood", Red, FULL), ch("Groen", Green, FULL), ch("Blauw", Blue, FULL)],
+        ),
+        builtin(
+            "rgbw",
+            "LED RGBW",
+            "Color Changer",
+            vec![
+                ch("Rood", Red, FULL),
+                ch("Groen", Green, FULL),
+                ch("Blauw", Blue, FULL),
+                ch("Wit", White, FULL),
+            ],
+        ),
+        builtin(
+            "drgb",
+            "LED dimmer + RGB",
+            "Color Changer",
+            vec![
+                ch("Dimmer", Dimmer, 0),
+                ch("Rood", Red, FULL),
+                ch("Groen", Green, FULL),
+                ch("Blauw", Blue, FULL),
+            ],
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attribuutsleutels_heen_en_terug() {
+        for (a, _, _) in NAMED {
+            assert_eq!(a.key().parse::<Attribute>().unwrap(), *a);
+        }
+        let o = Attribute::Other("Macro".into());
+        assert_eq!(o.key(), "other:Macro");
+        assert_eq!("other:Macro".parse::<Attribute>().unwrap(), o);
+        assert!("bestaatniet".parse::<Attribute>().is_err());
+        assert_eq!(serde_json::to_string(&Attribute::Pan).unwrap(), r#""pan""#);
+    }
+
+    #[test]
+    fn rgb_krijgt_een_virtuele_dimmer() {
+        let types = builtin_types();
+        let rgb = &types[1].modes[0];
+        assert!(rgb.virtual_dimmer());
+        assert_eq!(rgb.controls()[0], Attribute::Dimmer);
+        assert_eq!(rgb.default_of(&Attribute::Dimmer), 0);
+        assert_eq!(rgb.default_of(&Attribute::Red), FULL);
+        let drgb = &types[3].modes[0];
+        assert!(!drgb.virtual_dimmer());
+        assert_eq!(drgb.controls().len(), 4);
+    }
+}
