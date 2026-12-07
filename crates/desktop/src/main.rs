@@ -43,7 +43,20 @@ fn error_box(app: &tauri::AppHandle, text: &str) {
     app.dialog().message(text).title("Sterklicht").kind(MessageDialogKind::Error).blocking_show();
 }
 
+/// Op Linux blijft het venster bij sommige videokaarten/stuurprogramma's
+/// leeg (wit/grijs) door de DMA-BUF-weergave van WebKitGTK. Die zetten we
+/// standaard uit; wie hem toch wil, zet de variabele zelf (bijv. op 0).
+#[cfg(target_os = "linux")]
+fn linux_webview_fix() {
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // Gebeurt als allereerste, voordat er threads zijn.
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    linux_webview_fix();
     init_log();
     let mut args = Args::parse();
     args.no_browser = true;
