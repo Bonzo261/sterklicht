@@ -4,7 +4,8 @@
 // y van de voorrand (0) naar achteren. Op het scherm staat de zaal onderaan.
 
 const SVGNS = "http://www.w3.org/2000/svg";
-const st = { mode: localStorage.getItem("sterklicht-stage-mode") || "select", nodes: new Map(), placing: null, drag: null, built: null };
+const st = { mode: localStorage.getItem("sterklicht-stage-mode") || "select", nodes: new Map(), placing: null, drag: null, built: null,
+  live: localStorage.getItem("sterklicht-stage-live") === "1" };
 
 function svg(tag, attrs, ...kids) {
   const e = document.createElementNS(SVGNS, tag);
@@ -41,8 +42,11 @@ function buildStage() {
   const t = svg("text", { class: "aud", x: sd.width / 2, y: sd.depth + 2.4, "text-anchor": "middle" }); t.textContent = "PUBLIEK";
   const m = svg("text", { class: "dim", x: sd.width, y: -0.3, "text-anchor": "end" }); m.textContent = sd.width + " × " + sd.depth + " m";
   root.append(t, m);
+  // Live licht: per lamp een lichtvlek op de vloer (onder de lampen).
+  const defs = svg("defs");
+  const light = svg("g", { id: "st-light" });
   const layer = svg("g", { id: "st-fixtures" });
-  root.append(layer);
+  root.append(defs, light, layer);
   for (const f of fixtures()) {
     const p = placeOf(f.number); if (!p) continue;
     const [x, y] = toSvg(p.x, p.y);
@@ -54,7 +58,13 @@ function buildStage() {
     if (f.moving_head) g.append(svg("rect", { class: "mhmark", x: -0.42, y: -0.42, width: 0.84, height: 0.84, rx: 0.12 }));
     g.addEventListener("pointerdown", (e) => fixtureDown(e, f.number, g));
     layer.append(g);
-    st.nodes.set(f.number, { g, halo, beam, body, f });
+    const grad = svg("radialGradient", { id: "stg-" + f.number },
+      svg("stop", { offset: "0", "stop-opacity": "0.95" }), svg("stop", { offset: "0.55", "stop-opacity": "0.55" }),
+      svg("stop", { offset: "1", "stop-opacity": "0" }));
+    defs.append(grad);
+    const spot = svg("ellipse", { class: "spot", fill: "url(#stg-" + f.number + ")", rx: 0, ry: 0 });
+    light.append(spot);
+    st.nodes.set(f.number, { g, halo, beam, body, f, spot, stops: [...grad.children] });
   }
   updateStage();
   renderStageSide();
@@ -83,8 +93,49 @@ function updateStage() {
       o.beam.setAttribute("opacity", Math.max(0.25, dim).toFixed(2));
     }
   }
+  if (st.live) updateLight();
   renderStageSideOne();
 }
+
+/** Lichtvlekken: waar elke lamp op de vloer schijnt, met zijn kleur en intensiteit.
+ *  Bij benadering: gewone lampen recht naar beneden, moving heads volgens pan/tilt
+ *  (pan 540°, tilt 270°), bundel 30° (moving head 18°, of volgens zoom). */
+function updateLight() {
+  const deg = Math.PI / 180;
+  for (const [n, o] of st.nodes) {
+    const out = S.output[n] || {}, p = placeOf(n); if (!p) continue;
+    const dim = Math.min(1, (out.dimmer ?? 0) / FULL);
+    const col = tileColor(n) || "#fff1c9";
+    const beamDeg = out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : o.f.moving_head ? 18 : 30;
+    const h = Math.max(0.5, p.height);
+    let cx = 0, cy = 0, tilt = 0, ang = 0;
+    if (o.f.moving_head) {
+      const pan = (out.pan ?? FULL / 2) / FULL, tl = (out.tilt ?? FULL / 2) / FULL;
+      tilt = (tl - 0.5) * 270;
+      ang = (p.rotation + (pan - 0.5) * 540) * deg;
+      const d = h * Math.tan(Math.max(-75, Math.min(75, tilt)) * deg);
+      cx = Math.sin(ang) * d; cy = Math.cos(ang) * d;
+    }
+    const visible = dim > 0.01 && Math.abs(tilt) < 80;
+    const r = h * Math.tan(beamDeg / 2 * deg);
+    const [sx, sy] = toSvg(p.x, p.y);
+    o.spot.setAttribute("cx", (sx + cx).toFixed(2)); o.spot.setAttribute("cy", (sy + cy).toFixed(2));
+    o.spot.setAttribute("rx", r.toFixed(2));
+    o.spot.setAttribute("ry", (r / Math.max(0.3, Math.cos(Math.min(75, Math.abs(tilt)) * deg))).toFixed(2));
+    o.spot.setAttribute("transform", "rotate(" + (-ang / deg).toFixed(1) + " " + (sx + cx).toFixed(2) + " " + (sy + cy).toFixed(2) + ")");
+    o.spot.setAttribute("opacity", visible ? (0.25 + 0.75 * dim).toFixed(2) : "0");
+    for (const stop of o.stops) stop.setAttribute("stop-color", col);
+  }
+}
+
+function setLive(on) {
+  st.live = on; localStorage.setItem("sterklicht-stage-live", on ? "1" : "0");
+  $("st-live").classList.toggle("on", on);
+  $("stage").classList.toggle("live", on);
+  if (on) updateLight();
+}
+$("st-live").onclick = () => setLive(!st.live);
+setLive(st.live);
 
 // --- Bediening ---------------------------------------------------------------
 function fixtureDown(e, n, g) {
