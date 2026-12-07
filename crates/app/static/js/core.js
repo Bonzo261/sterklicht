@@ -124,6 +124,37 @@ $("fullbtn").onclick = async () => {
   else document.documentElement.requestFullscreen().catch(() => message("Volledig scherm lukt hier niet; druk op F11.", true));
 };
 if (DESKTOP) {
+  // Weergavegrootte. De bedienpagina is gemaakt voor 1920×1080; bij een kleiner
+  // venster of Windows-schaal (125%, 150%) zoomt Sterklicht uit tot het past.
+  // Ctrl + en Ctrl − maken alles groter of kleiner, Ctrl 0 zet het terug.
+  const wv = DESKTOP.webview.getCurrentWebview();
+  const KEY = "sterklicht-zoom-" + wv.label;
+  let zoom = Number(sessionStorage.getItem("sterklicht-zoom-nu")) || 1;
+  let extra = Number(localStorage.getItem(KEY)) || 1;
+  const fit = (say) => {
+    const w = innerWidth * zoom, h = innerHeight * zoom;  // venstermaat bij zoom 1
+    const auto = Math.max(0.6, Math.min(1, w / 1600, h / 860));
+    const z = Math.round(Math.max(0.4, Math.min(2.5, auto * extra)) * 100) / 100;
+    if (Math.abs(z - zoom) > 0.005) {
+      zoom = z; sessionStorage.setItem("sterklicht-zoom-nu", String(z));
+      wv.setZoom(z).catch((e) => console.error("zoom", e));
+    }
+    if (say) message("Weergave " + Math.round(zoom * 100) + "% (Ctrl 0 = passend)");
+  };
+  let fitTimer = 0;
+  addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fit(false), 200); });
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key;
+    if (k === "+" || k === "=") extra = Math.min(2, extra * 1.1);
+    else if (k === "-" || k === "_") extra = Math.max(0.5, extra / 1.1);
+    else if (k === "0") extra = 1;
+    else return;
+    e.preventDefault();
+    localStorage.setItem(KEY, String(extra));
+    fit(true);
+  });
+  fit(false);
   // F11 werkt in het programmavenster niet vanzelf.
   document.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); $("fullbtn").click(); } });
 }
@@ -180,8 +211,8 @@ function renderStatus(outputs) {
   const s = $("status"); s.replaceChildren();
   if (!outputs.length) { s.textContent = "Geen uitgang actief: er gaat geen DMX naar buiten"; return; }
   for (const o of outputs) {
-    s.append(el("span", null, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }),
-      o.name + (o.ok ? "" : ": " + (o.error || "fout"))));
+    const text = o.name + (o.ok ? "" : ": " + (o.error || "fout"));
+    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }), text));
   }
 }
 on("status", (m) => renderStatus(m.outputs));

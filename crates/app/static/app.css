@@ -371,3 +371,33 @@ label.check input { width: 22px; height: 22px; accent-color: var(--yellow); }
   svg.printplan .num { font-size: 0.3px; font-weight: 700; }
   svg.printplan .addr { font-size: 0.24px; paint-order: stroke; stroke: #fff; stroke-width: 0.08px; }
 }
+
+/* Kleinere vensters, bijv. een laptop met 125% of 150% schaal: niets mag over
+   elkaar heen vallen; wat niet past, scrolt. */
+.playside { min-height: 0; overflow-y: auto; }
+.playside > * { flex: none; }
+.playside > button.go { flex: 1 1 auto; min-height: 110px; max-height: 190px; }
+.progside { overflow-y: auto; }
+.progside > .card:not(.attrs) { flex: none; }
+.progside > .attrs { min-height: 200px; }
+.progmain > .card:not(.grow) { flex: none; }
+.masters { overflow-y: auto; }
+.masters > * { flex: none; }
+.masters .vfader.gm { flex: 1 0 auto; min-height: 290px; }
+header { flex-wrap: nowrap; }
+header > * { flex: none; }
+.status { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.status > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#panel { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+#panel .name { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1800px) {
+  header { gap: 10px; }
+  header .brand img.word { display: none; }
+  .tabs { gap: 4px; margin-left: 4px; }
+  .tabs button { min-width: 0; padding: 0 12px; }
+  .playside { width: 360px; }
+  .progside { width: 480px; }
+}
+@media (max-width: 1500px) {
+  .outgrid { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+}

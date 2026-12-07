@@ -40,6 +40,10 @@ installer onbekend is (hij is niet ondertekend): kies **Meer informatie** ›
 - Start je Sterklicht nog een keer terwijl hij al draait, dan komt het venster
   dat al open is naar voren.
 - **F11** (of ⛶) zet een venster op volledig scherm.
+- **Weergavegrootte:** de bedienpagina is gemaakt voor 1920×1080. Is het
+  venster kleiner, of staat Windows op 125% of 150% schaal, dan zoomt
+  Sterklicht vanzelf uit tot alles past. Met **Ctrl +** en **Ctrl −** maak je
+  alles groter of kleiner (per scherm onthouden), **Ctrl 0** zet het terug.
 - Meldingen staan in een logboek: `%LOCALAPPDATA%\Sterklicht\logboek.txt`
   (Windows) of `~/.local/share/Sterklicht/logboek.txt` (Linux).
 
