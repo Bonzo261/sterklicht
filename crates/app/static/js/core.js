@@ -62,7 +62,7 @@ function cmdThrottled(key, op, extra) {
 // --- Schermen en tabbladen -------------------------------------------------
 // Elk venster is een "scherm" (1, 2 of 3) met zijn eigen tabbladen. Het nummer
 // staat in het adres (?scherm=2) of wordt onthouden in deze browser.
-const TAB_NAMES = { play: "Afspelen", prog: "Programmeren", faders: "Faders", patch: "Patch", chan: "Kanalen", out: "Uitvoer" };
+const TAB_NAMES = { play: "Afspelen", prog: "Programmeren", stage: "Toneel", faders: "Faders", patch: "Patch", chan: "Kanalen", out: "Uitvoer" };
 let screenNo = Number(new URLSearchParams(location.search).get("scherm")) || Number(localStorage.getItem("sterklicht-scherm")) || 1;
 let currentTab = null;
 

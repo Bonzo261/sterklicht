@@ -26,12 +26,12 @@ pub const VERSION: u32 = 1;
 pub struct Screen {
     pub id: u32,
     pub name: String,
-    /// Tabbladen in volgorde: "play", "prog", "faders", "patch", "chan", "out".
+    /// Tabbladen in volgorde: "play", "prog", "stage", "faders", "patch", "chan", "out".
     pub tabs: Vec<String>,
 }
 
 /// Bekende tabbladen.
-pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out"];
+pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out", "stage"];
 
 /// Standaard: drie schermen zoals in het plan. Met één venster zie je scherm 1
 /// met alle tabbladen.
@@ -42,8 +42,8 @@ pub fn default_screens() -> Vec<Screen> {
         tabs: tabs.iter().map(|t| t.to_string()).collect(),
     };
     vec![
-        s(1, "Afspelen", &["play", "prog", "faders", "patch", "chan", "out"]),
-        s(2, "Programmeren", &["prog", "patch", "chan", "out"]),
+        s(1, "Afspelen", &["play", "prog", "stage", "faders", "patch", "chan", "out"]),
+        s(2, "Programmeren", &["prog", "stage", "patch", "chan", "out"]),
         s(3, "Faders", &["faders", "chan", "out"]),
     ]
 }
@@ -65,6 +65,9 @@ pub struct Show {
     /// Indeling van de schermen (welke tabbladen op welk scherm).
     #[serde(default = "default_screens")]
     pub screens: Vec<Screen>,
+    /// Het toneel en de plek van de lampen (bovenaanzicht).
+    #[serde(default)]
+    pub stage: crate::stage::Stage,
     /// De cue die actief was bij het opslaan; na een herstart gaat Sterklicht
     /// daar direct verder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -82,6 +85,7 @@ impl Default for Show {
             cues: CueList::default(),
             submasters: Submasters::default(),
             screens: default_screens(),
+            stage: Default::default(),
             active_cue: None,
         }
     }

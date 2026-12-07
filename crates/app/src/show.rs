@@ -149,6 +149,18 @@ pub enum ShowCmd {
     PatchRemove {
         numbers: Vec<u32>,
     },
+    // Toneel (bovenaanzicht)
+    StageSize {
+        width: f32,
+        depth: f32,
+    },
+    Place {
+        fixture: u32,
+        place: sterklicht_show::Place,
+    },
+    Unplace {
+        fixtures: Vec<u32>,
+    },
     // Programmer
     Select {
         fixtures: Vec<u32>,
@@ -536,9 +548,27 @@ impl ShowControl {
                 }
                 SHOW
             }
+            ShowCmd::StageSize { width, depth } => {
+                show.stage.resize(width, depth)?;
+                SHOW
+            }
+            ShowCmd::Place { fixture, place } => {
+                if show.patch.get(fixture).is_none() {
+                    return Err(format!("armatuur {fixture} bestaat niet"));
+                }
+                show.stage.place(fixture, place)?;
+                SHOW
+            }
+            ShowCmd::Unplace { fixtures } => {
+                for f in fixtures {
+                    show.stage.remove(f);
+                }
+                SHOW
+            }
             ShowCmd::PatchRemove { numbers } => {
                 for n in &numbers {
                     show.patch.remove(*n);
+                    show.stage.remove(*n);
                 }
                 programmer.selection.retain(|f| !numbers.contains(f));
                 programmer.values.retain(|f, _| !numbers.contains(f));
@@ -828,6 +858,7 @@ fn default_from(d: &Defaults, f: u32, a: &Attribute) -> u16 {
 
 /// Een armatuur krijgt een ander nummer: overal meenemen.
 fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u32) {
+    show.stage.renumber(from, to);
     let move_key = |v: &mut Values| {
         if let Some(x) = v.remove(&from) {
             v.insert(to, x);
@@ -982,6 +1013,7 @@ pub struct ShowData {
     pub cues: Vec<CueInfo>,
     pub submasters: Vec<SubInfo>,
     pub screens: Vec<Screen>,
+    pub stage: sterklicht_show::Stage,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1098,6 +1130,7 @@ pub fn show_data(show: &Show) -> ShowData {
             })
             .collect(),
         screens: show.screens.clone(),
+        stage: show.stage.clone(),
     }
 }
 
@@ -1199,6 +1232,36 @@ mod tests {
         assert!(e.contains("bestaat al"));
         assert!(!c.lock().programmer.is_empty(), "waarden niet kwijt na een fout");
         assert!(c.apply(cmd(r#"{"op":"record","number":"x","mode":"track"}"#)).is_err());
+    }
+
+    #[test]
+    fn lampen_op_het_toneel() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"place","fixture":1,"place":{"x":2.5,"y":1,"height":6,"rotation":0}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"place","fixture":2,"place":{"x":50,"y":1,"rotation":-90}}"#))
+            .unwrap();
+        assert!(
+            c.apply(cmd(r#"{"op":"place","fixture":9,"place":{"x":1,"y":1}}"#)).is_err(),
+            "niet gepatcht"
+        );
+        {
+            let s = c.lock();
+            assert_eq!(s.show.stage.places[&1].height, 6.0);
+            assert_eq!(s.show.stage.places[&2].x, 10.0, "binnen het toneel gehouden");
+            assert_eq!(s.show.stage.places[&2].rotation, 270.0);
+        }
+        // Hernummeren neemt de plek mee, verwijderen haalt hem weg.
+        c.apply(cmd(r#"{"op":"patch_update","number":1,"fixture":{"number":7,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        assert!(c.lock().show.stage.places.contains_key(&7));
+        c.apply(cmd(r#"{"op":"patch_remove","numbers":[7]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"unplace","fixtures":[2]}"#)).unwrap();
+        assert!(c.lock().show.stage.places.is_empty());
+        c.apply(cmd(r#"{"op":"stage_size","width":12,"depth":6}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"stage_size","width":0,"depth":6}"#)).is_err());
     }
 
     #[test]

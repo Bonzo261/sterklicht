@@ -49,6 +49,8 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
     ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
+    ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
+    ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.

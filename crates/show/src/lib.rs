@@ -8,6 +8,7 @@
 //! - [`cue`] en [`playback`]: de cuelijst met tracking, en afspelen met fades;
 //! - [`master`]: submasters, grandmaster en blackout;
 //! - [`render`]: van attributen naar DMX-kanalen;
+//! - [`stage`]: het toneel van bovenaf, met de plek van elke lamp;
 //! - [`file`]: het show-bestand opslaan en openen.
 
 pub mod command;
@@ -21,6 +22,7 @@ pub mod patch;
 pub mod playback;
 pub mod programmer;
 pub mod render;
+pub mod stage;
 pub mod values;
 
 pub use cue::{Cue, CueList, CueNumber, RecordMode};
@@ -31,4 +33,5 @@ pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{Patch, PatchedFixture, Resolved};
 pub use playback::{Playback, PlaybackStatus};
 pub use programmer::Programmer;
+pub use stage::{Place, Stage};
 pub use values::{Levels, Value, Values};

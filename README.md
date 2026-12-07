@@ -109,6 +109,32 @@ standaard op 255), en bij **Bereiken** kun je vaste standen opgeven, zoals
 armatuur kan meerdere modi hebben. Met **Bewerken** pas je later een profiel
 aan (ook een ingelezen OFL-profiel), met **Kopie** maak je er een variant van.
 
+Met **Patchlijst afdrukken** maak je een lijst om mee te nemen op de vloer:
+per lamp nummer, naam, type, modus, adres (van t/m) en de stand van de
+DIP-switches (schakelaar 1 = 1, 2 = 2, 3 = 4, … 9 = 256). Kies de volgorde op
+nummer, op adres (per universe) of op plek op het toneel. Staan er lampen op
+het tabblad **Toneel**, dan komt er een tweede blad bij met de plattegrond, met
+bij elke lamp het nummer en het adres. Kies in het afdrukvenster van de browser
+een printer of **Opslaan als PDF**.
+
+### Toneel
+
+Een bovenaanzicht van het toneel, met het publiek onderaan. Stel rechts de
+breedte en diepte in (meters). Zet lampen op hun plek door ze bij **Nog niet op
+het toneel** aan te tikken en daarna op het toneel, of met **Allemaal in een
+rij voorop**.
+
+- **Verplaatsen**: sleep een lamp naar zijn plek (stapjes van 25 cm). Rechts
+  stel je dan de hoogte en de draaiing in (0° = naar het publiek), of haal je
+  hem van het toneel.
+- **Selecteren**: tik lampen aan, of sleep een kader om meerdere tegelijk. De
+  selectie is dezelfde als bij Programmeren, dus je kunt meteen een kleur of
+  intensiteit geven.
+
+Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
+kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave
+kan later op dezelfde plekken en hoogtes verder bouwen.
+
 ### Programmeren
 
 Tik armaturen aan, of typ op de commandoregel (ook met het toetsenbord):
@@ -304,6 +330,14 @@ twee schermen:
 7. Optioneel: zet **Tablet** aan, start opnieuw en open het adres op een tablet.
 8. **Duurtest**: laat de show 4 uur aan staan (met af en toe een cue). Het licht mag in die tijd nergens haperen. Kijk daarna bij **Back-ups** of er elke 10 minuten (na een wijziging) een back-up bij is gekomen.
 9. Draai een generale of kleine voorstelling.
+
+## Test voor het toneel en de patchlijst
+
+1. Patch een paar lampen, ook een moving head als je die hebt.
+2. Open **Toneel**, kies **Allemaal in een rij voorop**, en sleep ze in de stand **Verplaatsen** naar waar ze in je zaal hangen. Zet bij een paar de hoogte.
+3. Kies **Selecteren**, sleep een kader over een paar lampen en geef ze op **Programmeren** een kleur: op het toneel zie je de kleur meteen.
+4. Beweeg een moving head (pan/tilt) en kijk of de streep de goede kant op wijst. Klopt hij niet, zet dan de draaiing van die lamp goed.
+5. Ga naar **Patch** › **Patchlijst afdrukken**, kies **Op adres** en druk af (of sla op als PDF). Controleer bij een paar lampen of de DIP-switches kloppen met het adres.
 
 ## Test voor fase 2
 
