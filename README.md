@@ -27,6 +27,8 @@ Daarin zit:
 | `Sterklicht_…_amd64.AppImage` | Linux, zonder installeren: `chmod +x` en dubbelklikken |
 | `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
 
+Blijft het venster op Linux leeg (wit of grijs)? Sterklicht zet daarom zelf de DMA-BUF-weergave van WebKitGTK uit. Helpt dat niet, start dan vanuit een terminal met `WEBKIT_DISABLE_COMPOSITING_MODE=1 Sterklicht` en meld het; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
+
 ## Starten
 
 **Het programma (aanbevolen).** Start **Sterklicht** vanuit het Startmenu
