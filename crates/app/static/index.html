@@ -140,7 +140,10 @@
   <div class="patchside">
     <form class="card form" id="pf">
       <h2 id="pf-title">Armaturen toevoegen</h2>
-      <label>Type <select id="pf-type"></select></label>
+      <div class="typerow">
+        <label>Type <select id="pf-type"></select></label>
+        <button type="button" id="pf-lib" title="Zoek een armatuur in de Open Fixture Library">Zoeken…</button>
+      </div>
       <label>Modus <select id="pf-mode"></select></label>
       <div class="cols">
         <label>Aantal <input type="number" id="pf-count" min="1" max="512" value="1"></label>
@@ -159,11 +162,12 @@
     </form>
     <div class="card form">
       <h2>Profielen</h2>
-      <p class="muted small">Download een armatuur op <a href="https://open-fixture-library.org" target="_blank" rel="noopener">open-fixture-library.org</a>
-        (knop <i>Download</i> › <i>Open Fixture Library JSON</i>) en lees het bestand hier in.</p>
+      <p class="muted small">Honderden armaturen staan in de ingebouwde bibliotheek (Open Fixture Library). Staat de jouwe er niet in,
+        lees dan een los OFL-bestand in of maak hem zelf.</p>
       <div class="actions wrap">
+        <button type="button" id="lib-open" class="primary">Zoeken in de bibliotheek…</button>
         <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
-        <button type="button" id="fb-new" class="primary">Eigen armatuur maken…</button>
+        <button type="button" id="fb-new">Eigen armatuur maken…</button>
       </div>
       <ul class="types" id="types"></ul>
     </div>
@@ -375,6 +379,17 @@
       <p class="muted small" id="remote-info"></p>
       <ul class="addr" id="remote-addr"></ul>
     </div>
+    <div class="card form">
+      <h2>Armatuurbibliotheek</h2>
+      <p class="muted small" id="lib-info"></p>
+      <div class="actions wrap">
+        <button type="button" id="lib-update">Bijwerken via internet</button>
+        <label class="filebtn">Bijwerken uit zip-bestand…<input type="file" id="lib-zip" accept=".zip,application/zip"></label>
+      </div>
+      <p class="muted small">Geen internet op deze computer? Download op een andere computer de zip van
+        <a href="https://github.com/OpenLightingProject/open-fixture-library" target="_blank" rel="noopener">github.com/OpenLightingProject/open-fixture-library</a>
+        (knop <i>Code</i> › <i>Download ZIP</i>) en kies hem hier. Profielen die al in je show zitten veranderen niet.</p>
+    </div>
   </div>
   <div class="admincol">
     <div class="card form">
@@ -517,6 +532,26 @@
 
 <div id="printout" hidden></div>
 
+<dialog id="libdlg" aria-labelledby="lib-title">
+  <div class="lib">
+    <div class="cardhead">
+      <h2 id="lib-title">Armatuurbibliotheek</h2>
+      <span class="muted small" id="lib-ver"></span>
+      <span class="spacer"></span>
+      <button type="button" id="lib-close">Sluiten</button>
+    </div>
+    <div class="libfilter">
+      <input type="search" id="lib-q" placeholder="Zoek op merk of naam, bijv. &quot;robe&quot;, &quot;par rgbw&quot; of &quot;b117&quot;" aria-label="Zoeken" autocomplete="off">
+      <select id="lib-cat" aria-label="Soort"></select>
+      <select id="lib-ch" aria-label="Aantal kanalen"></select>
+    </div>
+    <p class="muted small" id="lib-count"></p>
+    <ul class="libres" id="lib-res"></ul>
+    <p class="muted small">Profielen uit de <a href="https://open-fixture-library.org" target="_blank" rel="noopener">Open Fixture Library</a>
+      (MIT-licentie, © Florian &amp; Felix Edelmann en bijdragers). Kies <b>Toevoegen</b>: het profiel komt in je show en staat klaar bij Armaturen toevoegen.</p>
+  </div>
+</dialog>
+
 <dialog id="askdlg" aria-labelledby="asktitle">
   <form method="dialog" id="askform">
     <h2 id="asktitle"></h2>
@@ -540,6 +575,7 @@
 <script src="/js/fixture.js"></script>
 <script src="/js/stage.js"></script>
 <script src="/js/print.js"></script>
+<script src="/js/library.js"></script>
 <script>connect();</script>
 </body>
 </html>

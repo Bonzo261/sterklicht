@@ -3,7 +3,8 @@
 //! Op <https://open-fixture-library.org> kies je een armatuur en download je
 //! hem als "Open Fixture Library JSON". Dat bestand lees je hier in. We
 //! ondersteunen de gangbare onderdelen: kanalen, fijn-kanalen, modi, wielen
-//! (kleur en gobo) en benoemde bereiken. Matrix-armaturen (pixels) nog niet.
+//! (kleur en gobo), benoemde bereiken, kanalen die van functie wisselen
+//! (`switchChannels`) en matrix-armaturen (pixels per kanaal uitgeschreven).
 
 use std::collections::HashMap;
 
@@ -17,9 +18,13 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
     let v: Value =
         serde_json::from_str(json).map_err(|e| format!("geen geldig JSON-bestand: {e}"))?;
     let name = v["name"].as_str().ok_or("dit is geen OFL-profiel (naam ontbreekt)")?.to_string();
-    let channels =
-        v["availableChannels"].as_object().ok_or("dit is geen OFL-profiel (kanalen ontbreken)")?;
+    if !v["availableChannels"].is_object() && !v["templateChannels"].is_object() {
+        return Err("dit is geen OFL-profiel (kanalen ontbreken)".into());
+    }
     let modes_json = v["modes"].as_array().ok_or("dit is geen OFL-profiel (modi ontbreken)")?;
+    let matrix = Matrix::of(&v);
+    let all_channels = expand_channels(&v, &matrix);
+    let channels = &all_channels;
 
     let manufacturer = v["manufacturerKey"]
         .as_str()
@@ -50,14 +55,25 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
             }
         }
     }
+    // Een wisselkanaal kan ook naar een fijn-kanaal wijzen.
+    for ch in channels.values() {
+        for cap in capabilities(ch) {
+            for (alias, target) in cap["switchChannels"].as_object().into_iter().flatten() {
+                let to = target.as_str().and_then(|t| fine_of.get(t).copied());
+                if let (Some(to), false) = (to, channels.contains_key(alias)) {
+                    fine_of.entry(alias.as_str()).or_insert(to);
+                }
+            }
+        }
+    }
 
     let mut modes = Vec::new();
     for m in modes_json {
         let mode_name = m["name"].as_str().unwrap_or("Modus").to_string();
         let mut out: Vec<Channel> = Vec::new();
-        for entry in m["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-            let Some(ch_name) = entry.as_str() else {
-                // `null` = ongebruikt kanaal; objecten (matrix) slaan we als "Overig" over.
+        for entry in matrix.mode_channels(m) {
+            let Some(ch_name) = entry.as_deref() else {
+                // `null` = ongebruikt kanaal.
                 out.push(Channel {
                     name: "Ongebruikt".into(),
                     attribute: Attribute::Other(format!("Ongebruikt {}", out.len() + 1)),
@@ -85,7 +101,9 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                 continue;
             }
             let Some(ch) = channels.get(ch_name) else {
-                return Err(format!("modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\" (matrix-armaturen worden nog niet ondersteund)"));
+                return Err(format!(
+                    "modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\""
+                ));
             };
             let mut attribute = attribute_of(ch_name, ch, wheels);
             if out.iter().any(|c| c.attribute == attribute && !c.fine) {
@@ -113,6 +131,146 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         return Err("het profiel heeft geen modi".into());
     }
     Ok(FixtureType { key, manufacturer, name, categories, modes })
+}
+
+/// De pixels van een matrix-armatuur (LED-bar, pixelpar): sleutel en plek (x, y, z).
+#[derive(Default)]
+struct Matrix {
+    pixels: Vec<(String, [usize; 3])>,
+    groups: Vec<String>,
+}
+
+impl Matrix {
+    fn of(v: &Value) -> Self {
+        let m = &v["matrix"];
+        let mut pixels = Vec::new();
+        if let Some(zs) = m["pixelKeys"].as_array() {
+            // pixelKeys is [z][y][x].
+            for (z, ys) in zs.iter().enumerate() {
+                for (y, xs) in ys.as_array().into_iter().flatten().enumerate() {
+                    for (x, k) in xs.as_array().into_iter().flatten().enumerate() {
+                        if let Some(k) = k.as_str() {
+                            pixels.push((k.to_string(), [x, y, z]));
+                        }
+                    }
+                }
+            }
+        } else if let Some(c) = m["pixelCount"].as_array() {
+            let n = |i: usize| c.get(i).and_then(Value::as_u64).unwrap_or(1).max(1) as usize;
+            let (nx, ny, nz) = (n(0), n(1), n(2));
+            let dims = [nx, ny, nz].iter().filter(|&&d| d > 1).count();
+            for z in 0..nz {
+                for y in 0..ny {
+                    for x in 0..nx {
+                        let key = match dims {
+                            0 | 1 => (x.max(y).max(z) + 1).to_string(),
+                            2 if nz == 1 => format!("({}, {})", x + 1, y + 1),
+                            _ => format!("({}, {}, {})", x + 1, y + 1, z + 1),
+                        };
+                        pixels.push((key, [x, y, z]));
+                    }
+                }
+            }
+        }
+        let groups =
+            m["pixelGroups"].as_object().map(|g| g.keys().cloned().collect()).unwrap_or_default();
+        Self { pixels, groups }
+    }
+
+    /// Pixelsleutels in de volgorde van `repeatFor`.
+    fn order(&self, repeat: &Value) -> Vec<String> {
+        if let Some(list) = repeat.as_array() {
+            return list.iter().filter_map(|k| k.as_str().map(str::to_string)).collect();
+        }
+        let r = repeat.as_str().unwrap_or("eachPixelABC");
+        if r == "eachPixelGroup" {
+            return self.groups.clone();
+        }
+        let mut px = self.pixels.clone();
+        if let Some(axes) = r.strip_prefix("eachPixel").filter(|a| a.len() == 3 && *a != "ABC") {
+            // "XYZ": X loopt het snelst, dan Y, dan Z.
+            let idx: Vec<usize> = axes
+                .chars()
+                .map(|c| match c {
+                    'X' => 0,
+                    'Y' => 1,
+                    _ => 2,
+                })
+                .collect();
+            px.sort_by_key(|(_, p)| (p[idx[2]], p[idx[1]], p[idx[0]]));
+        } else {
+            px.sort_by_key(|a| natural(&a.0));
+        }
+        px.into_iter().map(|(k, _)| k).collect()
+    }
+
+    /// De kanalen van een modus, met matrix-blokken uitgeschreven. `None` = ongebruikt.
+    fn mode_channels(&self, mode: &Value) -> Vec<Option<String>> {
+        let mut out = Vec::new();
+        for entry in mode["channels"].as_array().into_iter().flatten() {
+            if entry["insert"] == "matrixChannels" {
+                let keys = self.order(&entry["repeatFor"]);
+                let templates: Vec<Option<&str>> = entry["templateChannels"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(Value::as_str)
+                    .collect();
+                let fill = |t: Option<&str>, k: &str| t.map(|t| t.replace("$pixelKey", k));
+                if entry["channelOrder"] == "perChannel" {
+                    for t in &templates {
+                        out.extend(keys.iter().map(|k| fill(*t, k)));
+                    }
+                } else {
+                    for k in &keys {
+                        out.extend(templates.iter().map(|t| fill(*t, k)));
+                    }
+                }
+            } else {
+                out.push(entry.as_str().map(str::to_string));
+            }
+        }
+        out
+    }
+}
+
+/// "12" → (0, 12, ""), "Master" → (1, 0, "master"): getallen eerst en op volgorde.
+fn natural(k: &str) -> (u8, u64, String) {
+    match k.parse::<u64>() {
+        Ok(n) => (0, n, String::new()),
+        Err(_) => (1, 0, k.to_lowercase()),
+    }
+}
+
+/// Alle kanalen op naam: de gewone, de uitgeschreven matrix-kanalen per pixel
+/// en pixelgroep, en "switchChannels" (een kanaal dat van functie wisselt) als
+/// kopie van het kanaal dat het standaard is.
+fn expand_channels(v: &Value, matrix: &Matrix) -> serde_json::Map<String, Value> {
+    let mut all = v["availableChannels"].as_object().cloned().unwrap_or_default();
+    if let Some(templates) = v["templateChannels"].as_object() {
+        let keys = matrix.pixels.iter().map(|(k, _)| k).chain(matrix.groups.iter());
+        for key in keys {
+            for (t_name, t) in templates {
+                let fill = |s: &str| s.replace("$pixelKey", key);
+                let ch: Value = serde_json::from_str(&fill(&t.to_string())).unwrap_or(Value::Null);
+                all.entry(fill(t_name)).or_insert(ch);
+            }
+        }
+    }
+    let mut switched = Vec::new();
+    for ch in all.values() {
+        for cap in capabilities(ch) {
+            for (alias, target) in cap["switchChannels"].as_object().into_iter().flatten() {
+                if let Some(t) = target.as_str().and_then(|t| all.get(t)) {
+                    switched.push((alias.clone(), t.clone()));
+                }
+            }
+        }
+    }
+    for (alias, ch) in switched {
+        all.entry(alias).or_insert(ch);
+    }
+    all
 }
 
 /// "american-dj" → "American Dj"; een lege of "ofl"-sleutel wordt "Onbekend".
@@ -444,9 +602,9 @@ mod tests {
     fn foute_bestanden_geven_een_nette_melding() {
         assert!(parse("geen json", "a/b").unwrap_err().contains("geen geldig JSON"));
         assert!(parse("{}", "a/b").unwrap_err().contains("geen OFL-profiel"));
-        let matrix =
+        let onbekend =
             r#"{"name":"M","availableChannels":{},"modes":[{"name":"m","channels":["Red 1"]}]}"#;
-        assert!(parse(matrix, "a/b").unwrap_err().contains("matrix"));
+        assert!(parse(onbekend, "a/b").unwrap_err().contains("onbekend kanaal"));
     }
 
     #[test]
@@ -457,5 +615,28 @@ mod tests {
         let t = parse(json, "").unwrap();
         assert_eq!(t.key, "cameo/par-64");
         assert_eq!(t.manufacturer, "Cameo");
+    }
+
+    #[test]
+    fn matrix_en_wisselkanalen() {
+        let json = r#"{"name":"Bar","matrix":{"pixelKeys":[[["1","2","3"]]],"pixelGroups":{"Master":"all"}},
+          "availableChannels":{"Mode":{"capabilities":[
+              {"dmxRange":[0,127],"type":"NoFunction","switchChannels":{"Speed / Strobe":"Strobe"}},
+              {"dmxRange":[128,255],"type":"Effect","effectName":"Auto","switchChannels":{"Speed / Strobe":"Speed"}}]},
+            "Strobe":{"capability":{"type":"ShutterStrobe","shutterEffect":"Strobe"}},
+            "Speed":{"capability":{"type":"EffectSpeed","speed":"slow"}}},
+          "templateChannels":{"Red $pixelKey":{"capability":{"type":"ColorIntensity","color":"Red"}},
+            "Green $pixelKey":{"capability":{"type":"ColorIntensity","color":"Green"}}},
+          "modes":[
+            {"name":"master","channels":["Red Master","Green Master","Mode","Speed / Strobe"]},
+            {"name":"pixels","channels":[{"insert":"matrixChannels","repeatFor":"eachPixelXYZ","channelOrder":"perPixel","templateChannels":["Red $pixelKey","Green $pixelKey"]}]},
+            {"name":"per kanaal","channels":[{"insert":"matrixChannels","repeatFor":["3","1"],"channelOrder":"perChannel","templateChannels":["Red $pixelKey",null]}]}]}"#;
+        let t = parse(json, "x/bar").unwrap();
+        let names =
+            |i: usize| t.modes[i].channels.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(0), ["Red Master", "Green Master", "Mode", "Speed / Strobe"]);
+        assert_eq!(t.modes[0].channels[0].attribute.key(), Attribute::Red.key());
+        assert_eq!(names(1), ["Red 1", "Green 1", "Red 2", "Green 2", "Red 3", "Green 3"]);
+        assert_eq!(names(2), ["Red 3", "Red 1", "Ongebruikt", "Ongebruikt"]);
     }
 }

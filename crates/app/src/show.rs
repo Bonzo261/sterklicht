@@ -137,6 +137,11 @@ pub enum ShowCmd {
         filename: String,
         text: String,
     },
+    /// Profiel uit de ingebouwde bibliotheek (de kern vult het in, niet de schermen).
+    #[serde(skip_deserializing)]
+    AddLibraryType {
+        fixture_type: sterklicht_show::FixtureType,
+    },
     RemoveType {
         key: String,
     },
@@ -491,20 +496,11 @@ impl ShowControl {
                 let key = filename.trim_end_matches(".json").replace('\\', "/");
                 let key = key.rsplit('/').next().unwrap_or("").to_string();
                 let t = ofl::parse(&text, &format!("ofl/{key}"))?;
-                let name = t.name.clone();
-                let key = t.key.clone();
-                let before = show.patch.clone();
-                show.patch.add_type(t)?;
-                // Gepatchte armaturen van dit type moeten nog passen (meer kanalen = mogelijk overlap).
-                let users: Vec<_> =
-                    show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
-                for f in users {
-                    if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
-                        show.patch = before;
-                        return Err(format!("armatuur {} past niet meer: {e}", f.number));
-                    }
-                }
-                *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+                add_type_checked(show, t, universes, message)?;
+                SHOW
+            }
+            ShowCmd::AddLibraryType { fixture_type } => {
+                add_type_checked(show, fixture_type, universes, message)?;
                 SHOW
             }
             ShowCmd::SaveType { key, fixture_type } => {
@@ -933,6 +929,29 @@ fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u
             *f = to;
         }
     }
+}
+
+/// Voeg een profiel toe (of vervang het). Gepatchte armaturen van dit type
+/// moeten daarna nog passen (meer kanalen = mogelijk overlap).
+fn add_type_checked(
+    show: &mut Show,
+    t: sterklicht_show::FixtureType,
+    universes: u16,
+    message: &mut Option<String>,
+) -> Result<(), String> {
+    let name = t.name.clone();
+    let key = t.key.clone();
+    let before = show.patch.clone();
+    show.patch.add_type(t)?;
+    let users: Vec<_> = show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
+    for f in users {
+        if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
+            show.patch = before;
+            return Err(format!("armatuur {} past niet meer: {e}", f.number));
+        }
+    }
+    *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+    Ok(())
 }
 
 /// Tijd als "2026-12-06_14-05-09" (UTC), zonder extra bibliotheek.

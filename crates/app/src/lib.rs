@@ -8,6 +8,7 @@
 //! Beide gebruiken [`start`].
 
 mod actions;
+mod library;
 mod midi;
 mod network;
 mod settings;

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::DefaultBodyLimit;
 use axum::extract::State;
 use axum::http::header;
 use axum::response::{Html, IntoResponse};
@@ -19,6 +20,7 @@ use sterklicht_core::{replace_outputs, OutputStatus, PendingOutputs, SharedState
 use tokio::sync::broadcast;
 
 use crate::actions::Action;
+use crate::library::{self, LibraryCtl, LibraryInfo};
 use crate::midi::{MidiCtx, MidiInfo};
 use crate::network::{self, Interface};
 use crate::settings::{self, NetworkSettings, Settings};
@@ -51,6 +53,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
     ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
     ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
+    ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -72,6 +75,7 @@ pub struct AppState {
     surface: SharedInfo,
     show: ShowControl,
     midi: MidiCtx,
+    library: LibraryCtl,
     port: u16,
     remote: bool,
     /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
@@ -91,6 +95,8 @@ impl AppState {
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
         let midi = MidiCtx::new(show.clone(), net.settings.clone(), net.settings_path.clone());
+        let library =
+            LibraryCtl::load(net.settings_path.as_ref().and_then(|p| p.parent()).map(Into::into));
         Self {
             dmx,
             status,
@@ -99,6 +105,7 @@ impl AppState {
             surface,
             show,
             midi,
+            library,
             port: 8080,
             remote: false,
             welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -180,6 +187,14 @@ pub enum ClientMsg {
     /// Gegevens voor het Beheer-scherm.
     #[serde(rename = "get_admin")]
     GetAdmin,
+    /// Profiel uit de armatuurbibliotheek aan de show toevoegen.
+    #[serde(rename = "library_add")]
+    LibraryAdd {
+        key: String,
+    },
+    /// Armatuurbibliotheek bijwerken via internet.
+    #[serde(rename = "library_update")]
+    LibraryUpdate,
     /// Tablet: bedienpagina ook via het netwerk (na opnieuw starten).
     Remote {
         on: bool,
@@ -244,6 +259,8 @@ pub enum ServerMsg {
     Admin(AdminInfo),
     /// Sterklicht stopt.
     Bye,
+    /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
+    Library(LibraryInfo),
     /// Volledig armatuurtype (antwoord op get_type).
     Fixturetype {
         fixture_type: sterklicht_show::FixtureType,
@@ -294,6 +311,11 @@ pub fn router(state: AppState) -> Router {
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
         .route("/show.json", get(download_show))
+        .route("/bibliotheek.json", get(library_index))
+        .route(
+            "/bibliotheek",
+            axum::routing::post(library_upload).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .with_state(state)
@@ -376,6 +398,35 @@ async fn static_file(uri: axum::http::Uri) -> axum::response::Response {
     match FILES.iter().find(|(p, _, _)| *p == uri.path()) {
         Some((_, mime, body)) => ([(header::CONTENT_TYPE, *mime)], *body).into_response(),
         None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
+    }
+}
+
+async fn library_index(State(state): State<AppState>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json")], state.library.index_json().as_ref().clone())
+}
+
+/// Bijwerken met een zip-bestand van open-fixture-library (uit Beheer).
+async fn library_upload(
+    State(state): State<AppState>,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
+    use axum::http::StatusCode;
+    if !state.library.start() {
+        return (StatusCode::CONFLICT, "de bibliotheek wordt al bijgewerkt".to_string());
+    }
+    let _ = state.tx.send(to_json(&ServerMsg::Library(state.library.info())));
+    let lib = state.library.clone();
+    let result = tokio::task::spawn_blocking(move || lib.install_zip(&body, &library::today()))
+        .await
+        .unwrap_or_else(|e| Err(format!("interne fout: {e}")));
+    let ok = result.is_ok();
+    let error = result.as_ref().err().cloned().unwrap_or_default();
+    let info = state.library.finish(result);
+    let _ = state.tx.send(to_json(&ServerMsg::Library(info)));
+    if ok {
+        (StatusCode::OK, String::new())
+    } else {
+        (StatusCode::BAD_REQUEST, error)
     }
 }
 
@@ -561,6 +612,23 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             save_settings(state, |s| s.remote = on)?;
             admin_msg(state)
         }
+        ClientMsg::LibraryAdd { key } => {
+            let fixture_type = state.library.fixture(&key)?;
+            let changed = state.show.apply(ShowCmd::AddLibraryType { fixture_type })?;
+            return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::LibraryUpdate => {
+            if !state.library.start() {
+                return Err("de bibliotheek wordt al bijgewerkt".into());
+            }
+            let (lib, tx) = (state.library.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                let result =
+                    library::download().and_then(|zip| lib.install_zip(&zip, &library::today()));
+                let _ = tx.send(to_json(&ServerMsg::Library(lib.finish(result))));
+            });
+            ServerMsg::Library(state.library.info())
+        }
     };
     Ok(vec![one])
 }
@@ -587,6 +655,7 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
         to_json(&ServerMsg::Masters(state.show.masters())),
         to_json(&welcome_msg(&state)),
+        to_json(&ServerMsg::Library(state.library.info())),
     ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
@@ -750,6 +819,23 @@ mod tests {
         assert!(out[0].contains(r#""message":"1 op 5%""#), "{}", out[0]);
         let m: ClientMsg = serde_json::from_str(r#"{"type":"show","cmd":{"op":"go"}}"#).unwrap();
         assert_eq!(apply(&s, m).unwrap_err(), "de cuelijst is nog leeg");
+    }
+
+    #[test]
+    fn profiel_uit_de_bibliotheek_toevoegen() {
+        let st = state();
+        let key = "uking/b117-par-can-4in1-rgbw-18-leds";
+        let m: ClientMsg =
+            serde_json::from_str(&format!(r#"{{"type":"library_add","key":"{key}"}}"#)).unwrap();
+        apply(&st, m).unwrap();
+        let t = st.show.lock().show.patch.kind(key).cloned().unwrap();
+        assert_eq!(t.manufacturer, "U`King");
+        assert_eq!(t.modes.iter().map(|m| m.footprint()).collect::<Vec<_>>(), [8, 4]);
+        let bad: ClientMsg = serde_json::from_str(r#"{"type":"library_add","key":"x/y"}"#).unwrap();
+        assert!(apply(&st, bad).unwrap_err().contains("niet in de bibliotheek"));
+        // Een scherm kan geen kant-en-klaar profiel als showcommando sturen.
+        let sneaky = r#"{"type":"show","cmd":{"op":"add_library_type","fixture_type":{}}}"#;
+        assert!(serde_json::from_str::<ClientMsg>(sneaky).is_err());
     }
 
     #[test]

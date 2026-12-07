@@ -122,10 +122,25 @@ Kies rechts een type, modus, aantal, nummer en adres, en druk op
 **Toevoegen**. Nummer en adres vult Sterklicht zelf in met de eerste vrije.
 Ingebouwd zijn een dimmer, LED RGB, LED RGBW en LED dimmer + RGB.
 
-Voor andere armaturen (zoals moving heads): zoek de armatuur op
-[open-fixture-library.org](https://open-fixture-library.org), kies
-**Download** › **Open Fixture Library JSON**, en lees dat bestand in met
-**OFL-profiel inlezen…**. Het profiel wordt in de show bewaard.
+Voor andere armaturen (zoals moving heads) zit de **armatuurbibliotheek** in
+het programma: een kopie van de [Open Fixture Library](https://open-fixture-library.org)
+met honderden armaturen. Druk op **Zoeken…** naast Type (of **Zoeken in de
+bibliotheek…** bij Profielen) en typ een merk of naam, bijvoorbeeld `robe`,
+`par rgbw` of `b117`. Je kunt ook filteren op soort (Moving Head, Color
+Changer, …) en op aantal kanalen: handig voor een lamp zonder merk, waarvan je
+alleen de kanaaltabel in de handleiding hebt. Met **Toevoegen** komt het
+profiel in je show en staat het klaar bij Armaturen toevoegen. LED-bars met
+pixels en kanalen die van functie wisselen worden ook gelezen.
+
+De bibliotheek bijwerken doe je bij **Beheer** › **Armatuurbibliotheek**:
+**Bijwerken via internet** haalt de nieuwste versie van GitHub. Heeft de
+lichtcomputer geen internet, download dan op een andere computer de zip van
+[github.com/OpenLightingProject/open-fixture-library](https://github.com/OpenLightingProject/open-fixture-library)
+(**Code** › **Download ZIP**) en kies die met **Bijwerken uit zip-bestand…**.
+Profielen die al in je show zitten veranderen daardoor niet.
+
+Een los bestand kan ook: kies op open-fixture-library.org **Download** ›
+**Open Fixture Library JSON** en lees het in met **OFL-profiel inlezen…**.
 
 Staat je armatuur er niet tussen, maak hem dan zelf met **Eigen armatuur
 maken…**: geef fabrikant en naam, en per kanaal een naam en een functie
@@ -412,6 +427,13 @@ twee schermen:
 5. Sluit het hoofdvenster met het kruisje: Sterklicht vraagt of je wilt afsluiten. Kies **Annuleren**: alles blijft draaien en het licht blijft aan.
 6. Zet **Tablet** aan, start opnieuw en open de bedienpagina op een tablet: die werkt nog gewoon via de browser.
 
+## Test voor de armatuurbibliotheek
+
+1. Ga naar **Patch**, druk op **Zoeken…** en zoek je eigen lampen op merk en naam. Voor de naamloze RGBW-par (9 LEDs, 4/8 kanalen) kies je **U`King B117 Par Can 4in1 RGBW**: die heeft precies dezelfde kanaaltabel.
+2. Druk op **Toevoegen**, patch er een paar op het adres van je lampen en kijk op **Programmeren** of dimmer, kleur en strobe kloppen.
+3. Doe hetzelfde met een moving head en controleer pan, tilt, kleurwiel en gobo.
+4. Ga naar **Beheer** › **Armatuurbibliotheek** en druk op **Bijwerken via internet**. Na een minuut staat er "bijgewerkt" met de datum van vandaag.
+
 ## Test voor het toneel en de patchlijst
 
 1. Patch een paar lampen, ook een moving head als je die hebt.
@@ -443,7 +465,7 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten |
 | `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver en andere MIDI-apparaten |
-| `crates/show` | Armaturen, OFL-import, patch, groepen, presets, programmer, cuelijst en afspelen |
+| `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), patch, groepen, presets, programmer, cuelijst en afspelen |
 | `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
 | `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
 
