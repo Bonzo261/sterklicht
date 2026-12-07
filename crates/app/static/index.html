@@ -181,11 +181,39 @@
       <div class="seg2" id="st-mode">
         <button type="button" data-mode="select">Selecteren</button>
         <button type="button" data-mode="move">Verplaatsen</button>
+        <button type="button" data-mode="rig">Ophangpunten</button>
       </div>
     </div>
     <svg id="stage" class="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Bovenaanzicht van het toneel"></svg>
   </div>
   <div class="stageside">
+    <div class="card form" id="st-rigcard" hidden>
+      <h2>Ophangpunten</h2>
+      <p class="muted small">Trekken en zaalbruggen lopen dwars, een zijbrug langs de zijkant, een toren staat in de coulissen. Lampen klikken eraan vast als je ze erop sleept, en schuiven mee als je het ophangpunt verplaatst.</p>
+      <div class="actions wrap">
+        <button type="button" id="st-add-bar">+ Trek</button>
+        <button type="button" id="st-add-foh">+ Zaalbrug</button>
+        <button type="button" id="st-add-bridge">+ Zijbrug</button>
+        <button type="button" id="st-add-tower">+ Toren</button>
+      </div>
+      <div class="actions wrap"><button type="button" id="st-add-std">Standaard indeling toevoegen</button></div>
+      <div id="st-rigone" hidden>
+        <h2 id="st-rig-title">Ophangpunt</h2>
+        <label>Naam <input type="text" id="st-rig-name"></label>
+        <label id="st-rig-hlabel">Hoogte (m) <input type="number" id="st-rig-h" min="0" max="30" step="0.1"></label>
+        <div class="cols">
+          <label>Begin x (m) <input type="number" id="st-rig-x1" step="0.25"></label>
+          <label>Begin y (m) <input type="number" id="st-rig-y1" step="0.25"></label>
+        </div>
+        <div class="cols rig-end">
+          <label>Eind x (m) <input type="number" id="st-rig-x2" step="0.25"></label>
+          <label>Eind y (m) <input type="number" id="st-rig-y2" step="0.25"></label>
+        </div>
+        <p class="muted small">x vanaf de linkerkant van het toneel (gezien vanuit de zaal), y vanaf de voorrand; negatief = in de zaal of linker coulisse.</p>
+        <p class="muted small" id="st-rig-count"></p>
+        <div class="actions"><button type="button" id="st-rig-del" class="danger">Verwijderen</button></div>
+      </div>
+    </div>
     <div class="card form">
       <h2>Nog niet op het toneel</h2>
       <p class="muted small" id="st-unplaced-hint"></p>
@@ -206,6 +234,7 @@
         <label>Hoogte (m) <input type="number" id="st-height" min="0" max="30" step="0.1"></label>
         <label>Draaiing (°) <input type="number" id="st-rot" min="0" max="359" step="15"></label>
       </div>
+      <p class="small" id="st-one-on"></p>
       <p class="muted small">Draaiing 0° = naar het publiek. Gebruikt voor de richting van moving heads (en later 3D).</p>
       <div class="actions wrap" id="st-align">
         <button type="button" id="st-line">Op één lijn</button>
@@ -218,6 +247,10 @@
       <div class="cols">
         <label>Breedte (m) <input type="number" id="st-w" min="1" max="100" step="0.5"></label>
         <label>Diepte (m) <input type="number" id="st-d" min="1" max="100" step="0.5"></label>
+      </div>
+      <div class="cols">
+        <label>Zaal (m) <input type="number" id="st-au" min="0" max="100" step="0.5"></label>
+        <label>Coulissen (m) <input type="number" id="st-wg" min="0" max="100" step="0.5"></label>
       </div>
       <div class="actions"><button type="button" id="st-size">Toepassen</button></div>
     </div>
@@ -471,7 +504,7 @@
     <div class="seg2" id="pr-order">
       <button type="button" data-order="number" class="on">Op nummer</button>
       <button type="button" data-order="address">Op adres</button>
-      <button type="button" data-order="place">Op plek (links → rechts)</button>
+      <button type="button" data-order="place">Op ophangpunt / plek</button>
     </div>
     <label class="check"><input type="checkbox" id="pr-plan" checked> Toneelplattegrond erbij (lampen met nummer en adres)</label>
     <label class="check"><input type="checkbox" id="pr-dip" checked> DIP-switches tonen</label>

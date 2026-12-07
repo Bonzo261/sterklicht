@@ -33,5 +33,5 @@ pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{Patch, PatchedFixture, Resolved};
 pub use playback::{Playback, PlaybackStatus};
 pub use programmer::Programmer;
-pub use stage::{Place, Stage};
+pub use stage::{Place, RigKind, RigPosition, Stage};
 pub use values::{Levels, Value, Values};

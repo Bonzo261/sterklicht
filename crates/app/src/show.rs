@@ -160,6 +160,20 @@ pub enum ShowCmd {
     StageSize {
         width: f32,
         depth: f32,
+        #[serde(default)]
+        audience: Option<f32>,
+        #[serde(default)]
+        wings: Option<f32>,
+    },
+    /// Ophangpunten (trekken, bruggen, torens).
+    RigAdd {
+        position: sterklicht_show::RigPosition,
+    },
+    RigUpdate {
+        position: sterklicht_show::RigPosition,
+    },
+    RigRemove {
+        id: u32,
     },
     Place {
         fixture: u32,
@@ -559,8 +573,20 @@ impl ShowControl {
                 }
                 SHOW
             }
-            ShowCmd::StageSize { width, depth } => {
-                show.stage.resize(width, depth)?;
+            ShowCmd::StageSize { width, depth, audience, wings } => {
+                show.stage.resize(width, depth, audience, wings)?;
+                SHOW
+            }
+            ShowCmd::RigAdd { position } => {
+                show.stage.add_position(position)?;
+                SHOW
+            }
+            ShowCmd::RigUpdate { position } => {
+                show.stage.update_position(position)?;
+                SHOW
+            }
+            ShowCmd::RigRemove { id } => {
+                show.stage.remove_position(id);
                 SHOW
             }
             ShowCmd::Place { fixture, place } => {
@@ -1273,7 +1299,7 @@ mod tests {
         {
             let s = c.lock();
             assert_eq!(s.show.stage.places[&1].height, 6.0);
-            assert_eq!(s.show.stage.places[&2].x, 10.0, "binnen het toneel gehouden");
+            assert_eq!(s.show.stage.places[&2].x, 13.0, "binnen toneel en coulisse gehouden");
             assert_eq!(s.show.stage.places[&2].rotation, 270.0);
         }
         // Hernummeren neemt de plek mee, verwijderen haalt hem weg.
@@ -1290,6 +1316,14 @@ mod tests {
         assert!(c.lock().show.stage.places.is_empty(), "niets geplaatst na een fout");
         c.apply(cmd(r#"{"op":"place_many","places":[{"fixture":31,"place":{"x":1,"y":1}},{"fixture":32,"place":{"x":2,"y":1}}]}"#)).unwrap();
         assert_eq!(c.lock().show.stage.places.len(), 2);
+        // Ophangpunt: lamp 31 hangt eraan en schuift mee.
+        c.apply(cmd(r#"{"op":"rig_add","position":{"name":"Zaalbrug","kind":"bar","x1":0,"y1":-4,"x2":12,"y2":-4,"height":7}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"place","fixture":31,"place":{"x":3,"y":-4,"height":7,"rotation":180,"on":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"rig_update","position":{"id":1,"name":"Zaalbrug","kind":"bar","x1":0,"y1":-5,"x2":12,"y2":-5,"height":8}}"#)).unwrap();
+        let p = c.lock().show.stage.places[&31];
+        assert_eq!((p.y, p.height, p.on), (-5.0, 8.0, Some(1)));
+        c.apply(cmd(r#"{"op":"rig_remove","id":1}"#)).unwrap();
+        assert_eq!(c.lock().show.stage.places[&31].on, None);
         assert!(c.apply(cmd(r#"{"op":"stage_size","width":0,"depth":6}"#)).is_err());
     }
 

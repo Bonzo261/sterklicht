@@ -16,7 +16,9 @@ function svg(tag, attrs, ...kids) {
   return e;
 }
 
-function stageData() { return (S.show && S.show.stage) || { width: 10, depth: 8, places: {} }; }
+function stageData() { return (S.show && S.show.stage) || { width: 10, depth: 8, audience: 8, wings: 3, positions: [], places: {} }; }
+const rigOf = (id) => (stageData().positions || []).find((r) => r.id === id);
+const RIG_KIND = { bar: "Trek", bridge: "Brug", tower: "Toren" };
 function placeOf(n) { return stageData().places[n]; }
 
 /** Scherm-coördinaten (SVG) uit meters, en terug. */
@@ -34,16 +36,39 @@ function buildStage() {
   const sd = stageData();
   const root = $("stage"); root.replaceChildren();
   st.nodes.clear();
-  root.setAttribute("viewBox", [-1, -1, sd.width + 2, sd.depth + 4].join(" "));
-  // Raster per meter en de toneelvloer.
+  const wg = sd.wings ?? 3, au = sd.audience ?? 8;
+  root.setAttribute("viewBox", [-wg - 0.6, -1.2, sd.width + 2 * wg + 1.2, sd.depth + au + 2.4].join(" "));
+  // Zaal (vóór het toneel) en coulissen (links en rechts), dan het toneel met raster.
+  root.append(svg("rect", { class: "zaal", x: -wg, y: sd.depth, width: sd.width + 2 * wg, height: au }));
+  if (wg > 0) root.append(svg("rect", { class: "wing", x: -wg, y: 0, width: wg, height: sd.depth }),
+    svg("rect", { class: "wing", x: sd.width, y: 0, width: wg, height: sd.depth }));
   const grid = svg("g", { class: "grid" });
   for (let x = 0; x <= sd.width; x++) grid.append(svg("line", { x1: x, y1: 0, x2: x, y2: sd.depth }));
   for (let y = 0; y <= sd.depth; y++) grid.append(svg("line", { x1: 0, y1: y, x2: sd.width, y2: y }));
   root.append(svg("rect", { class: "floor", x: 0, y: 0, width: sd.width, height: sd.depth }), grid);
   root.append(svg("line", { class: "edge", x1: 0, y1: sd.depth, x2: sd.width, y2: sd.depth }));
-  const t = svg("text", { class: "aud", x: sd.width / 2, y: sd.depth + 2.4, "text-anchor": "middle" }); t.textContent = "PUBLIEK";
-  const m = svg("text", { class: "dim", x: sd.width, y: -0.3, "text-anchor": "end" }); m.textContent = sd.width + " × " + sd.depth + " m";
-  root.append(t, m);
+  const label = (cls, x, y, text, anchor) => { const t = svg("text", { class: cls, x, y, "text-anchor": anchor || "middle" }); t.textContent = text; return t; };
+  root.append(label("aud", sd.width / 2, sd.depth + au - 0.4, "PUBLIEK"), label("dim", sd.width, -0.3, sd.width + " × " + sd.depth + " m", "end"));
+  if (wg >= 1) root.append(label("zone", -wg / 2, 0.6, "COULISSE L"), label("zone", sd.width + wg / 2, 0.6, "COULISSE R"));
+  if (au >= 1) root.append(label("zone", -wg + 0.2, sd.depth + 0.7, "ZAAL", "start"));
+  // Ophangpunten.
+  const rig = svg("g", { id: "st-rig" });
+  root.append(rig);
+  st.rigNodes = new Map();
+  for (const r of sd.positions || []) {
+    const [ax, ay] = toSvg(r.x1, r.y1), [bx, by] = toSvg(r.x2, r.y2);
+    const g = svg("g", { class: "rigpos " + r.kind + (st.rigSel === r.id ? " sel" : ""), "data-id": r.id });
+    if (r.kind === "tower") g.append(svg("rect", { class: "rigshape", x: ax - 0.3, y: ay - 0.3, width: 0.6, height: 0.6, rx: 0.06 }));
+    else g.append(svg("line", { class: "righit", x1: ax, y1: ay, x2: bx, y2: by }), svg("line", { class: "rigshape", x1: ax, y1: ay, x2: bx, y2: by }));
+    // Naam naast het begin (trek: links ervan; brug/toren: erboven).
+    const tl = r.kind === "bar" ? label("rigname", Math.min(ax, bx) + 0.1, Math.min(ay, by) - 0.15, r.name + " · " + r.height + " m", "start")
+      : r.kind === "bridge" ? label("rigname", ax, Math.min(ay, by) - 0.2, r.name + " · " + r.height + " m")
+      : label("rigname", ax, ay - 0.45, r.name);
+    g.append(tl);
+    g.addEventListener("pointerdown", (e) => rigDown(e, r.id, g));
+    rig.append(g);
+    st.rigNodes.set(r.id, g);
+  }
   // Live licht: per lamp een lichtvlek op de vloer (onder de lampen).
   const defs = svg("defs");
   const light = svg("g", { id: "st-light" });
@@ -163,9 +188,32 @@ function fixtureDown(e, n, g) {
   g.addEventListener("pointercancel", dragEnd, { once: true });
 }
 const clampPlace = (x, y) => {
-  const sd = stageData();
-  return [Math.max(0, Math.min(sd.width, x)), Math.max(-2, Math.min(sd.depth, y))];
+  const sd = stageData(), wg = sd.wings ?? 3, au = sd.audience ?? 8;
+  return [Math.max(-wg, Math.min(sd.width + wg, x)), Math.max(-au, Math.min(sd.depth + 1, y))];
 };
+
+/** Dichtstbijzijnd punt op een ophangpunt (lijnstuk of punt). */
+function projectRig(r, x, y) {
+  const vx = r.x2 - r.x1, vy = r.y2 - r.y1, l2 = vx * vx + vy * vy;
+  if (l2 < 1e-6) return [r.x1, r.y1];
+  const t = Math.max(0, Math.min(1, ((x - r.x1) * vx + (y - r.y1) * vy) / l2));
+  return [r.x1 + t * vx, r.y1 + t * vy];
+}
+/** Klikt een plek vast op een ophangpunt in de buurt (binnen 60 cm). Geeft de
+ *  nieuwe plek: op het ophangpunt (met zijn hoogte), of los. */
+function attach(x, y, prev) {
+  let best = null, bd = 0.6;
+  for (const r of stageData().positions || []) {
+    const [px, py] = projectRig(r, x, y), d = Math.hypot(px - x, py - y);
+    if (d < bd) { bd = d; best = { r, x: px, y: py }; }
+  }
+  const p = Object.assign({ height: 5, rotation: 0 }, prev || {});
+  if (!best) return { x, y, height: p.height, rotation: p.rotation, on: null };
+  const r = best.r;
+  // Net aan een ophangpunt in de zaal gehangen: naar het toneel laten wijzen.
+  const rotation = !p.on && r.y1 < 0 && r.y2 < 0 && p.rotation === 0 ? 180 : p.rotation;
+  return { x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100, height: r.kind === "tower" ? Math.min(p.height, r.height) : r.height, rotation, on: r.id };
+}
 function dragMove(e) {
   const d = st.drag; if (!d) return;
   const [x, y] = fromEvent(e);
@@ -174,8 +222,8 @@ function dragMove(e) {
   d.moved = true;
   for (const it of d.items) {
     const [nx, ny] = clampPlace(snap(it.p.x + d.dx), snap(it.p.y + d.dy));
-    it.x = nx; it.y = ny;
-    const [sx, sy] = toSvg(nx, ny);
+    it.to = attach(nx, ny, it.p);
+    const [sx, sy] = toSvg(it.to.x, it.to.y);
     it.g.setAttribute("transform", "translate(" + sx + " " + sy + ")");
   }
 }
@@ -184,7 +232,7 @@ function dragEnd() {
   if (!d) return;
   d.g.removeEventListener("pointermove", dragMove);
   if (d.moved) {
-    cmd("place_many", { places: d.items.map((it) => ({ fixture: it.n, place: { x: it.x, y: it.y, height: it.p.height, rotation: it.p.rotation } })) });
+    cmd("place_many", { places: d.items.map((it) => ({ fixture: it.n, place: it.to })) });
   }
   // Losse lamp vastgepakt: die is nu de selectie (hoogte en draaiing staan rechts).
   if (d.items.length === 1) cmd("select", { fixtures: [d.n] });
@@ -221,13 +269,91 @@ function rotDown(e, n, handle) {
   handle.addEventListener("pointercancel", up, { once: true });
 }
 
+// --- Ophangpunten (stand Ophangpunten) ---------------------------------------------
+function rigDown(e, id, g) {
+  if (st.mode !== "rig") return;
+  e.stopPropagation();
+  const r = rigOf(id); if (!r) return;
+  g.setPointerCapture(e.pointerId);
+  const start = fromEvent(e);
+  let moved = false, dx = 0, dy = 0;
+  const move = (ev) => {
+    const [x, y] = fromEvent(ev);
+    dx = snap(x - start[0]); dy = snap(y - start[1]);
+    if (!moved && Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) return;
+    moved = true;
+    g.setAttribute("transform", "translate(" + dx + " " + (-dy) + ")");
+  };
+  const up = () => {
+    g.removeEventListener("pointermove", move);
+    if (moved) {
+      const [x1, y1] = clampPlace(r.x1 + dx, r.y1 + dy), [x2, y2] = clampPlace(r.x2 + dx, r.y2 + dy);
+      cmd("rig_update", { position: Object.assign({}, r, { x1, y1, x2, y2 }) });
+    }
+    st.rigSel = id; renderRigCard(); buildStage();
+  };
+  g.addEventListener("pointermove", move);
+  g.addEventListener("pointerup", up, { once: true });
+  g.addEventListener("pointercancel", up, { once: true });
+}
+
+function renderRigCard() {
+  const r = st.mode === "rig" ? rigOf(st.rigSel) : null;
+  $("st-rigcard").hidden = st.mode !== "rig";
+  $("st-rigone").hidden = !r;
+  if (!r) return;
+  $("st-rig-title").textContent = RIG_KIND[r.kind] + " · " + r.name;
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = Math.round(v * 100) / 100; };
+  if (document.activeElement !== $("st-rig-name")) $("st-rig-name").value = r.name;
+  set("st-rig-h", r.height); set("st-rig-x1", r.x1); set("st-rig-y1", r.y1); set("st-rig-x2", r.x2); set("st-rig-y2", r.y2);
+  for (const e of document.querySelectorAll(".rig-end")) e.hidden = r.kind === "tower";
+  $("st-rig-hlabel").firstChild.textContent = r.kind === "tower" ? "Hoogte toren (m) " : "Hoogte (m) ";
+  const n = Object.values(stageData().places).filter((p) => p.on === r.id).length;
+  $("st-rig-count").textContent = n ? n + (n === 1 ? " lamp hangt" : " lampen hangen") + " hieraan en schuiven mee." : "Er hangt nog niets aan.";
+}
+const saveRig = () => {
+  const r = rigOf(st.rigSel); if (!r) return;
+  const num = (id) => Number($(id).value);
+  cmd("rig_update", { position: Object.assign({}, r, { name: $("st-rig-name").value, height: num("st-rig-h"),
+    x1: num("st-rig-x1"), y1: num("st-rig-y1"), x2: r.kind === "tower" ? num("st-rig-x1") : num("st-rig-x2"), y2: r.kind === "tower" ? num("st-rig-y1") : num("st-rig-y2") }) });
+};
+for (const id of ["st-rig-name", "st-rig-h", "st-rig-x1", "st-rig-y1", "st-rig-x2", "st-rig-y2"]) $(id).onchange = saveRig;
+$("st-rig-del").onclick = async () => {
+  const r = rigOf(st.rigSel); if (!r) return;
+  if (await ask(r.name + " verwijderen?", [{ text: "Lampen die eraan hangen blijven op hun plek staan, maar hangen dan los." }], "Verwijderen")) {
+    cmd("rig_remove", { id: r.id }); st.rigSel = null;
+  }
+};
+function nextName(base) {
+  const names = new Set((stageData().positions || []).map((r) => r.name));
+  for (let i = 1; ; i++) if (!names.has(base + " " + i)) return base + " " + i;
+}
+const addRig = (r) => cmd("rig_add", { position: Object.assign({ id: 0 }, r) });
+$("st-add-bar").onclick = () => { const sd = stageData(); addRig({ name: nextName("Trek"), kind: "bar", x1: 0, y1: snap(sd.depth / 2), x2: sd.width, y2: snap(sd.depth / 2), height: 7 }); };
+$("st-add-foh").onclick = () => { const sd = stageData(); addRig({ name: nextName("Zaalbrug"), kind: "bar", x1: 0, y1: -Math.min(4, sd.audience ?? 8), x2: sd.width, y2: -Math.min(4, sd.audience ?? 8), height: 7 }); };
+$("st-add-bridge").onclick = () => { const sd = stageData(), x = -Math.min(1, sd.wings ?? 3); addRig({ name: nextName("Zijbrug"), kind: "bridge", x1: x, y1: 0.5, x2: x, y2: sd.depth - 0.5, height: 6 }); };
+$("st-add-tower").onclick = () => { const sd = stageData(); addRig({ name: nextName("Toren"), kind: "tower", x1: -Math.min(1, sd.wings ?? 3), y1: 1, x2: 0, y2: 0, height: 4 }); };
+// Een gangbare indeling om mee te beginnen.
+$("st-add-std").onclick = () => {
+  const sd = stageData(), w = sd.width, d = sd.depth, wg = Math.min(1, sd.wings ?? 3), au = sd.audience ?? 8;
+  const list = [
+    { name: "Zaalbrug", kind: "bar", x1: 0, y1: -Math.min(5, au), x2: w, y2: -Math.min(5, au), height: 7 },
+    { name: "Portaalbrug", kind: "bar", x1: 0, y1: 0.5, x2: w, y2: 0.5, height: 6 },
+    { name: "Trek 1", kind: "bar", x1: 0, y1: snap(d * 0.35), x2: w, y2: snap(d * 0.35), height: 7 },
+    { name: "Trek 2", kind: "bar", x1: 0, y1: snap(d * 0.7), x2: w, y2: snap(d * 0.7), height: 7 },
+    { name: "Toren L1", kind: "tower", x1: -wg, y1: snap(d * 0.3), height: 4 }, { name: "Toren L2", kind: "tower", x1: -wg, y1: snap(d * 0.65), height: 4 },
+    { name: "Toren R1", kind: "tower", x1: w + wg, y1: snap(d * 0.3), height: 4 }, { name: "Toren R2", kind: "tower", x1: w + wg, y1: snap(d * 0.65), height: 4 },
+  ];
+  for (const r of list) addRig(Object.assign({ x2: r.x1, y2: r.y1 }, r));
+};
+
 /** Lampen in rijen neerzetten vanaf (x, y), een meter uit elkaar; past het niet, dan een rij erachter. */
 function rowPlaces(list, x0, y0) {
   const sd = stageData();
-  const per = Math.max(1, Math.floor(sd.width - x0) + 1);
+  const per = Math.max(1, Math.floor(sd.width + (sd.wings ?? 3) - x0) + 1);
   return list.map((n, i) => {
     const [x, y] = clampPlace(snap(x0 + (i % per)), snap(y0 + Math.floor(i / per)));
-    return { fixture: n, place: { x, y, height: 5, rotation: 0 } };
+    return { fixture: n, place: attach(x, y) };
   });
 }
 
@@ -235,6 +361,7 @@ function rowPlaces(list, x0, y0) {
 let band = null;
 $("stage").addEventListener("pointerdown", (e) => {
   const [x, y] = fromEvent(e);
+  if (st.mode === "rig") { if (st.rigSel != null) { st.rigSel = null; renderRigCard(); buildStage(); } return; }
   if (st.placing !== null) {
     const list = st.placing === "sel" ? unplacedSelection() : [st.placing];
     if (list.length) cmd("place_many", { places: rowPlaces(list, x, y) });
@@ -273,7 +400,11 @@ function setStageMode(m) {
   st.mode = m; localStorage.setItem("sterklicht-stage-mode", m);
   for (const b of document.querySelectorAll("#st-mode button")) b.classList.toggle("on", b.dataset.mode === m);
   $("stage").classList.toggle("moving", m === "move");
-  $("st-hint").textContent = m === "select"
+  $("stage").classList.toggle("rigmode", m === "rig");
+  renderRigCard();
+  $("st-hint").textContent = m === "rig"
+    ? "Voeg trekken, bruggen en torens toe en sleep ze naar hun plek. Lampen die je er later op sleept, klikken eraan vast."
+    : m === "select"
     ? "Tik een lamp aan om hem te (de)selecteren, of sleep een kader om meerdere te kiezen."
     : "Sleep lampen naar hun plek (stapjes van 25 cm). Sleep je een geselecteerde lamp, dan gaat de hele selectie mee.";
 }
@@ -288,6 +419,8 @@ function renderStageSide() {
   const sd = stageData();
   if (document.activeElement !== $("st-w")) $("st-w").value = sd.width;
   if (document.activeElement !== $("st-d")) $("st-d").value = sd.depth;
+  if (document.activeElement !== $("st-au")) $("st-au").value = sd.audience ?? 8;
+  if (document.activeElement !== $("st-wg")) $("st-wg").value = sd.wings ?? 3;
   const box = $("st-unplaced"); box.replaceChildren();
   const un = fixtures().filter((f) => !placeOf(f.number));
   const selUn = new Set(unplacedSelection());
@@ -326,6 +459,8 @@ function renderStageSideOne() {
   if (!show) return;
   const p = placeOf(sel[0]), f = fixture(sel[0]);
   $("st-one-title").textContent = sel.length > 1 ? sel.length + " lampen" : "Lamp " + sel[0] + (f && f.label ? " · " + f.label : "");
+  const ons = [...new Set(sel.map((n) => placeOf(n).on).map((id) => (id ? (rigOf(id) || {}).name : null)))];
+  $("st-one-on").textContent = ons.length === 1 ? (ons[0] ? "Hangt aan " + ons[0] + "." : "Hangt los (niet aan een ophangpunt).") : "Hangen aan verschillende ophangpunten.";
   $("st-align").hidden = sel.length < 2;
   $("st-unplace").textContent = sel.length > 1 ? "Van het toneel halen (" + sel.length + ")" : "Van het toneel halen";
   if (document.activeElement !== $("st-height")) $("st-height").value = p.height;
@@ -351,7 +486,8 @@ $("st-spread").onclick = () => {
   const order = new Map(list.map((n, i) => [n, i]));
   placeAll((p, i, all) => ({ x: Math.round((x0 + (x1 - x0) * order.get(all[i]) / Math.max(1, list.length - 1)) * 100) / 100 }));
 };
-$("st-size").onclick = () => cmd("stage_size", { width: Number($("st-w").value), depth: Number($("st-d").value) });
+$("st-size").onclick = () => cmd("stage_size", { width: Number($("st-w").value), depth: Number($("st-d").value),
+  audience: Number($("st-au").value), wings: Number($("st-wg").value) });
 $("st-place-sel").onclick = () => { st.placing = st.placing === "sel" ? null : "sel"; renderStageSide(); };
 $("st-row").onclick = () => {
   const sd = stageData();
@@ -366,7 +502,7 @@ $("st-row").onclick = () => {
   if (places.length) cmd("place_many", { places });
 };
 
-on("showdata", () => { if (currentTab === "stage") buildStage(); else st.built = null; });
+on("showdata", () => { if (currentTab === "stage") { buildStage(); renderRigCard(); } else st.built = null; });
 on("tab", (t) => { if (t === "stage") buildStage(); });
 on("programmer", () => {
   if (currentTab !== "stage") return;

@@ -170,6 +170,24 @@ rij voorop**.
   kies dan **Selectie plaatsen** en tik op het toneel. Ze komen naast elkaar,
   een meter uit elkaar.
 
+**Ophangpunten**: in de stand **Ophangpunten** teken je de zaal na. Rond het
+toneel staan de coulissen (links en rechts) en de zaal (voor de voorrand); hoe
+breed die zijn zet je bij **Toneelmaat**. Voeg toe:
+
+- **Trek**: een stok boven het toneel, dwars.
+- **Zaalbrug**: een brug boven het publiek, dwars.
+- **Zijbrug**: een brug langs de zijkant (in de coulisse of de zaal).
+- **Toren**: een toren in de coulisse; lampen erop houden hun eigen hoogte.
+
+**Standaard indeling toevoegen** zet in één keer een zaalbrug, portaalbrug, twee
+trekken en vier torens neer. Sleep een ophangpunt naar zijn plek; tik erop om de
+naam, hoogte en de begin- en eindpunten precies in te vullen. Een lamp die je
+in de stand Verplaatsen op een ophangpunt sleept (of met Selectie plaatsen erop
+zet), klikt eraan vast en krijgt de hoogte van de trek of brug. Verschuif je
+daarna het ophangpunt, dan gaan de lampen mee. Lampen op een zaalbrug wijzen
+meteen naar het toneel (draaiing 180°). Op de patchlijst staat per lamp aan
+welk ophangpunt hij hangt, en **Op ophangpunt / plek** sorteert de lijst zo.
+
 Met **Live licht** zie je per lamp de bundel: een driehoek vanaf de lamp tot
 waar het licht de vloer raakt, in zijn kleur en zo fel als de intensiteit.
 Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek,
@@ -400,7 +418,8 @@ twee schermen:
 2. Open **Toneel**, kies **Allemaal in een rij voorop**, en sleep ze in de stand **Verplaatsen** naar waar ze in je zaal hangen. Zet bij een paar de hoogte.
 3. Kies **Selecteren**, sleep een kader over een paar lampen en geef ze op **Programmeren** een kleur: op het toneel zie je de kleur meteen.
 4. Beweeg een moving head (pan/tilt) en kijk of de streep de goede kant op wijst. Klopt hij niet, zet dan de draaiing van die lamp goed.
-5. Ga naar **Patch** › **Patchlijst afdrukken**, kies **Op adres** en druk af (of sla op als PDF). Controleer bij een paar lampen of de DIP-switches kloppen met het adres.
+5. Kies **Ophangpunten** › **Standaard indeling toevoegen**, schuif de trekken en bruggen naar waar ze in je zaal zitten en sleep een paar lampen erop. Verschuif daarna een trek: de lampen moeten meegaan.
+6. Ga naar **Patch** › **Patchlijst afdrukken**, kies **Op adres** en druk af (of sla op als PDF). Controleer bij een paar lampen of de DIP-switches kloppen met het adres.
 
 ## Test voor fase 2
 

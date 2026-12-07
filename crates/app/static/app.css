@@ -413,3 +413,23 @@ svg.stage .rot { display: none; }
 svg.stage.moving .fx.sel .rot { display: inline; cursor: grab; }
 svg.stage .rot line { stroke: var(--yellow); stroke-width: 0.06; stroke-dasharray: 0.12 0.08; }
 svg.stage .rot circle { fill: var(--yellow); stroke: #000; stroke-width: 0.04; }
+svg.stage .zaal { fill: #101114; stroke: #24272d; stroke-width: 0.03; }
+svg.stage .wing { fill: #121317; stroke: #24272d; stroke-width: 0.03; stroke-dasharray: 0.2 0.15; }
+svg.stage .zone { fill: #5d636b; font-size: 0.34px; font-weight: 700; letter-spacing: 0.08px; }
+svg.stage .rigpos .rigshape { stroke: #8a9099; stroke-width: 0.12; stroke-linecap: round; fill: #2a2d33; }
+svg.stage .rigpos.tower .rigshape { stroke-width: 0.06; }
+svg.stage .rigpos .righit { stroke: transparent; stroke-width: 0.7; }
+svg.stage .rigname { fill: #9AA0A6; font-size: 0.3px; }
+svg.stage .rigpos { pointer-events: none; }
+svg.stage.rigmode .rigpos { pointer-events: auto; cursor: grab; }
+svg.stage.rigmode .rigpos .rigshape { stroke: #c7ccd3; }
+svg.stage.rigmode .rigpos.sel .rigshape { stroke: var(--yellow); }
+svg.stage.rigmode .rigpos.sel .rigname { fill: var(--yellow); }
+svg.stage.rigmode .fx, svg.stage.rigmode #st-light { pointer-events: none; opacity: 0.55; }
+#st-rigone { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+#st-rigone[hidden] { display: none; }
+#st-mode button { min-width: 0; padding: 0 12px; }
+@media print {
+  svg.printplan .rig { stroke: #555; stroke-width: 0.1; fill: none; }
+  svg.printplan .rigname { font-size: 0.26px; fill: #333; }
+}
