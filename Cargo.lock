@@ -3674,6 +3674,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
  "tokio",
+ "webbrowser",
 ]
 
 [[package]]

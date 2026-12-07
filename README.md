@@ -27,7 +27,7 @@ Daarin zit:
 | `Sterklicht_…_amd64.AppImage` | Linux, zonder installeren: `chmod +x` en dubbelklikken |
 | `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
 
-Blijft het venster op Linux leeg (wit of grijs)? Sterklicht zet daarom zelf de DMA-BUF-weergave van WebKitGTK uit. Helpt dat niet, start dan vanuit een terminal met `WEBKIT_DISABLE_COMPOSITING_MODE=1 Sterklicht` en meld het; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
+Blijft het venster op Linux leeg (wit of grijs)? Na 10 seconden biedt Sterklicht aan om in de browser verder te werken. Op Zorin OS 18.1 ligt het vaak aan de lettertype-cache: `find ~/.cache/fontconfig -type l -delete && fc-cache -f` en daarna opnieuw opstarten. Ook handig: `STERKLICHT_DEVTOOLS=1 Sterklicht` opent de webinspecteur; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
 
 ## Starten
 
