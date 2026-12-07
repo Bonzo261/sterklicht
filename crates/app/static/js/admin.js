@@ -106,7 +106,7 @@ function renderScreens() {
       c.checked = sc.tabs.includes(t);
       tabs.append(el("label", { class: "row" }, c, " " + l));
     }
-    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, "Openen in nieuw venster");
+    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, DESKTOP ? "Openen in eigen venster" : "Openen in nieuw venster");
     const here = el("button", { type: "button", onclick: () => setScreen(sc.id) }, sc.id === screenNo ? "Dit venster" : "Dit venster wordt " + sc.id);
     here.classList.toggle("on", sc.id === screenNo);
     box.append(el("fieldset", { class: "screen", dataset: { id: sc.id } },
@@ -129,8 +129,58 @@ $("scr-save").onclick = () => {
 };
 on("showdata", () => { if (currentTab === "admin") renderScreens(); });
 
+// --- Extra schermen in het programmavenster -------------------------------------
+const OPEN_KEY = "sterklicht-open-schermen";
+const openList = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch (e) { return []; } };
+const setOpenList = (l) => localStorage.setItem(OPEN_KEY, JSON.stringify([...new Set(l)]));
+
+/** Opent scherm `id` als eigen venster. Bekend venster: naar voren halen. De
+ *  plek en volledig scherm onthoudt Sterklicht per scherm. */
+async function openDesktopScreen(id, quiet) {
+  const W = DESKTOP.webviewWindow.WebviewWindow, label = "scherm-" + id;
+  const have = await W.getByLabel(label);
+  if (have) { await have.unminimize(); await have.setFocus(); return; }
+  const opts = { url: location.origin + "/?scherm=" + id, title: "Sterklicht · scherm " + id, width: 1600, height: 900 };
+  if (!localStorage.getItem("sterklicht-scherm-geplaatst-" + id)) {
+    // De eerste keer: op een ander beeldscherm zetten, als dat er is.
+    try {
+      const mons = await DESKTOP.window.availableMonitors(), cur = await DESKTOP.window.currentMonitor();
+      const others = mons.filter((m) => !cur || m.name !== cur.name);
+      const m = others[(id - 2 + others.length) % Math.max(1, others.length)];
+      if (m) {
+        const f = m.scaleFactor || 1;
+        Object.assign(opts, { x: m.position.x / f + 40, y: m.position.y / f + 40, width: m.size.width / f - 80, height: m.size.height / f - 80 });
+      }
+    } catch (e) { /* dan maar op dit beeldscherm */ }
+    localStorage.setItem("sterklicht-scherm-geplaatst-" + id, "1");
+  }
+  const w = new W(label, opts);
+  w.once("tauri://error", (e) => message("Kon scherm " + id + " niet openen: " + JSON.stringify(e.payload), true));
+  setOpenList([...openList(), id]);
+  if (!quiet) message("Scherm " + id + " is geopend. Zet het venster op het juiste beeldscherm en druk daar op ⛶ (of F11); dat onthoudt Sterklicht.");
+}
+
+if (DESKTOP) {
+  const me = desktopWindow();
+  if (me.label === "main") {
+    // Schermen die bij het afsluiten openstonden weer openen.
+    if (!sessionStorage.getItem("sterklicht-heropend")) {
+      sessionStorage.setItem("sterklicht-heropend", "1");
+      for (const id of openList()) openDesktopScreen(id, true);
+    }
+  } else {
+    // Dit scherm met de hand dichtgedaan: de volgende keer niet meer openen.
+    // (Bij het afsluiten van Sterklicht krijgen de schermen geen sluitverzoek.)
+    me.onCloseRequested(() => {
+      const id = Number(me.label.replace("scherm-", ""));
+      setOpenList(openList().filter((x) => x !== id));
+    });
+  }
+}
+
 /** Opent een scherm in een nieuw venster, zo mogelijk op een ander beeldscherm. */
 async function openScreen(id) {
+  if (DESKTOP) return openDesktopScreen(id);
   let features = "popup=yes,width=1920,height=1080";
   try {
     if ("getScreenDetails" in window) {

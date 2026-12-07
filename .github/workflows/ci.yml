@@ -23,9 +23,9 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      - name: MIDI-bibliotheek (Linux)
+      - name: MIDI- en vensterbibliotheken (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev librsvg2-dev
       - name: Opmaak controleren
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
@@ -38,27 +38,39 @@ jobs:
     name: Bouwen (${{ matrix.name }})
     needs: test
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
             name: windows
-            bin: sterklicht.exe
-          - os: ubuntu-latest
+            bundles: nsis
+          - os: ubuntu-22.04
             name: linux
-            bin: sterklicht
+            bundles: deb,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: MIDI-bibliotheek (Linux)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: MIDI- en vensterbibliotheken (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - name: Release bouwen
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libwebkit2gtk-4.1-dev librsvg2-dev patchelf xdg-utils
+      - name: Browserversie bouwen
         run: cargo build --release -p sterklicht
+      - name: Programma en installer bouwen
+        working-directory: crates/desktop
+        run: npx --yes @tauri-apps/cli@2.13 build --ci --bundles ${{ matrix.bundles }}
       - name: Uploaden
         uses: actions/upload-artifact@v4
         with:
           name: sterklicht-${{ matrix.name }}
-          path: target/release/${{ matrix.bin }}
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/release/sterklicht
+            target/release/sterklicht.exe
           retention-days: 30

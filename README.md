@@ -18,21 +18,44 @@ Bij elke wijziging bouwt GitHub automatisch een versie voor Windows en Linux:
 3. Download onderaan bij **Artifacts** `sterklicht-windows` of `sterklicht-linux`.
 4. Pak het zip-bestand uit.
 
+Daarin zit:
+
+| Bestand | Wat |
+| --- | --- |
+| `Sterklicht_…_x64-setup.exe` | Windows: installeert Sterklicht als programma (met snelkoppeling in het Startmenu) |
+| `Sterklicht_…_amd64.deb` | Linux (Ubuntu, Debian, Mint): installeren met `sudo apt install ./Sterklicht_…_amd64.deb` |
+| `Sterklicht_…_amd64.AppImage` | Linux, zonder installeren: `chmod +x` en dubbelklikken |
+| `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
+
 ## Starten
 
-**Windows:** dubbelklik op `sterklicht.exe`. Er opent een zwart venster met
-meldingen, en de bedienpagina opent in je browser. Sluit het zwarte venster
-(of druk daar op Ctrl+C) om te stoppen.
+**Het programma (aanbevolen).** Start **Sterklicht** vanuit het Startmenu
+(Windows) of het programmamenu (Linux). Sterklicht opent in een eigen venster,
+zonder zwart consolevenster. Windows kan de eerste keer waarschuwen dat de
+installer onbekend is (hij is niet ondertekend): kies **Meer informatie** ›
+**Toch uitvoeren**.
 
-**Linux:** open een terminal in de map en start `./sterklicht`. De eerste keer
-moet het bestand misschien uitvoerbaar worden gemaakt: `chmod +x sterklicht`.
+- **Stoppen:** sluit het venster (Sterklicht vraagt het eerst), of **Beheer** ›
+  **Sterklicht afsluiten**. De show wordt bewaard.
+- Start je Sterklicht nog een keer terwijl hij al draait, dan komt het venster
+  dat al open is naar voren.
+- **F11** (of ⛶) zet een venster op volledig scherm.
+- Meldingen staan in een logboek: `%LOCALAPPDATA%\Sterklicht\logboek.txt`
+  (Windows) of `~/.local/share/Sterklicht/logboek.txt` (Linux).
 
-Opent de browser niet vanzelf, ga dan naar <http://localhost:8080>.
+**De browserversie.** Dubbelklik op `sterklicht.exe` (Windows) of start
+`./sterklicht` in een terminal (Linux; de eerste keer misschien eerst
+`chmod +x sterklicht`). Er opent een zwart venster met meldingen, en de
+bedienpagina opent in je browser. Opent de browser niet vanzelf, ga dan naar
+<http://localhost:8080>. Stoppen: **Beheer** › **Sterklicht afsluiten**, het
+zwarte venster sluiten of daar Ctrl+C. Alleen de browser sluiten stopt
+Sterklicht niet.
 
-**Stoppen:** druk op **Beheer** › **Sterklicht afsluiten**, sluit het zwarte
-venster, of druk daar op Ctrl+C. De show wordt dan bewaard. Alleen de browser
-sluiten stopt Sterklicht niet; start je het programma daarna opnieuw, dan
-opent het gewoon de pagina van de Sterklicht die nog draait.
+Start het programma en de browserversie niet tegelijk: ze gebruiken dezelfde
+poort en dezelfde show.
+
+Een **tablet** gebruikt altijd de browser (zie **Beheer** › **Tablet**), ook
+als je op de computer het programma gebruikt.
 
 ### Netwerk kiezen
 
@@ -52,7 +75,8 @@ Standaard staat Art-Net aan, als broadcast, met 2 universes.
 ### Opties
 
 Bij het starten kun je ook opties meegeven, bijvoorbeeld
-`sterklicht.exe --artnet 2.0.0.10 --universes 4`. Netwerkopties gelden dan
+`sterklicht.exe --artnet 2.0.0.10 --universes 4` (dat werkt ook bij het
+programma, via een snelkoppeling). Netwerkopties gelden dan
 alleen voor die keer en gaan voor de bewaarde keuze.
 
 | Optie | Wat het doet |
@@ -230,9 +254,16 @@ Elk browservenster is een **scherm** met zijn eigen tabbladen. Standaard:
 | 3 · Faders | Faders, Kanalen, Uitvoer |
 
 Rechtsboven zie (en wissel) je welk scherm een venster is. Onder **Beheer** ›
-**Schermen** pas je namen en tabbladen aan, en open je een scherm in een nieuw
+**Schermen** pas je namen en tabbladen aan, en open je een scherm in een eigen
 venster. Sleep dat venster naar het juiste beeldscherm en druk op ⛶ (of F11)
-voor volledig scherm. Een venster onthoudt zijn nummer; je kunt ook direct
+voor volledig scherm.
+
+In het **programma** onthoudt Sterklicht per scherm op welk beeldscherm het
+stond en of het op volledig scherm stond. Schermen die openstonden toen je
+Sterklicht afsloot, gaan de volgende keer vanzelf weer open. Een scherm dat je
+zelf dichtdoet, blijft de volgende keer dicht.
+
+In de **browserversie** onthoudt een venster zijn nummer; je kunt ook direct
 `http://localhost:8080/?scherm=2` openen.
 
 ### Beheer
@@ -331,6 +362,15 @@ twee schermen:
 8. **Duurtest**: laat de show 4 uur aan staan (met af en toe een cue). Het licht mag in die tijd nergens haperen. Kijk daarna bij **Back-ups** of er elke 10 minuten (na een wijziging) een back-up bij is gekomen.
 9. Draai een generale of kleine voorstelling.
 
+## Test voor het programmavenster
+
+1. Installeer `Sterklicht_…_x64-setup.exe` (Windows) of het `.deb`-bestand (Linux) en start **Sterklicht** vanuit het menu. Er hoort geen zwart venster te verschijnen.
+2. Open bij **Beheer** › **Schermen** scherm 2 in een eigen venster, sleep het naar het tweede beeldscherm en druk op ⛶.
+3. Sluit Sterklicht via **Beheer** › **Sterklicht afsluiten** en start opnieuw: scherm 2 moet weer op het tweede beeldscherm openen, op volledig scherm.
+4. Start Sterklicht nog een keer terwijl hij al draait: het bestaande venster komt naar voren, er start geen tweede.
+5. Sluit het hoofdvenster met het kruisje: Sterklicht vraagt of je wilt afsluiten. Kies **Annuleren**: alles blijft draaien en het licht blijft aan.
+6. Zet **Tablet** aan, start opnieuw en open de bedienpagina op een tablet: die werkt nog gewoon via de browser.
+
 ## Test voor het toneel en de patchlijst
 
 1. Patch een paar lampen, ook een moving head als je die hebt.
@@ -362,7 +402,8 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 | `crates/output` | Art-Net- en sACN-pakketten |
 | `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver en andere MIDI-apparaten |
 | `crates/show` | Armaturen, OFL-import, patch, groepen, presets, programmer, cuelijst en afspelen |
-| `crates/app` | Het programma: opties, webserver en bedienpagina |
+| `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
+| `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
 
-Voor ontwikkelaars: op Linux is `libasound2-dev` nodig om te bouwen. `cargo test` draait alle tests, `cargo run -p sterklicht` start het programma.
+Voor ontwikkelaars: op Linux zijn `libasound2-dev` en `libwebkit2gtk-4.1-dev` nodig om te bouwen. `cargo test` draait alle tests, `cargo run -p sterklicht` start de browserversie, `cargo run -p sterklicht-desktop` het programmavenster. De installer bouw je in `crates/desktop` met `npx @tauri-apps/cli build`.
 De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.

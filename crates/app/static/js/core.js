@@ -110,10 +110,23 @@ $("screenbtn").onclick = async () => {
   ], "Kiezen");
   if (r) setScreen(Number(r.n));
 };
-$("fullbtn").onclick = () => {
+// In het programmavenster (Sterklicht-desktop) is er window.__TAURI__.
+const DESKTOP = window.__TAURI__ || null;
+function desktopWindow() { return DESKTOP && DESKTOP.window.getCurrentWindow(); }
+
+$("fullbtn").onclick = async () => {
+  if (DESKTOP) {
+    const w = desktopWindow();
+    await w.setFullscreen(!(await w.isFullscreen()));
+    return;
+  }
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => message("Volledig scherm lukt hier niet; druk op F11.", true));
 };
+if (DESKTOP) {
+  // F11 werkt in het programmavenster niet vanzelf.
+  document.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); $("fullbtn").click(); } });
+}
 applyScreen();
 
 // --- Vraagvenster ----------------------------------------------------------
