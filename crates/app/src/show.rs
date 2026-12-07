@@ -34,6 +34,50 @@ pub struct Core {
     pub sub_levels: BTreeMap<u32, u16>,
     pub grandmaster: u16,
     pub blackout: bool,
+    /// Stellen: lampen vol aan om te richten, los van de show.
+    pub check: Check,
+}
+
+/// Lampen stellen (richten): de gekozen lampen vol in open wit, moving heads
+/// in het midden (of waar de programmer ze heeft), en eventueel de rest uit.
+/// Wordt niet bewaard en verandert niets aan cues of programmer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub fixtures: Vec<u32>,
+    /// Alle andere lampen uit.
+    #[serde(default)]
+    pub solo: bool,
+}
+
+/// Zet de stel-laag over de uitvoer.
+fn apply_check(out: &mut Levels, show: &Show, prog: &Levels, check: &Check) {
+    if check.fixtures.is_empty() {
+        return;
+    }
+    for r in show.patch.resolved() {
+        let n = r.fixture.number;
+        if !check.fixtures.contains(&n) {
+            if check.solo {
+                out.entry(n).or_default().insert(Attribute::Dimmer, 0);
+            }
+            continue;
+        }
+        let mut v: BTreeMap<Attribute, u16> = BTreeMap::new();
+        for ch in r.mode.channels.iter().filter(|c| !c.fine) {
+            let level = match ch.attribute {
+                Attribute::Red | Attribute::Green | Attribute::Blue | Attribute::White => FULL,
+                Attribute::Cyan | Attribute::Magenta | Attribute::Yellow => 0,
+                Attribute::Pan | Attribute::Tilt => FULL / 2 + 1,
+                _ => continue,
+            };
+            v.insert(ch.attribute.clone(), level);
+        }
+        if let Some(p) = prog.get(&n) {
+            v.extend(p.iter().map(|(a, x)| (a.clone(), *x)));
+        }
+        v.insert(Attribute::Dimmer, FULL);
+        out.insert(n, v);
+    }
 }
 
 impl Core {
@@ -47,6 +91,7 @@ impl Core {
             sub_levels: BTreeMap::new(),
             grandmaster: FULL,
             blackout: false,
+            check: Check::default(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -60,7 +105,9 @@ impl Core {
     /// Alle waarden zoals ze nu naar buiten gaan: cuelijst, submasters,
     /// programmer, en daarna grandmaster en blackout.
     pub fn levels(&mut self, now: Instant) -> Levels {
-        let Core { show, rev, programmer, playback, sub_levels, grandmaster, blackout, .. } = self;
+        let Core {
+            show, rev, programmer, playback, sub_levels, grandmaster, blackout, check, ..
+        } = self;
         let mut pb = playback.levels(show, *rev, now);
         apply_submasters(
             &mut pb,
@@ -70,6 +117,7 @@ impl Core {
         );
         let prog = show.palettes.resolve_all(&programmer.values);
         let mut out = combine(&pb, &prog);
+        apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
         out
     }
@@ -299,6 +347,13 @@ pub enum ShowCmd {
         number: String,
     },
     Reset,
+    /// Lampen stellen (lege lijst = stoppen).
+    Check {
+        #[serde(default)]
+        fixtures: Vec<u32>,
+        #[serde(default)]
+        solo: bool,
+    },
 }
 
 /// Wat een commando heeft veranderd: daarvan krijgen de schermen een nieuwe versie.
@@ -465,8 +520,17 @@ impl ShowControl {
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         let universes = self.universes;
-        let Core { show, rev, programmer, playback, message, sub_levels, grandmaster, blackout } =
-            core;
+        let Core {
+            show,
+            rev,
+            programmer,
+            playback,
+            message,
+            sub_levels,
+            grandmaster,
+            blackout,
+            check,
+        } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
         Ok(match cmd {
@@ -848,6 +912,13 @@ impl ShowControl {
                 playback.reset(show, *rev, now, 2.0);
                 PLAY
             }
+            ShowCmd::Check { mut fixtures, solo } => {
+                fixtures.retain(|n| show.patch.fixtures.iter().any(|f| f.number == *n));
+                fixtures.sort_unstable();
+                fixtures.dedup();
+                *check = Check { fixtures, solo };
+                PROG
+            }
         })
     }
 
@@ -865,6 +936,7 @@ impl ShowControl {
             selection: core.programmer.selection.clone(),
             values: core.programmer.values.clone(),
             message,
+            check: core.check.clone(),
         }
     }
 
@@ -1088,6 +1160,7 @@ pub struct ProgrammerData {
     pub selection: Vec<u32>,
     pub values: Values,
     pub message: Option<String>,
+    pub check: Check,
 }
 
 fn swatch(values: &Levels) -> Option<String> {
@@ -1299,6 +1372,26 @@ mod tests {
         assert!(e.contains("bestaat al"));
         assert!(!c.lock().programmer.is_empty(), "waarden niet kwijt na een fout");
         assert!(c.apply(cmd(r#"{"op":"record","number":"x","mode":"track"}"#)).is_err());
+    }
+
+    #[test]
+    fn lampen_stellen_los_van_de_show() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3 @ 50"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"check","fixtures":[2,99],"solo":true}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&2][&Attribute::Dimmer], FULL, "lamp 2 vol");
+        assert_eq!(out[&1][&Attribute::Dimmer], 0, "de rest uit");
+        assert_eq!(out[&3][&Attribute::Dimmer], 0);
+        assert_eq!(c.lock().check.fixtures, vec![2], "onbekende lamp valt weg");
+        // Zonder solo blijft de rest zoals de show hem heeft.
+        c.apply(cmd(r#"{"op":"check","fixtures":[2]}"#)).unwrap();
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
+        // Stoppen: alles weer als voorheen, de programmer is niet veranderd.
+        c.apply(cmd(r#"{"op":"check"}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
+        assert!(c.programmer().check.fixtures.is_empty());
     }
 
     #[test]

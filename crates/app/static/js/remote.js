@@ -1,0 +1,265 @@
+"use strict";
+// Sterklicht op tablet en telefoon: Toetsen, Stellen en Cues.
+
+const $ = (id) => document.getElementById(id);
+const FULL = 65535;
+const R = { show: null, prog: null, play: null, ws: null, retry: 500, line: "", check: { fixtures: [], solo: true }, cur: null };
+
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) e.append(c);
+  return e;
+}
+
+let toastTimer = null;
+function toast(text, bad) {
+  const t = $("toast");
+  t.textContent = text; t.className = "toast" + (bad ? " bad" : ""); t.hidden = !text;
+  clearTimeout(toastTimer);
+  if (text) toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 4000 : 2200);
+}
+
+function send(obj) { if (R.ws && R.ws.readyState === 1) R.ws.send(JSON.stringify(obj)); else toast("Geen verbinding met de lichttafel", true); }
+function cmd(op, extra) { send({ type: "show", cmd: Object.assign({ op }, extra || {}) }); }
+function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
+
+// ---------------- Verbinding ----------------
+function connect() {
+  R.ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  R.ws.onopen = () => { R.retry = 500; $("dot").classList.add("ok"); };
+  R.ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    const fn = HANDLERS[m.type];
+    if (fn) fn(m);
+  };
+  R.ws.onclose = () => {
+    $("dot").classList.remove("ok");
+    // Ingetrokken? Dan terug naar Koppelen.
+    fetch("/tablet", { cache: "no-store" }).then((r) => {
+      if (r.redirected && /\/koppelen/.test(r.url)) location.replace("/koppelen?terug=" + encodeURIComponent(location.pathname));
+    }).catch(() => {});
+    setTimeout(connect, R.retry);
+    R.retry = Math.min(R.retry * 2, 5000);
+  };
+}
+
+const HANDLERS = {
+  showdata: (m) => { R.show = m; renderGroups(); renderFixtures(); renderCues(); },
+  programmer: (m) => {
+    R.prog = m;
+    if (m.check) { R.check = m.check; $("c-solo").checked = m.check.fixtures.length ? m.check.solo : $("c-solo").checked; }
+    if (m.message) info(m.message, /^(fout|onbekend|kan niet|geen)/i.test(m.message));
+    renderSelection(); renderFixtures(); renderCheck();
+  },
+  playback: (m) => { R.play = m; renderPlay(); },
+  error: (m) => toast(m.message, true),
+  bye: () => toast("Sterklicht is afgesloten", true),
+};
+
+// ---------------- Tabbladen ----------------
+function showPage(p) {
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.p === p);
+  for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== "p-" + p;
+  localStorage.setItem("sterklicht-tabletpagina", p);
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) showPage(b.dataset.p); };
+
+// ---------------- Toetsen ----------------
+function info(text, bad) { const i = $("cmdinfo"); i.textContent = text || ""; i.classList.toggle("bad", !!bad); }
+
+function renderLine() {
+  const c = $("cmd");
+  c.replaceChildren(R.line ? R.line : el("span", { class: "ph" }, "Typ bijv. 1 Thru 4 @ 70"));
+}
+
+function enter() {
+  const text = R.line.trim();
+  if (!text) return;
+  cmd("command", { text });
+  R.line = ""; renderLine();
+}
+
+function key(k) {
+  buzz();
+  if (k === "enter") return enter();
+  if (k === "back") {
+    R.line = R.line.replace(/(\s*(thru|groep|group|vol|uit|[@+\-])\s*|.)$/i, "");
+    return renderLine();
+  }
+  if (k === "full" || k === "out") {
+    const word = k === "full" ? "vol" : "uit";
+    R.line = (/@\s*$/.test(R.line) ? R.line : R.line.trimEnd() + " @ ") + word;
+    return enter();
+  }
+  R.line = (R.line + k).replace(/\s{2,}/g, " ").replace(/^\s+/, "");
+  renderLine();
+}
+$("keypad").onclick = (e) => { const b = e.target.closest("button"); if (b) key(b.dataset.k); };
+
+function selection() { return R.prog ? R.prog.selection : []; }
+
+function renderSelection() {
+  const sel = selection();
+  const vals = R.prog ? R.prog.values : {};
+  const lv = sel.map((n) => vals[n] && vals[n].dimmer).filter((v) => typeof v === "number");
+  if (!lv.length) { $("lvl-val").textContent = sel.length ? "–" : "geen selectie"; }
+  else {
+    const p = Math.round(lv[0] / FULL * 100);
+    $("lvl-val").textContent = p + "%";
+    if (document.activeElement !== $("lvl")) $("lvl").value = p;
+  }
+  $("lvl").disabled = !sel.length;
+  for (const b of document.querySelectorAll("[data-lvl]")) b.disabled = !sel.length;
+  if (!R.line && !$("cmdinfo").textContent) info(sel.length ? "Selectie: " + compact(sel) : "");
+}
+
+/** [1,2,3,5] → "1 t/m 3, 5" */
+function compact(list) {
+  const s = [...list].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    out.push(j > i ? s[i] + " t/m " + s[j] : String(s[i]));
+    i = j;
+  }
+  return out.join(", ");
+}
+
+let lvlTimer = null;
+function setLevel(p) {
+  clearTimeout(lvlTimer);
+  lvlTimer = setTimeout(() => cmd("set", { attr: "dimmer", value: Math.round(p / 100 * FULL) }), 40);
+  $("lvl-val").textContent = p + "%";
+}
+$("lvl").oninput = () => setLevel(Number($("lvl").value));
+for (const b of document.querySelectorAll("[data-lvl]")) b.onclick = () => { buzz(); $("lvl").value = b.dataset.lvl; setLevel(Number(b.dataset.lvl)); };
+
+function renderGroups() {
+  const groups = R.show ? R.show.groups : [];
+  const mk = (target, onTap) => {
+    const box = $(target); box.replaceChildren();
+    for (const g of groups) box.append(el("button", { onclick: () => { buzz(); onTap(g); } }, g.name || "Groep " + g.id));
+    if (!groups.length) box.append(el("span", { class: "muted" }, "Nog geen groepen. Maak ze op de lichttafel bij Programmeren."));
+  };
+  mk("groups", (g) => cmd("select_group", { id: g.id }));
+  $("groups").parentElement.classList.toggle("nogroups", !groups.length);
+  mk("c-groups", (g) => startCheck(g.fixtures));
+}
+
+$("k-clear").onclick = () => { buzz(); R.line = ""; renderLine(); cmd("clear"); info("Programmer leeggemaakt"); };
+$("k-record").onclick = () => { buzz(); cmd("record", { number: null, mode: "track" }); };
+
+// ---------------- Stellen ----------------
+function fixtures() { return R.show ? [...R.show.fixtures].sort((a, b) => a.number - b.number) : []; }
+function fixName(f) { return f.label || f.type_name; }
+
+function startCheck(list) {
+  buzz();
+  cmd("check", { fixtures: list, solo: $("c-solo").checked });
+}
+
+function step(dir) {
+  const all = fixtures();
+  if (!all.length) return;
+  const cur = R.check.fixtures.length === 1 ? R.check.fixtures[0] : null;
+  let i = cur === null ? (dir > 0 ? -1 : 0) : all.findIndex((f) => f.number === cur);
+  i = (i + dir + all.length) % all.length;
+  startCheck([all[i].number]);
+}
+
+function renderCheck() {
+  const list = R.check.fixtures, on = list.length > 0;
+  $("checkbadge").hidden = !on;
+  $("c-stop").disabled = !on;
+  const now = $("c-num").parentElement;
+  now.classList.toggle("live", on);
+  if (!on) { $("c-num").textContent = "–"; $("c-name").textContent = "Tik op een lamp om hem vol aan te zetten"; return; }
+  if (list.length === 1) {
+    const f = fixtures().find((x) => x.number === list[0]);
+    $("c-num").textContent = list[0];
+    $("c-name").textContent = f ? fixName(f) + " · " + f.universe + "." + f.address : "";
+  } else {
+    $("c-num").textContent = list.length + " lampen";
+    $("c-name").textContent = compact(list);
+  }
+}
+
+function renderFixtures() {
+  const box = $("c-fixtures"); box.replaceChildren();
+  const on = new Set(R.check.fixtures);
+  for (const f of fixtures()) {
+    box.append(el("button", { class: on.has(f.number) ? "on" : null, onclick: () => startCheck([f.number]) },
+      el("b", null, String(f.number)), el("span", null, f.label || f.type_name)));
+  }
+  if (!box.children.length) box.append(el("p", { class: "hint" }, "Nog niets gepatcht."));
+}
+
+$("c-prev").onclick = () => step(-1);
+$("c-next").onclick = () => step(1);
+$("c-stop").onclick = () => { buzz(); cmd("check", { fixtures: [] }); };
+$("c-solo").onchange = () => { if (R.check.fixtures.length) cmd("check", { fixtures: R.check.fixtures, solo: $("c-solo").checked }); };
+
+// ---------------- Cues ----------------
+function cueByNumber(n) { return R.show && n ? R.show.cues.find((c) => c.number === n) : null; }
+
+function renderPlay() {
+  const p = R.play || {};
+  const cur = cueByNumber(p.current), next = cueByNumber(p.next);
+  $("q-cur").textContent = p.current || "–";
+  $("q-curlabel").textContent = cur ? (cur.label || "Cue " + cur.number) : "Nog geen cue";
+  $("q-next").textContent = next ? next.number + (next.label ? " · " + next.label : "") : "Einde van de lijst";
+  $("q-prog").style.width = Math.round((p.fading ? p.progress : 1) * 100) + "%";
+  $("q-pause").classList.toggle("on", !!p.paused);
+  $("q-pause").textContent = p.paused ? "Verder" : "Pause";
+  $("cuebadge").replaceChildren(p.current ? el("span", null, "Cue ", el("b", null, p.current), cur && cur.label ? " · " + cur.label : "") : "Geen cue");
+  if (R.cur !== p.current || R.next !== p.next) { R.cur = p.current; R.next = p.next; renderCues(); }
+}
+
+function renderCues() {
+  const ul = $("q-list"); ul.replaceChildren();
+  const cues = R.show ? R.show.cues : [];
+  const p = R.play || {};
+  for (const c of cues) {
+    const li = el("li", { class: c.number === p.current ? "cur" : c.number === p.next ? "next" : null },
+      el("span", { class: "n" }, c.number),
+      el("span", null, c.label || ""),
+      el("span", { class: "t" }, c.fade_in + "s"));
+    li.onclick = () => {
+      if ($("q-lock").checked) { toast("GO is vergrendeld"); return; }
+      if (confirmGoto === c.number) { cmd("goto", { number: c.number }); confirmGoto = null; toast("Naar cue " + c.number); }
+      else { confirmGoto = c.number; toast("Tik nog een keer om naar cue " + c.number + " te gaan"); setTimeout(() => { if (confirmGoto === c.number) confirmGoto = null; }, 2500); }
+    };
+    ul.append(li);
+  }
+  if (!cues.length) ul.append(el("li", { class: "empty" }, "Nog geen cues. Neem ze op bij Toetsen of op de lichttafel."));
+  const cur = ul.querySelector(".cur");
+  if (cur) cur.scrollIntoView({ block: "nearest" });
+}
+let confirmGoto = null;
+
+$("q-go").onclick = () => { buzz(); cmd("go"); };
+$("q-back").onclick = () => { if ($("q-lock").checked) return toast("GO is vergrendeld"); buzz(); cmd("back"); };
+$("q-pause").onclick = () => { buzz(); cmd("pause"); };
+$("q-lock").onchange = () => {
+  const lock = $("q-lock").checked;
+  $("q-go").disabled = lock; $("q-back").disabled = lock;
+  localStorage.setItem("sterklicht-golock", lock ? "1" : "");
+};
+
+// ---------------- Start ----------------
+$("q-lock").checked = !!localStorage.getItem("sterklicht-golock");
+$("q-lock").onchange();
+showPage(localStorage.getItem("sterklicht-tabletpagina") || "keys");
+renderLine();
+// Scherm aan houden waar dat kan (tijdens stellen en de voorstelling).
+if (navigator.wakeLock) {
+  const wake = () => navigator.wakeLock.request("screen").catch(() => {});
+  wake();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") wake(); });
+}
+connect();

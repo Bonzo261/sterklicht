@@ -80,13 +80,13 @@ on("admin", (m) => {
   admin = m;
   $("remote").checked = m.remote_saved;
   let info;
-  if (m.remote_active) info = "Aan. Open op de tablet (zelfde netwerk) een van deze adressen:";
+  if (m.remote_active) info = "Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.";
   else if (m.remote_saved) info = "Staat aan, maar werkt pas na opnieuw starten van Sterklicht.";
   else info = "Uit: alleen deze computer kan de bedienpagina openen.";
   if (m.remote_active && !m.remote_saved) info = "Nu aan (gestart met --network). Adressen voor de tablet:";
   $("remote-info").textContent = info;
   const ul = $("remote-addr"); ul.replaceChildren();
-  if (m.remote_active) for (const a of m.addresses) ul.append(el("li", null, el("code", null, a + "/?scherm=1")));
+  if (m.remote_active) for (const a of m.addresses) ul.append(el("li", null, el("code", null, a)));
   const dl = $("paths"); dl.replaceChildren();
   for (const [k, v] of [["Show", m.show_file], ["Back-ups", m.backup_dir], ["Instellingen", m.settings_file]]) {
     dl.append(el("dt", null, k), el("dd", null, el("code", null, v || "–")));

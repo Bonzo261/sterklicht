@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0E0F11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sterklicht · Tablet</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/tablet.css">
+</head>
+<body>
+<header class="top">
+  <img src="/logo.png" alt="Sterklicht" class="logo">
+  <span class="dot" id="dot" title="Verbinding"></span>
+  <span class="cuebadge" id="cuebadge"></span>
+  <span class="spacer"></span>
+  <span class="checkbadge" id="checkbadge" hidden>Stellen aan</span>
+  <a class="full" href="/?scherm=1" title="Volledige bediening (voor een groot scherm)">Volledig</a>
+</header>
+
+<main>
+  <!-- ======================== TOETSEN ======================== -->
+  <section class="page" id="p-keys">
+    <div class="keys-main">
+      <div class="cmdline">
+        <div class="cmd" id="cmd"><span class="ph">Typ bijv. 1 Thru 4 @ 70</span></div>
+        <div class="cmdinfo" id="cmdinfo"></div>
+      </div>
+      <div class="keypad" id="keypad">
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k=" thru " class="op">Thru</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k=" + " class="op">+</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k=" - " class="op">−</button>
+        <button data-k="0">0</button><button data-k=".">.</button><button data-k="back" class="op" aria-label="Terug">⌫</button><button data-k=" @ " class="at">@</button>
+        <button data-k="group " class="op">Groep</button><button data-k="full" class="op">Vol</button><button data-k="out" class="op">Uit</button><button data-k="enter" class="enter">Enter</button>
+      </div>
+    </div>
+    <div class="keys-side">
+      <div class="block">
+        <div class="label">Intensiteit selectie <b id="lvl-val">–</b></div>
+        <input type="range" id="lvl" min="0" max="100" step="1" value="0" aria-label="Intensiteit van de selectie">
+        <div class="row">
+          <button data-lvl="0">0</button><button data-lvl="25">25</button><button data-lvl="50">50</button><button data-lvl="75">75</button><button data-lvl="100">Vol</button>
+        </div>
+      </div>
+      <div class="block grow">
+        <div class="label">Groepen</div>
+        <div class="chips" id="groups"></div>
+      </div>
+      <div class="block">
+        <div class="row">
+          <button id="k-clear" class="danger">Programmer leeg</button>
+          <button id="k-record" class="primary">Opnemen</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================== STELLEN ======================== -->
+  <section class="page" id="p-check" hidden>
+    <div class="check-main">
+      <div class="checknow">
+        <button class="nav" id="c-prev" aria-label="Vorige lamp">◀</button>
+        <div class="now">
+          <div class="num" id="c-num">–</div>
+          <div class="name" id="c-name">Tik op een lamp</div>
+        </div>
+        <button class="nav" id="c-next" aria-label="Volgende lamp">▶</button>
+      </div>
+      <div class="row">
+        <label class="toggle"><input type="checkbox" id="c-solo" checked> Andere lampen uit</label>
+        <button id="c-stop" class="danger">Stoppen</button>
+      </div>
+      <p class="hint">Lampen gaan vol in open wit, moving heads naar het midden. De show en de programmer veranderen niet; met Stoppen is alles weer zoals het was.</p>
+    </div>
+    <div class="check-list">
+      <div class="chips" id="c-groups"></div>
+      <div class="fixgrid" id="c-fixtures"></div>
+    </div>
+  </section>
+
+  <!-- ========================= CUES ========================== -->
+  <section class="page" id="p-cues" hidden>
+    <div class="cues-now">
+      <div class="label">Huidige cue</div>
+      <div class="cnum" id="q-cur">–</div>
+      <div class="clabel" id="q-curlabel">Nog geen cue</div>
+      <div class="progress"><div id="q-prog"></div></div>
+      <div class="label">Volgende</div>
+      <div class="cnext" id="q-next">–</div>
+    </div>
+    <ul class="cuelist" id="q-list"></ul>
+    <div class="cues-ctl">
+      <button class="go" id="q-go">GO</button>
+      <div class="row">
+        <button id="q-back">Back</button>
+        <button id="q-pause">Pause</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="q-lock"> GO vergrendelen</label>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-p="keys" class="on">Toetsen</button>
+  <button data-p="check">Stellen</button>
+  <button data-p="cues">Cues</button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/js/remote.js"></script>
+</body>
+</html>

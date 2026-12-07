@@ -336,6 +336,21 @@ fader. De koppeling wordt bewaard.
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
 **Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
 
+Op een tablet of telefoon krijg je eigen schermen die meeschalen, liggend en
+staand (met **Volledig** rechtsboven kom je bij de gewone bediening):
+
+- **Toetsen**: het toetsenbord van de programmer (`1 Thru 4 @ 70`, Enter; **Vol**
+  en **Uit** voeren meteen uit), een schuif en snelknoppen voor de
+  intensiteit van de selectie, je groepen, **Programmer leeg** en **Opnemen**.
+- **Stellen**: tik op een lamp en hij gaat vol aan in open wit (moving heads
+  naar het midden), met **Andere lampen uit** gaat de rest uit. Met ◀ en ▶
+  loop je de lampen één voor één af. De show en de programmer veranderen niet:
+  met **Stoppen** is alles weer zoals het was. Op de lichttafel staat zolang
+  een gele knop **Stellen** in de kop, waarmee je het daar ook kunt stoppen.
+- **Cues**: de huidige en volgende cue, de cuelijst (twee keer tikken = naar
+  die cue), en grote knoppen **GO**, **Back** en **Pause**. Met **GO
+  vergrendelen** kan een telefoon in je zak niets doordrukken.
+
 Een tablet moet je eerst **koppelen**. Opent hij het adres voor het eerst, dan
 vraagt hij om een naam en toont hij een code van vier cijfers. Op de
 lichttafel verschijnt dan **Tablet wil koppelen** met de naam en dezelfde code.
@@ -435,6 +450,14 @@ twee schermen:
 4. Start Sterklicht nog een keer terwijl hij al draait: het bestaande venster komt naar voren, er start geen tweede.
 5. Sluit het hoofdvenster met het kruisje: Sterklicht vraagt of je wilt afsluiten. Kies **Annuleren**: alles blijft draaien en het licht blijft aan.
 6. Zet **Tablet** aan, start opnieuw en open de bedienpagina op een tablet: die werkt nog gewoon via de browser.
+
+## Test voor de tabletschermen
+
+1. Koppel een telefoon en een tablet (zie hieronder) en open het adres: je komt op **Toetsen**.
+2. Draai het apparaat: liggend en staand moet alles passen zonder scrollen.
+3. **Toetsen**: typ `1 Thru 4 @ 70` en Enter; kijk op de lichttafel of 1 t/m 4 op 70% staan. Probeer de schuif en een groep.
+4. **Stellen**: tik op een lamp, loop met ▶ door de lampen, zet **Andere lampen uit** aan en uit, en druk op **Stoppen**. Controleer dat de cue daarna weer precies zo staat als ervoor.
+5. **Cues**: druk op GO en Back, en zet **GO vergrendelen** aan.
 
 ## Test voor tablet koppelen
 

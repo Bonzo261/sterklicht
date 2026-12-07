@@ -33,6 +33,7 @@ pub const ALIVE: &str = "Sterklicht draait";
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const PAIR_HTML: &str = include_str!("../static/koppelen.html");
+const TABLET_HTML: &str = include_str!("../static/tablet.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
@@ -57,6 +58,8 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
     ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
     ("/js/tablet.js", "text/javascript; charset=utf-8", include_str!("../static/js/tablet.js")),
+    ("/js/remote.js", "text/javascript; charset=utf-8", include_str!("../static/js/remote.js")),
+    ("/tablet.css", "text/css; charset=utf-8", include_str!("../static/tablet.css")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -339,6 +342,7 @@ pub fn router(state: AppState) -> Router {
         .route("/koppelen", get(|| async { Html(PAIR_HTML) }).post(pair_request))
         .route("/koppelen/status", get(pair_status))
         .route("/", get(|| async { Html(INDEX_HTML) }))
+        .route("/tablet", get(|| async { Html(TABLET_HTML) }))
         .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
@@ -391,14 +395,18 @@ async fn gate(
     };
     let path = req.uri().path().to_string();
     match peer {
+        // Een tablet die gewoon het adres opent, krijgt de tabletschermen.
+        Some(Peer { device: Some(_) }) if path == "/" && req.uri().query().is_none() => {
+            axum::response::Redirect::to("/tablet").into_response()
+        }
         Some(p) => {
             req.extensions_mut().insert(p);
             next.run(req).await
         }
         None if OPEN_PATHS.contains(&path.as_str()) => next.run(req).await,
-        None if path == "/" => {
+        None if path == "/" || path == "/tablet" => {
             let back = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
-            let to = format!("/koppelen?terug={}", url_encode(&format!("/{back}")));
+            let to = format!("/koppelen?terug={}", url_encode(&format!("{path}{back}")));
             axum::response::Redirect::to(&to).into_response()
         }
         None => (StatusCode::UNAUTHORIZED, "Deze tablet is nog niet gekoppeld.").into_response(),

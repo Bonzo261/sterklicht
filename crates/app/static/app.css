@@ -463,3 +463,4 @@ ul.libres mark { background: none; color: var(--yellow); }
 .pairreq .actions button { min-height: 56px; min-width: 150px; font-size: 18px; }
 #devices .on { color: var(--ok); }
 .tabletonly-off { opacity: .5; pointer-events: none; }
+button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-weight: 700; white-space: nowrap; }
