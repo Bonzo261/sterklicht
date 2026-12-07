@@ -91,31 +91,54 @@ function fixtureDown(e, n, g) {
   e.stopPropagation();
   if (st.placing !== null) return;
   if (st.mode === "select") { cmd("toggle", { fixture: n }); return; }
+  // Hoort de lamp bij de selectie, dan gaat de hele selectie mee.
+  const sel = selection().filter((x) => placeOf(x) && st.nodes.has(x));
+  const group = sel.includes(n) && sel.length > 1 ? sel : [n];
   g.setPointerCapture(e.pointerId);
-  st.drag = { n, g, moved: false };
+  st.drag = {
+    n, g, moved: false, start: fromEvent(e), dx: 0, dy: 0,
+    items: group.map((x) => ({ n: x, g: st.nodes.get(x).g, p: placeOf(x) })),
+  };
   g.addEventListener("pointermove", dragMove);
   g.addEventListener("pointerup", dragEnd, { once: true });
   g.addEventListener("pointercancel", dragEnd, { once: true });
 }
-function dragMove(e) {
-  if (!st.drag) return;
+const clampPlace = (x, y) => {
   const sd = stageData();
-  let [x, y] = fromEvent(e);
-  x = Math.max(0, Math.min(sd.width, snap(x))); y = Math.max(-2, Math.min(sd.depth, snap(y)));
-  st.drag.x = x; st.drag.y = y; st.drag.moved = true;
-  const [sx, sy] = toSvg(x, y);
-  st.drag.g.setAttribute("transform", "translate(" + sx + " " + sy + ")");
+  return [Math.max(0, Math.min(sd.width, x)), Math.max(-2, Math.min(sd.depth, y))];
+};
+function dragMove(e) {
+  const d = st.drag; if (!d) return;
+  const [x, y] = fromEvent(e);
+  d.dx = snap(x - d.start[0]); d.dy = snap(y - d.start[1]);
+  if (!d.moved && Math.abs(d.dx) < 0.25 && Math.abs(d.dy) < 0.25) return;
+  d.moved = true;
+  for (const it of d.items) {
+    const [nx, ny] = clampPlace(snap(it.p.x + d.dx), snap(it.p.y + d.dy));
+    it.x = nx; it.y = ny;
+    const [sx, sy] = toSvg(nx, ny);
+    it.g.setAttribute("transform", "translate(" + sx + " " + sy + ")");
+  }
 }
 function dragEnd() {
   const d = st.drag; st.drag = null;
   if (!d) return;
   d.g.removeEventListener("pointermove", dragMove);
   if (d.moved) {
-    const p = placeOf(d.n) || { height: 5, rotation: 0 };
-    cmd("place", { fixture: d.n, place: { x: d.x, y: d.y, height: p.height, rotation: p.rotation } });
+    cmd("place_many", { places: d.items.map((it) => ({ fixture: it.n, place: { x: it.x, y: it.y, height: it.p.height, rotation: it.p.rotation } })) });
   }
-  // De lamp die je net vastpakte is de geselecteerde: hoogte en draaiing staan dan rechts.
-  cmd("select", { fixtures: [d.n] });
+  // Losse lamp vastgepakt: die is nu de selectie (hoogte en draaiing staan rechts).
+  if (d.items.length === 1) cmd("select", { fixtures: [d.n] });
+}
+
+/** Lampen in rijen neerzetten vanaf (x, y), een meter uit elkaar; past het niet, dan een rij erachter. */
+function rowPlaces(list, x0, y0) {
+  const sd = stageData();
+  const per = Math.max(1, Math.floor(sd.width - x0) + 1);
+  return list.map((n, i) => {
+    const [x, y] = clampPlace(snap(x0 + (i % per)), snap(y0 + Math.floor(i / per)));
+    return { fixture: n, place: { x, y, height: 5, rotation: 0 } };
+  });
 }
 
 // Selectiekader slepen over een leeg stuk toneel (stand Selecteren), of een lamp neerzetten.
@@ -123,8 +146,8 @@ let band = null;
 $("stage").addEventListener("pointerdown", (e) => {
   const [x, y] = fromEvent(e);
   if (st.placing !== null) {
-    const sd = stageData();
-    cmd("place", { fixture: st.placing, place: { x: Math.max(0, Math.min(sd.width, snap(x))), y: Math.max(-2, Math.min(sd.depth, snap(y))), height: 5, rotation: 0 } });
+    const list = st.placing === "sel" ? unplacedSelection() : [st.placing];
+    if (list.length) cmd("place_many", { places: rowPlaces(list, x, y) });
     st.placing = null; renderStageSide();
     return;
   }
@@ -162,12 +185,14 @@ function setStageMode(m) {
   $("stage").classList.toggle("moving", m === "move");
   $("st-hint").textContent = m === "select"
     ? "Tik een lamp aan om hem te (de)selecteren, of sleep een kader om meerdere te kiezen."
-    : "Sleep lampen naar hun plek (stapjes van 25 cm). Tik er een aan voor hoogte en draaiing.";
+    : "Sleep lampen naar hun plek (stapjes van 25 cm). Sleep je een geselecteerde lamp, dan gaat de hele selectie mee.";
 }
 for (const b of document.querySelectorAll("#st-mode button")) b.onclick = () => setStageMode(b.dataset.mode);
 setStageMode(st.mode);
 
 // --- Zijkant ----------------------------------------------------------------------
+const unplacedSelection = () => selection().filter((n) => fixture(n) && !placeOf(n));
+
 function renderStageSide() {
   if (!S.show) return;
   const sd = stageData();
@@ -175,51 +200,88 @@ function renderStageSide() {
   if (document.activeElement !== $("st-d")) $("st-d").value = sd.depth;
   const box = $("st-unplaced"); box.replaceChildren();
   const un = fixtures().filter((f) => !placeOf(f.number));
+  const selUn = new Set(unplacedSelection());
   for (const f of un) {
-    box.append(el("button", { type: "button", class: st.placing === f.number ? "on" : "", title: f.type_name,
+    box.append(el("button", { type: "button", class: st.placing === f.number ? "on" : selUn.has(f.number) ? "sel" : "", title: f.type_name,
       onclick: () => { st.placing = st.placing === f.number ? null : f.number; renderStageSide(); } }, f.number + (f.label ? " " + f.label : "")));
   }
   $("st-row").disabled = !un.length;
+  $("st-place-sel").disabled = !selUn.size;
+  $("st-place-sel").classList.toggle("on", st.placing === "sel");
+  $("st-place-sel").textContent = selUn.size ? "Selectie plaatsen (" + selUn.size + ")" : "Selectie plaatsen";
   $("st-unplaced-hint").textContent = !fixtures().length ? "Nog niets gepatcht."
     : !un.length ? "Alle lampen staan op het toneel."
+    : st.placing === "sel" ? "Tik nu op het toneel waar de eerste lamp komt; de rest komt ernaast, een meter uit elkaar."
     : st.placing !== null ? "Tik nu op het toneel waar lamp " + st.placing + " hangt."
-    : "Tik een lamp aan en daarna op het toneel, of zet ze allemaal in een rij en sleep ze daarna (stand Verplaatsen).";
+    : "Tik een lamp aan en daarna op het toneel. Of selecteer er meer (bijv. een groep) en kies Selectie plaatsen.";
+  renderStageGroups();
   renderStageSideOne();
+}
+
+function renderStageGroups() {
+  const box = $("st-groups"); box.replaceChildren();
+  const groups = (S.show && S.show.groups) || [];
+  $("st-groups-card").hidden = !groups.length;
+  const sel = selection().join(",");
+  for (const g of groups) {
+    box.append(el("button", { type: "button", class: g.fixtures.join(",") === sel ? "on" : "", title: g.fixtures.join(", "),
+      onclick: () => cmd("select_group", { id: g.id }) }, g.name));
+  }
 }
 
 function renderStageSideOne() {
   const sel = selection().filter((n) => placeOf(n));
-  const one = st.mode === "move" && sel.length === 1 ? sel[0] : null;
-  $("st-one").hidden = one === null;
-  if (one === null) return;
-  const p = placeOf(one), f = fixture(one);
-  $("st-one-title").textContent = "Lamp " + one + (f && f.label ? " · " + f.label : "");
+  const show = st.mode === "move" && sel.length > 0;
+  $("st-one").hidden = !show;
+  if (!show) return;
+  const p = placeOf(sel[0]), f = fixture(sel[0]);
+  $("st-one-title").textContent = sel.length > 1 ? sel.length + " lampen" : "Lamp " + sel[0] + (f && f.label ? " · " + f.label : "");
+  $("st-align").hidden = sel.length < 2;
+  $("st-unplace").textContent = sel.length > 1 ? "Van het toneel halen (" + sel.length + ")" : "Van het toneel halen";
   if (document.activeElement !== $("st-height")) $("st-height").value = p.height;
   if (document.activeElement !== $("st-rot")) $("st-rot").value = Math.round(p.rotation);
-  $("st-one").dataset.n = one;
+  $("st-one").dataset.n = sel.join(",");
 }
-const saveOne = () => {
-  const n = Number($("st-one").dataset.n), p = placeOf(n); if (!p) return;
-  cmd("place", { fixture: n, place: { x: p.x, y: p.y, height: Number($("st-height").value) || 0, rotation: Number($("st-rot").value) || 0 } });
+const oneList = () => ($("st-one").dataset.n || "").split(",").filter(Boolean).map(Number).filter((n) => placeOf(n));
+const placeAll = (fn) => {
+  const list = oneList(); if (!list.length) return;
+  cmd("place_many", { places: list.map((n, i) => ({ fixture: n, place: Object.assign({}, placeOf(n), fn(placeOf(n), i, list)) })) });
 };
-$("st-height").onchange = saveOne;
-$("st-rot").onchange = saveOne;
-$("st-unplace").onclick = () => cmd("unplace", { fixtures: [Number($("st-one").dataset.n)] });
+$("st-height").onchange = () => placeAll(() => ({ height: Number($("st-height").value) || 0 }));
+$("st-rot").onchange = () => placeAll(() => ({ rotation: Number($("st-rot").value) || 0 }));
+$("st-unplace").onclick = () => cmd("unplace", { fixtures: oneList() });
+// Uitlijnen: op één lijn (gemiddelde diepte), of gelijk verdelen tussen de buitenste twee.
+$("st-line").onclick = () => {
+  const list = oneList(); const y = snap(list.reduce((a, n) => a + placeOf(n).y, 0) / list.length);
+  placeAll(() => ({ y }));
+};
+$("st-spread").onclick = () => {
+  const list = oneList().sort((a, b) => placeOf(a).x - placeOf(b).x || a - b);
+  const x0 = placeOf(list[0]).x, x1 = placeOf(list[list.length - 1]).x;
+  const order = new Map(list.map((n, i) => [n, i]));
+  placeAll((p, i, all) => ({ x: Math.round((x0 + (x1 - x0) * order.get(all[i]) / Math.max(1, list.length - 1)) * 100) / 100 }));
+};
 $("st-size").onclick = () => cmd("stage_size", { width: Number($("st-w").value), depth: Number($("st-d").value) });
+$("st-place-sel").onclick = () => { st.placing = st.placing === "sel" ? null : "sel"; renderStageSide(); };
 $("st-row").onclick = () => {
   const sd = stageData();
   const un = fixtures().filter((f) => !placeOf(f.number));
   // Minstens een meter tussen de lampen; past het niet, dan een rij erachter.
   const per = Math.max(1, Math.floor(sd.width));
-  un.forEach((f, i) => {
+  const places = un.map((f, i) => {
     const row = Math.floor(i / per), inRow = Math.min(per, un.length - row * per);
     const x = Math.round(sd.width * ((i % per) + 1) / (inRow + 1) * 100) / 100;
-    const y = Math.min(sd.depth, 1 + row);
-    cmd("place", { fixture: f.number, place: { x, y, height: 5, rotation: 0 } });
+    return { fixture: f.number, place: { x, y: Math.min(sd.depth, 1 + row), height: 5, rotation: 0 } };
   });
+  if (places.length) cmd("place_many", { places });
 };
 
 on("showdata", () => { if (currentTab === "stage") buildStage(); else st.built = null; });
 on("tab", (t) => { if (t === "stage") buildStage(); });
-on("programmer", () => { if (currentTab === "stage") { updateStage(); renderStageSide(); } });
+on("programmer", () => {
+  if (currentTab !== "stage") return;
+  updateStage();
+  if (st.placing === "sel" && !unplacedSelection().length) st.placing = null;
+  renderStageSide();
+});
 on("output", () => { if (currentTab === "stage" && !st.drag) updateStage(); });

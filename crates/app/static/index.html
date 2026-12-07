@@ -189,7 +189,15 @@
       <h2>Nog niet op het toneel</h2>
       <p class="muted small" id="st-unplaced-hint"></p>
       <div class="chips" id="st-unplaced"></div>
-      <div class="actions wrap"><button type="button" id="st-row">Allemaal in een rij voorop</button></div>
+      <div class="actions wrap">
+        <button type="button" id="st-place-sel">Selectie plaatsen</button>
+        <button type="button" id="st-row">Allemaal in een rij voorop</button>
+      </div>
+    </div>
+    <div class="card form" id="st-groups-card" hidden>
+      <h2>Groepen</h2>
+      <p class="muted small">Tik een groep aan om hem te selecteren. In de stand Verplaatsen sleep je dan de hele groep.</p>
+      <div class="chips" id="st-groups"></div>
     </div>
     <div class="card form" id="st-one" hidden>
       <h2 id="st-one-title">Lamp</h2>
@@ -198,6 +206,10 @@
         <label>Draaiing (°) <input type="number" id="st-rot" min="0" max="359" step="15"></label>
       </div>
       <p class="muted small">Draaiing 0° = naar het publiek. Gebruikt voor de richting van moving heads (en later 3D).</p>
+      <div class="actions wrap" id="st-align">
+        <button type="button" id="st-line">Op één lijn</button>
+        <button type="button" id="st-spread">Gelijk verdelen</button>
+      </div>
       <div class="actions"><button type="button" id="st-unplace" class="danger">Van het toneel halen</button></div>
     </div>
     <div class="card form">

@@ -157,7 +157,14 @@ rij voorop**.
   hem van het toneel.
 - **Selecteren**: tik lampen aan, of sleep een kader om meerdere tegelijk. De
   selectie is dezelfde als bij Programmeren, dus je kunt meteen een kleur of
-  intensiteit geven.
+  intensiteit geven. Bij **Groepen** tik je een hele groep in één keer aan.
+- **Meerdere tegelijk**: selecteer lampen (of een groep) en sleep in de stand
+  Verplaatsen een van de geselecteerde lampen: de hele selectie gaat mee.
+  Rechts zet je dan de hoogte of draaiing van allemaal tegelijk, en met **Op
+  één lijn** en **Gelijk verdelen** lijn je ze netjes uit.
+- **Selectie plaatsen**: staan de geselecteerde lampen nog niet op het toneel,
+  kies dan **Selectie plaatsen** en tik op het toneel. Ze komen naast elkaar,
+  een meter uit elkaar.
 
 Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
 kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave

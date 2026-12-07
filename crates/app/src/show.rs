@@ -113,6 +113,13 @@ impl Renderer for ShowRenderer {
     }
 }
 
+/// Een lamp met zijn plek op het toneel.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct FixturePlace {
+    pub fixture: u32,
+    pub place: sterklicht_show::Place,
+}
+
 /// Commando's van de schermen.
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -157,6 +164,10 @@ pub enum ShowCmd {
     Place {
         fixture: u32,
         place: sterklicht_show::Place,
+    },
+    /// Meerdere lampen tegelijk neerzetten of verplaatsen (alles of niets).
+    PlaceMany {
+        places: Vec<FixturePlace>,
     },
     Unplace {
         fixtures: Vec<u32>,
@@ -557,6 +568,17 @@ impl ShowControl {
                     return Err(format!("armatuur {fixture} bestaat niet"));
                 }
                 show.stage.place(fixture, place)?;
+                SHOW
+            }
+            ShowCmd::PlaceMany { places } => {
+                if let Some(p) = places.iter().find(|p| show.patch.get(p.fixture).is_none()) {
+                    return Err(format!("armatuur {} bestaat niet", p.fixture));
+                }
+                let mut stage = show.stage.clone();
+                for p in places {
+                    stage.place(p.fixture, p.place)?;
+                }
+                show.stage = stage;
                 SHOW
             }
             ShowCmd::Unplace { fixtures } => {
@@ -1261,6 +1283,13 @@ mod tests {
         c.apply(cmd(r#"{"op":"unplace","fixtures":[2]}"#)).unwrap();
         assert!(c.lock().show.stage.places.is_empty());
         c.apply(cmd(r#"{"op":"stage_size","width":12,"depth":6}"#)).unwrap();
+        // Meerdere tegelijk: alles of niets.
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":31,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":40}}"#)).unwrap();
+        let bad = r#"{"op":"place_many","places":[{"fixture":31,"place":{"x":1,"y":1}},{"fixture":99,"place":{"x":2,"y":1}}]}"#;
+        assert!(c.apply(cmd(bad)).is_err());
+        assert!(c.lock().show.stage.places.is_empty(), "niets geplaatst na een fout");
+        c.apply(cmd(r#"{"op":"place_many","places":[{"fixture":31,"place":{"x":1,"y":1}},{"fixture":32,"place":{"x":2,"y":1}}]}"#)).unwrap();
+        assert_eq!(c.lock().show.stage.places.len(), 2);
         assert!(c.apply(cmd(r#"{"op":"stage_size","width":0,"depth":6}"#)).is_err());
     }
 

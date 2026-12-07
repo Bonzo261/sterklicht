@@ -401,3 +401,5 @@ header > * { flex: none; }
 @media (max-width: 1500px) {
   .outgrid { grid-template-columns: repeat(16, minmax(0, 1fr)); }
 }
+#st-unplaced button.sel { border-color: var(--yellow); }
+.stageside > .card { flex: none; }
