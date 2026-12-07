@@ -6,10 +6,13 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use clap::Parser;
 use sterklicht::{start, sterklicht_running, Args, Running};
+use tauri::webview::PageLoadEvent;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
@@ -53,6 +56,45 @@ fn linux_webview_fix() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
 }
+
+/// Laadt de pagina na een tijdje nog steeds niet (bijv. een kapot
+/// WebKitGTK op Linux), dan aanbieden om in de browser verder te werken.
+/// Het programma blijft dan draaien zonder venster; afsluiten gaat via
+/// Beheer › Sterklicht afsluiten.
+fn watch_load(app: tauri::AppHandle, loaded: Arc<AtomicBool>, url: String) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(LOAD_TIMEOUT_SECS)).await;
+        if loaded.load(Ordering::SeqCst) {
+            return;
+        }
+        log::warn!("Venster laadt de pagina niet na {LOAD_TIMEOUT_SECS} s");
+        let a = app.clone();
+        app.dialog()
+            .message(format!(
+                "Het venster laat de bedienpagina niet zien. Op Linux ligt dat meestal aan het systeemonderdeel WebKitGTK.\n\nSterklicht zelf draait wel. Wil je in de browser verder ({url})? Afsluiten gaat dan via Beheer › Sterklicht afsluiten."
+            ))
+            .title("Sterklicht")
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                "Open in de browser".into(),
+                "Wachten".into(),
+            ))
+            .show(move |yes| {
+                if !yes {
+                    return;
+                }
+                if let Err(e) = webbrowser::open(&url) {
+                    log::error!("Browser openen lukt niet: {e}");
+                    return;
+                }
+                if let Some(w) = a.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            });
+    });
+}
+
+const LOAD_TIMEOUT_SECS: u64 = 10;
 
 fn main() {
     #[cfg(target_os = "linux")]
@@ -105,20 +147,26 @@ fn main() {
             });
             let url = format!("http://127.0.0.1:{}/", args.port);
             *running_setup.lock().unwrap() = Some(r);
+            let loaded = Arc::new(AtomicBool::new(false));
+            let loaded_cb = loaded.clone();
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
                 .title("Sterklicht")
                 .inner_size(1600.0, 900.0)
                 .min_inner_size(1024.0, 600.0)
                 .maximized(true)
                 // Voor het logboek: laadt de pagina in het venster echt?
-                .on_page_load(|w, p| {
+                .on_page_load(move |w, p| {
                     log::info!("Venster {}: pagina {:?} {}", w.label(), p.event(), p.url());
+                    if p.event() == PageLoadEvent::Finished {
+                        loaded_cb.store(true, Ordering::SeqCst);
+                    }
                 })
                 .build()?;
             // Hulp bij problemen: STERKLICHT_DEVTOOLS=1 opent de webinspecteur.
             if std::env::var_os("STERKLICHT_DEVTOOLS").is_some() {
                 w.open_devtools();
             }
+            watch_load(handle, loaded, url);
             Ok(())
         })
         .on_window_event(|window, event| {
