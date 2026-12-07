@@ -166,11 +166,13 @@ rij voorop**.
   kies dan **Selectie plaatsen** en tik op het toneel. Ze komen naast elkaar,
   een meter uit elkaar.
 
-Met **Live licht** zie je waar het licht op de vloer valt: per lamp een
-lichtvlek in zijn kleur, zo fel als de intensiteit. Gewone lampen schijnen
-recht naar beneden (bundel 30°), moving heads volgens pan en tilt (bundel 18°,
-of volgens de zoom als die er is). Hoe hoger de lamp hangt, hoe groter de vlek.
-Het is een benadering om snel te zien wat er aan staat, geen lichtberekening.
+Met **Live licht** zie je per lamp de bundel: een driehoek vanaf de lamp tot
+waar het licht de vloer raakt, in zijn kleur en zo fel als de intensiteit.
+Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek,
+180° = naar achteren), moving heads volgens pan en tilt. De bundel is 30°
+(moving head 18°, of volgens de zoom als die er is); hoe hoger de lamp hangt,
+hoe langer en breder de driehoek. Het is een benadering om snel te zien wat er
+aan staat, geen lichtberekening.
 
 Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
 kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave

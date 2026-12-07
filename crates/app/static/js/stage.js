@@ -58,13 +58,15 @@ function buildStage() {
     if (f.moving_head) g.append(svg("rect", { class: "mhmark", x: -0.42, y: -0.42, width: 0.84, height: 0.84, rx: 0.12 }));
     g.addEventListener("pointerdown", (e) => fixtureDown(e, f.number, g));
     layer.append(g);
-    const grad = svg("radialGradient", { id: "stg-" + f.number },
-      svg("stop", { offset: "0", "stop-opacity": "0.95" }), svg("stop", { offset: "0.55", "stop-opacity": "0.55" }),
-      svg("stop", { offset: "1", "stop-opacity": "0" }));
+    // Bundel: een driehoek vanaf de lamp, in een eigen assenstelsel (naar +y),
+    // met een verloop van fel bij de lamp naar zwak aan het eind.
+    const grad = svg("linearGradient", { id: "stg-" + f.number, x1: 0, y1: 0, x2: 0, y2: 1 },
+      svg("stop", { offset: "0", "stop-opacity": "0.95" }), svg("stop", { offset: "1", "stop-opacity": "0.2" }));
     defs.append(grad);
-    const spot = svg("ellipse", { class: "spot", fill: "url(#stg-" + f.number + ")", rx: 0, ry: 0 });
+    const cone = svg("polygon", { class: "cone", fill: "url(#stg-" + f.number + ")", points: "0,0 0,0 0,0" });
+    const spot = svg("g", { class: "spot" }, cone);
     light.append(spot);
-    st.nodes.set(f.number, { g, halo, beam, body, f, spot, stops: [...grad.children] });
+    st.nodes.set(f.number, { g, halo, beam, body, f, spot, cone, stops: [...grad.children] });
   }
   updateStage();
   renderStageSide();
@@ -97,9 +99,10 @@ function updateStage() {
   renderStageSideOne();
 }
 
-/** Lichtvlekken: waar elke lamp op de vloer schijnt, met zijn kleur en intensiteit.
- *  Bij benadering: gewone lampen recht naar beneden, moving heads volgens pan/tilt
- *  (pan 540°, tilt 270°), bundel 30° (moving head 18°, of volgens zoom). */
+/** Live licht: per lamp een bundel (driehoek) vanaf de lamp tot waar hij de vloer
+ *  raakt, in zijn kleur en zo fel als de intensiteit. Bij benadering: gewone
+ *  lampen schijnen schuin (40°) in hun draairichting, moving heads volgens
+ *  pan/tilt (pan 540°, tilt 270°); bundel 30° (moving head 18°, of volgens zoom). */
 function updateLight() {
   const deg = Math.PI / 180;
   for (const [n, o] of st.nodes) {
@@ -108,22 +111,21 @@ function updateLight() {
     const col = tileColor(n) || "#fff1c9";
     const beamDeg = out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : o.f.moving_head ? 18 : 30;
     const h = Math.max(0.5, p.height);
-    let cx = 0, cy = 0, tilt = 0, ang = 0;
+    let tilt = 40, ang = p.rotation * deg;
     if (o.f.moving_head) {
       const pan = (out.pan ?? FULL / 2) / FULL, tl = (out.tilt ?? FULL / 2) / FULL;
       tilt = (tl - 0.5) * 270;
       ang = (p.rotation + (pan - 0.5) * 540) * deg;
-      const d = h * Math.tan(Math.max(-75, Math.min(75, tilt)) * deg);
-      cx = Math.sin(ang) * d; cy = Math.cos(ang) * d;
+      if (tilt < 0) { tilt = -tilt; ang += Math.PI; }  // de andere kant op
     }
-    const visible = dim > 0.01 && Math.abs(tilt) < 80;
-    const r = h * Math.tan(beamDeg / 2 * deg);
+    const t = Math.min(75, tilt) * deg;
+    // Lengte op de vloer en breedte aan het eind (schuine afstand × bundel).
+    const len = Math.max(0.6, h * Math.tan(t));
+    const half = Math.max(0.15, (h / Math.cos(t)) * Math.tan(beamDeg / 2 * deg));
+    o.cone.setAttribute("points", "0,0 " + (-half).toFixed(2) + "," + len.toFixed(2) + " " + half.toFixed(2) + "," + len.toFixed(2));
     const [sx, sy] = toSvg(p.x, p.y);
-    o.spot.setAttribute("cx", (sx + cx).toFixed(2)); o.spot.setAttribute("cy", (sy + cy).toFixed(2));
-    o.spot.setAttribute("rx", r.toFixed(2));
-    o.spot.setAttribute("ry", (r / Math.max(0.3, Math.cos(Math.min(75, Math.abs(tilt)) * deg))).toFixed(2));
-    o.spot.setAttribute("transform", "rotate(" + (-ang / deg).toFixed(1) + " " + (sx + cx).toFixed(2) + " " + (sy + cy).toFixed(2) + ")");
-    o.spot.setAttribute("opacity", visible ? (0.25 + 0.75 * dim).toFixed(2) : "0");
+    o.spot.setAttribute("transform", "translate(" + sx + " " + sy + ") rotate(" + (-ang / deg).toFixed(1) + ")");
+    o.spot.setAttribute("opacity", dim > 0.01 && tilt < 85 ? (0.2 + 0.8 * dim).toFixed(2) : "0");
     for (const stop of o.stops) stop.setAttribute("stop-color", col);
   }
 }

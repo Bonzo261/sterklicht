@@ -407,5 +407,5 @@ svg.stage .spot { mix-blend-mode: screen; pointer-events: none; }
 svg.stage:not(.live) #st-light { display: none; }
 svg.stage.live .floor { fill: #07080a; }
 svg.stage.live .grid line { stroke: #1a1c20; }
-svg.stage.live .halo { display: none; }
+svg.stage.live .halo, svg.stage.live .beam { display: none; }
 #st-live { min-width: 120px; }
