@@ -80,7 +80,7 @@ on("admin", (m) => {
   admin = m;
   $("remote").checked = m.remote_saved;
   let info;
-  if (m.remote_active) info = "Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.";
+  if (m.remote_active) info = "Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen; de eerste (sterklicht.local) blijft altijd hetzelfde. Werkt die niet, neem dan een IP-adres. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.";
   else if (m.remote_saved) info = "Staat aan, maar werkt pas na opnieuw starten van Sterklicht.";
   else info = "Uit: alleen deze computer kan de bedienpagina openen.";
   if (m.remote_active && !m.remote_saved) info = "Nu aan (gestart met --network). Adressen voor de tablet:";

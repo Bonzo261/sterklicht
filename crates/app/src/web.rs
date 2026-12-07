@@ -654,9 +654,12 @@ fn admin_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Admin(AdminInfo {
         remote_active: state.remote,
         remote_saved: state.net.settings.lock().map(|s| s.remote).unwrap_or(false),
-        addresses: network::list_interfaces()
-            .into_iter()
-            .map(|i| format!("http://{}:{}", i.ip, state.port))
+        addresses: std::iter::once(crate::mdns::url(state.port))
+            .chain(
+                network::list_interfaces()
+                    .into_iter()
+                    .map(|i| format!("http://{}:{}", i.ip, state.port)),
+            )
             .collect(),
         show_file: show_path(state.show.path.as_ref()),
         backup_dir: show_path(state.show.backup_dir().as_ref()),

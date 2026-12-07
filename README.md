@@ -337,6 +337,11 @@ fader. De koppeling wordt bewaard.
 
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
 **Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
+Het makkelijkste is `http://sterklicht.local:8080`: dat blijft hetzelfde, ook
+als de computer een ander IP-adres krijgt (iPad, iPhone, Windows, macOS en de
+meeste Android-toestellen kennen zulke `.local`-namen). Lukt dat niet, gebruik
+dan het IP-adres eronder. Draaien er twee Sterklichten op hetzelfde netwerk,
+gebruik dan ook het IP-adres.
 
 Op een tablet of telefoon krijg je eigen schermen die meeschalen, liggend en
 staand (met **Volledig** rechtsboven kom je bij de gewone bediening):
@@ -464,7 +469,7 @@ twee schermen:
 ## Test voor tablet koppelen
 
 1. Zet in **Beheer** › **Tablet** het vinkje aan en start Sterklicht opnieuw.
-2. Open op de tablet een van de adressen. De tablet toont **Tablet koppelen**; geef een naam en druk op **Koppelen**.
+2. Open op de tablet `http://sterklicht.local:8080` (of een van de andere adressen). De tablet toont **Tablet koppelen**; geef een naam en druk op **Koppelen**.
 3. Op de lichttafel verschijnt de vraag met dezelfde code. Druk op **Toestaan**: de tablet opent de bedienpagina en werkt.
 4. Herstart Sterklicht en de tablet: de tablet hoeft niet opnieuw te koppelen.
 5. Kies in **Beheer** › **Gekoppelde tablets** **Intrekken**: de tablet gaat terug naar het koppelscherm.
