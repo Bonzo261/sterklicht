@@ -25,6 +25,9 @@ use crate::settings::{self, NetworkSettings, Settings};
 use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
 use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
 
+/// Antwoord op /sterklicht: zo herkent een tweede start dat Sterklicht al draait.
+pub const ALIVE: &str = "Sterklicht draait";
+
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
@@ -71,6 +74,7 @@ pub struct AppState {
     remote: bool,
     /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
     welcome: Arc<std::sync::atomic::AtomicBool>,
+    quit: Arc<tokio::sync::Notify>,
     tx: broadcast::Sender<String>,
 }
 
@@ -96,6 +100,7 @@ impl AppState {
             port: 8080,
             remote: false,
             welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            quit: Arc::new(tokio::sync::Notify::new()),
             tx,
         }
     }
@@ -111,6 +116,11 @@ impl AppState {
     pub fn with_welcome(self) -> Self {
         self.welcome.store(true, std::sync::atomic::Ordering::SeqCst);
         self
+    }
+
+    /// Wordt gesignaleerd als iemand op "Sterklicht afsluiten" drukt.
+    pub fn quit_handle(&self) -> Arc<tokio::sync::Notify> {
+        self.quit.clone()
     }
 
     pub fn midi(&self) -> MidiCtx {
@@ -172,6 +182,8 @@ pub enum ClientMsg {
     Remote {
         on: bool,
     },
+    /// Sterklicht afsluiten (knop in Beheer).
+    Quit,
     /// Volledig armatuurtype opvragen (voor de fixture builder).
     #[serde(rename = "get_type")]
     GetType {
@@ -228,6 +240,8 @@ pub enum ServerMsg {
     Midi(MidiInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
+    /// Sterklicht stopt.
+    Bye,
     /// Volledig armatuurtype (antwoord op get_type).
     Fixturetype {
         fixture_type: sterklicht_show::FixtureType,
@@ -278,6 +292,7 @@ pub fn router(state: AppState) -> Router {
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
         .route("/ws", get(ws_handler))
         .route("/show.json", get(download_show))
+        .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .with_state(state)
 }
@@ -520,6 +535,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
         ClientMsg::GetAdmin => admin_msg(state),
+        ClientMsg::Quit => {
+            state.quit.notify_one();
+            return Ok(Vec::new());
+        }
         ClientMsg::GetType { key } => {
             let t = state.show.lock().show.patch.kind(&key).cloned();
             ServerMsg::Fixturetype {

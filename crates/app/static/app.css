@@ -304,3 +304,5 @@ table.fbch input[type=text] { min-width: 0; }
 table.fbch td .row { flex-wrap: nowrap; }
 table.fbch select { width: 200px; flex: none; }
 table.fbch input.other { width: 100%; flex: 1; }
+.bye { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.bye img { height: 48px; }

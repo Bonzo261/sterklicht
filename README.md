@@ -29,6 +29,11 @@ moet het bestand misschien uitvoerbaar worden gemaakt: `chmod +x sterklicht`.
 
 Opent de browser niet vanzelf, ga dan naar <http://localhost:8080>.
 
+**Stoppen:** druk op **Beheer** › **Sterklicht afsluiten**, sluit het zwarte
+venster, of druk daar op Ctrl+C. De show wordt dan bewaard. Alleen de browser
+sluiten stopt Sterklicht niet; start je het programma daarna opnieuw, dan
+opent het gewoon de pagina van de Sterklicht die nog draait.
+
 ### Netwerk kiezen
 
 Klik rechtsboven op **Netwerk**. Daar kies je:

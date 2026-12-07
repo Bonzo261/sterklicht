@@ -388,6 +388,12 @@ impl ShowControl {
         lock(&self.core)
     }
 
+    /// Nu bewaren (bij het afsluiten), met de cue waar de show staat.
+    pub fn save_now(&self) {
+        let mut core = self.lock();
+        self.save(&mut core);
+    }
+
     fn save(&self, core: &mut Core) {
         core.show.active_cue = core.playback.status(&core.show, Instant::now()).current;
         if let Some(path) = &self.path {

@@ -13,7 +13,7 @@ const S = {
   midi: null,      // andere MIDI-apparaten
 };
 const handlers = {};
-let ws = null, retry = 500;
+let ws = null, retry = 500, stopped = false;
 
 function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
 
@@ -179,6 +179,13 @@ on("surface", (m) => {
   $("panelname").title = m.name || "Sluit een BCF2000 aan via USB";
 });
 on("error", (m) => message(m.message, true));
+on("bye", () => {
+  stopped = true;
+  document.body.replaceChildren(el("div", { class: "bye" },
+    el("img", { src: "/logo.png", alt: "Sterklicht" }),
+    el("h2", null, "Sterklicht is afgesloten"),
+    el("p", { class: "muted" }, "De show is bewaard. Je kunt dit venster sluiten.")));
+});
 on("showdata", (m) => { S.show = m; applyScreen(); });
 on("masters", (m) => { S.masters = m; });
 on("midi", (m) => { S.midi = m; });
@@ -195,6 +202,7 @@ function connect() {
     for (const fn of handlers[m.type] || []) fn(m);
   };
   ws.onclose = () => {
+    if (stopped) return;
     message("Verbinding met Sterklicht verbroken. Opnieuw verbinden…", true);
     $("status").textContent = "Niet verbonden";
     setTimeout(connect, retry);

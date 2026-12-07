@@ -144,3 +144,10 @@ async function openScreen(id) {
   if (!w) message("De browser blokkeerde het nieuwe venster. Sta pop-ups toe voor Sterklicht.", true);
   else message("Scherm " + id + " is geopend. Sleep het venster naar het juiste beeldscherm en druk daar op ⛶ (of F11).");
 }
+
+// --- Afsluiten --------------------------------------------------------------------
+$("quitbtn").onclick = async () => {
+  if (await ask("Sterklicht afsluiten?", [{ text: "De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Afsluiten")) {
+    send({ type: "quit" });
+  }
+};
