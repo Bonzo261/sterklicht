@@ -162,6 +162,10 @@ rij voorop**.
   Verplaatsen een van de geselecteerde lampen: de hele selectie gaat mee.
   Rechts zet je dan de hoogte of draaiing van allemaal tegelijk, en met **Op
   één lijn** en **Gelijk verdelen** lijn je ze netjes uit.
+- **Richting draaien**: in de stand Verplaatsen heeft een geselecteerde lamp
+  een geel hendeltje. Sleep het rond om de lamp te draaien (stapjes van 5°).
+  Hoort de lamp bij een selectie, dan krijgt de hele selectie dezelfde
+  richting. Met Live licht aan draait de bundel meteen mee.
 - **Selectie plaatsen**: staan de geselecteerde lampen nog niet op het toneel,
   kies dan **Selectie plaatsen** en tik op het toneel. Ze komen naast elkaar,
   een meter uit elkaar.

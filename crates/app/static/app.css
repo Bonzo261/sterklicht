@@ -409,3 +409,7 @@ svg.stage.live .floor { fill: #07080a; }
 svg.stage.live .grid line { stroke: #1a1c20; }
 svg.stage.live .halo, svg.stage.live .beam { display: none; }
 #st-live { min-width: 120px; }
+svg.stage .rot { display: none; }
+svg.stage.moving .fx.sel .rot { display: inline; cursor: grab; }
+svg.stage .rot line { stroke: var(--yellow); stroke-width: 0.06; stroke-dasharray: 0.12 0.08; }
+svg.stage .rot circle { fill: var(--yellow); stroke: #000; stroke-width: 0.04; }

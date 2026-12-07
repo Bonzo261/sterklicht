@@ -5,7 +5,9 @@
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const st = { mode: localStorage.getItem("sterklicht-stage-mode") || "select", nodes: new Map(), placing: null, drag: null, built: null,
-  live: localStorage.getItem("sterklicht-stage-live") === "1" };
+  live: localStorage.getItem("sterklicht-stage-live") === "1", rot: null };
+/** Draaiing van een lamp, ook tijdens het draaien met het hendeltje. */
+const rotOf = (n) => (st.rot && st.rot.has(n) ? st.rot.get(n) : (placeOf(n) || { rotation: 0 }).rotation);
 
 function svg(tag, attrs, ...kids) {
   const e = document.createElementNS(SVGNS, tag);
@@ -56,6 +58,10 @@ function buildStage() {
     const label = svg("text", { class: "num", y: 0.12, "text-anchor": "middle" }); label.textContent = String(f.number);
     const g = svg("g", { class: "fx" + (f.moving_head ? " mh" : ""), transform: "translate(" + x + " " + y + ")", "data-n": f.number }, halo, beam, body, label);
     if (f.moving_head) g.append(svg("rect", { class: "mhmark", x: -0.42, y: -0.42, width: 0.84, height: 0.84, rx: 0.12 }));
+    // Draaihendeltje (stand Verplaatsen, geselecteerde lampen): sleep om te draaien.
+    const rot = svg("g", { class: "rot" }, svg("line", { x1: 0, y1: 0, x2: 0, y2: 0.95 }), svg("circle", { cx: 0, cy: 0.95, r: 0.2 }));
+    rot.addEventListener("pointerdown", (e) => rotDown(e, f.number, rot));
+    g.append(rot);
     g.addEventListener("pointerdown", (e) => fixtureDown(e, f.number, g));
     layer.append(g);
     // Bundel: een driehoek vanaf de lamp, in een eigen assenstelsel (naar +y),
@@ -66,7 +72,7 @@ function buildStage() {
     const cone = svg("polygon", { class: "cone", fill: "url(#stg-" + f.number + ")", points: "0,0 0,0 0,0" });
     const spot = svg("g", { class: "spot" }, cone);
     light.append(spot);
-    st.nodes.set(f.number, { g, halo, beam, body, f, spot, cone, stops: [...grad.children] });
+    st.nodes.set(f.number, { g, halo, beam, body, f, spot, cone, rot, stops: [...grad.children] });
   }
   updateStage();
   renderStageSide();
@@ -83,11 +89,11 @@ function updateStage() {
     o.halo.setAttribute("opacity", (dim * 0.45).toFixed(2));
     o.g.classList.toggle("sel", sel.has(n));
     o.g.classList.toggle("prog", !!(S.prog && S.prog.values[n]));
+    o.rot.setAttribute("transform", "rotate(" + (-rotOf(n)).toFixed(1) + ")");
     if (o.beam) {
       // Richting (bij benadering): pan 540°, tilt 270°, midden = recht naar beneden.
-      const p = placeOf(n) || { rotation: 0 };
       const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
-      const ang = (p.rotation + (pan - 0.5) * 540) * Math.PI / 180;
+      const ang = (rotOf(n) + (pan - 0.5) * 540) * Math.PI / 180;
       let len = (tilt - 0.5) * 2 * 3;
       o.beam.setAttribute("x2", (Math.sin(ang) * len).toFixed(2));
       o.beam.setAttribute("y2", (Math.cos(ang) * len).toFixed(2));
@@ -111,11 +117,11 @@ function updateLight() {
     const col = tileColor(n) || "#fff1c9";
     const beamDeg = out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : o.f.moving_head ? 18 : 30;
     const h = Math.max(0.5, p.height);
-    let tilt = 40, ang = p.rotation * deg;
+    let tilt = 40, ang = rotOf(n) * deg;
     if (o.f.moving_head) {
       const pan = (out.pan ?? FULL / 2) / FULL, tl = (out.tilt ?? FULL / 2) / FULL;
       tilt = (tl - 0.5) * 270;
-      ang = (p.rotation + (pan - 0.5) * 540) * deg;
+      ang = (rotOf(n) + (pan - 0.5) * 540) * deg;
       if (tilt < 0) { tilt = -tilt; ang += Math.PI; }  // de andere kant op
     }
     const t = Math.min(75, tilt) * deg;
@@ -182,6 +188,37 @@ function dragEnd() {
   }
   // Losse lamp vastgepakt: die is nu de selectie (hoogte en draaiing staan rechts).
   if (d.items.length === 1) cmd("select", { fixtures: [d.n] });
+}
+
+// Draaien met het hendeltje. Hoort de lamp bij de selectie, dan draait de hele
+// selectie mee naar dezelfde richting. Stapjes van 5°.
+function rotDown(e, n, handle) {
+  e.stopPropagation();
+  if (st.mode !== "move") return;
+  const sel = selection().filter((x) => placeOf(x) && st.nodes.has(x));
+  const list = sel.includes(n) ? sel : [n];
+  handle.setPointerCapture(e.pointerId);
+  const p = placeOf(n);
+  st.rot = new Map(list.map((x) => [x, rotOf(x)]));
+  const move = (ev) => {
+    const [x, y] = fromEvent(ev);
+    // Meters: y naar achteren; op het scherm (SVG) is naar beneden = naar het publiek.
+    const dx = x - p.x, dy = -(y - p.y);
+    if (Math.hypot(dx, dy) < 0.1) return;
+    let a = Math.round(Math.atan2(dx, dy) * 180 / Math.PI / 5) * 5;
+    a = ((a % 360) + 360) % 360;
+    for (const k of st.rot.keys()) st.rot.set(k, a);
+    updateStage();
+    $("st-rot").value = a;
+  };
+  const up = () => {
+    handle.removeEventListener("pointermove", move);
+    const r = st.rot; st.rot = null;
+    if (r) cmd("place_many", { places: [...r].map(([k, a]) => ({ fixture: k, place: Object.assign({}, placeOf(k), { rotation: a }) })) });
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", up, { once: true });
+  handle.addEventListener("pointercancel", up, { once: true });
 }
 
 /** Lampen in rijen neerzetten vanaf (x, y), een meter uit elkaar; past het niet, dan een rij erachter. */
@@ -337,4 +374,4 @@ on("programmer", () => {
   if (st.placing === "sel" && !unplacedSelection().length) st.placing = null;
   renderStageSide();
 });
-on("output", () => { if (currentTab === "stage" && !st.drag) updateStage(); });
+on("output", () => { if (currentTab === "stage" && !st.drag && !st.rot) updateStage(); });
