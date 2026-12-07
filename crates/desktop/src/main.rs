@@ -105,12 +105,20 @@ fn main() {
             });
             let url = format!("http://127.0.0.1:{}/", args.port);
             *running_setup.lock().unwrap() = Some(r);
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
+            let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
                 .title("Sterklicht")
                 .inner_size(1600.0, 900.0)
                 .min_inner_size(1024.0, 600.0)
                 .maximized(true)
+                // Voor het logboek: laadt de pagina in het venster echt?
+                .on_page_load(|w, p| {
+                    log::info!("Venster {}: pagina {:?} {}", w.label(), p.event(), p.url());
+                })
                 .build()?;
+            // Hulp bij problemen: STERKLICHT_DEVTOOLS=1 opent de webinspecteur.
+            if std::env::var_os("STERKLICHT_DEVTOOLS").is_some() {
+                w.open_devtools();
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
