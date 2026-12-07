@@ -43,6 +43,8 @@ pub struct Settings {
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,
+    /// Goedgekeurde tablets.
+    pub devices: Vec<crate::pairing::Device>,
 }
 
 /// Standaardlocatie van het instellingenbestand.

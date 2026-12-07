@@ -3712,6 +3712,7 @@ dependencies = [
  "dirs 6.0.0",
  "env_logger",
  "futures-util",
+ "getrandom 0.3.4",
  "if-addrs",
  "log",
  "serde",

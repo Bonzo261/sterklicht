@@ -454,3 +454,12 @@ ul.libres .lmodes span { font-size: 12px; padding: 1px 7px; border: 1px solid va
 ul.libres .lmodes span.hit { color: var(--text); border-color: var(--yellow); }
 ul.libres li button { min-height: 40px; flex: none; }
 ul.libres mark { background: none; color: var(--yellow); }
+
+/* Tablet koppelen */
+#pairdlg { width: min(620px, 92vw); border-color: var(--yellow); }
+.pairreq { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.pairreq:first-child { border-top: 0; padding-top: 0; }
+.pairreq .pcode { font-size: 56px; font-weight: 800; letter-spacing: 10px; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.pairreq .actions button { min-height: 56px; min-width: 150px; font-size: 18px; }
+#devices .on { color: var(--ok); }
+.tabletonly-off { opacity: .5; pointer-events: none; }

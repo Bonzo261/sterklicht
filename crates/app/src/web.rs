@@ -23,6 +23,7 @@ use crate::actions::Action;
 use crate::library::{self, LibraryCtl, LibraryInfo};
 use crate::midi::{MidiCtx, MidiInfo};
 use crate::network::{self, Interface};
+use crate::pairing::{self, Pairing};
 use crate::settings::{self, NetworkSettings, Settings};
 use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
 use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
@@ -31,6 +32,7 @@ use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
 pub const ALIVE: &str = "Sterklicht draait";
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
+const PAIR_HTML: &str = include_str!("../static/koppelen.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
@@ -54,6 +56,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
     ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
     ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
+    ("/js/tablet.js", "text/javascript; charset=utf-8", include_str!("../static/js/tablet.js")),
 ];
 
 /// Alles wat nodig is om de netwerkuitgang te wisselen.
@@ -76,6 +79,9 @@ pub struct AppState {
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
+    pairing: Pairing,
+    /// Ingetrokken tablets: hun open verbindingen gaan dicht.
+    revoked: broadcast::Sender<String>,
     port: u16,
     remote: bool,
     /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
@@ -106,6 +112,8 @@ impl AppState {
             show,
             midi,
             library,
+            pairing: Pairing::default(),
+            revoked: broadcast::channel(16).0,
             port: 8080,
             remote: false,
             welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -195,6 +203,19 @@ pub enum ClientMsg {
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
+    /// Tablet koppelen: toestaan, weigeren of later intrekken (alleen op de lichttafel zelf).
+    #[serde(rename = "pair_approve")]
+    PairApprove {
+        id: String,
+    },
+    #[serde(rename = "pair_deny")]
+    PairDeny {
+        id: String,
+    },
+    #[serde(rename = "pair_revoke")]
+    PairRevoke {
+        id: String,
+    },
     /// Tablet: bedienpagina ook via het netwerk (na opnieuw starten).
     Remote {
         on: bool,
@@ -259,6 +280,15 @@ pub enum ServerMsg {
     Admin(AdminInfo),
     /// Sterklicht stopt.
     Bye,
+    /// Tablets: wachtende verzoeken en gekoppelde apparaten.
+    Pairing {
+        requests: Vec<pairing::Request>,
+        devices: Vec<pairing::DeviceInfo>,
+    },
+    /// Alleen naar dit scherm: ben je de lichttafel zelf of een tablet?
+    You {
+        tablet: Option<String>,
+    },
     /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
     Library(LibraryInfo),
     /// Volledig armatuurtype (antwoord op get_type).
@@ -306,6 +336,8 @@ pub fn router(state: AppState) -> Router {
     spawn_status_ticker(state.clone());
     spawn_show_ticker(state.clone());
     Router::new()
+        .route("/koppelen", get(|| async { Html(PAIR_HTML) }).post(pair_request))
+        .route("/koppelen/status", get(pair_status))
         .route("/", get(|| async { Html(INDEX_HTML) }))
         .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
@@ -318,7 +350,130 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
+        .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
         .with_state(state)
+}
+
+/// Wie er aan de andere kant zit: de lichttafel zelf (`device: None`) of een
+/// gekoppelde tablet.
+#[derive(Debug, Clone)]
+pub struct Peer {
+    pub device: Option<pairing::Device>,
+}
+
+/// Zonder koppeling bereikbaar (voor de pagina Koppelen).
+const OPEN_PATHS: &[&str] =
+    &["/koppelen", "/koppelen/status", "/logo.png", "/icon.png", "/app.css", "/sterklicht"];
+
+/// Alleen deze computer zelf, of een tablet die op de lichttafel is goedgekeurd.
+async fn gate(
+    State(state): State<AppState>,
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    let ip = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|c| c.0.ip());
+    let peer = match ip {
+        Some(ip) if pairing::is_local(ip) => Some(Peer { device: None }),
+        _ => req
+            .headers()
+            .get(header::COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(pairing::token_from_cookie)
+            .and_then(|t| {
+                let s = state.net.settings.lock().ok()?;
+                pairing::find(&s.devices, t).cloned()
+            })
+            .map(|d| Peer { device: Some(d) }),
+    };
+    let path = req.uri().path().to_string();
+    match peer {
+        Some(p) => {
+            req.extensions_mut().insert(p);
+            next.run(req).await
+        }
+        None if OPEN_PATHS.contains(&path.as_str()) => next.run(req).await,
+        None if path == "/" => {
+            let back = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+            let to = format!("/koppelen?terug={}", url_encode(&format!("/{back}")));
+            axum::response::Redirect::to(&to).into_response()
+        }
+        None => (StatusCode::UNAUTHORIZED, "Deze tablet is nog niet gekoppeld.").into_response(),
+    }
+}
+
+fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'/' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct PairAsk {
+    #[serde(default)]
+    name: String,
+}
+
+/// Een tablet vraagt om te koppelen.
+async fn pair_request(
+    State(state): State<AppState>,
+    axum::extract::ConnectInfo(addr): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    axum::Json(ask): axum::Json<PairAsk>,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if !state.remote {
+        return (StatusCode::FORBIDDEN, "Tablet-toegang staat uit (Beheer › Tablet).")
+            .into_response();
+    }
+    match state.pairing.request(&ask.name, addr.ip()) {
+        Ok(r) => {
+            log::info!("Tablet wil koppelen: {} ({})", r.name, r.ip);
+            let _ = state.tx.send(to_json(&pairing_msg(&state)));
+            axum::Json(serde_json::json!({ "id": r.id, "code": r.code })).into_response()
+        }
+        Err(e) => (StatusCode::TOO_MANY_REQUESTS, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct PairPoll {
+    id: String,
+}
+
+/// De tablet vraagt of hij al is goedgekeurd. Zo ja, dan krijgt hij de sleutel als cookie.
+async fn pair_status(
+    State(state): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<PairPoll>,
+) -> axum::response::Response {
+    let reply = |s: &str| axum::Json(serde_json::json!({ "state": s }));
+    match state.pairing.poll(&q.id) {
+        pairing::State::Waiting => reply("waiting").into_response(),
+        pairing::State::Denied => {
+            let _ = state.tx.send(to_json(&pairing_msg(&state)));
+            reply("denied").into_response()
+        }
+        pairing::State::Gone => reply("gone").into_response(),
+        pairing::State::Approved(token) => {
+            let cookie = format!(
+                "{}={token}; Path=/; Max-Age=315360000; HttpOnly; SameSite=Strict",
+                pairing::COOKIE
+            );
+            ([(header::SET_COOKIE, cookie)], reply("approved")).into_response()
+        }
+    }
+}
+
+fn pairing_msg(state: &AppState) -> ServerMsg {
+    let devices = state.net.settings.lock().map(|s| s.devices.clone()).unwrap_or_default();
+    ServerMsg::Pairing { requests: state.pairing.waiting(), devices: state.pairing.infos(&devices) }
 }
 
 pub(crate) fn to_json(msg: &ServerMsg) -> String {
@@ -612,6 +767,21 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             save_settings(state, |s| s.remote = on)?;
             admin_msg(state)
         }
+        ClientMsg::PairApprove { id } => {
+            let dev = state.pairing.approve(&id)?;
+            log::info!("Tablet gekoppeld: {}", dev.name);
+            save_settings(state, |s| s.devices.push(dev))?;
+            pairing_msg(state)
+        }
+        ClientMsg::PairDeny { id } => {
+            state.pairing.deny(&id);
+            pairing_msg(state)
+        }
+        ClientMsg::PairRevoke { id } => {
+            save_settings(state, |s| s.devices.retain(|d| d.id != id))?;
+            let _ = state.revoked.send(id);
+            pairing_msg(state)
+        }
         ClientMsg::LibraryAdd { key } => {
             let fixture_type = state.library.fixture(&key)?;
             let changed = state.show.apply(ShowCmd::AddLibraryType { fixture_type })?;
@@ -633,13 +803,45 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
     Ok(vec![one])
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(state): State<AppState>,
+    peer: Option<axum::Extension<Peer>>,
+) -> impl IntoResponse {
+    let device = peer.and_then(|p| p.0.device);
+    ws.on_upgrade(move |socket| handle_socket(socket, state, device))
 }
 
-async fn handle_socket(socket: WebSocket, state: AppState) {
+/// Mag alleen op de lichttafel zelf, niet vanaf een tablet.
+fn console_only(msg: &ClientMsg) -> bool {
+    matches!(
+        msg,
+        ClientMsg::PairApprove { .. }
+            | ClientMsg::PairDeny { .. }
+            | ClientMsg::PairRevoke { .. }
+            | ClientMsg::Remote { .. }
+            | ClientMsg::Quit
+            | ClientMsg::LibraryUpdate
+    )
+}
+
+async fn handle_socket(socket: WebSocket, state: AppState, device: Option<pairing::Device>) {
+    if let Some(d) = &device {
+        state.pairing.connected(&d.id, true);
+        let _ = state.tx.send(to_json(&pairing_msg(&state)));
+    }
+    serve_socket(socket, state.clone(), device.clone()).await;
+    if let Some(d) = &device {
+        state.pairing.connected(&d.id, false);
+        let _ = state.tx.send(to_json(&pairing_msg(&state)));
+    }
+}
+
+async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing::Device>) {
     let (mut sender, mut receiver) = socket.split();
     let mut rx = state.tx.subscribe();
+    let mut revoked = state.revoked.subscribe();
+    let my_id = device.as_ref().map(|d| d.id.clone());
     let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
 
     let first = [
@@ -656,6 +858,8 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
         to_json(&ServerMsg::Masters(state.show.masters())),
         to_json(&welcome_msg(&state)),
         to_json(&ServerMsg::Library(state.library.info())),
+        to_json(&pairing_msg(&state)),
+        to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
     ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
@@ -673,6 +877,14 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                     Err(_) => break,
                 },
                 m = direct_rx.recv() => match m { Some(t) => t, None => break },
+                r = revoked.recv() => match r {
+                    Ok(id) if Some(&id) == my_id.as_ref() => {
+                        let _ = sender.send(Message::Close(None)).await;
+                        break;
+                    }
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                },
             };
             if sender.send(Message::Text(text.into())).await.is_err() {
                 break;
@@ -681,10 +893,14 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
     });
 
     let recv_state = state.clone();
+    let tablet = device.is_some();
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = receiver.next().await {
             let Message::Text(text) = msg else { continue };
             let reply = match serde_json::from_str::<ClientMsg>(text.as_str()) {
+                Ok(m) if tablet && console_only(&m) => {
+                    Err("Dit kan alleen op de lichttafel zelf.".to_string())
+                }
                 Ok(m) => apply(&recv_state, m),
                 Err(e) => Err(format!("onbekend bericht: {e}")),
             };

@@ -11,6 +11,7 @@ mod actions;
 mod library;
 mod midi;
 mod network;
+mod pairing;
 mod settings;
 mod show;
 mod surface;
@@ -265,7 +266,9 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let bye = app_state.sender();
     let app = web::router(app_state);
     let server = tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, app).await {
+        if let Err(e) =
+            axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
+        {
             log::error!("Webserver gestopt: {e}");
         }
     });

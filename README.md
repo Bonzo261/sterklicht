@@ -334,8 +334,17 @@ Blackout, Grandmaster of een submaster), druk op **Leren** en beweeg de knop of
 fader. De koppeling wordt bewaard.
 
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
-**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk). Doe dit
-alleen op het eigen netwerk van de voorstelling: er is (nog) geen wachtwoord.
+**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
+
+Een tablet moet je eerst **koppelen**. Opent hij het adres voor het eerst, dan
+vraagt hij om een naam en toont hij een code van vier cijfers. Op de
+lichttafel verschijnt dan **Tablet wil koppelen** met de naam en dezelfde code.
+Klopt de code, druk dan op **Toestaan**; anders op **Weigeren**. Een
+gekoppelde tablet onthoudt dat en kan daarna meteen bedienen. Onder
+**Gekoppelde tablets** zie je welke tablets er zijn en of ze nu verbonden zijn;
+met **Intrekken** haal je de toegang weer weg (de tablet gaat dan meteen terug
+naar het koppelscherm). Alleen de lichttafel zelf kan tablets goedkeuren,
+Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
 
 ## Behringer BCF2000
 
@@ -426,6 +435,15 @@ twee schermen:
 4. Start Sterklicht nog een keer terwijl hij al draait: het bestaande venster komt naar voren, er start geen tweede.
 5. Sluit het hoofdvenster met het kruisje: Sterklicht vraagt of je wilt afsluiten. Kies **Annuleren**: alles blijft draaien en het licht blijft aan.
 6. Zet **Tablet** aan, start opnieuw en open de bedienpagina op een tablet: die werkt nog gewoon via de browser.
+
+## Test voor tablet koppelen
+
+1. Zet in **Beheer** › **Tablet** het vinkje aan en start Sterklicht opnieuw.
+2. Open op de tablet een van de adressen. De tablet toont **Tablet koppelen**; geef een naam en druk op **Koppelen**.
+3. Op de lichttafel verschijnt de vraag met dezelfde code. Druk op **Toestaan**: de tablet opent de bedienpagina en werkt.
+4. Herstart Sterklicht en de tablet: de tablet hoeft niet opnieuw te koppelen.
+5. Kies in **Beheer** › **Gekoppelde tablets** **Intrekken**: de tablet gaat terug naar het koppelscherm.
+6. Probeer opnieuw en druk nu op **Weigeren**: de tablet meldt dat hij is geweigerd.
 
 ## Test voor de armatuurbibliotheek
 

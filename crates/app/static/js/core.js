@@ -247,6 +247,10 @@ function connect() {
   };
   ws.onclose = () => {
     if (stopped) return;
+    if (S.tablet !== undefined && S.tablet !== null) {
+      // Een tablet: is de koppeling ingetrokken? Dan terug naar Koppelen.
+      fetch("/", { cache: "no-store" }).then((r) => { if (r.redirected && /\/koppelen/.test(r.url)) location.replace("/koppelen?terug=" + encodeURIComponent(location.pathname + location.search)); }).catch(() => {});
+    }
     message("Verbinding met Sterklicht verbroken. Opnieuw verbinden…", true);
     $("status").textContent = "Niet verbonden";
     setTimeout(connect, retry);

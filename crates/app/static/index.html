@@ -378,6 +378,9 @@
       <label class="row"><input type="checkbox" id="remote"> Bedienpagina ook bereikbaar vanaf andere apparaten in het netwerk</label>
       <p class="muted small" id="remote-info"></p>
       <ul class="addr" id="remote-addr"></ul>
+      <p class="muted small">Een nieuwe tablet moet je hier eerst goedkeuren: op de tablet staat dan een code, en op deze computer verschijnt de vraag of hij mag koppelen.</p>
+      <div class="field">Gekoppelde tablets</div>
+      <ul class="types" id="devices"></ul>
     </div>
     <div class="card form">
       <h2>Armatuurbibliotheek</h2>
@@ -552,6 +555,11 @@
   </div>
 </dialog>
 
+<dialog id="pairdlg" aria-labelledby="pair-title">
+  <h2 id="pair-title">Tablet wil koppelen</h2>
+  <div id="pair-list"></div>
+</dialog>
+
 <dialog id="askdlg" aria-labelledby="asktitle">
   <form method="dialog" id="askform">
     <h2 id="asktitle"></h2>
@@ -576,6 +584,7 @@
 <script src="/js/stage.js"></script>
 <script src="/js/print.js"></script>
 <script src="/js/library.js"></script>
+<script src="/js/tablet.js"></script>
 <script>connect();</script>
 </body>
 </html>
