@@ -33,6 +33,16 @@ pub struct Screen {
 /// Bekende tabbladen.
 pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out", "stage"];
 
+/// Tabbladen van vóór het Toneel: oudere shows kenden alleen deze. Wat een
+/// show nog niet kende, komt er bij het openen bij (zie [`Show::add_new_tabs`]).
+fn tabs_before_stage() -> Vec<String> {
+    ["play", "prog", "faders", "patch", "chan", "out"].iter().map(|t| t.to_string()).collect()
+}
+
+fn all_tabs() -> Vec<String> {
+    TABS.iter().map(|t| t.to_string()).collect()
+}
+
 /// Standaard: drie schermen zoals in het plan. Met één venster zie je scherm 1
 /// met alle tabbladen.
 pub fn default_screens() -> Vec<Screen> {
@@ -65,6 +75,9 @@ pub struct Show {
     /// Indeling van de schermen (welke tabbladen op welk scherm).
     #[serde(default = "default_screens")]
     pub screens: Vec<Screen>,
+    /// Tabbladen die deze show al kende toen de schermindeling werd bewaard.
+    #[serde(default = "tabs_before_stage")]
+    pub known_tabs: Vec<String>,
     /// Het toneel en de plek van de lampen (bovenaanzicht).
     #[serde(default)]
     pub stage: crate::stage::Stage,
@@ -85,6 +98,7 @@ impl Default for Show {
             cues: CueList::default(),
             submasters: Submasters::default(),
             screens: default_screens(),
+            known_tabs: all_tabs(),
             stage: Default::default(),
             active_cue: None,
         }
@@ -94,7 +108,7 @@ impl Default for Show {
 impl Show {
     /// Lees een show uit tekst.
     pub fn from_json(text: &str) -> Result<Show, String> {
-        let show: Show =
+        let mut show: Show =
             serde_json::from_str(text).map_err(|e| format!("geen geldig show-bestand: {e}"))?;
         if show.format != FORMAT {
             return Err("dit is geen Sterklicht-show".into());
@@ -105,7 +119,43 @@ impl Show {
                 show.version
             ));
         }
+        show.add_new_tabs();
         Ok(show)
+    }
+
+    /// Nieuwe tabbladen (zoals Toneel) ook tonen in een show die van vóór dat
+    /// tabblad is: op dezelfde schermen als in de standaardindeling, en anders
+    /// op het eerste scherm. Wat iemand zelf heeft uitgezet blijft uit.
+    pub fn add_new_tabs(&mut self) {
+        let defaults = default_screens();
+        for tab in TABS {
+            if self.known_tabs.iter().any(|k| k == tab) {
+                continue;
+            }
+            let mut placed = false;
+            for sc in &mut self.screens {
+                let Some(def) = defaults.iter().find(|d| d.id == sc.id) else { continue };
+                let Some(pos) = def.tabs.iter().position(|t| t == tab) else { continue };
+                if sc.tabs.iter().any(|t| t == tab) {
+                    placed = true;
+                    continue;
+                }
+                // Na het tabblad dat er in de standaardindeling voor staat.
+                let at = def.tabs[..pos]
+                    .iter()
+                    .rev()
+                    .find_map(|p| sc.tabs.iter().position(|t| t == p).map(|i| i + 1))
+                    .unwrap_or(sc.tabs.len());
+                sc.tabs.insert(at, tab.to_string());
+                placed = true;
+            }
+            if !placed {
+                if let Some(first) = self.screens.first_mut() {
+                    first.tabs.push(tab.to_string());
+                }
+            }
+        }
+        self.known_tabs = all_tabs();
     }
 
     pub fn to_json(&self) -> String {
@@ -159,6 +209,34 @@ mod tests {
             std::env::temp_dir().join(format!("sterklicht-show-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join("show.json")
+    }
+
+    #[test]
+    fn oude_show_krijgt_het_toneel_erbij() {
+        let old = Show {
+            screens: vec![
+                Screen {
+                    id: 1,
+                    name: "A".into(),
+                    tabs: vec!["play".into(), "prog".into(), "faders".into()],
+                },
+                Screen { id: 2, name: "B".into(), tabs: vec!["prog".into(), "patch".into()] },
+                Screen { id: 3, name: "C".into(), tabs: vec!["faders".into()] },
+            ],
+            ..Show::default()
+        };
+        let mut v: serde_json::Value = serde_json::from_str(&old.to_json()).unwrap();
+        v.as_object_mut().unwrap().remove("known_tabs");
+        let show = Show::from_json(&v.to_string()).unwrap();
+        assert_eq!(show.screens[0].tabs, ["play", "prog", "stage", "faders"]);
+        assert_eq!(show.screens[1].tabs, ["prog", "stage", "patch"]);
+        assert_eq!(show.screens[2].tabs, ["faders"]);
+
+        // Zelf uitgezet na het bijwerken: blijft uit.
+        let mut s = show.clone();
+        s.screens[0].tabs.retain(|t| t != "stage");
+        let again = Show::from_json(&s.to_json()).unwrap();
+        assert_eq!(again.screens[0].tabs, ["play", "prog", "faders"]);
     }
 
     #[test]
