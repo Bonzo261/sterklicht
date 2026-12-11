@@ -25,7 +25,7 @@ function renderSubs() {
       input.addEventListener("pointercancel", () => dragging.delete(input));
       input.oninput = () => {
         cmdThrottled("sub" + sub.id, "sub_level", { id: sub.id, level: Number(input.value) });
-        input.parentElement.querySelector(".v").textContent = pctLabel(Number(input.value));
+        input.closest(".vfader").querySelector(".v").textContent = pctLabel(Number(input.value));
       };
       subInputs.set(sub.id, input);
       const flash = el("button", { type: "button", class: "flash",
@@ -37,7 +37,7 @@ function renderSubs() {
       box.append(el("div", { class: "vfader", dataset: { id: sub.id } },
         el("div", { class: "vnum" }, String(sub.id), del),
         el("div", { class: "vname", title: sub.fixtures.length + " armaturen" }, sub.name),
-        input,
+        el("div", { class: "vslot" }, input),
         el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
         flash));
     }
@@ -50,7 +50,7 @@ function renderMasters() {
   for (const [id, input] of subInputs) {
     const v = subLevel(id);
     if (!dragging.has(input)) input.value = v;
-    const f = input.parentElement;
+    const f = input.closest(".vfader");
     f.querySelector(".v").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
     f.classList.toggle("up", v > 0);
   }
