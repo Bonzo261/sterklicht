@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::file::Show;
 use crate::fixture::{Attribute, FULL};
-use crate::values::Levels;
+use crate::values::{Levels, Values};
 
 /// De vorm van de beweging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +59,109 @@ pub enum Kind {
     PanSwing,
     /// Heen en weer op tilt.
     TiltSwing,
+    /// Stappen-chase: vaste standen na elkaar, één stap per tel.
+    Steps {
+        steps: Vec<Step>,
+        #[serde(default)]
+        mode: StepMode,
+        /// Eén keer doorlopen en dan op de laatste stap blijven.
+        #[serde(default)]
+        once: bool,
+        /// Overvloeien naar de volgende stap, in % van de staptijd.
+        #[serde(default)]
+        crossfade: f64,
+    },
+}
+
+/// Eén stand in een stappen-chase. Waarden kunnen naar een preset verwijzen:
+/// pas je de preset aan, dan verandert de chase mee.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Step {
+    #[serde(deserialize_with = "values_any_key")]
+    pub values: Values,
+}
+
+/// Lampnummers als sleutel: binnen een getagd enum geeft serde_json ze als
+/// tekst door ("1"), dus zowel tekst als getal accepteren.
+fn values_any_key<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Values, D::Error> {
+    #[derive(PartialEq, Eq, PartialOrd, Ord)]
+    struct Key(u32);
+    impl<'de> Deserialize<'de> for Key {
+        fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+            struct V;
+            impl serde::de::Visitor<'_> for V {
+                type Value = Key;
+                fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                    f.write_str("een lampnummer")
+                }
+                fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Key, E> {
+                    u32::try_from(v).map(Key).map_err(E::custom)
+                }
+                fn visit_str<E: serde::de::Error>(self, v: &str) -> Result<Key, E> {
+                    v.parse().map(Key).map_err(E::custom)
+                }
+            }
+            d.deserialize_any(V)
+        }
+    }
+    let m = BTreeMap::<Key, BTreeMap<Attribute, crate::values::Value>>::deserialize(d)?;
+    Ok(m.into_iter().map(|(k, v)| (k.0, v)).collect())
+}
+
+/// In welke volgorde de stappen komen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepMode {
+    #[default]
+    Forward,
+    Backward,
+    /// Heen en terug.
+    Bounce,
+    Random,
+}
+
+impl StepMode {
+    /// Welke stap er op tel `k` is (bij `n` stappen). Bij `once` blijft de
+    /// chase na één keer op zijn laatste stap staan.
+    pub fn index(self, k: i64, n: usize, once: bool, seed: u64) -> usize {
+        if n <= 1 {
+            return 0;
+        }
+        let n_i = n as i64;
+        let k = k.max(0);
+        match self {
+            StepMode::Forward => (if once { k.min(n_i - 1) } else { k % n_i }) as usize,
+            StepMode::Backward => (n_i - 1 - if once { k.min(n_i - 1) } else { k % n_i }) as usize,
+            StepMode::Bounce => {
+                let period = 2 * n_i - 2;
+                let m = if once { k.min(period) } else { k % period };
+                (if m < n_i { m } else { period - m }) as usize
+            }
+            StepMode::Random => {
+                // Elke ronde alle stappen in een willekeurige volgorde; nooit twee
+                // keer dezelfde stap achter elkaar (ook niet over de rondegrens).
+                if n == 2 {
+                    return (k % 2) as usize;
+                }
+                let k = if once { k.min(n_i - 1) } else { k };
+                let perm = |r: i64| -> Vec<usize> {
+                    let mut v: Vec<usize> = (0..n).collect();
+                    for i in (1..n).rev() {
+                        let j =
+                            (noise(seed, r * 1000 + i as i64) * (i + 1) as f64) as usize % (i + 1);
+                        v.swap(i, j);
+                    }
+                    v
+                };
+                let r = k / n_i;
+                let mut here = perm(r);
+                if r > 0 && here[0] == perm(r - 1)[n - 1] {
+                    here.swap(0, 1);
+                }
+                here[(k % n_i) as usize]
+            }
+        }
+    }
 }
 
 /// De kant-en-klare effecten in het menu.
@@ -80,11 +183,15 @@ pub enum Preset {
     TiltSwing,
     ZoomPulse,
     IrisPulse,
+    Steps,
 }
 
 /// Uiterste uitslag van een positie-effect op grootte 100%: een kwart van
 /// het bereik, zodat een moving head niet ineens het publiek in zwaait.
 pub const POSITION_LIMIT: f64 = 0.25;
+
+/// Meeste stappen in een chase.
+pub const MAX_STEPS: usize = 64;
 
 /// In welke volgorde de golf over de lampen loopt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -165,6 +272,17 @@ impl Effect {
             Preset::TiltSwing => (Kind::TiltSwing, 10.0, 60.0, 0.0),
             Preset::ZoomPulse => (level(Attribute::Zoom, Wave::Sine), 30.0, 60.0, 0.0),
             Preset::IrisPulse => (level(Attribute::Iris, Wave::Sine), 30.0, 60.0, 0.0),
+            Preset::Steps => (
+                Kind::Steps {
+                    steps: Vec::new(),
+                    mode: StepMode::Forward,
+                    once: false,
+                    crossfade: 0.0,
+                },
+                60.0,
+                100.0,
+                0.0,
+            ),
         };
         Effect {
             id,
@@ -192,6 +310,7 @@ impl Effect {
             Kind::Circle | Kind::Eight => has(Attribute::Pan) && has(Attribute::Tilt),
             Kind::PanSwing => has(Attribute::Pan),
             Kind::TiltSwing => has(Attribute::Tilt),
+            Kind::Steps { .. } => true,
         }
     }
 
@@ -206,6 +325,14 @@ impl Effect {
             colors.truncate(8);
             if colors.is_empty() {
                 colors.push([255, 255, 255]);
+            }
+        }
+        if let Kind::Steps { steps, crossfade, .. } = &mut self.kind {
+            steps.truncate(MAX_STEPS);
+            *crossfade = if crossfade.is_finite() { crossfade.clamp(0.0, 100.0) } else { 0.0 };
+            // Alleen lampen van het effect.
+            for st in steps.iter_mut() {
+                st.values.retain(|f, _| self.fixtures.contains(f));
             }
         }
         let mut seen = Vec::new();
@@ -375,6 +502,7 @@ impl Preset {
             Preset::TiltSwing => "Zwaai tilt",
             Preset::ZoomPulse => "Zoom-puls",
             Preset::IrisPulse => "Iris-puls",
+            Preset::Steps => "Stappen-chase",
         }
     }
 }
@@ -405,8 +533,12 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
         if r.amount <= 0.0 || e.size <= 0.0 {
             continue;
         }
-        let (offsets, slots) = e.offsets(show);
         let depth = e.size / 100.0 * r.amount.clamp(0.0, 1.0);
+        if let Kind::Steps { steps, mode, once, crossfade } = &e.kind {
+            apply_steps(show, out, e, steps, *mode, *once, *crossfade, r.phase, depth);
+            continue;
+        }
+        let (offsets, slots) = e.offsets(show);
         for (f, off) in offsets {
             let Some(patched) = show.patch.get(f) else { continue };
             let controls = patched.mode.controls();
@@ -442,6 +574,7 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
                     let rgb = color_at(colors, p, *smooth);
                     blend_color(attrs, &controls, rgb, depth);
                 }
+                Kind::Steps { .. } => {}
                 Kind::Circle | Kind::Eight | Kind::PanSwing | Kind::TiltSwing => {
                     let a = std::f64::consts::TAU * p;
                     let (dp, dt) = match e.kind {
@@ -462,6 +595,87 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Een stappen-chase: de stap van nu, eventueel overvloeiend vanuit de
+/// vorige. Een lamp zonder intensiteit in een stap staat in die stap uit;
+/// andere waarden die een stap niet heeft, blijven zoals ze waren.
+#[allow(clippy::too_many_arguments)]
+fn apply_steps(
+    show: &Show,
+    out: &mut Levels,
+    e: &Effect,
+    steps: &[Step],
+    mode: StepMode,
+    once: bool,
+    crossfade: f64,
+    phase: f64,
+    depth: f64,
+) {
+    let n = steps.len();
+    if n == 0 {
+        return;
+    }
+    let k = phase.floor() as i64;
+    let seed = e.id as u64 * 104_729;
+    let cur = mode.index(k, n, once, seed);
+    let prev = if k > 0 { mode.index(k - 1, n, once, seed) } else { cur };
+    let frac = phase - phase.floor();
+    let t = if crossfade > 0.0 { (frac / (crossfade / 100.0)).clamp(0.0, 1.0) } else { 1.0 };
+    let cur_v = show.palettes.resolve_all(&steps[cur].values);
+    let prev_v = show.palettes.resolve_all(&steps[prev].values);
+    let has_dimmer: Vec<u32> = e
+        .fixtures
+        .iter()
+        .copied()
+        .filter(|f| {
+            steps
+                .iter()
+                .any(|s| s.values.get(f).is_some_and(|a| a.contains_key(&Attribute::Dimmer)))
+        })
+        .collect();
+    for &f in &e.fixtures {
+        let Some(patched) = show.patch.get(f) else { continue };
+        let mut attrs_used: Vec<Attribute> = Vec::new();
+        for v in [&cur_v, &prev_v] {
+            if let Some(a) = v.get(&f) {
+                for k in a.keys() {
+                    if !attrs_used.contains(k) {
+                        attrs_used.push(k.clone());
+                    }
+                }
+            }
+        }
+        if has_dimmer.contains(&f) && !attrs_used.contains(&Attribute::Dimmer) {
+            attrs_used.push(Attribute::Dimmer);
+        }
+        let attrs = out.entry(f).or_default();
+        for a in attrs_used {
+            let base = attrs
+                .get(&a)
+                .copied()
+                .or_else(|| {
+                    patched
+                        .mode
+                        .channels
+                        .iter()
+                        .find(|c| c.attribute == a && !c.fine)
+                        .map(|c| c.default)
+                })
+                .unwrap_or(0) as f64;
+            let in_step = |v: &Levels| -> f64 {
+                match v.get(&f).and_then(|x| x.get(&a)) {
+                    Some(x) => *x as f64,
+                    None if a == Attribute::Dimmer => 0.0,
+                    None => base,
+                }
+            };
+            let (pv, cv) = (in_step(&prev_v), in_step(&cur_v));
+            let v = pv + (cv - pv) * t;
+            let v = base + (v - base) * depth;
+            attrs.insert(a, v.round().clamp(0.0, FULL as f64) as u16);
         }
     }
 }
@@ -752,6 +966,104 @@ mod tests {
         let mut out = Levels::new();
         apply(&show, &mut out, &[Running { effect: &e, phase: 0.5, amount: 1.0 }]);
         assert!(out.is_empty(), "geen van beide heeft zoom");
+    }
+
+    fn chase(steps: Vec<Step>) -> Effect {
+        let mut e = Effect::new(1, vec![1, 2, 3], Preset::Steps);
+        e.kind = Kind::Steps { steps, mode: StepMode::Forward, once: false, crossfade: 0.0 };
+        e
+    }
+
+    fn step(f: u32, pct: f64) -> Step {
+        let mut values = Values::new();
+        values
+            .entry(f)
+            .or_default()
+            .insert(Attribute::Dimmer, crate::Value::Raw(crate::values::from_percent(pct)));
+        Step { values }
+    }
+
+    #[test]
+    fn stappen_na_elkaar_en_de_rest_uit() {
+        let show = test_show();
+        let e = chase(vec![step(1, 100.0), step(2, 100.0), step(3, 50.0)]);
+        let at = |p: f64| {
+            let mut out = Levels::new();
+            out.entry(1).or_default().insert(Attribute::Dimmer, FULL);
+            apply(&show, &mut out, &[Running { effect: &e, phase: p, amount: 1.0 }]);
+            [1u32, 2, 3].map(|f| crate::values::to_percent(out[&f][&Attribute::Dimmer]))
+        };
+        assert_eq!(at(0.5), [100, 0, 0]);
+        assert_eq!(at(1.5), [0, 100, 0], "stap 2: lamp 1 uit, ook al stond hij aan");
+        assert_eq!(at(2.5), [0, 0, 50]);
+        assert_eq!(at(3.5), [100, 0, 0], "weer vooraan");
+    }
+
+    #[test]
+    fn stappen_overvloeien() {
+        let show = test_show();
+        let mut e = chase(vec![step(1, 100.0), step(1, 0.0)]);
+        if let Kind::Steps { crossfade, .. } = &mut e.kind {
+            *crossfade = 50.0;
+        }
+        let mut out = Levels::new();
+        apply(&show, &mut out, &[Running { effect: &e, phase: 1.25, amount: 1.0 }]);
+        assert_eq!(
+            crate::values::to_percent(out[&1][&Attribute::Dimmer]),
+            50,
+            "halverwege de fade"
+        );
+    }
+
+    #[test]
+    fn stappen_uit_json_van_de_browser() {
+        let json = r#"{"type":"steps","steps":[{"values":{"2":{"dimmer":65535},"3":{"dimmer":{"preset":4}}}}],"mode":"bounce"}"#;
+        let k: Kind = serde_json::from_str(json).unwrap();
+        let Kind::Steps { steps, mode, .. } = k else { panic!() };
+        assert_eq!(mode, StepMode::Bounce);
+        assert_eq!(steps[0].values[&2][&Attribute::Dimmer], crate::values::Value::Raw(FULL));
+        assert_eq!(
+            steps[0].values[&3][&Attribute::Dimmer],
+            crate::values::Value::Preset { preset: 4 }
+        );
+    }
+
+    #[test]
+    fn stapvolgordes() {
+        let idx =
+            |m: StepMode, once: bool| (0..8).map(|k| m.index(k, 4, once, 9)).collect::<Vec<_>>();
+        assert_eq!(idx(StepMode::Forward, false), [0, 1, 2, 3, 0, 1, 2, 3]);
+        assert_eq!(idx(StepMode::Backward, false), [3, 2, 1, 0, 3, 2, 1, 0]);
+        assert_eq!(idx(StepMode::Bounce, false), [0, 1, 2, 3, 2, 1, 0, 1]);
+        assert_eq!(idx(StepMode::Forward, true), [0, 1, 2, 3, 3, 3, 3, 3]);
+        let r: Vec<usize> = (0..200).map(|k| StepMode::Random.index(k, 4, false, 9)).collect();
+        assert!(r.windows(2).all(|w| w[0] != w[1]), "nooit twee keer dezelfde: {r:?}");
+        assert!(r.iter().all(|i| *i < 4));
+    }
+
+    #[test]
+    fn stap_met_preset_verandert_mee() {
+        let mut show = test_show();
+        let mut lv = Levels::new();
+        lv.entry(5).or_default().insert(Attribute::Red, FULL);
+        show.palettes.presets.push(crate::Preset {
+            id: 7,
+            name: "Rood".into(),
+            kind: crate::PresetKind::Color,
+            values: lv,
+        });
+        let mut values = Values::new();
+        values.entry(5).or_default().insert(Attribute::Red, crate::Value::Preset { preset: 7 });
+        let mut e = chase(vec![Step { values }]);
+        e.fixtures = vec![5];
+        let get = |show: &Show| {
+            let mut out = Levels::new();
+            apply(show, &mut out, &[Running { effect: &e, phase: 0.2, amount: 1.0 }]);
+            out[&5][&Attribute::Red]
+        };
+        assert_eq!(get(&show), FULL);
+        show.palettes.presets[0].values.get_mut(&5).unwrap().insert(Attribute::Red, 100);
+        assert_eq!(get(&show), 100);
     }
 
     #[test]

@@ -267,6 +267,13 @@ tik op een effect. Het loopt meteen en zwelt in een seconde aan.
   nu heeft. Richt dus eerst, en zet daarna het effect erop. Op 100% grootte
   slaat hij hooguit een kwart van het pan/tilt-bereik uit.
 - **Beam**: Zoom-puls en Iris-puls, voor lampen met zoom of iris.
+- **Stappen-chase**: vaste standen na elkaar, één stap per tel. Zet een stand
+  in de programmer en tik op **+ Stap**, of kies een preset bij **+ Preset…**
+  (pas je die preset later aan, dan verandert de chase mee). Volgorde: Heen,
+  Terug, Heen en terug of Willekeurig; **Eén keer** blijft op de laatste stap
+  staan. **Overvloeien** laat de stappen in elkaar overlopen (0% = hard
+  springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
+  uit.
 
 Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
 een cirkel) slaat het effect gewoon over.
@@ -549,6 +556,17 @@ twee schermen:
    **Grootte** omhoog: de cirkel wordt groter, maar blijft binnen een kwart
    van het bereik. Probeer **Acht** en **Zwaai pan**.
 4. Heeft je moving head zoom of iris: **Zoom-puls**.
+
+## Test voor de effecten (stap 3)
+
+1. Kies drie lampen en tik op **Stappen-chase**.
+2. Zet lamp 1 vol in de programmer en tik op **+ Stap**. Zet lamp 1 uit en
+   lamp 2 vol: **+ Stap**. Zo ook voor lamp 3. De chase loopt nu 1, 2, 3.
+3. Zet **Volgorde** op Heen en terug, en daarna op Willekeurig.
+4. Zet **Overvloeien** op 50%: de lampen lopen zacht in elkaar over.
+5. Maak een kleurpreset en voeg die als stap toe met **+ Preset…**. Pas de
+   preset daarna aan: de chase verandert mee.
+6. Haal een stap weg met **×**.
 
 ## Test voor fase 2
 

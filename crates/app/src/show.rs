@@ -467,6 +467,17 @@ pub enum ShowCmd {
     EffectStop {
         id: u32,
     },
+    /// Stap aan een stappen-chase toevoegen: de stand uit de programmer, of
+    /// (met `preset`) een verwijzing naar een preset.
+    EffectAddStep {
+        id: u32,
+        #[serde(default)]
+        preset: Option<u32>,
+    },
+    EffectRemoveStep {
+        id: u32,
+        index: usize,
+    },
     EffectStopAll,
 }
 
@@ -1048,6 +1059,68 @@ impl ShowControl {
                 effects.edit(effect)?;
                 PROG
             }
+            ShowCmd::EffectAddStep { id, preset } => {
+                let run = effects
+                    .runs
+                    .iter_mut()
+                    .find(|r| r.effect.id == id && !r.stopping)
+                    .ok_or("dat effect loopt niet meer")?;
+                let fixtures = run.effect.fixtures.clone();
+                let effect::Kind::Steps { steps, .. } = &mut run.effect.kind else {
+                    return Err("dit is geen stappen-chase".into());
+                };
+                if steps.len() >= effect::MAX_STEPS {
+                    return Err(format!("hooguit {} stappen", effect::MAX_STEPS));
+                }
+                let mut values = Values::new();
+                match preset {
+                    None => {
+                        for f in &fixtures {
+                            if let Some(a) = programmer.values.get(f) {
+                                values.insert(*f, a.clone());
+                            }
+                        }
+                        if values.is_empty() {
+                            return Err(
+                                "Zet eerst een stand in de programmer voor deze lampen".into()
+                            );
+                        }
+                    }
+                    Some(p) => {
+                        let pr =
+                            show.palettes.preset(p).ok_or(format!("preset {p} bestaat niet"))?;
+                        for f in &fixtures {
+                            if let Some(a) = pr.values.get(f) {
+                                values.insert(
+                                    *f,
+                                    a.keys()
+                                        .map(|k| (k.clone(), Value::Preset { preset: p }))
+                                        .collect(),
+                                );
+                            }
+                        }
+                        if values.is_empty() {
+                            return Err(format!("preset {p} heeft geen van deze lampen"));
+                        }
+                    }
+                }
+                steps.push(effect::Step { values });
+                *message = Some(format!("Stap {} toegevoegd", steps.len()));
+                PROG
+            }
+            ShowCmd::EffectRemoveStep { id, index } => {
+                let run = effects
+                    .runs
+                    .iter_mut()
+                    .find(|r| r.effect.id == id && !r.stopping)
+                    .ok_or("dat effect loopt niet meer")?;
+                if let effect::Kind::Steps { steps, .. } = &mut run.effect.kind {
+                    if index < steps.len() {
+                        steps.remove(index);
+                    }
+                }
+                PROG
+            }
             ShowCmd::EffectStop { id } => {
                 effects.stop(id);
                 PROG
@@ -1561,6 +1634,40 @@ mod tests {
         let l = core.levels(t0 + Duration::from_millis(2500));
         assert!((1..=4).all(|f| dim(&l, f) == 0));
         assert!(core.effects.runs.is_empty());
+    }
+
+    #[test]
+    fn stappen_chase_opbouwen() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"steps"}"#)).unwrap();
+        let id = c.programmer().effects[0].id;
+        let add =
+            |extra: &str| c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id}{extra}}}"#)));
+        assert!(add("").is_err(), "programmer is nog leeg");
+        c.apply(cmd(r#"{"op":"command","text":"1 @ 100"}"#)).unwrap();
+        add("").unwrap();
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap_or_default();
+        // Clear stopt ook de effecten: opnieuw beginnen en via presets.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"steps"}"#)).unwrap();
+        let id = c.programmer().effects[0].id;
+        c.apply(cmd(r#"{"op":"command","text":"2 @ 100"}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"store_preset","id":3,"name":"Twee","kind":"intensity","merge":false}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id},"preset":3}}"#))).unwrap();
+        c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id}}}"#))).unwrap();
+        let fx = &c.programmer().effects[0];
+        let effect::Kind::Steps { steps, .. } = &fx.kind else { panic!() };
+        assert_eq!(steps.len(), 2);
+        assert_eq!(steps[0].values[&2][&Attribute::Dimmer], Value::Preset { preset: 3 });
+        c.apply(cmd(&format!(r#"{{"op":"effect_remove_step","id":{id},"index":0}}"#))).unwrap();
+        let fx = &c.programmer().effects[0];
+        let effect::Kind::Steps { steps, .. } = &fx.kind else { panic!() };
+        assert_eq!(steps.len(), 1);
     }
 
     #[test]
