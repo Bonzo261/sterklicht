@@ -96,8 +96,8 @@ function showTab(tab) {
   localStorage.setItem("sterklicht-tab-" + screenNo, tab);
   for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const p of document.querySelectorAll(".page")) p.classList.toggle("active", p.id === "page-" + tab);
-  // Op Afspelen staan GO en Back al groot in beeld.
-  $("quick").hidden = tab === "play";
+  // Op Afspelen staan GO, Back en Pause al groot in beeld; de rest van de onderbalk blijft.
+  document.body.classList.toggle("tab-play", tab === "play");
   for (const fn of handlers["tab"] || []) fn(tab);
 }
 for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.onclick = () => showTab(b.dataset.tab);

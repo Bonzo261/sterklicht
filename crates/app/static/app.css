@@ -255,16 +255,74 @@ button.bo.active { background: var(--bad); color: #fff; border-color: #fff; anim
 .panelmode .label, #quick .label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 
-/* Balk onderaan */
-#quick { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 12px; padding: 8px 14px; }
-#quick .qcue { font-size: 28px; font-weight: 800; color: var(--yellow); min-width: 60px; }
-#quick .qprog { width: 160px; height: 8px; background: var(--btn); border-radius: 4px; overflow: hidden; }
+/* Balk onderaan: commandoregel, cue, speelbalk en GO */
+#quick { display: flex; align-items: stretch; gap: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px 12px; flex: none; }
+#quick .qcmd { width: 340px; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+#quick .cmdline { min-height: 46px; padding: 6px 12px; font-size: 20px; }
+#quick .qcmdrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#quick .qcmdrow .cmdmsg { flex: 1; min-height: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick .qcmdrow button { min-height: 36px; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; }
+#quick .qsep { width: 1px; background: var(--line); flex: none; }
+#quick .qcuebox { width: 210px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+#quick .qcuerow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#quick .qcue { font-size: 28px; font-weight: 800; color: var(--yellow); line-height: 1; }
+#quick .qlabel { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick #q-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick .qprog { width: 100%; height: 6px; background: var(--btn); border-radius: 3px; overflow: hidden; }
 #quick .qprog div { height: 100%; width: 0; background: var(--yellow); }
-#quick .qm { color: var(--yellow); font-weight: 700; }
-#quick button { min-height: 64px; min-width: 120px; font-size: 20px; font-weight: 700; }
-#quick button.go { min-height: 64px; min-width: 200px; font-size: 28px; border-radius: 12px; }
-#quick button.bo { font-size: 16px; min-width: 120px; }
+#quick .qfaders { display: flex; gap: 6px; }
+#quick .qf { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#quick .qf .qn { font-size: 11px; max-width: 62px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#quick .qf.up .qn { color: var(--yellow); font-weight: 600; }
+#quick .qf .vslot { width: 36px; height: 58px; }
+#quick .qf button.qv { min-height: 24px; min-width: 0; width: 100%; padding: 0; font-size: 12px; font-weight: 600; border-radius: 6px; }
+#quick .qf.off { opacity: 0.4; }
+#quick .qbank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+#quick .qbank button { min-height: 30px; min-width: 40px; padding: 0; font-size: 13px; }
+#quick button.bo, #quick button.qplay { min-height: 88px; min-width: 100px; font-size: 18px; font-weight: 700; align-self: center; }
+#quick button.go { min-width: 170px; font-size: 30px; background: var(--yellow); color: #141414; border: 0; border-radius: 12px; }
+body.tab-play #quick .qplay { display: none; }
+@media (max-width: 1800px) {
+  #quick .qcmd { width: 260px; }
+  #quick .qcuebox { width: 160px; }
+  #quick button.bo, #quick button.qplay { min-width: 84px; }
+  #quick button.go { min-width: 130px; }
+}
+
+/* Programmer-badge in de bovenbalk */
+header .progbadge { background: transparent; border-color: var(--yellow); color: var(--yellow); font-size: 14px; font-weight: 600; white-space: nowrap; }
+header #progclear { font-size: 14px; }
+
+/* Keypad als zwevend paneel */
+.keypadpop { position: fixed; left: 16px; bottom: 300px; width: 380px; z-index: 40; display: flex; flex-direction: column; gap: 8px;
+  background: var(--panel); border: 1px solid var(--btn-line); border-radius: 12px; padding: 10px 12px; box-shadow: 0 16px 48px rgba(0,0,0,.6); }
+.keypadpop[hidden] { display: none; }
+.kphead { display: flex; align-items: center; gap: 8px; cursor: move; touch-action: none; user-select: none; }
+.kphead button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+
+/* Programmeren: encoderbalk onderaan */
+#page-prog { flex-direction: column; }
+#page-prog .progrow { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.encbar { flex: none; gap: 8px; padding: 8px 12px; }
+.encgroups { display: flex; align-items: center; gap: 8px; }
+.enctabs { display: flex; gap: 6px; }
+.enctabs button, .encgroups > button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.enctabs button.touched::after { content: ""; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--yellow); }
+.encs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; min-height: 60px; }
+.encempty { grid-column: 1 / -1; margin: 0; align-self: center; }
+.enc { display: flex; align-items: center; gap: 8px; background: var(--btn); border: 1px solid var(--line); border-radius: 10px;
+  padding: 6px 8px; min-width: 0; touch-action: none; user-select: none; cursor: ns-resize; }
+.enc.prog { border-color: var(--yellow); }
+.enc svg { width: 44px; height: 44px; flex: none; }
+.enc .rback { fill: none; stroke: #2f3339; stroke-width: 5; }
+.enc .rval { fill: none; stroke: var(--yellow); stroke-width: 5; }
+.enctext { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.encname { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enc.prog .encname { color: var(--yellow); }
+.encval { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.encbtns { display: flex; flex-direction: column; gap: 4px; }
+.encbtns button { min-height: 24px; width: 30px; padding: 0; font-size: 15px; border-radius: 6px; }
 body.blackout header { box-shadow: inset 0 -3px 0 var(--bad); }
 
 /* Beheer */
@@ -443,7 +501,7 @@ label.check input { width: 22px; height: 22px; accent-color: var(--yellow); }
 .masters .vfader.gm { flex: 1 0 auto; min-height: 290px; }
 header { flex-wrap: nowrap; }
 header > * { flex: none; }
-.status { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.status { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .status > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #panel { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 #panel .name { overflow: hidden; text-overflow: ellipsis; }
@@ -555,3 +613,4 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .progmain > .card.grow { min-height: 175px; }
 #cuerows td:last-child { white-space: nowrap; }
 .fxspeed input { accent-color: var(--yellow); }
+body.tab-play #quick .qcuebox, body.tab-play #quick .qcuebox + .qsep { display: none; }

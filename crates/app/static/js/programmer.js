@@ -176,8 +176,46 @@ for (const [label, k] of KEYS) {
   $("keypad").append(el("button", { type: "button", class: k === "enter" ? "enter" : "", onclick: () => key(k) }, label));
 }
 
+// --- Keypad als zwevend paneel ----------------------------------------------
+// Het keypad klapt uit boven de onderbalk en is te verslepen aan de kop.
+// Vastgezet blijft het open als je van tabblad wisselt; anders gaat het dicht.
+const kpPrefs = Object.assign({ open: false, pinned: false, x: null, y: null },
+  JSON.parse(localStorage.getItem("sterklicht-keypad-" + screenNo) || "{}"));
+function saveKp() { localStorage.setItem("sterklicht-keypad-" + screenNo, JSON.stringify(kpPrefs)); }
+function placeKp() {
+  const pop = $("keypadpop");
+  if (kpPrefs.x === null) { pop.style.left = pop.style.top = pop.style.bottom = ""; return; }
+  pop.style.bottom = "auto";
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(0, Math.min(innerWidth - w, kpPrefs.x)) + "px";
+  pop.style.top = Math.max(0, Math.min(innerHeight - h, kpPrefs.y)) + "px";
+}
+function showKp(open) {
+  kpPrefs.open = open; saveKp();
+  $("keypadpop").hidden = !open;
+  $("kp-toggle").classList.toggle("on", open);
+  $("kp-pin").classList.toggle("on", kpPrefs.pinned);
+  if (open) placeKp();
+}
+$("kp-toggle").onclick = () => showKp(!kpPrefs.open);
+$("kp-close").onclick = () => showKp(false);
+$("kp-pin").onclick = () => { kpPrefs.pinned = !kpPrefs.pinned; showKp(true); };
+$("kp-head").addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button")) return;
+  const pop = $("keypadpop"), r = pop.getBoundingClientRect();
+  const dx = e.clientX - r.left, dy = e.clientY - r.top;
+  $("kp-head").setPointerCapture(e.pointerId);
+  const move = (ev) => { kpPrefs.x = ev.clientX - dx; kpPrefs.y = ev.clientY - dy; placeKp(); };
+  const up = () => { $("kp-head").removeEventListener("pointermove", move); saveKp(); };
+  $("kp-head").addEventListener("pointermove", move);
+  $("kp-head").addEventListener("pointerup", up, { once: true });
+});
+$("kp-head").ondblclick = () => { kpPrefs.x = kpPrefs.y = null; saveKp(); placeKp(); };
+on("tab", () => { if (kpPrefs.open && !kpPrefs.pinned) showKp(false); });
+showKp(kpPrefs.open);
+
 document.addEventListener("keydown", (e) => {
-  if (currentTab !== "prog" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((currentTab !== "prog" && !kpPrefs.open) || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA")) return;
   if (document.querySelector("dialog[open]")) return;
@@ -457,7 +495,7 @@ function renderAttrs() {
     const touched = g !== "fx" && g !== "all" && [...controls.values()].some((c) => (g === c.group) && changed.has(c.attr));
     bar.append(el("button", { type: "button", role: "tab", class: (g === tab ? "on" : "") + (touched ? " touched" : ""),
       "aria-selected": String(g === tab), dataset: { tab: g },
-      onclick: () => { attrPrefs.tab = g; saveAttrPrefs(); renderAttrs(); } }, label));
+      onclick: () => { attrPrefs.tab = g; if (GROUPS.some(([x]) => x === g)) { attrPrefs.encGroup = g; encPage = 0; } saveAttrPrefs(); renderAttrs(); renderEnc(); } }, label));
   }
   $("attr-changed").checked = attrPrefs.changed;
   $("attr-compact").checked = attrPrefs.compact;
@@ -537,3 +575,134 @@ on("programmer", () => {
   $("rec-update").disabled = $("rec-record").disabled = n === 0;
 });
 on("output", () => { updateTiles(); updateAttrs(); });
+
+// --- Encoderbalk -------------------------------------------------------------
+// Onderaan Programmeren: kies een soort (Intensiteit, Kleur, …) en de
+// eigenschappen staan op 8 encoders. Slepen (omhoog = meer), scrollen of − / +.
+// Dezelfde 8 eigenschappen liggen op de draaiknoppen van de BCF2000 (stand Kanalen).
+const ENC_PER_PAGE = 8;
+const encEls = new Map();   // attr -> {ring, val, fixture, ranges}
+let encPage = 0, encKey = "", encSent = null, encDrag = null;
+const RING = 2 * Math.PI * 20;
+
+function encGroup(groups) {
+  const g = attrPrefs.encGroup;
+  if (groups.some(([x]) => x === g)) return g;
+  if (groups.some(([x]) => x === attrPrefs.tab)) return attrPrefs.tab;
+  return groups.length ? groups[0][0] : null;
+}
+
+function encLabel(attr, v, ranges) {
+  if (v === null) return "–";
+  if (ranges && ranges.length) {
+    const v8 = v >> 8;
+    let best = null;
+    for (const r of ranges) if (r.value <= v8 && (!best || r.value >= best.value)) best = r;
+    if (best) return best.name;
+  }
+  return pct16(v) + "%";
+}
+
+function encSet(attr, v) {
+  v = Math.max(0, Math.min(FULL, Math.round(v)));
+  const e = encEls.get(attr);
+  if (e) { e.cur = v; drawEnc(attr, v); }
+  cmdThrottled("attr:" + attr, "set", { attr, value: v });
+}
+
+function drawEnc(attr, v) {
+  const e = encEls.get(attr); if (!e) return;
+  const f = v === null ? 0 : v / FULL;
+  e.ring.setAttribute("stroke-dasharray", (f * RING).toFixed(1) + " " + RING.toFixed(1));
+  e.val.textContent = encLabel(attr, v, e.ranges);
+  e.box.classList.toggle("prog", selection().some((n) => progValues(n)[attr] !== undefined));
+}
+
+function encoder(c) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("aria-hidden", "true");
+  const back = document.createElementNS(ns, "circle"), ring = document.createElementNS(ns, "circle");
+  for (const r of [back, ring]) { r.setAttribute("cx", 24); r.setAttribute("cy", 24); r.setAttribute("r", 20); }
+  back.setAttribute("class", "rback"); ring.setAttribute("class", "rval");
+  ring.setAttribute("transform", "rotate(-90 24 24)");
+  svg.append(back, ring);
+  const val = el("b", { class: "encval" }, "–");
+  const step = (d) => { const cur = valueOf(c.fixture, c.attr) || 0; encSet(c.attr, cur + d * FULL / 100); };
+  const box = el("div", { class: "enc", dataset: { attr: c.attr }, title: c.label + ": slepen, scrollen of − / +" },
+    svg,
+    el("div", { class: "enctext" }, el("span", { class: "encname" }, c.label), val),
+    el("div", { class: "encbtns" },
+      el("button", { type: "button", "aria-label": c.label + " lager", onclick: () => step(-1) }, "−"),
+      el("button", { type: "button", "aria-label": c.label + " hoger", onclick: () => step(1) }, "+")));
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    encDrag = { attr: c.attr, y: e.clientY, x: e.clientX, v: valueOf(c.fixture, c.attr) || 0 };
+    draggingAttr = c.attr;
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!encDrag || encDrag.attr !== c.attr) return;
+    // 240 px slepen = het hele bereik; omhoog of naar rechts = meer.
+    const d = (encDrag.y - e.clientY) + (e.clientX - encDrag.x);
+    encSet(c.attr, encDrag.v + d / 240 * FULL);
+  });
+  const end = () => { if (encDrag && encDrag.attr === c.attr) { encDrag = null; draggingAttr = null; } };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  box.addEventListener("wheel", (e) => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+  encEls.set(c.attr, { ring, val, box, fixture: c.fixture, ranges: c.ranges, cur: null });
+  return box;
+}
+
+function renderEnc() {
+  const controls = selectedControls();
+  const groups = GROUPS.filter(([g]) => [...controls.values()].some((c) => c.group === g));
+  const group = encGroup(groups);
+  const list = group ? [...controls.values()].filter((c) => c.group === group) : [];
+  const pages = Math.max(1, Math.ceil(list.length / ENC_PER_PAGE));
+  encPage = Math.min(encPage, pages - 1);
+  const shown = list.slice(encPage * ENC_PER_PAGE, (encPage + 1) * ENC_PER_PAGE);
+  const changed = changedAttrs();
+  const key = [group, encPage, selection().join(","), shown.map((c) => c.attr).join(","), [...changed].sort().join(",")].join("|");
+  if (key !== encKey && !encDrag) {
+    encKey = key;
+    const bar = $("enc-groups"); bar.replaceChildren();
+    for (const [g, label] of groups) {
+      const touched = [...controls.values()].some((c) => c.group === g && changed.has(c.attr));
+      bar.append(el("button", { type: "button", role: "tab", class: (g === group ? "on" : "") + (touched ? " touched" : ""),
+        "aria-selected": String(g === group),
+        onclick: () => { attrPrefs.encGroup = g; encPage = 0; if (shownTab !== "all" && shownTab !== "fx") attrPrefs.tab = g; saveAttrPrefs(); renderAttrs(); renderEnc(); } }, label));
+    }
+    $("enc-page").textContent = pages > 1 ? "Pagina " + (encPage + 1) + " / " + pages : "";
+    $("enc-prev").hidden = $("enc-next").hidden = pages < 2;
+    const box = $("enc-list"); box.replaceChildren(); encEls.clear();
+    if (!selection().length) box.append(el("p", { class: "muted small encempty" }, "Selecteer armaturen; hun eigenschappen komen dan op de encoders."));
+    for (const c of shown) box.append(encoder(c));
+    $("enc-hint").textContent = S.panel && S.panel.name
+      ? (S.panel.mode === "channels" ? "BCF2000-draaiknoppen 1–" + Math.max(1, shown.length) + " volgen deze balk" : "BCF2000 staat op Masters: draaiknoppen = effectsnelheid")
+      : "";
+  }
+  updateEnc();
+  // De draaiknoppen van de BCF2000 volgen de encoderbalk van het scherm dat Programmeren toont.
+  if (currentTab === "prog") {
+    const attrs = shown.map((c) => c.attr).join(",");
+    if (attrs !== encSent) { encSent = attrs; send({ type: "panel_encoders", attrs: shown.map((c) => c.attr) }); }
+  }
+}
+
+function updateEnc() {
+  for (const [attr, e] of encEls) {
+    if (encDrag && encDrag.attr === attr) continue;
+    drawEnc(attr, valueOf(e.fixture, attr));
+  }
+}
+$("enc-prev").onclick = () => { encPage = Math.max(0, encPage - 1); renderEnc(); };
+$("enc-next").onclick = () => { encPage += 1; renderEnc(); };
+
+on("showdata", renderEnc);
+on("programmer", renderEnc);
+on("output", updateEnc);
+on("surface", () => { encKey = ""; renderEnc(); });
+on("tab", (t) => { if (t === "prog") { encSent = null; renderEnc(); } });

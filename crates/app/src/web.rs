@@ -190,6 +190,11 @@ pub enum ClientMsg {
         #[serde(default)]
         sub_page: Option<u32>,
     },
+    /// Eigenschappen op de draaiknoppen van het paneel (de encoderbalk).
+    #[serde(rename = "panel_encoders")]
+    PanelEncoders {
+        attrs: Vec<sterklicht_show::fixture::Attribute>,
+    },
     /// MIDI-functie leren (of stoppen met `null`).
     #[serde(rename = "midi_learn")]
     MidiLearn {
@@ -783,6 +788,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
         ClientMsg::Panel { mode, sub_page } => {
             panel::set_mode(&state.surface, mode, sub_page);
+            surface_msg(state)
+        }
+        ClientMsg::PanelEncoders { attrs } => {
+            panel::set_encoders(&state.surface, attrs);
             surface_msg(state)
         }
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
