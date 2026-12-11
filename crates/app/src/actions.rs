@@ -19,12 +19,33 @@ pub enum Action {
     Grandmaster,
     /// Submaster op de stand van de fader (knop: vol zolang ingedrukt).
     Sub(u32),
+    /// Alle effecten uit de programmer stoppen.
+    FxStop,
+    /// Snelheid van alle effecten (fader: midden = normaal).
+    FxSpeed,
+    /// Snelheid van de effecten op een submaster (fader: midden = normaal).
+    SubSpeed(u32),
+    /// Noodstop rook aan/uit.
+    SmokeStop,
+    /// Rookstoot (standaard van de show).
+    SmokeBurst,
+    /// Rook zolang de knop ingedrukt is.
+    SmokeHold,
+    /// Haze-timer aan/uit.
+    HazeTimer,
 }
 
 impl Action {
     /// Heeft deze functie een stand (fader) of is het een knop?
     pub fn is_level(self) -> bool {
-        matches!(self, Action::Grandmaster | Action::Sub(_))
+        matches!(
+            self,
+            Action::Grandmaster
+                | Action::Sub(_)
+                | Action::FxSpeed
+                | Action::SubSpeed(_)
+                | Action::SmokeHold
+        )
     }
 
     /// Naam voor op het scherm.
@@ -36,6 +57,13 @@ impl Action {
             Action::Blackout => "Blackout".into(),
             Action::Grandmaster => "Grandmaster".into(),
             Action::Sub(id) => format!("Submaster {id}"),
+            Action::FxStop => "Effecten stoppen".into(),
+            Action::FxSpeed => "Snelheid alle effecten".into(),
+            Action::SubSpeed(id) => format!("Snelheid effecten submaster {id}"),
+            Action::SmokeStop => "Rook uit (noodstop)".into(),
+            Action::SmokeBurst => "Rookstoot".into(),
+            Action::SmokeHold => "Rook (vasthouden)".into(),
+            Action::HazeTimer => "Haze-timer aan/uit".into(),
         }
     }
 }
@@ -51,6 +79,16 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
         Action::Blackout => ShowCmd::Blackout { on: None },
         Action::Grandmaster => ShowCmd::Grandmaster { level: full(level) },
         Action::Sub(id) => ShowCmd::SubLevel { id, level: full(level) },
+        Action::FxStop => ShowCmd::EffectStopAll,
+        Action::FxSpeed => ShowCmd::FxSpeed { speed: speed_of(level.unwrap_or(128)) },
+        Action::SubSpeed(id) => ShowCmd::SubSpeed { id, speed: speed_of(level.unwrap_or(128)) },
+        Action::SmokeStop => ShowCmd::SmokeStop { on: None },
+        Action::SmokeBurst => ShowCmd::SmokeBurst { burst: None },
+        Action::SmokeHold => ShowCmd::SmokeHold { on: level.unwrap_or(255) >= 128, latch: true },
+        Action::HazeTimer => {
+            let on = show.smoke().timer.is_none();
+            ShowCmd::SmokeTimer { on, timer: None }
+        }
     };
     match show.apply(cmd) {
         Ok(changed) => show_msgs(show, changed),
@@ -59,6 +97,22 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
             Vec::new()
         }
     }
+}
+
+/// Fader of draaiknop (0..=255) naar een snelheid: ¼× tot 4×, midden = 1×.
+pub fn speed_of(level: u8) -> f64 {
+    if (125..=131).contains(&level) {
+        return 1.0;
+    }
+    0.25 * 16f64.powf(level as f64 / 255.0)
+}
+
+/// Snelheid terug naar een stand (voor de lichtkrans van de draaiknop).
+pub fn level_of(speed: f64) -> u8 {
+    if (speed - 1.0).abs() < 0.02 {
+        return 128;
+    }
+    ((speed / 0.25).max(1.0).ln() / 16f64.ln() * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
 #[cfg(test)]
@@ -82,6 +136,14 @@ mod tests {
         assert!(show.lock().blackout);
         run(&show, Action::Blackout, None);
         assert!(!show.lock().blackout);
+        // Snelheid: midden = normaal, randen = ¼× en 4×.
+        assert_eq!(speed_of(128), 1.0);
+        assert!((speed_of(0) - 0.25).abs() < 1e-9 && (speed_of(255) - 4.0).abs() < 1e-9);
+        for l in [0u8, 40, 128, 200, 255] {
+            assert!(level_of(speed_of(l)).abs_diff(l) <= 1, "stand {l}");
+        }
+        run(&show, Action::FxSpeed, Some(255));
+        assert_eq!(show.lock().fx_speed, 4.0);
         // Een submaster die niet bestaat: geen fout naar de schermen.
         assert!(run(&show, Action::Sub(5), Some(255)).is_empty());
     }

@@ -68,6 +68,9 @@ table.cues td.num { width: 80px; color: var(--muted); }
 .fxtag.off { background: none; color: var(--muted); border: 1px solid var(--line); }
 .vfader .vfx { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--yellow); text-align: center; }
 .vfader .vfx span { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.fxspeed { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.fxspeed b { color: var(--text); }
+.vfader .vfx button.vspeed { margin-top: 2px; }
 .vfader .vfx button { min-height: 0; padding: 0 6px; font-size: 12px; }
 input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--btn-line); border-radius: 8px; min-height: 44px; padding: 0 10px; }
@@ -503,3 +506,4 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .progmain > #fx-card { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
 #fx-list { overflow-y: auto; min-height: 0; flex: 1; }
 #cuerows td:last-child { white-space: nowrap; }
+.fxspeed input { accent-color: var(--yellow); }

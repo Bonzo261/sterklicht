@@ -15,7 +15,9 @@
 //! **Stand Masters**: submasters en grandmaster.
 //! - fader 1–7: submaster (pagina × 7 + 1 … 7); fader 8: grandmaster;
 //! - bovenste knoppenrij 1–7: submaster vol of weer uit; knop 8: blackout;
-//! - onderste knoppenrij 5 en 6: vorige / volgende pagina met submasters.
+//! - onderste knoppenrij 5 en 6: vorige / volgende pagina met submasters;
+//! - draaiknop 1–7: snelheid van de effecten op die submaster (midden =
+//!   normaal, links ¼×, rechts 4×); draaiknop 8: snelheid van alle effecten.
 //!
 //! Verandert iets ergens anders (op een scherm, een cue), dan bewegen de
 //! motorfaders mee. Een fader die net is aangeraakt, krijgt even geen
@@ -117,6 +119,7 @@ pub struct Link {
     universes: u16,
     last_fader: [Option<u8>; 8],
     last_led: [Option<bool>; 24],
+    last_enc: [Option<u8>; 8],
     touched: [Option<Instant>; 8],
     /// Knoppen waarvan het lampje uit moet.
     clear_leds: Vec<u8>,
@@ -137,6 +140,7 @@ impl Link {
             universes,
             last_fader: [None; 8],
             last_led: [None; 24],
+            last_enc: [None; 8],
             touched: [None; 8],
             clear_leds: Vec::new(),
             last_mode: PanelMode::Channels,
@@ -171,6 +175,7 @@ impl Link {
     fn resend_all(&mut self) {
         self.last_fader = [None; 8];
         self.last_led = [None; 24];
+        self.last_enc = [None; 8];
         self.touched = [None; 8];
     }
 
@@ -279,6 +284,15 @@ impl Link {
             ControlEvent::Button { index: 7, pressed: true } => {
                 actions::run(&self.show, Action::Blackout, None)
             }
+            ControlEvent::Encoder { index, level } if index < 8 => {
+                self.last_enc[index as usize] = Some(level);
+                let action = if index == 7 {
+                    Action::FxSpeed
+                } else {
+                    Action::SubSpeed(sub_id(page, index))
+                };
+                actions::run(&self.show, action, Some(level))
+            }
             ControlEvent::Button { index, pressed: true }
                 if index == BTN_PAGE_DOWN || index == BTN_PAGE_UP =>
             {
@@ -330,6 +344,7 @@ impl Link {
         }
         let mut faders = [0u8; 8];
         let mut leds = [false; 8];
+        let mut rings = [0u8; 8];
         let paused = match info.mode {
             PanelMode::Channels => {
                 for i in 0..8u8 {
@@ -348,6 +363,11 @@ impl Link {
                 }
                 faders[7] = level8(core.grandmaster);
                 leds[7] = core.blackout;
+                for i in 0..7u8 {
+                    let s = core.sub_speed.get(&sub_id(info.sub_page, i)).copied();
+                    rings[i as usize] = actions::level_of(s.unwrap_or(1.0));
+                }
+                rings[7] = actions::level_of(core.fx_speed);
                 core.playback.paused()
             }
         };
@@ -358,6 +378,10 @@ impl Link {
             if !hands_on && self.last_fader[k] != Some(v) {
                 self.last_fader[k] = Some(v);
                 out.push(Feedback::Fader { index: i, level: v });
+            }
+            if self.last_enc[k] != Some(rings[k]) {
+                self.last_enc[k] = Some(rings[k]);
+                out.push(Feedback::Encoder { index: i, level: rings[k] });
             }
             if self.last_led[k] != Some(leds[k]) {
                 self.last_led[k] = Some(leds[k]);
@@ -614,6 +638,16 @@ mod tests {
         l.handle(button(BTN_PAGE_DOWN), now);
         l.handle(button(BTN_PAGE_DOWN), now);
         assert_eq!(l.info().sub_page, 0);
+        // Draaiknop 1 = snelheid effecten submaster 1, draaiknop 8 = alle effecten.
+        l.resend_all();
+        let fb = l.feedback(now);
+        assert!(fb.contains(&Feedback::Encoder { index: 0, level: 128 }), "midden = normaal");
+        l.handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 0, level: 255 }), now);
+        assert_eq!(l.show.lock().sub_speed.get(&1), Some(&4.0));
+        l.handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 7, level: 0 }), now);
+        assert_eq!(l.show.lock().fx_speed, 0.25);
+        l.show.apply(crate::show::ShowCmd::FxSpeed { speed: 1.0 }).unwrap();
+        assert!(l.feedback(now).contains(&Feedback::Encoder { index: 7, level: 128 }));
         // Terug naar kanalen.
         l.handle(button(BTN_MODE), now);
         assert_eq!(l.info().mode, PanelMode::Channels);

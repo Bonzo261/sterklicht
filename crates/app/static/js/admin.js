@@ -48,13 +48,16 @@ on("backups", (m) => {
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"]];
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"],
+  ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
+  ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"]];
+const MIDI_WITH_ID = ["sub", "subspeed"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
-const syncSub = () => { $("midi-sub").hidden = $("midi-fn").value !== "sub"; };
+const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
 $("midi-learn").onclick = () => {
   const f = $("midi-fn").value;
-  const action = f === "sub" ? { fn: "sub", id: Math.max(1, Math.min(99, Number($("midi-sub").value) || 1)) } : { fn: f };
+  const action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("midi-sub").value) || 1)) } : { fn: f };
   send({ type: "midi_learn", action });
 };
 $("midi-cancel").onclick = () => send({ type: "midi_learn", action: null });

@@ -42,13 +42,16 @@ function renderSubs() {
         sub.effects.length ? el("div", { class: "vfx", title: "Effecten op deze fader: de fader is de sterkte" },
           sub.effects.map((e) => el("span", null, e.name,
             el("button", { type: "button", title: "Effect van de fader halen", "aria-label": e.name + " van de fader halen",
-              onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×")))) : null,
+              onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×"))),
+          el("button", { type: "button", class: "vspeed", title: "Snelheid van de effecten op deze fader (BCF2000: draaiknop erboven). Tik = weer normaal.",
+            onclick: () => cmd("sub_speed", { id: sub.id, speed: 1 }) }, "Snelheid 1×")) : null,
         input,
         el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
         flash));
     }
   }
   renderMasters();
+  renderFxSpeed();
 }
 
 function renderMasters() {
@@ -96,13 +99,38 @@ $("sub-store").onclick = async () => {
   cmd("store_sub", { id, name, merge: r.merge });
 };
 
+// --- Effectsnelheid ----------------------------------------------------------
+// Schuif 0..255: ¼× tot 4×, midden = normaal (zoals de draaiknoppen van de BCF2000).
+const speedOf = (l) => (l >= 125 && l <= 131) ? 1 : 0.25 * Math.pow(16, l / 255);
+const levelOf = (s) => Math.abs(s - 1) < 0.02 ? 128 : Math.round(Math.log(Math.max(1, s / 0.25)) / Math.log(16) * 255);
+const speedLabel2 = (s) => (Math.round(s * 100) / 100).toString().replace(".", ",") + "×";
+let fxSpeedDrag = false;
+$("fxspeed").addEventListener("pointerdown", () => { fxSpeedDrag = true; });
+$("fxspeed").addEventListener("change", () => { fxSpeedDrag = false; });
+$("fxspeed").oninput = () => {
+  const s = speedOf(Number($("fxspeed").value));
+  $("fxspeed-v").textContent = speedLabel2(s);
+  cmdThrottled("fxspeed", "fx_speed", { speed: s });
+};
+$("fxspeed").ondblclick = () => cmd("fx_speed", { speed: 1 });
+function renderFxSpeed() {
+  const m = S.masters; if (!m) return;
+  if (!fxSpeedDrag) $("fxspeed").value = levelOf(m.fx_speed);
+  $("fxspeed-v").textContent = speedLabel2(m.fx_speed);
+  for (const [id, input] of subInputs) {
+    const box = input.parentElement.querySelector(".vspeed");
+    if (box) box.textContent = "Snelheid " + speedLabel2(m.sub_speed[id] || 1);
+  }
+}
+on("masters", renderFxSpeed);
+
 // --- BCF2000-stand ------------------------------------------------------------
 function renderPanelMode() {
   const p = S.panel; if (!p) return;
   for (const b of document.querySelectorAll(".panelmode .seg button")) b.classList.toggle("on", b.dataset.mode === p.mode);
   const first = p.sub_page * 7 + 1;
   $("panelhint").textContent = p.mode === "masters"
-    ? "Faders 1–7 = submasters " + first + "–" + (first + 6) + ", fader 8 = grandmaster. Bovenste knop 8 = blackout. Onderste knoppen 5/6 = andere submasters."
+    ? "Faders 1–7 = submasters " + first + "–" + (first + 6) + ", fader 8 = grandmaster. Bovenste knop 8 = blackout. Onderste knoppen 5/6 = andere submasters. Draaiknoppen 1–7 = snelheid van de effecten op die submaster, draaiknop 8 = alle effecten (midden = normaal)."
     : "Faders = losse kanalen (zie Kanalen). Achtste draaiknop indrukken wisselt de stand.";
 }
 for (const b of document.querySelectorAll(".panelmode .seg button")) {
