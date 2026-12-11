@@ -212,6 +212,38 @@ mod tests {
     }
 
     #[test]
+    fn effecten_blijven_bewaard() {
+        use crate::cue::{Cue, CueNumber};
+        use crate::effect::{Effect, Kind, Preset, Step};
+        use crate::values::{Value, Values};
+        let mut show = Show::default();
+        let mut cue = Cue::new(CueNumber::whole(1));
+        let mut steps = Effect::new(3, vec![1, 2], Preset::Steps);
+        let mut v = Values::new();
+        v.entry(2)
+            .or_default()
+            .insert(crate::fixture::Attribute::Dimmer, Value::Preset { preset: 5 });
+        if let Kind::Steps { steps: list, .. } = &mut steps.kind {
+            list.push(Step { values: v });
+        }
+        cue.effects = vec![steps, Effect::new(4, vec![1], Preset::Rainbow)];
+        cue.effects_off = true;
+        show.cues.cues.push(cue);
+        show.submasters
+            .store(
+                1,
+                "Fx".into(),
+                Values::new(),
+                vec![Effect::new(9, vec![1], Preset::Strobe)],
+                false,
+            )
+            .unwrap();
+        let back = Show::from_json(&show.to_json()).unwrap();
+        assert_eq!(back.cues, show.cues);
+        assert_eq!(back.submasters, show.submasters);
+    }
+
+    #[test]
     fn oude_show_krijgt_het_toneel_erbij() {
         let old = Show {
             screens: vec![

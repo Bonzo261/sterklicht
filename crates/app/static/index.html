@@ -52,10 +52,12 @@
       <label>In (s) <input type="number" id="ce-in" min="0" max="3600" step="0.1"></label>
       <label>Uit (s) <input type="number" id="ce-out" min="0" max="3600" step="0.1"></label>
       <label>Delay (s) <input type="number" id="ce-delay" min="0" max="3600" step="0.1"></label>
+      <label class="check" title="Stopt de effecten die in eerdere cues zijn begonnen"><span><input type="checkbox" id="ce-fxoff"> Effecten uit</span></label>
       <button type="button" id="ce-save" class="primary">Opslaan</button>
       <button type="button" id="ce-goto">Ga naar</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
       <button type="button" id="ce-delete" class="danger">Verwijderen</button>
+      <div class="cuefx" id="ce-fx" hidden></div>
     </form>
   </div>
   <div class="playside">

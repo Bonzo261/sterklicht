@@ -62,6 +62,13 @@ table.cues td.num { width: 80px; color: var(--muted); }
 .cueedit { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 10px; }
 .cueedit label, .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .cueedit label.grow { flex: 1; min-width: 200px; }
+.cueedit label.check span { display: flex; align-items: center; gap: 6px; min-height: 40px; color: var(--text); }
+.cuefx { flex-basis: 100%; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fxtag { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--yellow); color: #000; font-size: 12px; font-weight: 700; }
+.fxtag.off { background: none; color: var(--muted); border: 1px solid var(--line); }
+.vfader .vfx { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--yellow); text-align: center; }
+.vfader .vfx span { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.vfader .vfx button { min-height: 0; padding: 0 6px; font-size: 12px; }
 input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--btn-line); border-radius: 8px; min-height: 44px; padding: 0 10px; }
 input[type=number] { width: 110px; }
@@ -488,3 +495,4 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .progmain > .card.grow { min-height: 175px; }
 .progmain > #fx-card { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
 #fx-list { overflow-y: auto; min-height: 0; flex: 1; }
+#cuerows td:last-child { white-space: nowrap; }

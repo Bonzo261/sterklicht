@@ -278,6 +278,16 @@ tik op een effect. Het loopt meteen en zwelt in een seconde aan.
 Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
 een cirkel) slaat het effect gewoon over.
 
+**Effecten in cues en op faders.** Druk op **Opnemen** terwijl er een effect
+loopt: het effect gaat mee de cue in (ook als de programmer verder leeg is) en
+loopt zonder hapering door. Een effect blijft in de volgende cues lopen, tot
+een cue met **Effecten uit** (aanvinken bij het bewerken van de cue). Neem je
+hetzelfde effect later nog eens op, dan past die cue het effect aan in plaats
+van een tweede te starten. In de cuelijst staat "+1 fx" bij een cue met een
+effect; bij het bewerken haal je het er met **×** weer uit.
+Op **Faders → Programmer opslaan op submaster** gaat een lopend effect mee de
+fader op: de fader is dan de sterkte van het effect.
+
 - **Snelheid** in BPM (rondjes per minuut), ook met **Tap**: tik twee of meer
   keer op de maat.
 - **Grootte**: hoe ver het uitslaat. Een lamp die al aan staat (uit de cue of
@@ -567,6 +577,19 @@ twee schermen:
 5. Maak een kleurpreset en voeg die als stap toe met **+ Preset…**. Pas de
    preset daarna aan: de chase verandert mee.
 6. Haal een stap weg met **×**.
+
+## Test voor de effecten (stap 4)
+
+1. Kies vier lampen, start **Looplicht** en druk op **Opnemen**: cue 1 krijgt
+   "+1 fx" en het looplicht loopt gewoon door.
+2. Zet iets anders klaar en neem cue 2 op: het looplicht loopt nog.
+3. Neem cue 3 op en vink bij het bewerken **Effecten uit** aan, Opslaan. GO
+   naar cue 3: het looplicht zakt weg. Back naar cue 2: het komt terug.
+4. Start **Knipper** op twee lampen en sla de programmer op een submaster op.
+   Schuif die fader omhoog: het knipperen wordt sterker naarmate de fader
+   hoger staat. Op 0 stopt het.
+5. Sla de show op, open hem opnieuw: de effecten in de cues en op de fader
+   zijn er nog.
 
 ## Test voor fase 2
 

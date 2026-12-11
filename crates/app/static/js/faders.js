@@ -13,8 +13,10 @@ function renderSubs() {
   $("subsempty").hidden = list.length > 0;
   const box = $("subs");
   const ids = list.map((x) => x.id).join(",");
-  if (box.dataset.ids !== ids || list.some((x) => box.querySelector('[data-id="' + x.id + '"] .vname').textContent !== x.name)) {
+  const fxKey = list.map((x) => x.effects.map((e) => e.id).join("+")).join(",");
+  if (box.dataset.ids !== ids || box.dataset.fx !== fxKey || list.some((x) => box.querySelector('[data-id="' + x.id + '"] .vname').textContent !== x.name)) {
     box.dataset.ids = ids;
+    box.dataset.fx = fxKey;
     box.replaceChildren();
     subInputs.clear();
     for (const sub of list) {
@@ -37,6 +39,10 @@ function renderSubs() {
       box.append(el("div", { class: "vfader", dataset: { id: sub.id } },
         el("div", { class: "vnum" }, String(sub.id), del),
         el("div", { class: "vname", title: sub.fixtures.length + " armaturen" }, sub.name),
+        sub.effects.length ? el("div", { class: "vfx", title: "Effecten op deze fader: de fader is de sterkte" },
+          sub.effects.map((e) => el("span", null, e.name,
+            el("button", { type: "button", title: "Effect van de fader halen", "aria-label": e.name + " van de fader halen",
+              onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×")))) : null,
         input,
         el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
         flash));
@@ -73,7 +79,7 @@ $("gm").oninput = () => {
 $("bo").onclick = $("q-bo").onclick = () => cmd("blackout", { on: null });
 
 $("sub-store").onclick = async () => {
-  if (!S.prog || !Object.keys(S.prog.values).length) {
+  if (!S.prog || !(Object.keys(S.prog.values).length + (S.prog.effects || []).length)) {
     message("De programmer is leeg. Zet eerst iets klaar op Programmeren.", true);
     return;
   }

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use sterklicht_core::CHANNELS;
 
+use crate::effect::Effect;
 use crate::fixture::{Attribute, FULL};
 use crate::palette::Palettes;
 use crate::values::{Levels, Values};
@@ -21,6 +22,9 @@ pub struct Submaster {
     pub id: u32,
     pub name: String,
     pub values: Values,
+    /// Effecten op deze fader: de fader bepaalt hoe sterk ze meedoen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Effect>,
 }
 
 /// Alle submasters van een show.
@@ -41,12 +45,13 @@ impl Submasters {
         id: u32,
         name: String,
         values: Values,
+        effects: Vec<Effect>,
         merge: bool,
     ) -> Result<(), String> {
         if id == 0 || id > 99 {
             return Err("submasters gaan van 1 tot 99".into());
         }
-        if values.is_empty() {
+        if values.is_empty() && effects.is_empty() {
             return Err("de programmer is leeg; zet eerst iets klaar".into());
         }
         if let Some(s) = self.list.iter_mut().find(|s| s.id == id) {
@@ -55,15 +60,22 @@ impl Submasters {
             }
             if merge {
                 crate::values::merge(&mut s.values, &values);
+                crate::cue::merge_effects(&mut s.effects, &effects);
             } else {
                 s.values = values;
+                s.effects = effects;
             }
             return Ok(());
         }
         let name = if name.trim().is_empty() { format!("Sub {id}") } else { name };
-        self.list.push(Submaster { id, name, values });
+        self.list.push(Submaster { id, name, values, effects });
         self.list.sort_by_key(|s| s.id);
         Ok(())
+    }
+
+    /// Hoogste effect-id op de submasters.
+    pub fn max_effect_id(&self) -> u32 {
+        self.list.iter().flat_map(|s| s.effects.iter().map(|e| e.id)).max().unwrap_or(0)
     }
 
     pub fn remove(&mut self, id: u32) -> bool {
@@ -159,7 +171,7 @@ mod tests {
         v.entry(1).or_default().insert(Attribute::Dimmer, Value::Raw(FULL));
         v.entry(1).or_default().insert(Attribute::Red, Value::Raw(99));
         v.entry(2).or_default().insert(Attribute::Dimmer, Value::Raw(FULL));
-        subs.store(1, String::new(), v, false).unwrap();
+        subs.store(1, String::new(), v, vec![], false).unwrap();
         assert_eq!(subs.get(1).unwrap().name, "Sub 1");
         let p = Palettes::default();
 
@@ -196,8 +208,11 @@ mod tests {
     #[test]
     fn grenzen() {
         let mut s = Submasters::default();
-        assert!(s.store(0, String::new(), Values::new(), false).is_err());
-        assert!(s.store(1, String::new(), Values::new(), false).unwrap_err().contains("leeg"));
+        assert!(s.store(0, String::new(), Values::new(), vec![], false).is_err());
+        assert!(s
+            .store(1, String::new(), Values::new(), vec![], false)
+            .unwrap_err()
+            .contains("leeg"));
         assert!(!s.remove(1));
     }
 }

@@ -21,9 +21,13 @@ function renderCues() {
       el("td", { class: "num" }, secs(c.fade_in)),
       el("td", { class: "num" }, secs(c.fade_out)),
       el("td", { class: "num" }, c.delay ? secs(c.delay) : "–"),
-      el("td", { class: "num" }, c.changes + " wijz.")));
+      el("td", { class: "num" }, c.changes + " wijz.",
+        c.effects.length ? el("span", { class: "fxtag", title: c.effects.map((e) => e.name).join(", ") }, "+" + c.effects.length + " fx") : null,
+        c.effects_off ? el("span", { class: "fxtag off", title: "Stopt de effecten van eerdere cues" }, "fx uit") : null)));
   }
-  if (selectedCue && !cues.some((c) => c.number === selectedCue)) selectCue(null);
+  const sc = cues.find((c) => c.number === selectedCue);
+  if (selectedCue && !sc) selectCue(null);
+  else if (sc) renderCueEffects(sc);
 }
 
 function selectCue(n) {
@@ -36,8 +40,23 @@ function selectCue(n) {
     $("ce-in").value = c.fade_in;
     $("ce-out").value = c.fade_out;
     $("ce-delay").value = c.delay;
+    $("ce-fxoff").checked = c.effects_off;
+    renderCueEffects(c);
   }
   renderCues();
+}
+
+/** Effecten van de gekozen cue, met × om er een weg te halen. */
+function renderCueEffects(c) {
+  const box = $("ce-fx"); box.replaceChildren();
+  box.hidden = !c.effects.length;
+  if (!c.effects.length) return;
+  box.append(el("span", { class: "muted small" }, "Effecten in deze cue:"));
+  for (const e of c.effects) {
+    box.append(el("span", { class: "fxstep" }, e.name,
+      el("button", { type: "button", title: "Effect uit deze cue halen",
+        onclick: () => cmd("cue_remove_effect", { number: c.number, id: e.id }) }, "×")));
+  }
 }
 
 function cueLabel(n) {
@@ -82,6 +101,7 @@ $("ce-save").onclick = () => {
     new_number: n && n !== selectedCue ? n : null,
     label: $("ce-label").value,
     fade_in: num("ce-in"), fade_out: num("ce-out"), delay: num("ce-delay"),
+    effects_off: $("ce-fxoff").checked,
   });
   if (n) selectedCue = n.replace(",", ".");
 };

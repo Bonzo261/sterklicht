@@ -418,7 +418,7 @@ on("programmer", () => {
   renderTiles();
   const key = selection().join(",");
   if (key !== lastSelection) { lastSelection = key; renderAttrs(); } else updateAttrs();
-  const n = S.prog ? Object.keys(S.prog.values).length : 0;
+  const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
   $("rec-update").disabled = $("rec-record").disabled = n === 0;
 });
 on("output", () => { updateTiles(); updateAttrs(); });
