@@ -198,8 +198,7 @@ dialog label.field input[type=text] { width: 100%; }
 .vfader .vnum { font-weight: 800; font-size: 18px; display: flex; align-items: center; gap: 6px; }
 .vfader .vnum .x { min-height: 28px; padding: 0 8px; font-size: 14px; border-radius: 6px; }
 .vfader .vname { font-size: 13px; text-align: center; min-height: 32px; max-width: 96px; overflow: hidden; }
-.vfader input[type=range] { writing-mode: vertical-lr; direction: rtl; flex: 1; min-height: 200px; width: 48px;
-  accent-color: var(--yellow); }
+.vfader .vslot { flex: 1; min-height: 200px; width: 48px; }
 .vfader .v { font-variant-numeric: tabular-nums; font-weight: 600; }
 .vfader .flash { min-height: 44px; padding: 0 8px; font-size: 13px; width: 100%; }
 .masters { width: 320px; align-items: stretch; }
