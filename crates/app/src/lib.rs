@@ -15,6 +15,7 @@ mod network;
 mod pairing;
 mod settings;
 mod show;
+mod smoke;
 mod surface;
 mod web;
 

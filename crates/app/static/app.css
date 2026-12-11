@@ -470,6 +470,13 @@ ul.libres mark { background: none; color: var(--yellow); }
 .pairreq .actions button { min-height: 56px; min-width: 150px; font-size: 18px; }
 #devices .on { color: var(--ok); }
 .tabletonly-off { opacity: .5; pointer-events: none; }
+.smokeon { background: var(--yellow); color: #141414; font-weight: 700; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+button.smokestop { border: 2px solid #e5484d; color: #ff8a8d; font-weight: 700; white-space: nowrap; }
+button.smokestop.active { background: #e5484d; color: #fff; }
+.card.smoke { display: flex; flex-direction: column; gap: 8px; }
+.card.smoke button.active { background: var(--yellow); color: #141414; }
+.card.smoke p.bad { color: #ff8a8d; }
+.fxtag.smoke { background: #9AA0A6; }
 button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-weight: 700; white-space: nowrap; }
 
 /* Effecten */

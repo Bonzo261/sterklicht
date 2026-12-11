@@ -57,9 +57,28 @@ const HANDLERS = {
     renderSelection(); renderFixtures(); renderCheck();
   },
   playback: (m) => { R.play = m; renderPlay(); },
+  smoke: (m) => renderSmoke(m),
   error: (m) => toast(m.message, true),
   bye: () => toast("Sterklicht is afgesloten", true),
 };
+
+// ---------------- Rook ----------------
+let smokeState = null;
+function renderSmoke(s) {
+  smokeState = s;
+  const has = s.machines > 0;
+  const b = $("smokestop");
+  b.hidden = !has;
+  b.classList.toggle("active", s.stop);
+  b.textContent = s.stop ? "Noodstop: loslaten" : "Rook uit";
+  $("smokeon").hidden = !has || !s.on;
+  $("smokeon").textContent = s.burst_left ? "Rook " + String(s.burst_left).replace(".", ",") + " s" : "Rook aan";
+  $("q-smoke").hidden = !has;
+  $("q-burst").disabled = s.stop;
+  $("q-burst").textContent = "Rookstoot " + Math.round(s.settings.burst.level) + "% · " + String(s.settings.burst.seconds).replace(".", ",") + " s";
+}
+$("smokestop").onclick = () => cmd("smoke_stop", { on: !(smokeState && smokeState.stop) });
+$("q-burst").onclick = () => cmd("smoke_burst", {});
 
 // ---------------- Tabbladen ----------------
 function showPage(p) {

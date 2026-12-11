@@ -26,6 +26,8 @@
   <div id="panel" aria-label="Bedieningspaneel">
     <span class="name"><span class="dot" id="paneldot"></span><span id="panelname">BCF2000</span></span>
   </div>
+  <span id="smokeon" class="smokeon" hidden></span>
+  <button id="smokestop" type="button" class="smokestop" hidden>Rook uit</button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
   <button id="screenbtn" type="button" title="Welk scherm is dit?">Scherm 1</button>
   <button id="fullbtn" type="button" title="Volledig scherm (F11)" aria-label="Volledig scherm">⛶</button>
@@ -56,6 +58,7 @@
       <button type="button" id="ce-save" class="primary">Opslaan</button>
       <button type="button" id="ce-goto">Ga naar</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
+      <button type="button" id="ce-smoke" hidden>Rook…</button>
       <button type="button" id="ce-delete" class="danger">Verwijderen</button>
       <div class="cuefx" id="ce-fx" hidden></div>
     </form>
@@ -75,6 +78,15 @@
       <button type="button" id="pl-pause">Pause</button>
     </div>
     <button type="button" id="pl-fxstop" class="danger" hidden>Effecten stoppen</button>
+    <div class="card smoke" id="smoke-card" hidden>
+      <div class="cardhead"><h2>Rook en haze</h2><span class="spacer"></span><button type="button" id="sm-settings">Instellingen…</button></div>
+      <div class="row2">
+        <button type="button" id="sm-burst">Stoot</button>
+        <button type="button" id="sm-hold" title="Rook zolang je vasthoudt">Rook (vasthouden)</button>
+      </div>
+      <button type="button" id="sm-timer">Haze-timer</button>
+      <p class="muted small" id="sm-note"></p>
+    </div>
     <button type="button" id="pl-reset">Alles naar beginstand</button>
     <p class="muted small" id="pl-prog"></p>
   </div>
@@ -591,6 +603,7 @@
 <script src="/js/playback.js"></script>
 <script src="/js/programmer.js"></script>
 <script src="/js/effects.js"></script>
+<script src="/js/smoke.js"></script>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>

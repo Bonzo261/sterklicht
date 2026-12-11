@@ -38,11 +38,12 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         _ if !fallback_key.is_empty() => fallback_key.to_string(),
         _ => format!("ofl/{}", slug(&name)),
     };
-    let categories = v["categories"]
+    let categories: Vec<String> = v["categories"]
         .as_array()
         .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
     let wheels = v["wheels"].as_object();
+    let smoke = categories.iter().any(|c: &String| c == "Smoke" || c == "Hazer");
 
     // Fijn-kanaal-namen verwijzen naar hun hoofdkanaal.
     let mut fine_of: HashMap<&str, (&str, usize)> = HashMap::new();
@@ -80,6 +81,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     fine: false,
                     default: 0,
                     ranges: Vec::new(),
+                    start: 0,
                 });
                 continue;
             };
@@ -88,7 +90,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     .iter()
                     .find(|c| c.name == *parent && !c.fine)
                     .map(|c| c.attribute.clone())
-                    .unwrap_or_else(|| attribute_of(parent, &channels[*parent], wheels));
+                    .unwrap_or_else(|| attribute_of(parent, &channels[*parent], wheels, smoke));
                 let attribute =
                     if *level == 1 { parent_attr } else { Attribute::Other(ch_name.into()) };
                 out.push(Channel {
@@ -97,6 +99,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     fine: *level == 1,
                     default: 0,
                     ranges: Vec::new(),
+                    start: 0,
                 });
                 continue;
             }
@@ -105,14 +108,26 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     "modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\""
                 ));
             };
-            let mut attribute = attribute_of(ch_name, ch, wheels);
-            if out.iter().any(|c| c.attribute == attribute && !c.fine) {
+            let mut attribute = attribute_of(ch_name, ch, wheels, smoke);
+            // Twee rookkanalen (bijv. aan/uit en hoeveelheid) mogen allebei
+            // rook zijn: ze krijgen dezelfde waarde.
+            if attribute != Attribute::Fog
+                && out.iter().any(|c| c.attribute == attribute && !c.fine)
+            {
                 attribute = Attribute::Other(ch_name.into());
             }
             let bits = resolution(ch);
             let default = default_value(ch, &attribute, bits);
             let ranges = ranges(ch, wheels, ch_name, bits);
-            out.push(Channel { name: ch_name.into(), attribute, fine: false, default, ranges });
+            let start = if attribute == Attribute::Fog { fog_start(ch) } else { 0 };
+            out.push(Channel {
+                name: ch_name.into(),
+                attribute,
+                fine: false,
+                default,
+                ranges,
+                start,
+            });
         }
         // Het fijn-kanaal neemt het attribuut van zijn hoofdkanaal over, ook als
         // dat hoofdkanaal later in de lijst staat.
@@ -308,11 +323,32 @@ fn wheel_name<'a>(cap: &'a Value, ch_name: &'a str) -> &'a str {
     cap["wheel"].as_str().unwrap_or(ch_name)
 }
 
+/// Waar de rook begint: na de bereiken die niets doen of "uit" zijn.
+fn fog_start(ch: &Value) -> u8 {
+    let mut start = 0u32;
+    for cap in capabilities(ch) {
+        let off = cap["type"] == "NoFunction"
+            || cap["fogOutput"] == "off"
+            || cap["comment"].as_str().is_some_and(|c| c.to_lowercase().contains("off"));
+        let Some(r) = cap["dmxRange"].as_array() else { break };
+        if !off {
+            break;
+        }
+        start = r.get(1).and_then(Value::as_u64).map_or(start, |e| e as u32 + 1);
+    }
+    start.min(255) as u8
+}
+
 fn attribute_of(
     ch_name: &str,
     ch: &Value,
     wheels: Option<&serde_json::Map<String, Value>>,
+    smoke: bool,
 ) -> Attribute {
+    let lower = ch_name.to_lowercase();
+    if smoke && ["fan", "blower", "lüfter", "ventil"].iter().any(|w| lower.contains(w)) {
+        return Attribute::Fan;
+    }
     let caps = capabilities(ch);
     let main = caps
         .iter()
@@ -356,6 +392,7 @@ fn attribute_of(
         "Iris" => Attribute::Iris,
         "Prism" => Attribute::Prism,
         "PanTiltSpeed" => Attribute::Speed,
+        "Fog" | "FogOutput" => Attribute::Fog,
         _ => other(),
     }
 }
@@ -638,5 +675,43 @@ mod tests {
         assert_eq!(t.modes[0].channels[0].attribute.key(), Attribute::Red.key());
         assert_eq!(names(1), ["Red 1", "Green 1", "Red 2", "Green 2", "Red 3", "Green 3"]);
         assert_eq!(names(2), ["Red 3", "Red 1", "Ongebruikt", "Ongebruikt"]);
+    }
+
+    #[test]
+    fn rookmachines_uit_de_bibliotheek() {
+        use crate::fixture::SmokeKind;
+        use crate::render::fixture_dmx;
+        // Zoals de MDG theONE: aan/uit + hoeveelheid + rooksoort + ventilator.
+        let json = r#"{"name":"theONE","categories":["Hazer","Smoke"],"availableChannels":{
+          "Fog on/off":{"capabilities":[{"dmxRange":[0,127],"type":"NoFunction"},{"dmxRange":[128,255],"type":"Fog"}]},
+          "Fog output":{"capability":{"type":"FogOutput","fogOutputStart":"weak","fogOutputEnd":"strong"}},
+          "Haze / Fog":{"capabilities":[{"dmxRange":[0,127],"type":"FogType","fogType":"Haze"},{"dmxRange":[128,255],"type":"FogType","fogType":"Fog"}]},
+          "External Fan":{"capability":{"type":"Rotation","speedStart":"slow CW","speedEnd":"fast CW"}}},
+          "modes":[{"name":"4ch","channels":["Fog on/off","Fog output","Haze / Fog","External Fan"]}]}"#;
+        let t = parse(json, "ofl/theone").unwrap();
+        let m = &t.modes[0];
+        let attrs: Vec<String> = m.channels.iter().map(|c| c.attribute.key()).collect();
+        assert_eq!(attrs, ["fog", "fog", "other:Haze / Fog", "fan"]);
+        assert_eq!(m.channels[0].start, 128);
+        assert_eq!(m.channels[1].start, 0);
+        assert_eq!(t.smoke_kind(m), Some(SmokeKind::Both));
+        let mut a = std::collections::BTreeMap::new();
+        a.insert(Attribute::Fog, 0);
+        assert_eq!(fixture_dmx(m, &a)[..2], [0, 0], "uit is echt uit");
+        a.insert(Attribute::Fog, 257); // 1 DMX-stap
+        assert_eq!(fixture_dmx(m, &a)[..2], [129, 1], "een beetje rook zet hem al aan");
+        a.insert(Attribute::Fog, FULL);
+        assert_eq!(fixture_dmx(m, &a)[..2], [255, 255]);
+
+        // Een hazer met "Fan Speed" (Speed) en een geyser met "Auto Speed": alleen
+        // de ventilator wordt ventilator.
+        let json = r#"{"name":"Geyser","categories":["Smoke","Color Changer"],"availableChannels":{
+          "Fog":{"capabilities":[{"dmxRange":[0,9],"type":"NoFunction"},{"dmxRange":[10,255],"type":"Fog"}]},
+          "Auto Speed":{"capability":{"type":"Speed"}}},
+          "modes":[{"name":"2ch","channels":["Fog","Auto Speed"]}]}"#;
+        let t = parse(json, "ofl/geyser").unwrap();
+        assert_eq!(t.modes[0].channels[0].start, 10);
+        assert_eq!(t.modes[0].channels[1].attribute, Attribute::Other("Auto Speed".into()));
+        assert_eq!(t.smoke_kind(&t.modes[0]), Some(SmokeKind::Smoke));
     }
 }

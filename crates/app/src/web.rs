@@ -49,6 +49,7 @@ const FILES: &[(&str, &str, &str)] = &[
         include_str!("../static/js/programmer.js"),
     ),
     ("/js/effects.js", "text/javascript; charset=utf-8", include_str!("../static/js/effects.js")),
+    ("/js/smoke.js", "text/javascript; charset=utf-8", include_str!("../static/js/smoke.js")),
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
@@ -275,6 +276,8 @@ pub enum ServerMsg {
     },
     /// Grandmaster, blackout en submasterfaders.
     Masters(Masters),
+    /// Rook en haze: wat er nu uitgaat, stoot, timer, noodstop.
+    Smoke(crate::smoke::SmokeStatus),
     Backups {
         list: Vec<BackupInfo>,
     },
@@ -537,6 +540,7 @@ fn spawn_show_ticker(state: AppState) {
         let mut last_play = String::new();
         let mut last_out = String::new();
         let mut last_dmx = String::new();
+        let mut last_smoke = String::new();
         loop {
             tick.tick().await;
             let play = to_json(&ServerMsg::Playback(state.show.playback()));
@@ -548,6 +552,11 @@ fn spawn_show_ticker(state: AppState) {
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
+            }
+            let smoke = to_json(&ServerMsg::Smoke(state.show.smoke()));
+            if smoke != last_smoke {
+                let _ = state.tx.send(smoke.clone());
+                last_smoke = smoke;
             }
             let dmx = to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() });
             if dmx != last_dmx {
@@ -868,6 +877,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
         to_json(&state.midi.msg()),
         to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
         to_json(&ServerMsg::Masters(state.show.masters())),
+        to_json(&ServerMsg::Smoke(state.show.smoke())),
         to_json(&welcome_msg(&state)),
         to_json(&ServerMsg::Library(state.library.info())),
         to_json(&pairing_msg(&state)),

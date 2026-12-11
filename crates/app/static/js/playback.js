@@ -23,7 +23,8 @@ function renderCues() {
       el("td", { class: "num" }, c.delay ? secs(c.delay) : "–"),
       el("td", { class: "num" }, c.changes + " wijz.",
         c.effects.length ? el("span", { class: "fxtag", title: c.effects.map((e) => e.name).join(", ") }, "+" + c.effects.length + " fx") : null,
-        c.effects_off ? el("span", { class: "fxtag off", title: "Stopt de effecten van eerdere cues" }, "fx uit") : null)));
+        c.effects_off ? el("span", { class: "fxtag off", title: "Stopt de effecten van eerdere cues" }, "fx uit") : null,
+        c.smoke ? el("span", { class: "fxtag smoke", title: "Rook bij GO: " + cueSmokeLabel(c.smoke) }, "rook") : null)));
   }
   const sc = cues.find((c) => c.number === selectedCue);
   if (selectedCue && !sc) selectCue(null);
@@ -41,6 +42,7 @@ function selectCue(n) {
     $("ce-out").value = c.fade_out;
     $("ce-delay").value = c.delay;
     $("ce-fxoff").checked = c.effects_off;
+    $("ce-smoke").hidden = !(S.smoke && S.smoke.machines > 0) && !c.smoke;
     renderCueEffects(c);
   }
   renderCues();
@@ -114,6 +116,10 @@ $("ce-copy").onclick = async () => {
     { id: "to", label: "Nieuw cuenummer", value: String(last), inputmode: "decimal" },
   ], "Kopiëren");
   if (r) cmd("copy_cue", { number: selectedCue, new_number: r.to.trim() || null });
+};
+$("ce-smoke").onclick = () => {
+  const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
+  if (c) editCueSmoke(c);
 };
 $("ce-goto").onclick = () => selectedCue && cmd("goto", { number: selectedCue });
 $("ce-delete").onclick = async () => {

@@ -37,6 +37,10 @@ pub enum Attribute {
     Iris,
     Prism,
     Speed,
+    /// Rook of haze: hoeveel de machine uitstoot.
+    Fog,
+    /// Ventilator van een rookmachine of hazer.
+    Fan,
     /// Alle andere functies, met de naam van het kanaal.
     Other(String),
 }
@@ -49,6 +53,8 @@ pub enum Group {
     Color,
     Position,
     Beam,
+    /// Rook en haze: een eigen laag, los van grandmaster en blackout.
+    Smoke,
     Other,
 }
 
@@ -74,6 +80,8 @@ const NAMED: &[(Attribute, &str, &str)] = &[
     (Attribute::Iris, "iris", "Iris"),
     (Attribute::Prism, "prism", "Prisma"),
     (Attribute::Speed, "speed", "Snelheid"),
+    (Attribute::Fog, "fog", "Rook"),
+    (Attribute::Fan, "fan", "Ventilator"),
 ];
 
 impl Attribute {
@@ -102,6 +110,7 @@ impl Attribute {
             }
             Pan | Tilt => Group::Position,
             Gobo | GoboRotation | Shutter | Zoom | Focus | Iris | Prism => Group::Beam,
+            Fog | Fan => Group::Smoke,
             Speed | Other(_) => Group::Other,
         }
     }
@@ -168,6 +177,14 @@ pub struct Channel {
     pub default: u16,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranges: Vec<Range>,
+    /// DMX-waarde waar de functie begint (alleen bij rook): bijv. 0–31 doet
+    /// niets en 32–255 is rook. Elke waarde boven 0 komt dan in 32–255 terecht.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub start: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 /// Een kanaalindeling van een armatuur, bijv. "11-channel".
@@ -230,6 +247,11 @@ impl Mode {
             .map_or(&[], |c| c.ranges.as_slice())
     }
 
+    /// Heeft deze modus een rookkanaal?
+    pub fn has_fog(&self) -> bool {
+        self.channels.iter().any(|c| c.attribute == Attribute::Fog)
+    }
+
     /// Is dit attribuut 16 bits (heeft het een fijn-kanaal)?
     pub fn is_16bit(&self, attr: &Attribute) -> bool {
         self.channels.iter().any(|c| &c.attribute == attr && c.fine)
@@ -247,6 +269,33 @@ pub struct FixtureType {
     #[serde(default)]
     pub categories: Vec<String>,
     pub modes: Vec<Mode>,
+}
+
+/// Wat voor rookmachine een armatuur is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmokeKind {
+    /// Rookmachine: stoten, en vanzelf uit na de maximale duur.
+    Smoke,
+    /// Hazer: mag lang aan blijven.
+    Haze,
+    /// Allebei (bijv. een machine die rook en haze kan).
+    Both,
+}
+
+impl FixtureType {
+    /// Rookmachine of hazer, als de modus een rookkanaal heeft.
+    pub fn smoke_kind(&self, mode: &Mode) -> Option<SmokeKind> {
+        if !mode.has_fog() {
+            return None;
+        }
+        let has = |c: &str| self.categories.iter().any(|x| x == c);
+        Some(match (has("Smoke"), has("Hazer")) {
+            (true, true) => SmokeKind::Both,
+            (false, true) => SmokeKind::Haze,
+            _ => SmokeKind::Smoke,
+        })
+    }
 }
 
 impl FixtureType {
@@ -339,7 +388,7 @@ pub fn custom_key(manufacturer: &str, name: &str) -> String {
 }
 
 fn ch(name: &str, attribute: Attribute, default: u16) -> Channel {
-    Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new() }
+    Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new(), start: 0 }
 }
 
 fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> FixtureType {
@@ -385,6 +434,14 @@ pub fn builtin_types() -> Vec<FixtureType> {
                 ch("Blauw", Blue, FULL),
             ],
         ),
+        builtin("rook-1", "Rookmachine", "Smoke", vec![ch("Rook", Fog, 0)]),
+        builtin(
+            "rook-2",
+            "Rookmachine met ventilator",
+            "Smoke",
+            vec![ch("Rook", Fog, 0), ch("Ventilator", Fan, 0)],
+        ),
+        builtin("hazer-2", "Hazer", "Hazer", vec![ch("Haze", Fog, 0), ch("Ventilator", Fan, 0)]),
     ]
 }
 

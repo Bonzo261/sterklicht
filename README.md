@@ -305,6 +305,35 @@ Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
 stap.
 
+### Rook en haze
+
+Patch je rookmachine of hazer zoals een lamp: met een profiel uit de
+bibliotheek (soort Smoke of Hazer) of een van de ingebouwde profielen
+(**Rookmachine**, **Rookmachine met ventilator**, **Hazer**). Sterklicht
+herkent het rookkanaal en de ventilator. Heeft een machine een stuk "uit"
+onderin het kanaal (bijv. 0–31 doet niets), dan zet elke waarde boven 0 hem
+toch aan. Twee rookkanalen (aan/uit en hoeveelheid) krijgen samen één
+schuif.
+
+- **Haze-niveau in een cue**: selecteer de hazer, zet **Rook** (en de
+  **Ventilator**) in de programmer en neem op. Dat trackt door zoals elke
+  waarde.
+- **Afspelen → Rook en haze**: **Stoot** (standaard 80% · 4 s), **Rook**
+  zolang je vasthoudt, en de **Haze-timer** (standaard 5 s aan, elke 60 s, op
+  40%). De standaarden pas je aan met **Instellingen…**. Stoot en vasthouden
+  gaan naar de rookmachines, de timer naar de hazers (heb je alleen één
+  soort, dan naar die).
+- **Rook in een cue**: bewerk de cue en tik op **Rook…**: een stoot en/of de
+  haze-timer starten of stoppen. Dat gebeurt bij GO naar die cue (niet bij
+  Back).
+- **Rook uit** (rechtsboven, ook op de tablet) is de noodstop: alle rook en
+  haze op 0 tot je hem weer loslaat.
+
+Veilig: grandmaster, blackout, Stellen en effecten raken de rook niet. Een
+rookmachine (geen hazer) die langer dan de maximale duur (standaard 30 s)
+rook krijgt uit een cue, gaat vanzelf uit, met een melding. Na het starten
+van Sterklicht doet de rook uit de cuelijst pas mee na de eerste GO.
+
 ### Afspelen
 
 **GO** (of de spatiebalk) start de volgende cue, **Back** gaat terug,
@@ -590,6 +619,24 @@ twee schermen:
    hoger staat. Op 0 stopt het.
 5. Sla de show op, open hem opnieuw: de effecten in de cues en op de fader
    zijn er nog.
+
+## Test voor rook en haze
+
+1. Patch een **Rookmachine met ventilator** en een **Hazer** (of jouw
+   machines uit de bibliotheek). Rechtsboven verschijnt **Rook uit**, op
+   Afspelen de kaart **Rook en haze**.
+2. Tik **Stoot**: de rookmachine geeft 4 s rook (zie Uitvoer), de kop toont
+   de resterende tijd. Druk tijdens de stoot op **Blackout**: de rook gaat
+   gewoon door.
+3. Houd **Rook** vast: rook zolang je vasthoudt, loslaten = uit.
+4. Zet de **Haze-timer** aan: de hazer gaat 5 s aan, elke 60 s.
+5. Tik **Rook uit**: alles op 0, de knoppen gaan uit. Nog eens tikken =
+   loslaten.
+6. Zet de hazer op 30% in de programmer en neem een cue op. Herstart
+   Sterklicht: de hazer blijft uit tot je GO drukt.
+7. Bewerk een cue, **Rook…**, zet een stoot aan. GO naar die cue: de stoot
+   start.
+8. Op de tablet (Cues): **Rookstoot** en de noodstop rechtsboven.
 
 ## Test voor fase 2
 

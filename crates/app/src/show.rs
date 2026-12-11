@@ -10,12 +10,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
 use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
 use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
+use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
     ofl, Attribute, CueNumber, Group, Levels, PatchedFixture, Playback, PlaybackStatus, PresetKind,
@@ -44,6 +46,8 @@ pub struct Core {
     cue_fx_for: Option<(u64, Option<usize>)>,
     /// Effecten op submasters.
     pub sub_fx: Effects,
+    /// Rook en haze (na grandmaster en blackout).
+    pub smoke: Smoke,
 }
 
 /// Een lopend effect met zijn eigen klok.
@@ -221,6 +225,14 @@ fn apply_check(out: &mut Levels, show: &Show, prog: &Levels, check: &Check) {
             v.extend(p.iter().map(|(a, x)| (a.clone(), *x)));
         }
         v.insert(Attribute::Dimmer, FULL);
+        // Stellen raakt rook nooit.
+        if let Some(old) = out.get(&n) {
+            for a in [Attribute::Fog, Attribute::Fan] {
+                if let Some(x) = old.get(&a) {
+                    v.insert(a, *x);
+                }
+            }
+        }
         out.insert(n, v);
     }
 }
@@ -241,6 +253,7 @@ impl Core {
             cue_fx: Effects::default(),
             cue_fx_for: None,
             sub_fx: Effects::default(),
+            smoke: Smoke::default(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -267,9 +280,13 @@ impl Core {
             cue_fx,
             cue_fx_for,
             sub_fx,
+            smoke,
             ..
         } = self;
         let mut pb = playback.levels(show, *rev, now);
+        if !smoke.armed {
+            smoke::disarm(show, &mut pb);
+        }
         // Effecten uit de cuelijst: alleen opnieuw opzoeken als er iets veranderd is.
         let at = (*rev, playback.current());
         if *cue_fx_for != Some(at) {
@@ -314,6 +331,7 @@ impl Core {
         effect::apply(show, &mut out, &effects.running());
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
+        smoke.apply(show, &mut out, now);
         out
     }
 
@@ -323,6 +341,15 @@ impl Core {
             blackout: self.blackout,
             subs: self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect(),
         }
+    }
+}
+
+/// Na GO naar een cue: de rook van die cue starten.
+fn cue_smoke(show: &Show, playback: &Playback, smoke: &mut Smoke, now: Instant) {
+    smoke.armed = true;
+    let c = playback.current().and_then(|i| show.cues.cues.get(i)).and_then(|c| c.smoke);
+    if let Some(c) = c {
+        smoke.cue(&c, now);
     }
 }
 
@@ -595,6 +622,35 @@ pub enum ShowCmd {
         index: usize,
     },
     EffectStopAll,
+    // Rook en haze
+    /// Noodstop aan/uit (`None` = omzetten).
+    SmokeStop {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Rookstoot (zonder waarden: de standaard van de show).
+    SmokeBurst {
+        #[serde(default)]
+        burst: Option<Burst>,
+    },
+    /// Rook zolang de knop wordt vastgehouden (scherm herhaalt dit).
+    SmokeHold {
+        on: bool,
+    },
+    /// Haze-timer aan (met of zonder eigen waarden) of uit.
+    SmokeTimer {
+        on: bool,
+        #[serde(default)]
+        timer: Option<Timer>,
+    },
+    SmokeSettings {
+        settings: SmokeSettings,
+    },
+    /// Rook bij GO naar een cue (`None` = geen).
+    CueSmoke {
+        number: String,
+        smoke: Option<CueSmoke>,
+    },
 }
 
 /// Wat een commando heeft veranderd: daarvan krijgen de schermen een nieuwe versie.
@@ -610,6 +666,8 @@ const SHOW: Changed = Changed { show: true, programmer: true, playback: true, ma
 const PROG: Changed = Changed { show: false, programmer: true, playback: false, masters: false };
 const PLAY: Changed = Changed { show: false, programmer: false, playback: true, masters: false };
 const MASTERS: Changed = Changed { show: false, programmer: false, playback: false, masters: true };
+/// Niets om te sturen (de rookstand gaat elke 100 ms mee).
+const NONE: Changed = Changed { show: false, programmer: false, playback: false, masters: false };
 
 /// De show met opslag.
 #[derive(Clone)]
@@ -775,6 +833,7 @@ impl ShowControl {
             cue_fx,
             cue_fx_for: _,
             sub_fx: _,
+            smoke,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
@@ -1154,6 +1213,32 @@ impl ShowControl {
                 }
                 SHOW
             }
+            ShowCmd::SmokeStop { on } => {
+                smoke.set_stop(on.unwrap_or(!smoke.stop));
+                NONE
+            }
+            ShowCmd::SmokeBurst { burst } => {
+                smoke.burst(burst.unwrap_or(show.smoke.burst), now)?;
+                NONE
+            }
+            ShowCmd::SmokeHold { on } => {
+                smoke.hold(on, now)?;
+                NONE
+            }
+            ShowCmd::SmokeTimer { on, timer } => {
+                smoke.timer(on.then(|| timer.unwrap_or(show.smoke.timer)), now)?;
+                NONE
+            }
+            ShowCmd::SmokeSettings { settings } => {
+                show.smoke = settings.clamp();
+                SHOW
+            }
+            ShowCmd::CueSmoke { number, smoke: cs } => {
+                let n = self::number(&number)?;
+                let i = show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+                show.cues.cues[i].smoke = cs.map(CueSmoke::clamp).filter(|c| !c.is_empty());
+                SHOW
+            }
             ShowCmd::DeleteSub { id } => {
                 show.submasters.remove(id);
                 sub_levels.remove(&id);
@@ -1191,10 +1276,12 @@ impl ShowControl {
             }
             ShowCmd::Go => {
                 playback.go(show, *rev, now)?;
+                cue_smoke(show, playback, smoke, now);
                 PLAY
             }
             ShowCmd::Back => {
                 playback.back(show, *rev, now)?;
+                smoke.armed = true;
                 PLAY
             }
             ShowCmd::Pause => {
@@ -1205,10 +1292,12 @@ impl ShowControl {
             }
             ShowCmd::Goto { number } => {
                 playback.goto(show, *rev, now, self::number(&number)?, false)?;
+                cue_smoke(show, playback, smoke, now);
                 PLAY
             }
             ShowCmd::Reset => {
                 playback.reset(show, *rev, now, 2.0);
+                smoke.armed = true;
                 PLAY
             }
             ShowCmd::Check { mut fixtures, solo } => {
@@ -1337,6 +1426,11 @@ impl ShowControl {
     pub fn playback(&self) -> PlaybackStatus {
         let core = self.lock();
         core.playback.status(&core.show, Instant::now())
+    }
+
+    pub fn smoke(&self) -> SmokeStatus {
+        let core = self.lock();
+        core.smoke.status(&core.show, Instant::now())
     }
 
     /// Huidige uitvoer per armatuur (voor de tegels op het scherm).
@@ -1524,6 +1618,7 @@ pub struct CueInfo {
     /// Effecten die in deze cue beginnen.
     pub effects: Vec<EffectTag>,
     pub effects_off: bool,
+    pub smoke: Option<CueSmoke>,
 }
 
 /// Een effect in een cue of op een submaster, voor de lijst op het scherm.
@@ -1659,6 +1754,7 @@ pub fn show_data(show: &Show) -> ShowData {
             changes: sterklicht_show::values::count(&c.values),
             effects: effect_tags(&c.effects),
             effects_off: c.effects_off,
+            smoke: c.smoke,
         })
         .collect();
     ShowData {
@@ -1782,6 +1878,74 @@ mod tests {
         assert!(e.contains("bestaat al"));
         assert!(!c.lock().programmer.is_empty(), "waarden niet kwijt na een fout");
         assert!(c.apply(cmd(r#"{"op":"record","number":"x","mode":"track"}"#)).is_err());
+    }
+
+    #[test]
+    fn rook_en_haze() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/rook-1","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":2,"type_key":"sterklicht/hazer-2","mode":"2-kanaals","universe":1,"address":2}}"#)).unwrap();
+        let fog = |l: &Levels, f: u32| l[&f][&Attribute::Fog];
+        let from_pct = sterklicht_show::values::from_percent;
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // Stoot (80%, 4 s) op de rookmachine, ook bij blackout; de hazer niet.
+        c.apply(cmd(r#"{"op":"blackout","on":true}"#)).unwrap();
+        c.lock().smoke.burst(Burst { level: 80.0, seconds: 4.0 }, t0).unwrap();
+        let l = c.lock().levels(at(1000));
+        assert_eq!(fog(&l, 1), from_pct(80.0));
+        assert_eq!(fog(&l, 2), 0, "stoot is voor de rookmachine");
+        assert!(c.smoke().burst_left.is_some());
+        assert_eq!(fog(&c.lock().levels(at(4100)), 1), 0, "na 4 s vanzelf uit");
+        // Haze-timer: 5 s aan, elke 60 s, op de hazer.
+        c.lock().smoke.timer(Some(Timer { level: 40.0, on: 5.0, every: 60.0 }), at(5000)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(6000)), 2), from_pct(40.0));
+        assert_eq!(fog(&c.lock().levels(at(11000)), 2), 0);
+        assert_eq!(fog(&c.lock().levels(at(66000)), 2), from_pct(40.0), "volgende ronde");
+        // Noodstop wint van alles en wist de timer.
+        c.apply(cmd(r#"{"op":"smoke_stop","on":true}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(66100)), 2), 0);
+        assert!(c.apply(cmd(r#"{"op":"smoke_burst"}"#)).is_err());
+        c.apply(cmd(r#"{"op":"smoke_stop","on":false}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(66200)), 2), 0, "timer is weg");
+        c.apply(cmd(r#"{"op":"blackout","on":false}"#)).unwrap();
+
+        // Haze-niveau in een cue: pas na GO (niet na het starten), en Stellen
+        // raakt het niet. De hazer mag lang aan, de rookmachine niet.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 2"}"#)).unwrap();
+        c.apply(ShowCmd::Set { attr: Attribute::Fog, value: from_pct(30.0) }).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        c.lock().smoke.armed = false;
+        let t1 = Instant::now();
+        let l = c.lock().levels(t1);
+        assert_eq!((fog(&l, 1), fog(&l, 2)), (0, 0), "na het starten nog geen rook");
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        let later = |s: u64| t1 + Duration::from_secs(s);
+        let l = c.lock().levels(later(5));
+        assert_eq!((fog(&l, 1), fog(&l, 2)), (from_pct(30.0), from_pct(30.0)));
+        c.apply(cmd(r#"{"op":"check","fixtures":[2],"solo":true}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(later(6)), 2), from_pct(30.0), "Stellen raakt rook niet");
+        c.apply(cmd(r#"{"op":"check","fixtures":[]}"#)).unwrap();
+        let l = c.lock().levels(later(40));
+        assert_eq!(fog(&l, 1), 0, "rookmachine na 30 s vanzelf uit");
+        assert_eq!(fog(&l, 2), from_pct(30.0), "hazer blijft aan");
+        assert!(c.smoke().note.unwrap().contains("vanzelf uit"));
+
+        // Stoot in een cue: start bij GO.
+        // "@" raakt geen rook ("alles vol" zet geen rookmachine aan).
+        assert!(
+            c.apply(cmd(r#"{"op":"command","text":"1 @ 100"}"#)).is_err()
+                || c.programmer().values.is_empty()
+        );
+        c.apply(ShowCmd::SetOne { fixture: 1, attr: Attribute::Fog, value: 0 }).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"2","mode":"track"}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"cue_smoke","number":"2","smoke":{"burst":{"level":100,"seconds":3}}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"go"}"#)).unwrap();
+        assert_eq!(c.smoke().burst_left.map(|s| s > 2.0), Some(true));
     }
 
     #[test]

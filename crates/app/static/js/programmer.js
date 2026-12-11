@@ -2,7 +2,7 @@
 // Tabblad Programmeren: armaturen selecteren, waarden zetten, groepen, presets en cues opnemen.
 
 const GROUPS = [
-  ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["other", "Overig"],
+  ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["smoke", "Rook"], ["other", "Overig"],
 ];
 const PRESET_KIND = { intensity: "intensity", color: "color", position: "position", beam: "beam" };
 const QUICK_COLORS = [
