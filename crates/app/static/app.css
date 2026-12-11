@@ -238,10 +238,17 @@ button.bo.active { background: var(--bad); color: #fff; border-color: #fff; anim
 body.blackout header { box-shadow: inset 0 -3px 0 var(--bad); }
 
 /* Beheer */
-#page-admin { overflow: auto; align-items: flex-start; }
-.admincol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.admincol > .card { flex: none; }
-.admincol > .card.grow { max-height: 520px; }
+#page-admin { overflow: hidden; }
+.adminnav { width: 300px; flex: none; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.adminnav button { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 72px; padding: 10px 16px; }
+.adminnav button b { font-size: 17px; }
+.adminnav button span { font-size: 13px; color: var(--muted); font-weight: 400; }
+.adminnav button.on span { color: #cfd6ee; }
+.adminnav button.dot b::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%;
+  background: var(--yellow); vertical-align: middle; }
+.adminbody { flex: 1; min-width: 0; overflow: auto; }
+.admgroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-items: start; }
+.admgroup > .card.grow { max-height: 620px; }
 table.backups td, table.maps td { height: 48px; cursor: default; }
 td.act { text-align: right; width: 1%; white-space: nowrap; }
 td.act button { min-height: 40px; }

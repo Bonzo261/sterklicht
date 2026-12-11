@@ -3,6 +3,17 @@
 
 let admin = null;
 
+// Beheer is verdeeld in onderdelen; links kies je welk onderdeel je ziet.
+function adminGroup(key) {
+  const keys = [...document.querySelectorAll("#adminnav button")].map((b) => b.dataset.group);
+  if (!keys.includes(key)) key = keys[0];
+  localStorage.setItem("sterklicht-beheer", key);
+  for (const b of document.querySelectorAll("#adminnav button")) b.classList.toggle("on", b.dataset.group === key);
+  for (const g of document.querySelectorAll(".admgroup")) g.hidden = g.dataset.group !== key;
+}
+for (const b of document.querySelectorAll("#adminnav button")) b.onclick = () => adminGroup(b.dataset.group);
+adminGroup(localStorage.getItem("sterklicht-beheer"));
+
 on("tab", (tab) => {
   if (tab !== "admin") return;
   send({ type: "get_admin" });
@@ -227,6 +238,7 @@ function renderUpdate() {
   inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
   $("up-restart").hidden = !u.restart;
   $("adminbtn").classList.toggle("dot", !!u.newer && !u.restart);
+  document.querySelector('#adminnav [data-group="app"]').classList.toggle("dot", !!u.newer || !!u.restart);
   $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
 }
 on("update", (m) => { UPD = m; renderUpdate(); });

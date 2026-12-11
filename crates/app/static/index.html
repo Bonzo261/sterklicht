@@ -363,92 +363,108 @@
 
 <!-- ========================= BEHEER ======================= -->
 <section class="page" id="page-admin">
-  <div class="admincol">
-    <div class="card form">
-      <h2>Netwerk (DMX naar de nodes)</h2>
-      <p class="muted small" id="adm-net"></p>
-      <div class="actions"><button type="button" id="netbtn">Netwerk instellen…</button></div>
-    </div>
-    <div class="card form">
-      <h2>Showbestand</h2>
-      <label>Naam <input type="text" id="show-name"></label>
-      <div class="actions wrap">
-        <a class="btn" href="/show.json" download>Downloaden</a>
-        <label class="filebtn">Openen…<input type="file" id="show-file" accept=".json,application/json"></label>
-        <button type="button" id="show-new" class="danger">Nieuwe show</button>
+  <nav class="adminnav" id="adminnav" aria-label="Onderdelen van Beheer">
+    <button type="button" data-group="show"><b>Show en back-ups</b><span>Showbestand openen, bewaren en terugzetten</span></button>
+    <button type="button" data-group="screens"><b>Schermen</b><span>Welke tabbladen op welk scherm</span></button>
+    <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar de nodes (Art-Net / sACN)</span></button>
+    <button type="button" data-group="control"><b>Bediening</b><span>MIDI-apparaten en tablets</span></button>
+    <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
+    <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
+  </nav>
+  <div class="adminbody">
+    <div class="admgroup" data-group="show" hidden>
+      <div class="card form">
+        <h2>Showbestand</h2>
+        <label>Naam <input type="text" id="show-name"></label>
+        <div class="actions wrap">
+          <a class="btn" href="/show.json" download>Downloaden</a>
+          <label class="filebtn">Openen…<input type="file" id="show-file" accept=".json,application/json"></label>
+          <button type="button" id="show-new" class="danger">Nieuwe show</button>
+        </div>
+        <p class="muted small">De show wordt na elke wijziging vanzelf bewaard. Downloaden maakt een kopie, bijv. voor een andere computer.</p>
       </div>
-      <p class="muted small">De show wordt na elke wijziging vanzelf bewaard. Downloaden maakt een kopie, bijv. voor een andere computer.</p>
-    </div>
-    <div class="card form grow">
-      <div class="cardhead">
-        <h2>Back-ups</h2>
-        <span class="spacer"></span>
-        <button type="button" id="bk-refresh">Vernieuwen</button>
+      <div class="card form grow">
+        <div class="cardhead">
+          <h2>Back-ups</h2>
+          <span class="spacer"></span>
+          <button type="button" id="bk-refresh">Vernieuwen</button>
+        </div>
+        <p class="muted small">Elke 10 minuten (als er iets is veranderd), bij het starten en vóór openen of terugzetten. De nieuwste 50 blijven bewaard.</p>
+        <div class="tablewrap"><table class="backups"><tbody id="backups"></tbody></table></div>
       </div>
-      <p class="muted small">Elke 10 minuten (als er iets is veranderd), bij het starten en vóór openen of terugzetten. De nieuwste 50 blijven bewaard.</p>
-      <div class="tablewrap"><table class="backups"><tbody id="backups"></tbody></table></div>
-    </div>
-  </div>
-  <div class="admincol">
-    <div class="card form">
-      <h2>MIDI-apparaten</h2>
-      <p class="muted small" id="midi-ports"></p>
-      <div class="learn">
-        <select id="midi-fn" aria-label="Functie"></select>
-        <input type="number" id="midi-sub" min="1" max="99" value="1" aria-label="Submasternummer">
-        <button type="button" id="midi-learn" class="primary">Leren</button>
-      </div>
-      <p class="learning" id="midi-learning" hidden>Beweeg nu de knop of fader op het apparaat… <button type="button" id="midi-cancel">Stoppen</button></p>
-      <p class="muted small" id="midi-last"></p>
-      <div class="tablewrap"><table class="maps"><tbody id="midi-maps"></tbody></table></div>
-      <p class="muted small">De BCF2000 heeft een eigen vaste indeling (zie <b>Faders</b>) en staat hier niet tussen.</p>
-    </div>
-    <div class="card form">
-      <h2>Tablet</h2>
-      <label class="row"><input type="checkbox" id="remote"> Bedienpagina ook bereikbaar vanaf andere apparaten in het netwerk</label>
-      <p class="muted small" id="remote-info"></p>
-      <ul class="addr" id="remote-addr"></ul>
-      <p class="muted small">Een nieuwe tablet moet je hier eerst goedkeuren: op de tablet staat dan een code, en op deze computer verschijnt de vraag of hij mag koppelen.</p>
-      <div class="field">Gekoppelde tablets</div>
-      <ul class="types" id="devices"></ul>
-    </div>
-    <div class="card form">
-      <h2>Armatuurbibliotheek</h2>
-      <p class="muted small" id="lib-info"></p>
-      <div class="actions wrap">
-        <button type="button" id="lib-update">Bijwerken via internet</button>
-        <label class="filebtn">Bijwerken uit zip-bestand…<input type="file" id="lib-zip" accept=".zip,application/zip"></label>
-      </div>
-      <p class="muted small">Geen internet op deze computer? Download op een andere computer de zip van
-        <a href="https://github.com/OpenLightingProject/open-fixture-library" target="_blank" rel="noopener">github.com/OpenLightingProject/open-fixture-library</a>
-        (knop <i>Code</i> › <i>Download ZIP</i>) en kies hem hier. Profielen die al in je show zitten veranderen niet.</p>
-    </div>
-  </div>
-  <div class="admincol">
-    <div class="card form">
-      <h2>Schermen</h2>
-      <p class="muted small">Elk scherm (venster) toont alleen zijn eigen tabbladen. GO en Back staan onderaan op elk scherm.</p>
-      <div id="screens"></div>
-      <div class="actions"><button type="button" id="scr-save" class="primary">Indeling bewaren</button></div>
-    </div>
-    <div class="card form">
-      <h2>Bestanden</h2>
-      <dl class="paths" id="paths"></dl>
-    </div>
-    <div class="card form">
-      <h2>Updates</h2>
-      <p class="muted small" id="up-info">Versie …</p>
-      <p class="small" id="up-notes" hidden></p>
-      <div class="actions">
-        <button type="button" id="up-check">Zoeken naar updates</button>
-        <button type="button" id="up-install" class="primary" hidden>Nu bijwerken</button>
-        <button type="button" id="up-restart" class="primary" hidden>Opnieuw starten</button>
+      <div class="card form">
+        <h2>Bestanden</h2>
+        <dl class="paths" id="paths"></dl>
       </div>
     </div>
-    <div class="card form">
-      <h2>Sterklicht afsluiten</h2>
-      <p class="muted small">Bewaart de show en stopt het programma netjes. Alleen de browser sluiten laat Sterklicht op de achtergrond doorlopen; start je het programma dan opnieuw, dan opent het gewoon weer deze pagina.</p>
-      <div class="actions"><button type="button" id="quitbtn" class="danger">Sterklicht afsluiten…</button></div>
+    <div class="admgroup" data-group="screens" hidden>
+      <div class="card form">
+        <h2>Schermen</h2>
+        <p class="muted small">Elk scherm (venster) toont alleen zijn eigen tabbladen. GO en Back staan onderaan op elk scherm.</p>
+        <div id="screens"></div>
+        <div class="actions"><button type="button" id="scr-save" class="primary">Indeling bewaren</button></div>
+      </div>
+    </div>
+    <div class="admgroup" data-group="net" hidden>
+      <div class="card form">
+        <h2>Netwerk (DMX naar de nodes)</h2>
+        <p class="muted small" id="adm-net"></p>
+        <div class="actions"><button type="button" id="netbtn">Netwerk instellen…</button></div>
+      </div>
+    </div>
+    <div class="admgroup" data-group="control" hidden>
+      <div class="card form">
+        <h2>MIDI-apparaten</h2>
+        <p class="muted small" id="midi-ports"></p>
+        <div class="learn">
+          <select id="midi-fn" aria-label="Functie"></select>
+          <input type="number" id="midi-sub" min="1" max="99" value="1" aria-label="Submasternummer">
+          <button type="button" id="midi-learn" class="primary">Leren</button>
+        </div>
+        <p class="learning" id="midi-learning" hidden>Beweeg nu de knop of fader op het apparaat… <button type="button" id="midi-cancel">Stoppen</button></p>
+        <p class="muted small" id="midi-last"></p>
+        <div class="tablewrap"><table class="maps"><tbody id="midi-maps"></tbody></table></div>
+        <p class="muted small">De BCF2000 heeft een eigen vaste indeling (zie <b>Faders</b>) en staat hier niet tussen.</p>
+      </div>
+      <div class="card form">
+        <h2>Tablet</h2>
+        <label class="row"><input type="checkbox" id="remote"> Bedienpagina ook bereikbaar vanaf andere apparaten in het netwerk</label>
+        <p class="muted small" id="remote-info"></p>
+        <ul class="addr" id="remote-addr"></ul>
+        <p class="muted small">Een nieuwe tablet moet je hier eerst goedkeuren: op de tablet staat dan een code, en op deze computer verschijnt de vraag of hij mag koppelen.</p>
+        <div class="field">Gekoppelde tablets</div>
+        <ul class="types" id="devices"></ul>
+      </div>
+    </div>
+    <div class="admgroup" data-group="lib" hidden>
+      <div class="card form">
+        <h2>Armatuurbibliotheek</h2>
+        <p class="muted small" id="lib-info"></p>
+        <div class="actions wrap">
+          <button type="button" id="lib-update">Bijwerken via internet</button>
+          <label class="filebtn">Bijwerken uit zip-bestand…<input type="file" id="lib-zip" accept=".zip,application/zip"></label>
+        </div>
+        <p class="muted small">Geen internet op deze computer? Download op een andere computer de zip van
+          <a href="https://github.com/OpenLightingProject/open-fixture-library" target="_blank" rel="noopener">github.com/OpenLightingProject/open-fixture-library</a>
+          (knop <i>Code</i> › <i>Download ZIP</i>) en kies hem hier. Profielen die al in je show zitten veranderen niet.</p>
+      </div>
+    </div>
+    <div class="admgroup" data-group="app" hidden>
+      <div class="card form">
+        <h2>Updates</h2>
+        <p class="muted small" id="up-info">Versie …</p>
+        <p class="small" id="up-notes" hidden></p>
+        <div class="actions">
+          <button type="button" id="up-check">Zoeken naar updates</button>
+          <button type="button" id="up-install" class="primary" hidden>Nu bijwerken</button>
+          <button type="button" id="up-restart" class="primary" hidden>Opnieuw starten</button>
+        </div>
+      </div>
+      <div class="card form">
+        <h2>Sterklicht afsluiten</h2>
+        <p class="muted small">Bewaart de show en stopt het programma netjes. Alleen de browser sluiten laat Sterklicht op de achtergrond doorlopen; start je het programma dan opnieuw, dan opent het gewoon weer deze pagina.</p>
+        <div class="actions"><button type="button" id="quitbtn" class="danger">Sterklicht afsluiten…</button></div>
+      </div>
     </div>
   </div>
 </section>
