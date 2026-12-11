@@ -167,7 +167,12 @@ ul.types li button { min-height: 36px; font-size: 13px; }
 .fader .num { font-size: 14px; color: var(--muted); }
 .fader .val { font-size: 20px; font-weight: 700; min-height: 26px; }
 .fader.lit .val { color: var(--yellow); }
-.fader input { writing-mode: vertical-lr; direction: rtl; width: 44px; height: 260px; accent-color: var(--yellow); }
+.fader .vslot { width: 44px; height: 260px; }
+/* Staande schuif: een gewone liggende schuif die een kwartslag gedraaid is.
+   writing-mode op een schuif werkt niet in elke webweergave (WebKitGTK op Linux). */
+.vslot { position: relative; container-type: size; flex: none; }
+.vslot > input[type=range] { position: absolute; left: 50%; top: 50%; margin: 0; width: 100cqh; height: 100cqw;
+  transform: translate(-50%, -50%) rotate(-90deg); accent-color: var(--yellow); touch-action: none; }
 .fader button { min-height: 40px; width: 100%; padding: 0; font-size: 14px; }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--btn-line); border-radius: 14px;
