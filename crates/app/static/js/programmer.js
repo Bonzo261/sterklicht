@@ -17,6 +17,22 @@ const QUICK_COLORS = [
   ["Paars", "#9a40ff", { red: 0.5, blue: 1 }],
   ["Magenta", "#ff30d0", { red: 1, blue: 1 }],
 ];
+// Theaterfilters (Lee). De kleuren zijn een benadering van wat de filter op een witte lamp doet.
+const GEL_COLORS = [
+  ["L002", "Rose Pink", "#ff5fb0"], ["L007", "Pale Yellow", "#fff6c4"], ["L008", "Dark Salmon", "#ff9a72"],
+  ["L010", "Medium Yellow", "#ffe100"], ["L013", "Straw Tint", "#ffe7ae"], ["L020", "Medium Amber", "#ffb54d"],
+  ["L021", "Gold Amber", "#ff9440"], ["L026", "Bright Red", "#e0002a"], ["L027", "Medium Red", "#c4001c"],
+  ["L035", "Light Pink", "#ffc6d2"], ["L036", "Medium Pink", "#ff9fb8"], ["L048", "Rose Purple", "#d060c8"],
+  ["L053", "Paler Lavender", "#e2daf6"], ["L058", "Lavender", "#9f70dc"], ["L068", "Sky Blue", "#4aa6ff"],
+  ["L079", "Just Blue", "#2448ff"], ["L085", "Deeper Blue", "#1a2ec4"], ["L101", "Yellow", "#ffe800"],
+  ["L103", "Straw", "#fff0c8"], ["L106", "Primary Red", "#f2002a"], ["L115", "Peacock Blue", "#00c4bc"],
+  ["L117", "Steel Blue", "#aee2ea"], ["L119", "Dark Blue", "#1424a4"], ["L124", "Dark Green", "#00a050"],
+  ["L126", "Mauve", "#b03090"], ["L132", "Medium Blue", "#2272ff"], ["L135", "Deep Golden Amber", "#ff6a00"],
+  ["L139", "Primary Green", "#00a432"], ["L147", "Apricot", "#ffb07e"], ["L151", "Gold Tint", "#ffd8c8"],
+  ["L152", "Pale Gold", "#ffdab0"], ["L161", "Slate Blue", "#70a8ff"], ["L164", "Flame Red", "#ff3412"],
+  ["L181", "Congo Blue", "#3000a0"], ["L201", "Full CT Blue", "#a8c8ff"], ["L202", "Half CT Blue", "#d2e2ff"],
+  ["L203", "Quarter CT Blue", "#e8efff"], ["L204", "Full CT Orange", "#ffc084"], ["L205", "Half CT Orange", "#ffd9aa"],
+];
 const COLOR_MIX = ["red", "green", "blue", "white", "amber", "uv", "cyan", "magenta", "yellow"];
 
 let cmdText = "";
@@ -43,13 +59,25 @@ function tileColor(n) {
   const o = S.output[n]; if (!o) return null;
   const c = (a) => (o[a] || 0) / FULL;
   const has = (a) => o[a] !== undefined;
-  if (!COLOR_MIX.some(has)) return null;
+  if (!COLOR_MIX.some(has)) return wheelColor(n, o);
   let r = c("red"), g = c("green"), b = c("blue");
   if (has("cyan") || has("magenta") || has("yellow")) { r = 1 - c("cyan"); g = 1 - c("magenta"); b = 1 - c("yellow"); }
   const w = c("white") * 0.6 + c("amber") * 0.3;
   r = Math.min(1, r + w); g = Math.min(1, g + w * 0.9); b = Math.min(1, b + w * 0.7);
   const hex = (x) => Math.round(x * 255).toString(16).padStart(2, "0");
   return "#" + hex(r) + hex(g) + hex(b);
+}
+
+/** Kleur van een kleurenwiel, als het profiel de kleur van het huidige vak kent. */
+function wheelColor(n, o) {
+  if (o.color_wheel === undefined) return null;
+  const f = fixture(n); if (!f) return null;
+  const c = f.controls.find((x) => x.attr === "color_wheel");
+  if (!c || !c.ranges.some((r) => r.color)) return null;
+  const v = o.color_wheel / 257;
+  let best = null;
+  for (const r of c.ranges) if (!best || Math.abs(r.value - v) < Math.abs(best.value - v)) best = r;
+  return best && best.color ? best.color : null;
 }
 
 function renderTiles() {
@@ -229,7 +257,8 @@ function slider(c) {
   if (!c.ranges.length) return row;
   const ranges = el("div", { class: "ranges" });
   for (const r of c.ranges.slice(0, 24)) {
-    ranges.append(el("button", { type: "button", onclick: () => cmd("set", { attr: c.attr, value: r.value * 257 }) }, r.name));
+    ranges.append(el("button", { type: "button", title: r.name, onclick: () => cmd("set", { attr: c.attr, value: r.value * 257 }) },
+      r.color ? el("span", { class: "sw", style: "background:" + r.color }) : null, r.name));
   }
   return el("div", null, row, ranges);
 }
@@ -346,39 +375,124 @@ function updateWheel() {
   wheelEl.place(h, sat);
 }
 
+// --- Indeling van het eigenschappenvak ---------------------------------------
+// Tabjes per soort (Intensiteit, Kleur, ...), plus Effecten en Alles. "Alleen gewijzigd"
+// toont alleen wat in de programmer staat; "Compact" zet schuiven in twee kolommen.
+// In "Alles" kun je soorten inklappen; dat wordt onthouden.
+const attrPrefs = Object.assign({ tab: "intensity", changed: false, compact: false, collapsed: [] },
+  JSON.parse(localStorage.getItem("sterklicht-eigenschappen") || "{}"));
+function saveAttrPrefs() { localStorage.setItem("sterklicht-eigenschappen", JSON.stringify(attrPrefs)); }
+let shownTab = null;
+let changedKey = "";
+
+/** Attributen die bij de geselecteerde armaturen in de programmer staan. */
+function changedAttrs() {
+  const out = new Set();
+  for (const n of selection()) for (const a of Object.keys(progValues(n))) out.add(a);
+  return out;
+}
+
+function hexToSpec(hex, controls) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  if (!controls.has("white")) return { red: r, green: g, blue: b };
+  // RGBW: het gemeenschappelijke deel uit de witte led halen geeft een mooiere kleur.
+  const w = Math.min(r, g, b);
+  return { red: r - w, green: g - w, blue: b - w, white: w };
+}
+
+function gelPalette(controls) {
+  const box = el("div", { class: "gels" });
+  for (const [code, name, hex] of GEL_COLORS) {
+    box.append(el("button", { type: "button", title: code + " " + name + " (benadering)", onclick: () => quickColor(hexToSpec(hex, controls), controls) },
+      el("span", { class: "sw", style: "background:" + hex }), el("span", { class: "code" }, code), el("span", { class: "gname" }, name)));
+  }
+  return el("details", { class: "gelbox", open: attrPrefs.gels !== false,
+    ontoggle: (e) => { attrPrefs.gels = e.target.open; saveAttrPrefs(); } },
+  el("summary", null, "Filterkleuren (Lee)"), box);
+}
+
+/** Bouwt één soort (groep) op in `box`. */
+function renderGroup(box, group, label, controls, onlyChanged, changed) {
+  let list = [...controls.values()].filter((c) => c.group === group);
+  const kind = PRESET_KIND[group];
+  box.append(el("h3", null, label, el("span", { class: "spacer" }),
+    kind ? el("button", { type: "button", onclick: () => storePreset(kind, label) }, "Preset opslaan") : null));
+  if (kind) { const p = presetButtons(kind); if (p) box.append(p); }
+  if (group === "color" && list.some((c) => COLOR_MIX.includes(c.attr))) {
+    const sw = el("div", { class: "swatches" });
+    for (const [name, css, spec] of QUICK_COLORS) {
+      sw.append(el("button", { type: "button", title: name, style: "background:" + css, onclick: () => quickColor(spec, controls) }));
+    }
+    const mixer = [...controls.values()].find((c) => COLOR_MIX.includes(c.attr));
+    box.append(el("div", { class: "colorrow" }, colorWheel(controls, mixer.fixture), sw));
+    box.append(gelPalette(controls));
+  }
+  if (group === "position" && controls.has("pan") && controls.has("tilt")) {
+    box.append(xyPad(controls.get("pan").fixture));
+  }
+  if (onlyChanged) list = list.filter((c) => changed.has(c.attr));
+  const grid = el("div", { class: "sliders" });
+  for (const c of list) {
+    if (group === "position" && xyEl && (c.attr === "pan" || c.attr === "tilt")) continue;
+    grid.append(slider(c));
+  }
+  if (grid.childElementCount) box.append(grid);
+  else if (onlyChanged) box.append(el("p", { class: "muted small" }, "Nog niets gewijzigd. Zet \u201cAlleen gewijzigd\u201d uit om alle schuiven te zien."));
+}
+
 function renderAttrs() {
   const box = $("attrs"); box.replaceChildren();
   sliderEls.clear(); xyEl = null; wheelEl = null;
   const controls = selectedControls();
+  const groups = GROUPS.filter(([g]) => [...controls.values()].some((c) => c.group === g));
+  const tabs = [...groups, ["fx", "Effecten"]];
+  if (groups.length > 1) tabs.push(["all", "Alles"]);
+  let tab = attrPrefs.tab;
+  if (!tabs.some(([g]) => g === tab)) tab = selection().length ? (groups[0] || ["fx"])[0] : null;
+  shownTab = tab;
+  const changed = changedAttrs();
+  changedKey = [...changed].sort().join(",");
+  const bar = $("attrtabs"); bar.replaceChildren();
+  for (const [g, label] of tabs) {
+    const touched = g !== "fx" && g !== "all" && [...controls.values()].some((c) => (g === c.group) && changed.has(c.attr));
+    bar.append(el("button", { type: "button", role: "tab", class: (g === tab ? "on" : "") + (touched ? " touched" : ""),
+      "aria-selected": String(g === tab), dataset: { tab: g },
+      onclick: () => { attrPrefs.tab = g; saveAttrPrefs(); renderAttrs(); } }, label));
+  }
+  $("attr-changed").checked = attrPrefs.changed;
+  $("attr-compact").checked = attrPrefs.compact;
+  box.classList.toggle("compact", attrPrefs.compact);
+  $("fx-card").hidden = tab !== "fx";
+  box.hidden = tab === "fx";
+  $("attrcard").querySelector(".attropts").hidden = tab === "fx" || !selection().length;
+  if (tab === "fx") return;
   if (!selection().length) {
     box.append(el("p", { class: "empty" }, "Selecteer armaturen met de tegels of de commandoregel, bijv. 1 thru 4 Enter."));
     return;
   }
-  for (const [group, label] of GROUPS) {
-    const list = [...controls.values()].filter((c) => c.group === group);
-    if (!list.length) continue;
-    const kind = PRESET_KIND[group];
-    box.append(el("h3", null, label, el("span", { class: "spacer" }),
-      kind ? el("button", { type: "button", onclick: () => storePreset(kind, label) }, "Preset opslaan") : null));
-    if (kind) { const p = presetButtons(kind); if (p) box.append(p); }
-    if (group === "color" && list.some((c) => COLOR_MIX.includes(c.attr))) {
-      const sw = el("div", { class: "swatches" });
-      for (const [name, css, spec] of QUICK_COLORS) {
-        sw.append(el("button", { type: "button", title: name, style: "background:" + css, onclick: () => quickColor(spec, controls) }));
-      }
-      const mixer = [...controls.values()].find((c) => COLOR_MIX.includes(c.attr));
-      box.append(el("div", { class: "colorrow" }, colorWheel(controls, mixer.fixture), sw));
+  if (tab === "all") {
+    for (const [group, label] of groups) {
+      const sec = el("details", { class: "attrgroup", open: !attrPrefs.collapsed.includes(group),
+        ontoggle: (e) => {
+          const set = new Set(attrPrefs.collapsed);
+          if (e.target.open) set.delete(group); else set.add(group);
+          attrPrefs.collapsed = [...set]; saveAttrPrefs();
+        } }, el("summary", null, label));
+      renderGroup(sec, group, label, controls, attrPrefs.changed, changed);
+      sec.querySelector("h3").remove();
+      const kind = PRESET_KIND[group];
+      if (kind) sec.querySelector("summary").append(el("button", { type: "button", class: "small",
+        onclick: (e) => { e.preventDefault(); storePreset(kind, label); } }, "Preset opslaan"));
+      box.append(sec);
     }
-    if (group === "position" && controls.has("pan") && controls.has("tilt")) {
-      box.append(xyPad(controls.get("pan").fixture));
-    }
-    for (const c of list) {
-      if (group === "position" && xyEl && (c.attr === "pan" || c.attr === "tilt")) continue;
-      box.append(slider(c));
-    }
+  } else {
+    const [, label] = groups.find(([g]) => g === tab);
+    renderGroup(box, tab, label, controls, attrPrefs.changed, changed);
   }
   updateAttrs();
 }
+$("attr-changed").onchange = () => { attrPrefs.changed = $("attr-changed").checked; saveAttrPrefs(); renderAttrs(); };
+$("attr-compact").onchange = () => { attrPrefs.compact = $("attr-compact").checked; saveAttrPrefs(); renderAttrs(); };
 
 function updateAttrs() {
   updateWheel();
@@ -417,7 +531,8 @@ on("showdata", () => { renderGroups(); renderTiles(); renderAttrs(); });
 on("programmer", () => {
   renderTiles();
   const key = selection().join(",");
-  if (key !== lastSelection) { lastSelection = key; renderAttrs(); } else updateAttrs();
+  const ck = [...changedAttrs()].sort().join(",");
+  if (key !== lastSelection || (ck !== changedKey && !draggingAttr)) { lastSelection = key; renderAttrs(); } else updateAttrs();
   const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
   $("rec-update").disabled = $("rec-record").disabled = n === 0;
 });

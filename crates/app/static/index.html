@@ -113,17 +113,6 @@
       <div class="tiles" id="tiles"></div>
       <p class="empty" id="tilesempty">Nog geen armaturen. Patch ze eerst op het tabblad <b>Patch</b>.</p>
     </div>
-    <div class="card" id="fx-card">
-      <div class="cardhead">
-        <h2>Effecten</h2>
-        <span class="muted small">Kies lampen en tik op een effect</span>
-        <span class="spacer"></span>
-        <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
-      </div>
-      <div class="chips" id="fx-waves"></div>
-      <p class="muted small" id="fx-empty">Er loopt nog geen effect.</p>
-      <div id="fx-list"></div>
-    </div>
     <div class="card recbar">
       <input type="text" id="rec-number" inputmode="decimal" placeholder="Cue (auto)" aria-label="Cuenummer" size="8">
       <button type="button" class="primary" id="rec-record">Opnemen</button>
@@ -141,7 +130,27 @@
       <div class="cmdmsg" id="cmdmsg"></div>
       <div class="keypad" id="keypad"></div>
     </div>
-    <div class="card attrs" id="attrs"></div>
+    <div class="card attrs" id="attrcard">
+      <div class="attrbar">
+        <div class="attrtabs" id="attrtabs" role="tablist" aria-label="Soort eigenschap"></div>
+        <div class="attropts">
+          <label class="row" title="Toon alleen de schuiven die je in de programmer al hebt aangeraakt"><input type="checkbox" id="attr-changed"> Alleen gewijzigd</label>
+          <label class="row" title="Schuiven in twee kolommen, zodat er meer in beeld past"><input type="checkbox" id="attr-compact"> Compact</label>
+        </div>
+      </div>
+      <div class="attrbody" id="attrs"></div>
+      <div class="attrbody" id="fx-card" hidden>
+        <div class="cardhead">
+          <h2>Effecten</h2>
+          <span class="muted small">Kies lampen en tik op een effect</span>
+          <span class="spacer"></span>
+          <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
+        </div>
+        <div class="chips" id="fx-waves"></div>
+        <p class="muted small" id="fx-empty">Er loopt nog geen effect.</p>
+        <div id="fx-list"></div>
+      </div>
+    </div>
   </div>
 </section>
 
