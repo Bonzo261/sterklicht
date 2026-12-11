@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0E0F11; --panel: #17191D; --line: #2A2D33; --btn: #22252A; --btn-line: #3A3E45;
   --text: #E6E7E9; --muted: #9AA0A6; --yellow: #FFED00; --navy: #1A2C67; --navy2: #24398A;
   --ok: #4CC38A; --bad: #E5534B;
@@ -72,6 +73,11 @@ table.cues td.num { width: 80px; color: var(--muted); }
 input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--btn-line); border-radius: 8px; min-height: 44px; padding: 0 10px; }
 input[type=number] { width: 110px; }
+/* Keuzelijsten zelf tekenen: WebKitGTK (Linux) negeert anders de donkere kleuren. */
+select { -webkit-appearance: none; appearance: none; padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23E6E7E9' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; }
+select:disabled { opacity: .5; }
+option, optgroup { background: var(--panel); color: var(--text); }
 .playside { width: 420px; display: flex; flex-direction: column; gap: 12px; }
 .now .label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
 .now .big { font-size: 64px; font-weight: 800; color: var(--yellow); line-height: 1.1; }
