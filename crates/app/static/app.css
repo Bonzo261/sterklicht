@@ -480,6 +480,9 @@ button.smokestop.active { background: #e5484d; color: #fff; }
 .card.smoke button.active { background: var(--yellow); color: #141414; }
 .card.smoke p.bad { color: #ff8a8d; }
 .fxtag.smoke { background: #9AA0A6; }
+#adminbtn.dot::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--yellow); vertical-align: middle; }
+#up-info.bad { color: #ff8a8d; }
+#up-notes { white-space: pre-wrap; max-height: 120px; overflow: auto; }
 button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-weight: 700; white-space: nowrap; }
 
 /* Effecten */

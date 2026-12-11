@@ -84,6 +84,7 @@ pub struct AppState {
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
+    update: crate::update::UpdateCtl,
     pairing: Pairing,
     /// Ingetrokken tablets: hun open verbindingen gaan dicht.
     revoked: broadcast::Sender<String>,
@@ -117,6 +118,7 @@ impl AppState {
             show,
             midi,
             library,
+            update: Default::default(),
             pairing: Pairing::default(),
             revoked: broadcast::channel(16).0,
             port: 8080,
@@ -208,6 +210,15 @@ pub enum ClientMsg {
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
+    /// Zoeken naar een nieuwe versie van Sterklicht.
+    #[serde(rename = "update_check")]
+    UpdateCheck,
+    /// Nieuwe versie downloaden en installeren.
+    #[serde(rename = "update_install")]
+    UpdateInstall,
+    /// Na het vervangen van het AppImage: opnieuw starten.
+    #[serde(rename = "update_restart")]
+    UpdateRestart,
     /// Tablet koppelen: toestaan, weigeren of later intrekken (alleen op de lichttafel zelf).
     #[serde(rename = "pair_approve")]
     PairApprove {
@@ -298,6 +309,8 @@ pub enum ServerMsg {
     },
     /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
     Library(LibraryInfo),
+    /// Updates van Sterklicht zelf.
+    Update(crate::update::UpdateInfo),
     /// Volledig armatuurtype (antwoord op get_type).
     Fixturetype {
         fixture_type: sterklicht_show::FixtureType,
@@ -535,6 +548,17 @@ fn spawn_show_ticker(state: AppState) {
             }
         }
     });
+    // Eén keer kort na het starten stil zoeken naar een nieuwe versie.
+    {
+        let (up, tx) = (state.update.clone(), state.tx.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            if up.start("Zoeken naar updates…") {
+                up.check(true);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            }
+        });
+    }
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_millis(100));
         let mut last_play = String::new();
@@ -820,6 +844,41 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             });
             ServerMsg::Library(state.library.info())
         }
+        ClientMsg::UpdateCheck => {
+            if !state.update.start("Zoeken naar updates…") {
+                return Err("er wordt al naar updates gezocht".into());
+            }
+            let (up, tx) = (state.update.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                up.check(false);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateInstall => {
+            if !state.update.start("Downloaden…") {
+                return Err("er is al een update bezig".into());
+            }
+            let (up, tx, quit) = (state.update.clone(), state.tx.clone(), state.quit.clone());
+            std::thread::spawn(move || {
+                let send = |i| {
+                    let _ = tx.send(to_json(&ServerMsg::Update(i)));
+                };
+                let must_quit = up.install(&send);
+                send(up.info());
+                if must_quit {
+                    // Even wachten zodat de schermen de melding nog zien.
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    quit.notify_one();
+                }
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateRestart => {
+            state.update.restart()?;
+            state.quit.notify_one();
+            return Ok(Vec::new());
+        }
     };
     Ok(vec![one])
 }
@@ -843,6 +902,9 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::Remote { .. }
             | ClientMsg::Quit
             | ClientMsg::LibraryUpdate
+            | ClientMsg::UpdateCheck
+            | ClientMsg::UpdateInstall
+            | ClientMsg::UpdateRestart
     )
 }
 
@@ -880,6 +942,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
         to_json(&ServerMsg::Smoke(state.show.smoke())),
         to_json(&welcome_msg(&state)),
         to_json(&ServerMsg::Library(state.library.info())),
+        to_json(&ServerMsg::Update(state.update.info())),
         to_json(&pairing_msg(&state)),
         to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
     ];
