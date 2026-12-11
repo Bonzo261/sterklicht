@@ -72,6 +72,7 @@
       <button type="button" id="pl-back">Back</button>
       <button type="button" id="pl-pause">Pause</button>
     </div>
+    <button type="button" id="pl-fxstop" class="danger" hidden>Effecten stoppen</button>
     <button type="button" id="pl-reset">Alles naar beginstand</button>
     <p class="muted small" id="pl-prog"></p>
   </div>
@@ -97,6 +98,17 @@
       </div>
       <div class="tiles" id="tiles"></div>
       <p class="empty" id="tilesempty">Nog geen armaturen. Patch ze eerst op het tabblad <b>Patch</b>.</p>
+    </div>
+    <div class="card" id="fx-card">
+      <div class="cardhead">
+        <h2>Effecten</h2>
+        <span class="muted small">Kies lampen en tik op een effect</span>
+        <span class="spacer"></span>
+        <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
+      </div>
+      <div class="chips" id="fx-waves"></div>
+      <p class="muted small" id="fx-empty">Er loopt nog geen effect.</p>
+      <div id="fx-list"></div>
     </div>
     <div class="card recbar">
       <input type="text" id="rec-number" inputmode="decimal" placeholder="Cue (auto)" aria-label="Cuenummer" size="8">
@@ -576,6 +588,7 @@
 <script src="/js/channels.js"></script>
 <script src="/js/playback.js"></script>
 <script src="/js/programmer.js"></script>
+<script src="/js/effects.js"></script>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>

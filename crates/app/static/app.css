@@ -464,3 +464,13 @@ ul.libres mark { background: none; color: var(--yellow); }
 #devices .on { color: var(--ok); }
 .tabletonly-off { opacity: .5; pointer-events: none; }
 button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-weight: 700; white-space: nowrap; }
+
+/* Effecten */
+#fx-waves button { min-width: 0; }
+#fx-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.fx { border: 1px solid var(--line, #333); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.fxhead { display: flex; align-items: center; gap: 8px; }
+.fxrow { display: grid; grid-template-columns: 84px minmax(0, 1fr) 120px; align-items: center; gap: 8px; }
+.fxrow select { width: 100%; }
+.fxrow input[type=range] { width: 100%; accent-color: var(--yellow); height: 32px; }
+.fxval { font-variant-numeric: tabular-nums; text-align: right; }

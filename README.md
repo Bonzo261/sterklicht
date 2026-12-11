@@ -253,6 +253,29 @@ toneel blijft gelijk. Een cue bewaart alleen wat hij verandert; de rest loopt
 door uit eerdere cues (tracking). Met **Alleen deze cue** geldt een wijziging
 alleen in die ene cue.
 
+### Effecten
+
+Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
+tik op een effect: **Puls**, **Looplicht**, **Knipper**, **Flikker**,
+**Bliksem** of **Zaagtand**. Het loopt meteen en zwelt in een seconde aan.
+
+- **Snelheid** in BPM (rondjes per minuut), ook met **Tap**: tik twee of meer
+  keer op de maat.
+- **Grootte**: hoe ver het uitslaat. Een lamp die al aan staat (uit de cue of
+  de programmer) zakt vanaf die waarde; een lamp die uit staat gaat van 0 tot
+  de grootte.
+- **Spreiding**: 0% = alle lampen tegelijk, 100% = netjes na elkaar.
+- **Volgorde**: zoals gekozen, andersom, of op het toneel van links naar
+  rechts, of van buiten naar het midden (lampen zonder plek op het toneel
+  komen achteraan). **Om de 2/3/4**: lampen om en om samen, bijvoorbeeld voor
+  een looplicht in twee groepen.
+- **Stop** laat het effect in een seconde wegzakken. **Clear** en **Effecten
+  stoppen** (op Afspelen) stoppen alles.
+
+Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
+gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
+stap.
+
 ### Afspelen
 
 **GO** (of de spatiebalk) start de volgende cue, **Back** gaat terug,
@@ -490,6 +513,18 @@ twee schermen:
 4. Beweeg een moving head (pan/tilt) en kijk of de streep de goede kant op wijst. Klopt hij niet, zet dan de draaiing van die lamp goed.
 5. Kies **Ophangpunten** › **Standaard indeling toevoegen**, schuif de trekken en bruggen naar waar ze in je zaal zitten en sleep een paar lampen erop. Verschuif daarna een trek: de lampen moeten meegaan.
 6. Ga naar **Patch** › **Patchlijst afdrukken**, kies **Op adres** en druk af (of sla op als PDF). Controleer bij een paar lampen of de DIP-switches kloppen met het adres.
+
+## Test voor de effecten (stap 1)
+
+1. Patch een rij pars en kies ze op **Programmeren**.
+2. Tik op **Puls**: de lampen golven zacht op en neer, na elkaar. Zet
+   **Spreiding** op 0: ze gaan samen. Draai **Snelheid** en **Grootte**: het
+   effect loopt vloeiend door, zonder sprong.
+3. Stop het effect en kies **Looplicht**: precies één lamp tegelijk aan. Kies
+   **Om de 2**: twee groepen om en om. Tik een paar keer op **Tap**.
+4. Zet de lampen eerst op 60% en start **Puls**: de golf zakt onder 60%.
+5. Druk op **Stop**: het effect zakt in een seconde weg. **Effecten stoppen**
+   op Afspelen stopt alles.
 
 ## Test voor fase 2
 

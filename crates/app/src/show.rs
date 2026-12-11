@@ -8,10 +8,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
+use sterklicht_show::effect::{self, Effect, Wave};
 use sterklicht_show::file::load_with_backup;
 use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
@@ -36,6 +37,95 @@ pub struct Core {
     pub blackout: bool,
     /// Stellen: lampen vol aan om te richten, los van de show.
     pub check: Check,
+    /// Lopende effecten (uit de programmer).
+    pub effects: Effects,
+}
+
+/// Een lopend effect met zijn eigen klok.
+#[derive(Debug, Clone)]
+pub struct EffectRun {
+    pub effect: Effect,
+    /// Hoeveel rondjes al gedraaid (loopt door bij een andere snelheid).
+    phase: f64,
+    /// Hoe sterk het nu meedoet (0..=1).
+    amount: f64,
+    /// Wordt gestopt: zakt weg en verdwijnt dan.
+    pub stopping: bool,
+}
+
+/// Alle lopende effecten.
+#[derive(Debug, Clone, Default)]
+pub struct Effects {
+    pub runs: Vec<EffectRun>,
+    last: Option<Instant>,
+}
+
+impl Effects {
+    fn next_id(&self) -> u32 {
+        self.runs.iter().map(|r| r.effect.id).max().unwrap_or(0) + 1
+    }
+
+    pub fn start(&mut self, mut effect: Effect) -> u32 {
+        effect.id = self.next_id();
+        effect.clamp();
+        let amount = if effect.fade > 0.0 { 0.0 } else { 1.0 };
+        self.runs.push(EffectRun { effect, phase: 0.0, amount, stopping: false });
+        self.runs.last().map(|r| r.effect.id).unwrap_or(0)
+    }
+
+    /// Instellingen aanpassen; de fase loopt gewoon door.
+    pub fn edit(&mut self, mut effect: Effect) -> Result<(), String> {
+        effect.clamp();
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|r| r.effect.id == effect.id && !r.stopping)
+            .ok_or("dat effect loopt niet meer")?;
+        run.effect = effect;
+        Ok(())
+    }
+
+    pub fn stop(&mut self, id: u32) {
+        for r in self.runs.iter_mut().filter(|r| r.effect.id == id) {
+            r.stopping = true;
+        }
+    }
+
+    pub fn stop_all(&mut self) {
+        for r in &mut self.runs {
+            r.stopping = true;
+        }
+    }
+
+    /// Klok vooruit: fase en aanzwellen/wegzakken.
+    fn advance(&mut self, now: Instant) {
+        let dt = match self.last {
+            Some(t) if now > t => (now - t).min(Duration::from_secs(1)).as_secs_f64(),
+            Some(_) => 0.0,
+            None => 0.0,
+        };
+        if self.last.is_none_or(|t| now > t) {
+            self.last = Some(now);
+        }
+        for r in &mut self.runs {
+            r.phase += dt * r.effect.bpm / 60.0;
+            let target = if r.stopping { 0.0 } else { 1.0 };
+            let step = if r.effect.fade > 0.0 { dt / r.effect.fade } else { 1.0 };
+            r.amount = if r.amount < target {
+                (r.amount + step).min(target)
+            } else {
+                (r.amount - step).max(target)
+            };
+        }
+        self.runs.retain(|r| !(r.stopping && r.amount <= 0.0));
+    }
+
+    pub fn running(&self) -> Vec<effect::Running<'_>> {
+        self.runs
+            .iter()
+            .map(|r| effect::Running { effect: &r.effect, phase: r.phase, amount: r.amount })
+            .collect()
+    }
 }
 
 /// Lampen stellen (richten): de gekozen lampen vol in open wit, moving heads
@@ -92,6 +182,7 @@ impl Core {
             grandmaster: FULL,
             blackout: false,
             check: Check::default(),
+            effects: Effects::default(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -106,7 +197,16 @@ impl Core {
     /// programmer, en daarna grandmaster en blackout.
     pub fn levels(&mut self, now: Instant) -> Levels {
         let Core {
-            show, rev, programmer, playback, sub_levels, grandmaster, blackout, check, ..
+            show,
+            rev,
+            programmer,
+            playback,
+            sub_levels,
+            grandmaster,
+            blackout,
+            check,
+            effects,
+            ..
         } = self;
         let mut pb = playback.levels(show, *rev, now);
         apply_submasters(
@@ -117,6 +217,8 @@ impl Core {
         );
         let prog = show.palettes.resolve_all(&programmer.values);
         let mut out = combine(&pb, &prog);
+        effects.advance(now);
+        effect::apply(show, &mut out, &effects.running());
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
         out
@@ -354,6 +456,18 @@ pub enum ShowCmd {
         #[serde(default)]
         solo: bool,
     },
+    // Effecten
+    /// Nieuw effect op de geselecteerde lampen.
+    EffectStart {
+        wave: Wave,
+    },
+    EffectEdit {
+        effect: Effect,
+    },
+    EffectStop {
+        id: u32,
+    },
+    EffectStopAll,
 }
 
 /// Wat een commando heeft veranderd: daarvan krijgen de schermen een nieuwe versie.
@@ -530,6 +644,7 @@ impl ShowControl {
             grandmaster,
             blackout,
             check,
+            effects,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
@@ -718,6 +833,7 @@ impl ShowControl {
             }
             ShowCmd::Clear => {
                 programmer.clear();
+                effects.stop_all();
                 *message = Some("Programmer leeg".into());
                 PROG
             }
@@ -919,6 +1035,28 @@ impl ShowControl {
                 *check = Check { fixtures, solo };
                 PROG
             }
+            ShowCmd::EffectStart { wave } => {
+                if programmer.selection.is_empty() {
+                    return Err("Kies eerst lampen voor het effect".into());
+                }
+                let fixtures = programmer.selection.clone();
+                effects.start(Effect::new(0, fixtures, wave));
+                *message = Some(format!("Effect {} loopt", wave.label()));
+                PROG
+            }
+            ShowCmd::EffectEdit { effect } => {
+                effects.edit(effect)?;
+                PROG
+            }
+            ShowCmd::EffectStop { id } => {
+                effects.stop(id);
+                PROG
+            }
+            ShowCmd::EffectStopAll => {
+                effects.stop_all();
+                *message = Some("Alle effecten gestopt".into());
+                PROG
+            }
         })
     }
 
@@ -937,6 +1075,13 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             message,
             check: core.check.clone(),
+            effects: core
+                .effects
+                .runs
+                .iter()
+                .filter(|r| !r.stopping)
+                .map(|r| r.effect.clone())
+                .collect(),
         }
     }
 
@@ -1161,6 +1306,8 @@ pub struct ProgrammerData {
     pub values: Values,
     pub message: Option<String>,
     pub check: Check,
+    /// Lopende effecten.
+    pub effects: Vec<Effect>,
 }
 
 fn swatch(values: &Levels) -> Option<String> {
@@ -1372,6 +1519,48 @@ mod tests {
         assert!(e.contains("bestaat al"));
         assert!(!c.lock().programmer.is_empty(), "waarden niet kwijt na een fout");
         assert!(c.apply(cmd(r#"{"op":"record","number":"x","mode":"track"}"#)).is_err());
+    }
+
+    #[test]
+    fn effect_loopt_zwelt_aan_en_stopt() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        assert!(
+            c.apply(cmd(r#"{"op":"effect_start","wave":"chase"}"#)).is_err(),
+            "eerst lampen kiezen"
+        );
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","wave":"chase"}"#)).unwrap();
+        let fx = c.programmer().effects;
+        assert_eq!(fx.len(), 1);
+        assert_eq!(fx[0].fixtures, [1, 2, 3, 4]);
+        let t0 = Instant::now();
+        let dim = |l: &Levels, f: u32| {
+            l.get(&f).and_then(|a| a.get(&Attribute::Dimmer)).copied().unwrap_or(0)
+        };
+        {
+            let mut core = c.lock();
+            core.levels(t0);
+            // Na 1,1 s (fade 1 s, 60 BPM): volledig aan, lamp 1 is weer aan de beurt.
+            let l = core.levels(t0 + Duration::from_millis(1100));
+            assert_eq!(dim(&l, 1), FULL);
+            assert_eq!(dim(&l, 2), 0);
+            let l = core.levels(t0 + Duration::from_millis(1350));
+            assert_eq!(dim(&l, 2), FULL, "een kwart rondje later: lamp 2");
+        }
+        // Sneller zetten: geen sprong terug naar het begin.
+        let mut e = fx[0].clone();
+        e.bpm = 120.0;
+        c.apply(ShowCmd::EffectEdit { effect: e }).unwrap();
+        assert_eq!(c.programmer().effects[0].bpm, 120.0);
+        // Stoppen zakt weg in de fadetijd en verdwijnt dan.
+        c.apply(cmd(r#"{"op":"effect_stop_all"}"#)).unwrap();
+        assert!(c.programmer().effects.is_empty());
+        let mut core = c.lock();
+        core.levels(t0 + Duration::from_millis(1400));
+        let l = core.levels(t0 + Duration::from_millis(2500));
+        assert!((1..=4).all(|f| dim(&l, f) == 0));
+        assert!(core.effects.runs.is_empty());
     }
 
     #[test]
