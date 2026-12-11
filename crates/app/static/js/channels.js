@@ -55,7 +55,7 @@ function renderFaders() {
     box.append(el("div", { class: "fader", dataset: { ch } },
       el("span", { class: "num" }, String(ch)),
       el("span", { class: "val" }),
-      input,
+      el("div", { class: "vslot" }, input),
       el("button", { type: "button", onclick: () => setChannel(ch, 255) }, "Full"),
       el("button", { type: "button", onclick: () => setChannel(ch, 0) }, "0")));
     updateFader(ch);
