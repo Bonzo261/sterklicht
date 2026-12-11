@@ -27,7 +27,7 @@ function renderSubs() {
       input.addEventListener("pointercancel", () => dragging.delete(input));
       input.oninput = () => {
         cmdThrottled("sub" + sub.id, "sub_level", { id: sub.id, level: Number(input.value) });
-        input.parentElement.querySelector(".v").textContent = pctLabel(Number(input.value));
+        input.closest(".vfader").querySelector(".v").textContent = pctLabel(Number(input.value));
       };
       subInputs.set(sub.id, input);
       const flash = el("button", { type: "button", class: "flash",
@@ -45,7 +45,7 @@ function renderSubs() {
               onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×"))),
           el("button", { type: "button", class: "vspeed", title: "Snelheid van de effecten op deze fader (BCF2000: draaiknop erboven). Tik = weer normaal.",
             onclick: () => cmd("sub_speed", { id: sub.id, speed: 1 }) }, "Snelheid 1×")) : null,
-        input,
+        el("div", { class: "vslot" }, input),
         el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
         flash));
     }
@@ -59,7 +59,7 @@ function renderMasters() {
   for (const [id, input] of subInputs) {
     const v = subLevel(id);
     if (!dragging.has(input)) input.value = v;
-    const f = input.parentElement;
+    const f = input.closest(".vfader");
     f.querySelector(".v").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
     f.classList.toggle("up", v > 0);
   }
@@ -118,7 +118,7 @@ function renderFxSpeed() {
   if (!fxSpeedDrag) $("fxspeed").value = levelOf(m.fx_speed);
   $("fxspeed-v").textContent = speedLabel2(m.fx_speed);
   for (const [id, input] of subInputs) {
-    const box = input.parentElement.querySelector(".vspeed");
+    const box = input.closest(".vfader").querySelector(".vspeed");
     if (box) box.textContent = "Snelheid " + speedLabel2(m.sub_speed[id] || 1);
   }
 }
