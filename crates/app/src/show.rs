@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
-use sterklicht_show::effect::{self, Effect, Wave};
+use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
 use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
@@ -459,7 +459,7 @@ pub enum ShowCmd {
     // Effecten
     /// Nieuw effect op de geselecteerde lampen.
     EffectStart {
-        wave: Wave,
+        preset: effect::Preset,
     },
     EffectEdit {
         effect: Effect,
@@ -1035,13 +1035,13 @@ impl ShowControl {
                 *check = Check { fixtures, solo };
                 PROG
             }
-            ShowCmd::EffectStart { wave } => {
+            ShowCmd::EffectStart { preset } => {
                 if programmer.selection.is_empty() {
                     return Err("Kies eerst lampen voor het effect".into());
                 }
                 let fixtures = programmer.selection.clone();
-                effects.start(Effect::new(0, fixtures, wave));
-                *message = Some(format!("Effect {} loopt", wave.label()));
+                effects.start(Effect::new(0, fixtures, preset));
+                *message = Some(format!("Effect {} loopt", preset.label()));
                 PROG
             }
             ShowCmd::EffectEdit { effect } => {
@@ -1526,11 +1526,11 @@ mod tests {
         let c = control();
         c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
         assert!(
-            c.apply(cmd(r#"{"op":"effect_start","wave":"chase"}"#)).is_err(),
+            c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).is_err(),
             "eerst lampen kiezen"
         );
         c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
-        c.apply(cmd(r#"{"op":"effect_start","wave":"chase"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).unwrap();
         let fx = c.programmer().effects;
         assert_eq!(fx.len(), 1);
         assert_eq!(fx[0].fixtures, [1, 2, 3, 4]);

@@ -256,8 +256,20 @@ alleen in die ene cue.
 ### Effecten
 
 Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
-tik op een effect: **Puls**, **Looplicht**, **Knipper**, **Flikker**,
-**Bliksem** of **Zaagtand**. Het loopt meteen en zwelt in een seconde aan.
+tik op een effect. Het loopt meteen en zwelt in een seconde aan.
+
+- **Intensiteit**: Puls, Looplicht, Knipper, Flikker, Bliksem, Zaagtand.
+- **Kleur**: Regenboog, Kleurwissel (springt tussen 2 tot 4 kleuren) en
+  Kleurgolf (vloeiend). Tik op een kleurvakje om de kleur te kiezen, met **+**
+  en **−** voeg je kleuren toe of haal je ze weg. Werkt op RGB(W)- en
+  CMY-lampen; wit en amber gaan omlaag zodat de kleur verzadigd blijft.
+- **Positie**: Cirkel, Acht, Zwaai pan, Zwaai tilt, om de positie die de lamp
+  nu heeft. Richt dus eerst, en zet daarna het effect erop. Op 100% grootte
+  slaat hij hooguit een kwart van het pan/tilt-bereik uit.
+- **Beam**: Zoom-puls en Iris-puls, voor lampen met zoom of iris.
+
+Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
+een cirkel) slaat het effect gewoon over.
 
 - **Snelheid** in BPM (rondjes per minuut), ook met **Tap**: tik twee of meer
   keer op de maat.
@@ -525,6 +537,18 @@ twee schermen:
 4. Zet de lampen eerst op 60% en start **Puls**: de golf zakt onder 60%.
 5. Druk op **Stop**: het effect zakt in een seconde weg. **Effecten stoppen**
    op Afspelen stopt alles.
+
+## Test voor de effecten (stap 2)
+
+1. Kies de RGBW-pars en tik op **Regenboog**: de kleuren lopen door de rij.
+   Zet **Spreiding** op 0: alle pars dezelfde kleur.
+2. **Kleurwissel**: rood en blauw om en om. Verander een kleur, voeg er een
+   toe met **+**, en zet **Vloeiend** aan.
+3. Richt een moving head (bijv. op het midden van het toneel) en tik op
+   **Cirkel**: hij draait een rondje om dat punt, zonder schokken. Draai
+   **Grootte** omhoog: de cirkel wordt groter, maar blijft binnen een kwart
+   van het bereik. Probeer **Acht** en **Zwaai pan**.
+4. Heeft je moving head zoom of iris: **Zoom-puls**.
 
 ## Test voor fase 2
 
