@@ -181,7 +181,7 @@ pub enum ClientMsg {
     },
     /// Alles van de show: patch, programmer, cues en afspelen.
     Show {
-        cmd: ShowCmd,
+        cmd: Box<ShowCmd>,
     },
     /// Vraag de lijst met automatische back-ups op.
     GetBackups,
@@ -783,7 +783,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             surface_msg(state)
         }
         ClientMsg::Show { cmd } => {
-            let changed = state.show.apply(cmd)?;
+            let changed = state.show.apply(*cmd)?;
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },

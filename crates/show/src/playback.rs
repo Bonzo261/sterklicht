@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::cue::{CueNumber, GroupTimes, Trigger};
+use std::collections::BTreeMap;
+
+use crate::cue::{CueNumber, GroupTimes, Part, Trigger};
 use crate::file::Show;
 use crate::fixture::Attribute;
 use crate::values::Levels;
@@ -19,6 +21,8 @@ struct Fade {
     delay: f64,
     /// Eigen tijden voor kleur, positie en beam.
     groups: GroupTimes,
+    /// Part cues: per lamp eigen (fade in, fade uit, delay).
+    parts: BTreeMap<u32, (f64, f64, f64)>,
 }
 
 impl Fade {
@@ -33,6 +37,7 @@ impl Fade {
             .into_iter()
             .flatten()
             .map(|t| t.delay + t.fade)
+            .chain(self.parts.values().map(|(i, o, d)| d + i.max(*o)))
             .fold(self.delay + self.fade_in.max(self.fade_out), f64::max)
     }
 }
@@ -130,12 +135,14 @@ impl Playback {
         let mut out = target;
         for (f, attrs) in out.iter_mut() {
             let Some(from_attrs) = fade.from.get(f) else { continue };
+            let (fade_in, fade_out, base_delay) =
+                fade.parts.get(f).copied().unwrap_or((fade.fade_in, fade.fade_out, fade.delay));
             for (a, to) in attrs.iter_mut() {
                 let Some(&from) = from_attrs.get(a) else { continue };
                 let (time, delay) = match fade.groups.of(a) {
                     Some(t) => (t.fade, t.delay),
-                    None if *a == Attribute::Dimmer && *to < from => (fade.fade_out, fade.delay),
-                    None => (fade.fade_in, fade.delay),
+                    None if *a == Attribute::Dimmer && *to < from => (fade_out, base_delay),
+                    None => (fade_in, base_delay),
                 };
                 *to = mix(from, *to, fraction(elapsed, delay, time));
             }
@@ -150,6 +157,7 @@ impl Playback {
         now: Instant,
         index: Option<usize>,
         times: (f64, f64, f64, GroupTimes),
+        parts: &[Part],
     ) {
         let from = self.levels(show, rev, now);
         self.current = index;
@@ -163,6 +171,10 @@ impl Playback {
             fade_out: times.1,
             delay: times.2,
             groups: times.3,
+            parts: parts
+                .iter()
+                .flat_map(|p| p.fixtures.iter().map(|f| (*f, (p.fade_in, p.fade_out, p.delay))))
+                .collect(),
         });
     }
 
@@ -190,7 +202,14 @@ impl Playback {
         if !due {
             return false;
         }
-        self.start(show, rev, now, Some(next), Self::times(show, next));
+        self.start(
+            show,
+            rev,
+            now,
+            Some(next),
+            Self::times(show, next),
+            &show.cues.cues[next].parts,
+        );
         self.chain = true;
         true
     }
@@ -215,7 +234,14 @@ impl Playback {
                 "dit is de laatste cue".into()
             });
         }
-        self.start(show, rev, now, Some(next), Self::times(show, next));
+        self.start(
+            show,
+            rev,
+            now,
+            Some(next),
+            Self::times(show, next),
+            &show.cues.cues[next].parts,
+        );
         self.chain = true;
         Ok(())
     }
@@ -225,11 +251,18 @@ impl Playback {
         match self.current {
             None => Err("er is nog geen cue actief".into()),
             Some(0) => {
-                self.start(show, rev, now, None, (2.0, 2.0, 0.0, GroupTimes::default()));
+                self.start(show, rev, now, None, (2.0, 2.0, 0.0, GroupTimes::default()), &[]);
                 Ok(())
             }
             Some(i) => {
-                self.start(show, rev, now, Some(i - 1), Self::times(show, i - 1));
+                self.start(
+                    show,
+                    rev,
+                    now,
+                    Some(i - 1),
+                    Self::times(show, i - 1),
+                    &show.cues.cues[i - 1].parts,
+                );
                 Ok(())
             }
         }
@@ -251,14 +284,14 @@ impl Playback {
             self.started = Some(now);
             self.chain = false;
         } else {
-            self.start(show, rev, now, Some(i), Self::times(show, i));
+            self.start(show, rev, now, Some(i), Self::times(show, i), &show.cues.cues[i].parts);
         }
         Ok(())
     }
 
     /// Alles terug naar de beginstand ("nog geen cue"), in `seconds`.
     pub fn reset(&mut self, show: &Show, rev: u64, now: Instant, seconds: f64) {
-        self.start(show, rev, now, None, (seconds, seconds, 0.0, GroupTimes::default()));
+        self.start(show, rev, now, None, (seconds, seconds, 0.0, GroupTimes::default()), &[]);
     }
 
     /// Pauzeer de lopende fade. Geeft `false` als er niets te pauzeren valt.
@@ -446,6 +479,24 @@ mod tests {
         assert_eq!(l[&5][&Attribute::Red], u16::MAX / 2 + 1, "halverwege 4 s");
         assert!(p.status(&s, after(t, 5.0)).fading, "totaal 6 s");
         assert_eq!(p.levels(&s, 0, after(t, 6.0))[&5][&Attribute::Red], 0);
+    }
+
+    #[test]
+    fn part_cues() {
+        let mut s = show();
+        // Cue 2: lamp 2 omhoog in 1 s; als deel: pas na 2 s, in 4 s.
+        s.cues.cues[1].parts =
+            vec![crate::cue::Part { fixtures: vec![2], fade_in: 4.0, fade_out: 4.0, delay: 2.0 }];
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.goto(&s, 0, t, "1".parse().unwrap(), true).unwrap();
+        p.go(&s, 0, t).unwrap();
+        let l = p.levels(&s, 0, after(t, 1.0));
+        assert_eq!(dim(&l, 2), 0, "deel wacht nog");
+        assert_eq!(dim(&l, 1), 750, "lamp 1 volgt de cue (uit in 4 s)");
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 4.0)), 2), 1000, "halverwege");
+        assert!(p.status(&s, after(t, 5.5)).fading, "totaal 6 s");
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 6.0)), 2), 2000);
     }
 
     #[test]

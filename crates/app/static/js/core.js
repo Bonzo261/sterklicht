@@ -247,7 +247,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 // --- Vraagvenster ----------------------------------------------------------
-/** Toont een venster met velden. `fields`: [{id, label, value, type, options}]. Geeft de waarden of null. */
+/** Toont een venster met velden. `fields`: [{id, label, value, type, options, row}]. Velden met
+ * dezelfde `row` staan naast elkaar. Geeft de waarden of null. */
 function ask(title, fields, okLabel) {
   return new Promise((resolve) => {
     const dlg = $("askdlg");
@@ -269,7 +270,12 @@ function ask(title, fields, okLabel) {
         input = el("input", { type: f.type || "text", id: "ask-" + f.id, inputmode: f.inputmode });
         input.value = f.value ?? "";
       }
-      body.append(el("label", { class: "field" }, f.label, input));
+      const lab = el("label", { class: "field" + (f.wide ? " wide" : "") }, f.label, input);
+      if (f.row !== undefined) {
+        let r = body.querySelector('.fieldrow[data-row="' + f.row + '"]');
+        if (!r) { r = el("div", { class: "fieldrow", dataset: { row: f.row } }); body.append(r); }
+        r.append(lab);
+      } else body.append(lab);
     }
     $("askok").textContent = okLabel || "OK";
     const done = (ok) => {

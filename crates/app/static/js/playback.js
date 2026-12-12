@@ -45,6 +45,7 @@ function renderCues() {
       cell("trigger", triggerLabel(c.trigger), { class: "num trig" + (c.trigger && c.trigger.kind !== "go" ? " auto" : "") }),
       el("td", { class: "num" }, c.changes + " wijz.",
         c.times && Object.keys(c.times).length ? el("span", { class: "fxtag", title: "Eigen tijden: " + timesLabel(c.times) }, "tijden") : null,
+        c.parts && c.parts.length ? el("span", { class: "fxtag", title: c.parts.map((p, i) => "Deel " + (i + 1) + ": " + fixtureList(p.fixtures) + " in " + secs(p.fade_in) + (p.delay ? " na " + secs(p.delay) : "")).join("\n") }, c.parts.length + " delen") : null,
         c.effects.length ? el("span", { class: "fxtag", title: c.effects.map((e) => e.name).join(", ") }, "+" + c.effects.length + " fx") : null,
         c.effects_off ? el("span", { class: "fxtag off", title: "Stopt de effecten van eerdere cues" }, "fx uit") : null,
         c.smoke ? el("span", { class: "fxtag smoke", title: "Rook bij GO: " + cueSmokeLabel(c.smoke) }, "rook") : null)));
@@ -155,14 +156,75 @@ function editTrigger(c, td) {
   td.addEventListener("focusout", () => setTimeout(() => { if (!td.contains(document.activeElement)) finish(true); }, 0));
 }
 
+/** Lampnummers als korte tekst: 1-4, 7. */
+function fixtureList(list) {
+  const n = [...list].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < n.length; i++) {
+    let j = i;
+    while (j + 1 < n.length && n[j + 1] === n[j] + 1) j++;
+    out.push(j > i + 1 ? n[i] + "-" + n[j] : j === i + 1 ? n[i] + ", " + n[j] : String(n[i]));
+    i = j;
+  }
+  return out.join(", ");
+}
+
+/** "1-4, 7", "1 thru 4 + 7" of "groep 2" naar lampnummers. Geeft null bij een fout. */
+function parseFixtures(text) {
+  const out = new Set();
+  const t = text.toLowerCase().replace(/\s*(thru|t\/m|tot)\s*/g, "-").replace(/groep\s+/g, "g");
+  for (const tok of t.split(/[\s,+]+/).filter(Boolean)) {
+    let m;
+    if ((m = tok.match(/^g(\d+)$/))) {
+      const g = S.show.groups.find((x) => x.id === Number(m[1]));
+      if (!g) return null;
+      g.fixtures.forEach((f) => out.add(f));
+    } else if ((m = tok.match(/^(\d+)-(\d+)$/))) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (b < a || b - a > 999) return null;
+      for (let i = a; i <= b; i++) out.add(i);
+    } else if (/^\d+$/.test(tok)) out.add(Number(tok));
+    else return null;
+  }
+  return [...out];
+}
+
+/** Part cues: per deel lampen met eigen fade in, fade uit en delay. */
+async function editCueParts(c) {
+  const parts = c.parts || [];
+  const rows = Math.min(4, parts.length + 1);
+  const sel = (S.prog && S.prog.selection) || [];
+  const fields = [{ text: "Lampen in een deel krijgen hun eigen fade in, fade uit en delay; de rest volgt de cue. Lampen: bijv. 1-4, 7 of groep 2. Leeg = deel weg." }];
+  for (let i = 0; i < rows; i++) {
+    const p = parts[i];
+    const v = (x) => String(x).replace(".", ",");
+    fields.push({ id: "f" + i, row: i, wide: true, label: "Deel " + (i + 1) + ": lampen", value: p ? fixtureList(p.fixtures) : (i === parts.length && sel.length ? fixtureList(sel) : "") });
+    fields.push({ id: "i" + i, row: i, label: "In (s)", value: p ? v(p.fade_in) : v(c.fade_in), inputmode: "decimal" });
+    fields.push({ id: "o" + i, row: i, label: "Uit (s)", value: p ? v(p.fade_out) : v(c.fade_out), inputmode: "decimal" });
+    fields.push({ id: "d" + i, row: i, label: "Delay (s)", value: p ? v(p.delay) : "0", inputmode: "decimal" });
+  }
+  const r = await ask("Delen van cue " + c.number, fields, "Bewaren");
+  if (!r) return;
+  const num = (v) => { const x = Number(String(v).trim().replace(",", ".")); return Number.isFinite(x) && x >= 0 ? x : null; };
+  const out = [];
+  for (let i = 0; i < rows; i++) {
+    if (!r["f" + i].trim()) continue;
+    const fixtures = parseFixtures(r["f" + i]);
+    if (!fixtures || !fixtures.length) { message("Deel " + (i + 1) + ": lampen niet begrepen (" + r["f" + i] + ")", true); return; }
+    const fade_in = num(r["i" + i]), fade_out = num(r["o" + i]), delay = num(r["d" + i] || "0");
+    if (fade_in === null || fade_out === null || delay === null) { message("Deel " + (i + 1) + ": geen geldige tijd", true); return; }
+    out.push({ fixtures, fade_in, fade_out, delay });
+  }
+  cmd("edit_cue", { number: c.number, parts: out });
+}
+
 /** Eigen tijden per soort voor de gekozen cue. */
 async function editCueTimes(c) {
   const t = c.times || {};
   const val = (k, f) => t[k] ? String(t[k][f]).replace(".", ",") : "";
   const fields = [{ text: "Leeg = zoals de fade in van de cue. Intensiteit volgt altijd In, Uit en Delay van de cue." }];
   for (const [k, name] of [["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"]]) {
-    fields.push({ id: k + "_fade", label: name + ": fade (s)", value: val(k, "fade"), inputmode: "decimal" });
-    fields.push({ id: k + "_delay", label: name + ": delay (s)", value: val(k, "delay"), inputmode: "decimal" });
+    fields.push({ id: k + "_fade", row: k, label: name + ": fade (s)", value: val(k, "fade"), inputmode: "decimal" });
+    fields.push({ id: k + "_delay", row: k, label: name + ": delay (s)", value: val(k, "delay"), inputmode: "decimal" });
   }
   const r = await ask("Tijden per soort · cue " + c.number, fields, "Bewaren");
   if (!r) return;
@@ -244,6 +306,10 @@ $("ce-fxoff").onchange = () => { if (selectedCue) cmd("edit_cue", { number: sele
 $("ce-times").onclick = () => {
   const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
   if (c) editCueTimes(c);
+};
+$("ce-parts").onclick = () => {
+  const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
+  if (c) editCueParts(c);
 };
 $("ce-copy").onclick = async () => {
   if (!selectedCue || !S.show) return;

@@ -680,6 +680,9 @@ pub enum ShowCmd {
         /// Eigen tijden voor kleur, positie en beam.
         #[serde(default)]
         times: Option<sterklicht_show::GroupTimes>,
+        /// Part cues: lampen met eigen tijden.
+        #[serde(default)]
+        parts: Option<Vec<sterklicht_show::Part>>,
     },
     /// Haalt een effect uit een cue.
     CueRemoveEffect {
@@ -1376,6 +1379,7 @@ impl ShowControl {
                 effects_off,
                 trigger,
                 times,
+                parts,
             } => {
                 let n = self::number(&number)?;
                 let new = new_number.as_deref().map(self::number).transpose()?;
@@ -1386,6 +1390,16 @@ impl ShowControl {
                 }
                 if let Some(t) = &times {
                     t.check()?;
+                }
+                if let Some(p) = &parts {
+                    sterklicht_show::cue::check_parts(p)?;
+                    if let Some(f) = p
+                        .iter()
+                        .flat_map(|x| &x.fixtures)
+                        .find(|f| !show.patch.fixtures.iter().any(|x| x.number == **f))
+                    {
+                        return Err(format!("lamp {f} bestaat niet"));
+                    }
                 }
                 show.cues.edit(n, new, label, (fade_in, fade_out, delay))?;
                 let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
@@ -1398,6 +1412,9 @@ impl ShowControl {
                 }
                 if let Some(t) = times {
                     cue.times = t;
+                }
+                if let Some(p) = parts {
+                    cue.parts = p;
                 }
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
@@ -1869,6 +1886,7 @@ pub struct CueInfo {
     pub smoke: Option<CueSmoke>,
     pub trigger: sterklicht_show::Trigger,
     pub times: sterklicht_show::GroupTimes,
+    pub parts: Vec<sterklicht_show::Part>,
 }
 
 /// Een effect in een cue of op een submaster, voor de lijst op het scherm.
@@ -2011,6 +2029,7 @@ pub fn show_data(show: &Show) -> ShowData {
             smoke: c.smoke,
             trigger: c.trigger,
             times: c.times,
+            parts: c.parts.clone(),
         })
         .collect();
     ShowData {

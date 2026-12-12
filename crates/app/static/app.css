@@ -688,3 +688,16 @@ table.cues .trigedit { display: flex; gap: 6px; }
 table.cues .trigedit select.cellin { min-width: 100px; }
 table.cues .trigedit input.secs { width: 64px; min-width: 0; }
 .now .autonote { margin-top: 6px; color: var(--yellow); font-weight: 600; font-size: 15px; }
+
+/* --- Symbolen op de effectknoppen --- */
+.fxbtn { gap: 8px; }
+.fxicon { display: inline-flex; flex: none; }
+.fxicon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.fxicon svg .f { fill: currentColor; }
+.fxbtn:hover .fxicon, .fxbtn:active .fxicon { color: var(--yellow); }
+
+/* Velden naast elkaar in het vraagvenster */
+dialog .fieldrow { display: flex; gap: 10px; }
+dialog .fieldrow label.field { flex: 1 1 0; min-width: 0; }
+dialog .fieldrow label.field.wide { flex: 2.4 1 0; }
+dialog .fieldrow label.field input { width: 100%; }

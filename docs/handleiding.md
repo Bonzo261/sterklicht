@@ -426,7 +426,16 @@ houdt hem ook vast. Bij **Volgende** (op Afspelen en in de onderbalk) zie je
 fadetijd en delay. Intensiteit volgt altijd In, Uit en Delay van de cue. Zo
 kan een kleur in 6 seconden verlopen terwijl het licht in 2 seconden aangaat,
 of een moving head pas na 1 seconde gaan bewegen. Een cue met eigen tijden
-krijgt het labeltje **tijden** in de lijst. De kopie krijgt precies hetzelfde beeld,
+krijgt het labeltje **tijden** in de lijst.
+
+**Delen (part cues).** Met **Delen…** geef je groepjes lampen binnen één cue
+hun eigen fade in, fade uit en delay. Typ de lampen als `1-4, 7` of
+`groep 2`; de huidige selectie staat al ingevuld bij een nieuw deel. Lampen die
+niet in een deel staan, volgen de tijden van de cue. Zo gaat bijvoorbeeld het
+front in 3 seconden aan en komt het tegenlicht pas na 2 seconden, in 6
+seconden. Eigen tijden voor kleur, positie en beam gelden ook voor de delen.
+Een cue met delen krijgt het labeltje **2 delen** (met de muis erop zie je
+welke). De kopie krijgt precies hetzelfde beeld,
 label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
 cues (bijv. `2.5`) kan ook.
 

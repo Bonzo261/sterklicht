@@ -195,3 +195,5 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 4. Druk tijdens het wachten op Pause: de teller staat stil. Nog eens Pause of GO: hij loopt verder.
 5. Druk Back: er start niets vanzelf.
 6. Geef cue 2 met **Tijden…** een kleurtijd van 6 s met 1 s delay. GO naar cue 2: de intensiteit volgt In, de kleur begint na 1 s en is na 7 s klaar.
+7. Kies cue 2 en **Delen…**: deel 1 = `groep 1`, delay 2 s. GO naar cue 2: de lampen van groep 1 beginnen 2 s later dan de rest. Deel leegmaken en bewaren haalt het weer weg.
+8. Op Programmeren › Effecten heeft elke effectknop een klein symbool (golf, blokgolf, bliksem, cirkel, …).

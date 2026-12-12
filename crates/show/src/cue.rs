@@ -115,6 +115,41 @@ pub struct Cue {
     /// Eigen tijden voor kleur, positie en beam (leeg = de fade in van de cue).
     #[serde(default, skip_serializing_if = "GroupTimes::is_empty")]
     pub times: GroupTimes,
+    /// Part cues: lampen met eigen fade in, fade uit en delay binnen deze cue.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Part>,
+}
+
+/// Een deel van een cue: deze lampen krijgen eigen tijden (in plaats van die
+/// van de cue). Eigen tijden voor kleur, positie en beam gelden ook hier.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    pub fixtures: Vec<u32>,
+    pub fade_in: f64,
+    pub fade_out: f64,
+    #[serde(default)]
+    pub delay: f64,
+}
+
+/// Controleert de delen: geldige tijden, en geen lamp in twee delen.
+pub fn check_parts(parts: &[Part]) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for (i, p) in parts.iter().enumerate() {
+        if p.fixtures.is_empty() {
+            return Err(format!("deel {} heeft geen lampen", i + 1));
+        }
+        for x in [p.fade_in, p.fade_out, p.delay] {
+            if !(0.0..=3600.0).contains(&x) || x.is_nan() {
+                return Err("tijden gaan van 0 tot 3600 seconden".into());
+            }
+        }
+        for f in &p.fixtures {
+            if !seen.insert(*f) {
+                return Err(format!("lamp {f} staat in twee delen"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Hoe een cue start.
@@ -211,6 +246,7 @@ impl Cue {
             smoke: None,
             trigger: Trigger::Go,
             times: GroupTimes::default(),
+            parts: Vec::new(),
         }
     }
 }
