@@ -85,6 +85,9 @@ pub struct Show {
     /// daar direct verder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_cue: Option<CueNumber>,
+    /// Rook en haze: maximale duur en standaardwaarden.
+    #[serde(default)]
+    pub smoke: crate::smoke::SmokeSettings,
 }
 
 impl Default for Show {
@@ -101,6 +104,7 @@ impl Default for Show {
             known_tabs: all_tabs(),
             stage: Default::default(),
             active_cue: None,
+            smoke: Default::default(),
         }
     }
 }
@@ -120,6 +124,12 @@ impl Show {
             ));
         }
         show.add_new_tabs();
+        // Nieuwe ingebouwde profielen (zoals de rookmachine) ook in oude shows.
+        for t in builtin_types() {
+            if !show.patch.types.iter().any(|x| x.key == t.key) {
+                show.patch.types.push(t);
+            }
+        }
         Ok(show)
     }
 

@@ -21,6 +21,10 @@ pub fn fixture_dmx(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Vec<u8> {
             }
             if c.fine {
                 (v & 0xff) as u8
+            } else if c.start > 0 && v > 0 {
+                // Rook: alles boven 0 in het werkende bereik (start..=255).
+                let s = c.start as u32;
+                (s + ((v >> 8) * (255 - s)).div_ceil(255)).min(255) as u8
             } else {
                 (v >> 8) as u8
             }

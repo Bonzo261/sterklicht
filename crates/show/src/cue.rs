@@ -106,6 +106,9 @@ pub struct Cue {
     /// Stopt de effecten van eerdere cues.
     #[serde(default, skip_serializing_if = "is_false")]
     pub effects_off: bool,
+    /// Rookstoot of haze-timer bij GO naar deze cue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smoke: Option<crate::smoke::CueSmoke>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -133,6 +136,7 @@ impl Cue {
             values: Values::new(),
             effects: Vec::new(),
             effects_off: false,
+            smoke: None,
         }
     }
 }

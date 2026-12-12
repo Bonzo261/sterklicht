@@ -26,13 +26,16 @@ pub mod patch;
 pub mod playback;
 pub mod programmer;
 pub mod render;
+pub mod smoke;
 pub mod stage;
 pub mod values;
 
 pub use cue::{Cue, CueList, CueNumber, RecordMode};
 pub use effect::{Effect, Order, Wave};
 pub use file::Show;
-pub use fixture::{builtin_types, Attribute, Channel, FixtureType, Group, Mode, Range, FULL};
+pub use fixture::{
+    builtin_types, Attribute, Channel, FixtureType, Group, Mode, Range, SmokeKind, FULL,
+};
 pub use master::{Submaster, Submasters};
 pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{Patch, PatchedFixture, Resolved};

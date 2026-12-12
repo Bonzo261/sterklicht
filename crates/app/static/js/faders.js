@@ -42,13 +42,16 @@ function renderSubs() {
         sub.effects.length ? el("div", { class: "vfx", title: "Effecten op deze fader: de fader is de sterkte" },
           sub.effects.map((e) => el("span", null, e.name,
             el("button", { type: "button", title: "Effect van de fader halen", "aria-label": e.name + " van de fader halen",
-              onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×")))) : null,
+              onclick: () => cmd("sub_remove_effect", { id: sub.id, effect: e.id }) }, "×"))),
+          el("button", { type: "button", class: "vspeed", title: "Snelheid van de effecten op deze fader (BCF2000: draaiknop erboven). Tik = weer normaal.",
+            onclick: () => cmd("sub_speed", { id: sub.id, speed: 1 }) }, "Snelheid 1×")) : null,
         el("div", { class: "vslot" }, input),
         el("div", { class: "v" }, pctLabel(subLevel(sub.id))),
         flash));
     }
   }
   renderMasters();
+  renderFxSpeed();
 }
 
 function renderMasters() {
@@ -66,7 +69,6 @@ function renderMasters() {
     b.classList.toggle("active", m.blackout);
     b.textContent = m.blackout ? "BLACKOUT" : "Blackout";
   }
-  $("q-gm").textContent = m.grandmaster < FULL ? "GM " + pctLabel(m.grandmaster) : "";
   document.body.classList.toggle("blackout", m.blackout);
 }
 
@@ -96,34 +98,135 @@ $("sub-store").onclick = async () => {
   cmd("store_sub", { id, name, merge: r.merge });
 };
 
+// --- Effectsnelheid ----------------------------------------------------------
+// Schuif 0..255: ¼× tot 4×, midden = normaal (zoals de draaiknoppen van de BCF2000).
+const speedOf = (l) => (l >= 125 && l <= 131) ? 1 : 0.25 * Math.pow(16, l / 255);
+const levelOf = (s) => Math.abs(s - 1) < 0.02 ? 128 : Math.round(Math.log(Math.max(1, s / 0.25)) / Math.log(16) * 255);
+const speedLabel2 = (s) => (Math.round(s * 100) / 100).toString().replace(".", ",") + "×";
+let fxSpeedDrag = false;
+$("fxspeed").addEventListener("pointerdown", () => { fxSpeedDrag = true; });
+$("fxspeed").addEventListener("change", () => { fxSpeedDrag = false; });
+$("fxspeed").oninput = () => {
+  const s = speedOf(Number($("fxspeed").value));
+  $("fxspeed-v").textContent = speedLabel2(s);
+  cmdThrottled("fxspeed", "fx_speed", { speed: s });
+};
+$("fxspeed").ondblclick = () => cmd("fx_speed", { speed: 1 });
+function renderFxSpeed() {
+  const m = S.masters; if (!m) return;
+  if (!fxSpeedDrag) $("fxspeed").value = levelOf(m.fx_speed);
+  $("fxspeed-v").textContent = speedLabel2(m.fx_speed);
+  for (const [id, input] of subInputs) {
+    const box = input.closest(".vfader").querySelector(".vspeed");
+    if (box) box.textContent = "Snelheid " + speedLabel2(m.sub_speed[id] || 1);
+  }
+}
+on("masters", renderFxSpeed);
+
 // --- BCF2000-stand ------------------------------------------------------------
 function renderPanelMode() {
   const p = S.panel; if (!p) return;
   for (const b of document.querySelectorAll(".panelmode .seg button")) b.classList.toggle("on", b.dataset.mode === p.mode);
   const first = p.sub_page * 7 + 1;
   $("panelhint").textContent = p.mode === "masters"
-    ? "Faders 1–7 = submasters " + first + "–" + (first + 6) + ", fader 8 = grandmaster. Bovenste knop 8 = blackout. Onderste knoppen 5/6 = andere submasters."
-    : "Faders = losse kanalen (zie Kanalen). Achtste draaiknop indrukken wisselt de stand.";
+    ? "Faders 1–7 = submasters " + first + "–" + (first + 6) + ", fader 8 = grandmaster. Bovenste knop 8 = blackout. Onderste knoppen 5/6 = andere submasters. Draaiknoppen 1–7 = snelheid van de effecten op die submaster, draaiknop 8 = alle effecten (midden = normaal)."
+    : "Faders = losse kanalen (zie Kanalen). Draaiknoppen = de encoderbalk van Programmeren. Achtste draaiknop indrukken wisselt de stand.";
 }
 for (const b of document.querySelectorAll(".panelmode .seg button")) {
   b.onclick = () => send({ type: "panel", mode: b.dataset.mode });
 }
 
 // --- Balk onderaan ------------------------------------------------------------
+// Op elk scherm: commandoregel, huidige cue, de speelbalk en GO/Back/Pause.
+// De speelbalk toont dezelfde 8 faders als de BCF2000 in de stand Masters:
+// 7 submasters van de huidige pagina en de grandmaster.
 function renderQuick() {
   const p = S.play; if (!p) return;
   $("q-cur").textContent = p.current || "–";
-  const lab = (n) => { const c = S.show && n ? S.show.cues.find((x) => x.number === n) : null; return c && c.label ? " " + c.label : ""; };
-  $("q-cur").title = lab(p.current);
-  $("q-next").textContent = p.next ? "volgende: " + p.next + lab(p.next) : "einde van de lijst";
+  const lab = (n) => { const c = S.show && n ? S.show.cues.find((x) => x.number === n) : null; return c && c.label ? c.label : ""; };
+  $("q-label").textContent = lab(p.current);
+  $("q-next").textContent = p.next ? "Volgende: " + p.next + (lab(p.next) ? " " + lab(p.next) : "") : "Einde van de lijst";
   $("q-progress").style.width = Math.round(p.progress * 100) + "%";
   $("q-go").disabled = !p.next && !p.paused;
   $("q-go").textContent = p.paused ? "GO (verder)" : "GO";
+  $("q-pause").classList.toggle("paused", !!p.paused);
 }
 $("q-go").onclick = () => cmd("go");
 $("q-back").onclick = () => cmd("back");
+$("q-pause").onclick = () => cmd("pause");
 
-on("showdata", () => { renderSubs(); renderQuick(); });
+const SUBS_PER_PAGE = 7;
+const qInputs = new Map();     // "gm" of submasternummer -> input
+function subPage() { return (S.panel && S.panel.sub_page) || 0; }
+
+function qFader(key, name, title, enabled, oninput, onflash) {
+  const input = el("input", { type: "range", min: 0, max: FULL, step: 257, "aria-label": title, disabled: !enabled });
+  input.addEventListener("pointerdown", () => dragging.add(input));
+  input.addEventListener("pointerup", () => dragging.delete(input));
+  input.addEventListener("pointercancel", () => dragging.delete(input));
+  input.oninput = () => { oninput(Number(input.value)); input.closest(".qf").querySelector(".qv").textContent = pctLabel(Number(input.value)); };
+  qInputs.set(key, input);
+  return el("div", { class: "qf" + (enabled ? "" : " off"), dataset: { key: String(key) }, title },
+    el("span", { class: "qn" }, name),
+    el("div", { class: "vslot" }, input),
+    el("button", { type: "button", class: "qv", disabled: !enabled, title: enabled ? "Vol of uit" : "", onclick: onflash }, "–"));
+}
+
+function renderQFaders() {
+  if (!S.show) return;
+  const page = subPage(), first = page * SUBS_PER_PAGE + 1;
+  const list = S.show.submasters || [];
+  const box = $("qfaders");
+  const key = page + ":" + list.map((x) => x.id + "=" + x.name).join(",");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren(); qInputs.clear();
+    for (let id = first; id < first + SUBS_PER_PAGE; id++) {
+      const sub = list.find((x) => x.id === id);
+      box.append(qFader(id, sub ? sub.name : String(id), sub ? "Submaster " + id + ": " + sub.name : "Submaster " + id + " (leeg)", !!sub,
+        (v) => cmdThrottled("sub" + id, "sub_level", { id, level: v }),
+        () => cmd("sub_level", { id, level: subLevel(id) > 0 ? 0 : FULL })));
+    }
+    box.append(qFader("gm", "GM", "Grandmaster", true,
+      (v) => cmdThrottled("gm", "grandmaster", { level: v }),
+      () => cmd("grandmaster", { level: S.masters && S.masters.grandmaster > 0 ? 0 : FULL })));
+    $("q-page").textContent = first + "–" + (first + SUBS_PER_PAGE - 1);
+  }
+  updateQFaders();
+}
+
+function updateQFaders() {
+  const m = S.masters; if (!m) return;
+  for (const [k, input] of qInputs) {
+    const v = k === "gm" ? m.grandmaster : subLevel(k);
+    if (!dragging.has(input)) input.value = v;
+    const f = input.closest(".qf");
+    f.querySelector(".qv").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
+    f.classList.toggle("up", v > 0);
+  }
+}
+const movePage = (d) => {
+  const p = Math.max(0, Math.min(14, subPage() + d));
+  send({ type: "panel", mode: (S.panel && S.panel.mode) || "channels", sub_page: p });
+};
+$("q-pageup").onclick = () => movePage(-1);
+$("q-pagedown").onclick = () => movePage(1);
+
+// Programmer-badge in de bovenbalk: zichtbaar zolang er iets in de programmer staat.
+function renderProgBadge() {
+  const p = S.prog;
+  const n = p ? Object.keys(p.values).length : 0;
+  const fx = p ? (p.effects || []).length : 0;
+  $("progbadge").hidden = $("progclear").hidden = !(n || fx);
+  $("progbadge").textContent = "Programmer · " + n + (fx ? " · " + fx + " fx" : "");
+}
+$("progbadge").onclick = () => showTab("prog");
+$("progclear").onclick = () => cmd("clear");
+
+on("showdata", () => { renderSubs(); renderQuick(); renderQFaders(); });
 on("masters", renderMasters);
+on("masters", updateQFaders);
 on("surface", renderPanelMode);
+on("surface", renderQFaders);
 on("playback", renderQuick);
+on("programmer", renderProgBadge);
