@@ -36,6 +36,7 @@
   <span id="smokeon" class="smokeon" hidden></span>
   <button id="smokestop" type="button" class="smokestop" hidden>Rook uit</button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
+  <button id="viewbtn" type="button" class="viewbtn" title="Opgeslagen weergaven van dit scherm (Alt+1…9)">Weergaven</button>
   <button id="helpbtn" type="button" class="helpbtn" title="Infostand: tik daarna op een knop voor uitleg (Esc = stoppen)" aria-label="Infostand">?</button>
   <button id="screenbtn" type="button" title="Welk scherm is dit?">Scherm 1</button>
   <button id="fullbtn" type="button" title="Volledig scherm (F11)" aria-label="Volledig scherm">⛶</button>
@@ -687,6 +688,13 @@
   </form>
 </dialog>
 
+<div class="helptip" id="helptip" hidden></div>
+<div class="viewpop card" id="viewpop" hidden>
+  <div class="cardhead"><h2>Weergaven van dit scherm</h2><span class="spacer"></span><button type="button" id="viewclose" aria-label="Sluiten">×</button></div>
+  <p class="muted small uitleg">Een weergave onthoudt de werkstand, het tabblad, de gekozen tabjes, tegels of lijst, het keypad en de stand van Toneel. Tik om terug te roepen, Alt+1…9 kan ook.</p>
+  <div class="pool" id="viewlist"></div>
+</div>
+
 <script src="/js/core.js"></script>
 <script src="/js/channels.js"></script>
 <script src="/js/playback.js"></script>
@@ -697,6 +705,7 @@
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
 <script src="/js/output.js"></script>
+<script src="/js/views.js"></script>
 <script src="/js/welcome.js"></script>
 <script src="/js/fixture.js"></script>
 <script src="/js/stage.js"></script>
@@ -704,6 +713,5 @@
 <script src="/js/library.js"></script>
 <script src="/js/tablet.js"></script>
 <script>connect();</script>
-<div class="helptip" id="helptip" hidden></div>
 </body>
 </html>

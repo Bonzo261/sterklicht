@@ -673,3 +673,8 @@ table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: 
   background: #0b0c0e; border: 2px solid var(--yellow); border-radius: 6px; padding: 0 8px; }
 .cueedit { align-items: center; }
 .cueedit .cesel { font-weight: 700; font-size: 16px; }
+
+/* --- Opgeslagen weergaven --- */
+header .viewbtn { font-size: 14px; white-space: nowrap; }
+.viewpop { position: fixed; z-index: 45; top: 84px; right: 16px; width: 520px; max-width: calc(100vw - 32px); box-shadow: 0 12px 40px #000c; }
+.viewpop .pool { max-height: 340px; }
