@@ -63,7 +63,9 @@ function renderNodes(m) {
       el("td", null, n.ip + (n.bind_index > 1 ? " · blok " + n.bind_index : ""), n.mac ? el("div", { class: "muted small" }, n.mac) : null),
       el("td", null, portsLabel(n)),
       el("td", { class: "muted small" }, n.report),
-      el("td", null, el("button", { type: "button", class: "small", onclick: () => editNode(n) }, "Instellen…"))));
+      el("td", { class: "act" },
+        el("button", { type: "button", class: "small", onclick: () => editNode(n) }, "Instellen…"), " ",
+        el("button", { type: "button", class: "small", title: "Opent http://" + n.ip + " in de browser", onclick: () => send({ type: "artnet_web", ip: n.ip }) }, "Webinterface openen"))));
   }
 }
 async function editNode(n) {
