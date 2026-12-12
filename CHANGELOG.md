@@ -16,6 +16,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   per stand (Kanalen of Masters). Tik op een element om er een andere functie
   op te leggen (bijv. blackout, een submaster, rook) of om hem uit te zetten.
   Eigen keuzes zijn geel en blijven bewaard in de instellingen.
+- **Art-Net-nodes vinden en instellen**: onder Beheer › Netwerk zoek je de
+  nodes in het netwerk. Je ziet per node de naam, het IP- en MAC-adres en de
+  universe per uitgang, en met Instellen… geef je een node een andere naam of
+  andere universes.
 
 ### Opgelost
 

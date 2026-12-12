@@ -5,6 +5,7 @@
 //! verouderen. Elk formaat heeft tests die de bytes controleren.
 
 pub mod artnet;
+pub mod nodes;
 pub mod sacn;
 
 pub use artnet::ArtNetOutput;

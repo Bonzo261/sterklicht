@@ -461,6 +461,15 @@
         <p class="muted small" id="adm-net"></p>
         <div class="actions"><button type="button" id="netbtn">Netwerk instellen…</button></div>
       </div>
+      <div class="card form grow nodescard">
+        <div class="cardhead">
+          <h2>Art-Net-nodes</h2>
+          <span class="spacer"></span>
+          <button type="button" id="nodes-find" class="primary">Zoeken</button>
+        </div>
+        <p class="muted small" id="nodes-info">Zoek de Art-Net-nodes in het netwerk. Je ziet per node de naam, het IP-adres en welke universe op elke uitgang zit. Waar de node het toestaat, stel je naam en universes hier in.</p>
+        <div class="tablewrap"><table class="nodes"><thead><tr><th>Naam</th><th>IP-adres</th><th>Uitgangen (universe)</th><th>Melding</th><th></th></tr></thead><tbody id="nodes"></tbody></table></div>
+      </div>
     </div>
     <div class="admgroup" data-group="control" hidden>
       <div class="card form bcfcard">

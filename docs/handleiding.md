@@ -76,6 +76,29 @@ opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
 
+### Art-Net-nodes vinden en instellen
+
+Onder **Beheer** › **Netwerk** › **Art-Net-nodes** druk je op **Zoeken**.
+Sterklicht vraagt dan alle Art-Net-nodes in het netwerk zich te melden
+(ArtPoll) en toont na een paar seconden per node de naam, het IP-adres, het
+MAC-adres, welke universe op elke uitgang zit (A, B, C, D) en de melding van
+de node zelf. Een ● achter een uitgang betekent dat er op dat moment DMX
+overheen gaat.
+
+Met **Instellen…** geef je een node een andere korte of lange naam en kies je
+de universe per uitgang (ArtAddress). Alle uitgangen van één node liggen in
+hetzelfde blok van 16 universes (1–16, 17–32, …): dat is een regel van
+Art-Net. Na het versturen vraagt Sterklicht de node opnieuw, zodat je ziet of
+het gelukt is. Niet elke node laat zich op afstand instellen; dan blijft de
+oude stand staan en stel je hem in met de eigen software of knoppen van de
+node.
+
+Vindt Sterklicht niets, controleer dan of de node aan staat, of de kabel goed
+zit en of de computer in hetzelfde netwerk zit als de node (bijv. allebei een
+adres in 2.x.x.x of 10.x.x.x). Gebruikt een ander programma op de computer al
+Art-Net, dan werkt zoeken meestal gewoon; sommige nodes antwoorden dan alleen
+niet.
+
 ### Opties
 
 Bij het starten kun je ook opties meegeven, bijvoorbeeld
