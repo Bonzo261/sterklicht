@@ -295,4 +295,35 @@ mod tests {
         assert_eq!(c.lock().mappings.len(), 1);
         assert!(c.delete(5).is_err());
     }
+
+    #[test]
+    fn rook_en_effecten_vanaf_een_midi_knop() {
+        let c = ctx();
+        c.show
+            .apply(
+                serde_json::from_str(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/rook-1","mode":"1-kanaals","universe":1,"address":1}}"#)
+                .unwrap(),
+            )
+            .unwrap();
+        let fog = |c: &MidiCtx| c.show.output()[&1][&sterklicht_show::Attribute::Fog];
+        // Vasthouden: rook zolang de noot ingedrukt is, ook zonder herhaling.
+        c.learn(Some(Action::SmokeHold));
+        c.handle(msg(&[0x90, 40, 100]));
+        c.handle(msg(&[0x90, 40, 100]));
+        std::thread::sleep(std::time::Duration::from_millis(1300));
+        assert_eq!(fog(&c), sterklicht_show::FULL);
+        c.handle(msg(&[0x80, 40, 0]));
+        assert_eq!(fog(&c), 0);
+        // Noodstop.
+        c.learn(Some(Action::SmokeStop));
+        c.handle(msg(&[0x90, 41, 100]));
+        c.handle(msg(&[0x80, 41, 0]));
+        c.handle(msg(&[0x90, 41, 100]));
+        assert!(c.show.smoke().stop);
+        // Snelheid van alle effecten op een draaiknop.
+        c.learn(Some(Action::FxSpeed));
+        c.handle(msg(&[0xB0, 20, 127]));
+        c.handle(msg(&[0xB0, 20, 127]));
+        assert_eq!(c.show.lock().fx_speed, 4.0);
+    }
 }

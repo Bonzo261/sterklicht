@@ -9,11 +9,15 @@
 
 mod actions;
 mod library;
+mod mdns;
 mod midi;
 mod network;
+mod pairing;
 mod settings;
 mod show;
+mod smoke;
 mod surface;
+mod update;
 mod web;
 
 #[cfg(test)]
@@ -154,6 +158,7 @@ pub struct Running {
     show_control: show::ShowControl,
     engine: OutputEngine,
     server: tokio::task::JoinHandle<()>,
+    mdns: Option<mdns::Announcer>,
 }
 
 impl Running {
@@ -171,6 +176,9 @@ impl Running {
         self.show_control.save_now();
         self.engine.stop();
         self.server.abort();
+        if let Some(m) = self.mdns.take() {
+            m.stop();
+        }
     }
 }
 
@@ -228,6 +236,20 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     if remote {
         log::info!("Ook bereikbaar via het IP-adres van deze computer, poort {}", args.port);
     }
+    let mdns = if remote {
+        match mdns::Announcer::start(args.port) {
+            Ok(a) => {
+                log::info!("Tablet: {}", mdns::url(args.port));
+                Some(a)
+            }
+            Err(e) => {
+                log::warn!("{e}; de tablet kan wel via het IP-adres");
+                None
+            }
+        }
+    } else {
+        None
+    };
 
     let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo::new()));
     let app_state = web::AppState::new(
@@ -265,9 +287,11 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let bye = app_state.sender();
     let app = web::router(app_state);
     let server = tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, app).await {
+        if let Err(e) =
+            axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
+        {
             log::error!("Webserver gestopt: {e}");
         }
     });
-    Ok(Running { url, quit, bye, show_control, engine, server })
+    Ok(Running { url, quit, bye, show_control, engine, server, mdns })
 }
