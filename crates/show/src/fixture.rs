@@ -161,6 +161,9 @@ pub struct Range {
     pub name: String,
     /// DMX-waarde (8 bits) om te gebruiken als je hem kiest.
     pub value: u8,
+    /// Echte kleur (#rrggbb) als die bekend is, bijv. een vak van een kleurenwiel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 /// Eén DMX-kanaal van een modus.

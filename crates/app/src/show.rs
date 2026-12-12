@@ -48,6 +48,10 @@ pub struct Core {
     pub sub_fx: Effects,
     /// Rook en haze (na grandmaster en blackout).
     pub smoke: Smoke,
+    /// Snelheid van alle effecten (1 = zoals ingesteld).
+    pub fx_speed: f64,
+    /// Snelheid van de effecten per submaster.
+    pub sub_speed: BTreeMap<u32, f64>,
 }
 
 /// Een lopend effect met zijn eigen klok.
@@ -152,8 +156,9 @@ impl Effects {
         }
     }
 
-    /// Klok vooruit: fase en aanzwellen/wegzakken.
-    fn advance(&mut self, now: Instant) {
+    /// Klok vooruit: fase en aanzwellen/wegzakken. `speed` geeft per effect-id
+    /// een extra snelheid (fader of draaiknop).
+    fn advance(&mut self, now: Instant, speed: &dyn Fn(u32) -> f64) {
         let dt = match self.last {
             Some(t) if now > t => (now - t).min(Duration::from_secs(1)).as_secs_f64(),
             Some(_) => 0.0,
@@ -163,7 +168,7 @@ impl Effects {
             self.last = Some(now);
         }
         for r in &mut self.runs {
-            r.phase += dt * r.effect.bpm / 60.0;
+            r.phase += dt * r.effect.bpm / 60.0 * speed(r.effect.id);
             let target = if r.stopping { 0.0 } else { 1.0 };
             let step = if r.effect.fade > 0.0 { dt / r.effect.fade } else { 1.0 };
             r.amount = if r.amount < target {
@@ -254,6 +259,8 @@ impl Core {
             cue_fx_for: None,
             sub_fx: Effects::default(),
             smoke: Smoke::default(),
+            fx_speed: 1.0,
+            sub_speed: BTreeMap::new(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -281,8 +288,11 @@ impl Core {
             cue_fx_for,
             sub_fx,
             smoke,
+            fx_speed,
+            sub_speed,
             ..
         } = self;
+        let fx_speed = *fx_speed;
         let mut pb = playback.levels(show, *rev, now);
         if !smoke.armed {
             smoke::disarm(show, &mut pb);
@@ -294,7 +304,7 @@ impl Core {
             cue_fx.follow(&wanted, false);
             *cue_fx_for = Some(at);
         }
-        cue_fx.advance(now);
+        cue_fx.advance(now, &|_| fx_speed);
         effect::apply(show, &mut pb, &cue_fx.running());
         apply_submasters(
             &mut pb,
@@ -323,11 +333,11 @@ impl Core {
                 r.scale = *v;
             }
         }
-        sub_fx.advance(now);
+        sub_fx.advance(now, &|id| fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0));
         effect::apply(show, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
         let mut out = combine(&pb, &prog);
-        effects.advance(now);
+        effects.advance(now, &|_| fx_speed);
         effect::apply(show, &mut out, &effects.running());
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
@@ -340,8 +350,15 @@ impl Core {
             grandmaster: self.grandmaster,
             blackout: self.blackout,
             subs: self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect(),
+            fx_speed: self.fx_speed,
+            sub_speed: self.sub_speed.clone(),
         }
     }
+}
+
+/// Zet een effectsnelheid, binnen ¼× tot 4×.
+fn core_speed(target: &mut f64, speed: f64) {
+    *target = if speed.is_finite() { speed.clamp(0.25, 4.0) } else { 1.0 };
 }
 
 /// Na GO naar een cue: de rook van die cue starten.
@@ -633,9 +650,21 @@ pub enum ShowCmd {
         #[serde(default)]
         burst: Option<Burst>,
     },
-    /// Rook zolang de knop wordt vastgehouden (scherm herhaalt dit).
+    /// Rook zolang de knop wordt vastgehouden. Een scherm herhaalt dit
+    /// steeds; een MIDI-knop (`latch`) blijft aan tot hij loslaat.
     SmokeHold {
         on: bool,
+        #[serde(default)]
+        latch: bool,
+    },
+    /// Snelheid van alle effecten (1 = normaal, ¼ tot 4).
+    FxSpeed {
+        speed: f64,
+    },
+    /// Snelheid van de effecten op een submaster.
+    SubSpeed {
+        id: u32,
+        speed: f64,
     },
     /// Haze-timer aan (met of zonder eigen waarden) of uit.
     SmokeTimer {
@@ -834,6 +863,8 @@ impl ShowControl {
             cue_fx_for: _,
             sub_fx: _,
             smoke,
+            fx_speed,
+            sub_speed,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
@@ -1221,9 +1252,23 @@ impl ShowControl {
                 smoke.burst(burst.unwrap_or(show.smoke.burst), now)?;
                 NONE
             }
-            ShowCmd::SmokeHold { on } => {
-                smoke.hold(on, now)?;
+            ShowCmd::SmokeHold { on, latch } => {
+                smoke.hold(on, latch, now)?;
                 NONE
+            }
+            ShowCmd::FxSpeed { speed } => {
+                core_speed(fx_speed, speed);
+                MASTERS
+            }
+            ShowCmd::SubSpeed { id, speed } => {
+                let mut s = 1.0;
+                core_speed(&mut s, speed);
+                if s == 1.0 {
+                    sub_speed.remove(&id);
+                } else {
+                    sub_speed.insert(id, s);
+                }
+                MASTERS
             }
             ShowCmd::SmokeTimer { on, timer } => {
                 smoke.timer(on.then(|| timer.unwrap_or(show.smoke.timer)), now)?;
@@ -1558,6 +1603,10 @@ pub struct Masters {
     pub blackout: bool,
     /// Alleen submasters die boven 0 staan.
     pub subs: BTreeMap<u32, u16>,
+    /// Snelheid van alle effecten (1 = normaal).
+    pub fx_speed: f64,
+    /// Snelheid van de effecten per submaster (alleen als die niet 1 is).
+    pub sub_speed: BTreeMap<u32, f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1615,6 +1664,9 @@ pub struct CueInfo {
     pub fade_out: f64,
     pub delay: f64,
     pub changes: usize,
+    /// Wat deze cue zelf zet (per lamp per attribuut), voor de kleuren in de
+    /// lijstweergave: gewijzigd in deze cue of getrackt uit een eerdere.
+    pub values: Values,
     /// Effecten die in deze cue beginnen.
     pub effects: Vec<EffectTag>,
     pub effects_off: bool,
@@ -1752,6 +1804,7 @@ pub fn show_data(show: &Show) -> ShowData {
             fade_out: c.fade_out,
             delay: c.delay,
             changes: sterklicht_show::values::count(&c.values),
+            values: c.values.clone(),
             effects: effect_tags(&c.effects),
             effects_off: c.effects_off,
             smoke: c.smoke,

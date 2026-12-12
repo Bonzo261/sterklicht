@@ -412,9 +412,20 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 waar de bestanden staan.
 
 **Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
-apparaat aan, kies bij **MIDI-apparaten** een functie (GO, Back, Pause,
-Blackout, Grandmaster of een submaster), druk op **Leren** en beweeg de knop of
-fader. De koppeling wordt bewaard.
+apparaat aan, kies bij **MIDI-apparaten** een functie, druk op **Leren** en
+beweeg de knop of fader. De koppeling wordt bewaard. Functies: GO, Back,
+Pause, Blackout, Grandmaster, een submaster, **Effecten stoppen**, **Snelheid
+alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
+= normaal, helemaal links ¼×, rechts 4×), **Rook uit** (noodstop),
+**Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
+**Haze-timer aan/uit**.
+
+**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+(er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
+kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
+installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
+Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
+opent de downloadpagina. Werk niet bij tijdens een voorstelling.
 
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
 **Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
@@ -486,6 +497,12 @@ verplaats je de bank.
 | Bovenste knoppenrij 1–7 | Submaster vol, of weer uit |
 | Bovenste knoppenrij 8 | Blackout aan/uit (lampje = blackout) |
 | Onderste knoppenrij 5 en 6 | Vorige / volgende 7 submasters |
+| Draaiknop 1–7 | Snelheid van de effecten op die submaster (midden = normaal) |
+| Draaiknop 8 (draaien) | Snelheid van alle effecten |
+
+De snelheden staan ook op **Faders**: onder een submaster met een effect
+("Snelheid 2×", tik = weer normaal) en bij Masters (**Snelheid alle
+effecten**, dubbeltik = normaal).
 
 Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
@@ -637,6 +654,38 @@ twee schermen:
 7. Bewerk een cue, **Rook…**, zet een stoot aan. GO naar die cue: de stoot
    start.
 8. Op de tablet (Cues): **Rookstoot** en de noodstop rechtsboven.
+
+## Test voor MIDI-apparaten (effecten en rook)
+
+1. Leg een looplicht op submaster 1 (zie stap 4 van de effecten) en zet de
+   BCF2000 op **Masters**. Schuif fader 1 omhoog en draai draaiknop 1: het
+   looplicht gaat sneller of langzamer; op het scherm staat "Snelheid …×".
+2. Draai draaiknop 8: alle effecten gaan mee. Midden = normaal.
+3. Beheer → MIDI-apparaten: leer **Rook (vasthouden)** op een knop van een
+   ander MIDI-apparaat (of de BCF2000 in een andere preset). Houd de knop
+   vast: rook (zie Uitvoer); loslaten = uit.
+4. Leer **Rook uit (noodstop)** en **Effecten stoppen** en probeer ze.
+5. Tablet, Toetsen: start een effect op de lichttafel. Op de tablet staat het
+   onder **Effecten**, met **Tap** en **Stop**.
+
+## Een nieuwe versie uitbrengen
+
+Een nieuwe versie maak je op GitHub: **Releases → Draft a new release**, tik
+bij **Choose a tag** een nieuw versienummer in zoals `v0.2.0` (altijd hoger
+dan de vorige, drie getallen), kies `main` en druk op **Publish release**. De
+CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
+versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
+vindt **Zoeken naar updates** in Beheer de nieuwe versie.
+
+## Test voor de updateknop
+
+1. Beheer → **Updates**: je ziet je versie. **Zoeken naar updates** zegt
+   "er is nog geen versie gepubliceerd" zolang er geen release is.
+2. Maak een release `v0.2.0` (zie hierboven) en wacht tot de bestanden erbij
+   staan. Installeer eerst de oude versie (0.1.0) en zoek opnieuw: "Versie
+   0.2.0 is beschikbaar", en een geel bolletje bij Beheer.
+3. **Nu bijwerken**: Windows start de installer; Linux (AppImage) vraagt om
+   opnieuw te starten. Daarna staat in Beheer versie 0.2.0.
 
 ## Test voor fase 2
 

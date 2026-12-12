@@ -26,6 +26,8 @@ pub struct Smoke {
     timer: Option<(Timer, Instant)>,
     /// Laatste bericht "vasthouden" en sinds wanneer.
     hold: Option<(Instant, Instant)>,
+    /// Vasthouden van een MIDI-knop: blijft aan tot loslaten (of de maximale duur).
+    latched: bool,
     /// Sinds wanneer elke rookmachine rook krijgt uit de show.
     since: BTreeMap<u32, Instant>,
     /// Afgekapt na de maximale duur, tot de waarde weer 0 is.
@@ -81,14 +83,16 @@ impl Smoke {
         Ok(())
     }
 
-    pub fn hold(&mut self, on: bool, now: Instant) -> Result<(), String> {
+    pub fn hold(&mut self, on: bool, latch: bool, now: Instant) -> Result<(), String> {
         if !on {
             self.hold = None;
+            self.latched = false;
             return Ok(());
         }
         self.check_stop()?;
         let since = self.hold.map_or(now, |(_, s)| s);
         self.hold = Some((now, since));
+        self.latched = latch;
         Ok(())
     }
 
@@ -138,7 +142,8 @@ impl Smoke {
     }
 
     fn holding(&self, now: Instant) -> bool {
-        self.hold.is_some_and(|(t, _)| now.saturating_duration_since(t) < HOLD_TIMEOUT)
+        self.hold
+            .is_some_and(|(t, _)| self.latched || now.saturating_duration_since(t) < HOLD_TIMEOUT)
     }
 
     /// Zet de rook in de uitvoer. `out` komt van na grandmaster en blackout.

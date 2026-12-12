@@ -54,13 +54,46 @@ const HANDLERS = {
     R.prog = m;
     if (m.check) { R.check = m.check; $("c-solo").checked = m.check.fixtures.length ? m.check.solo : $("c-solo").checked; }
     if (m.message) info(m.message, /^(fout|onbekend|kan niet|geen)/i.test(m.message));
-    renderSelection(); renderFixtures(); renderCheck();
+    renderSelection(); renderFixtures(); renderCheck(); renderFx();
   },
   playback: (m) => { R.play = m; renderPlay(); },
   smoke: (m) => renderSmoke(m),
   error: (m) => toast(m.message, true),
   bye: () => toast("Sterklicht is afgesloten", true),
 };
+
+// ---------------- Effecten ----------------
+const fxTaps = new Map();
+function fxTapTablet(e) {
+  const now = performance.now();
+  const list = (fxTaps.get(e.id) || []).filter((t) => now - t < 3000);
+  list.push(now); fxTaps.set(e.id, list.slice(-5));
+  if (list.length < 2) return;
+  const gaps = list.slice(1).map((t, i) => t - list[i]);
+  const bpm = Math.round(60000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length) * 10) / 10;
+  cmd("effect_edit", { effect: Object.assign({}, e, { bpm: Math.min(600, Math.max(1, bpm)) }) });
+}
+let fxShownTablet = "";
+function renderFx() {
+  const list = (R.prog && R.prog.effects) || [];
+  const key = JSON.stringify(list.map((e) => [e.id, e.name, Math.round(e.bpm)]));
+  if (key === fxShownTablet) return;
+  fxShownTablet = key;
+  $("k-fxblock").hidden = !list.length;
+  const box = $("k-fx"); box.replaceChildren();
+  for (const e of list) {
+    const row = document.createElement("div"); row.className = "fxrow";
+    const name = document.createElement("span"); name.textContent = e.name + " · " + Math.round(e.bpm) + " BPM";
+    const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => fxTapTablet(e);
+    const stop = document.createElement("button"); stop.textContent = "Stop"; stop.className = "danger";
+    stop.onclick = () => cmd("effect_stop", { id: e.id });
+    row.append(name, tap, stop); box.append(row);
+  }
+  if (list.length > 1) {
+    const all = document.createElement("button"); all.textContent = "Alle effecten stoppen"; all.className = "danger";
+    all.onclick = () => cmd("effect_stop_all"); box.append(all);
+  }
+}
 
 // ---------------- Rook ----------------
 let smokeState = null;
