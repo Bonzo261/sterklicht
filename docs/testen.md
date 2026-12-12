@@ -227,3 +227,12 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Laat een cue spelen met lampen op die node: achter de uitgang verschijnt een ●.
 4. Kies **Instellen…**, verander de korte naam en zet de uitgangen op bijv. 17, 18, 19 en 20. Na het versturen toont de lijst de nieuwe naam en universes (als de node instellen op afstand toestaat).
 5. Probeer uitgang A op 1 en B op 17: je krijgt de melding dat ze in hetzelfde blok van 16 moeten liggen.
+
+## Test voor Blind en Preview
+
+1. Laad de testshow en ga naar cue 1 (Vooraf). Zet **Blind** aan: bovenin staat BLIND.
+2. Zet armatuur 31 thru 36 op vol: de tegels tonen het, maar op Uitvoer en in de zaal blijft het front uit.
+3. Neem op met nummer `1.5`: de melding zegt "blind opgeslagen", de cuelijst blijft op cue 1.
+4. Kies **Preview…** en cue 3: bovenin staat Preview cue 3, de tegels en Live licht tonen cue 3, de lampen zelf veranderen niet.
+5. Tik op ✕: het scherm toont weer wat er echt speelt. Zet Blind uit.
+6. Open een tweede scherm (`?scherm=2`) tijdens een preview: dat scherm toont gewoon de live uitvoer.

@@ -10,12 +10,15 @@ function adminGroup(key) {
   localStorage.setItem("sterklicht-beheer", key);
   for (const b of document.querySelectorAll("#adminnav button")) b.classList.toggle("on", b.dataset.group === key);
   for (const g of document.querySelectorAll(".admgroup")) g.hidden = g.dataset.group !== key;
+  const body = document.querySelector(".adminbody");
+  if (body) body.scrollTop = 0;
 }
 for (const b of document.querySelectorAll("#adminnav button")) b.onclick = () => adminGroup(b.dataset.group);
 adminGroup(localStorage.getItem("sterklicht-beheer"));
 
 on("tab", (tab) => {
   if (tab !== "admin") return;
+  document.querySelector(".adminbody").scrollTop = 0;
   send({ type: "get_admin" });
   send({ type: "getbackups" });
   renderScreens();

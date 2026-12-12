@@ -329,6 +329,7 @@ $("ce-smoke").onclick = () => {
   if (c) editCueSmoke(c);
 };
 $("ce-goto").onclick = () => selectedCue && cmd("goto", { number: selectedCue });
+$("ce-preview").onclick = () => selectedCue && startPreview(selectedCue);
 $("ce-delete").onclick = async () => {
   if (!selectedCue) return;
   if (await ask("Cue " + selectedCue + " verwijderen?", [{ text: "Wat deze cue veranderde, loopt dan niet meer door naar de volgende cues." }], "Verwijderen")) {
