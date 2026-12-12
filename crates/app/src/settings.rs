@@ -40,6 +40,8 @@ pub struct Settings {
     pub network: NetworkSettings,
     /// Functies op andere MIDI-apparaten (geleerd in Beheer).
     pub midi: Vec<crate::midi::Mapping>,
+    /// Eigen functies op de BCF2000 (gekozen in Beheer > Bediening).
+    pub bcf2000: Vec<crate::surface::PanelAssign>,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,

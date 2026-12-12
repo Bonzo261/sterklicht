@@ -196,6 +196,20 @@ pub enum ClientMsg {
     PanelEncoders {
         attrs: Vec<sterklicht_show::fixture::Attribute>,
     },
+    /// Eigen functie op een element van de BCF2000. `reset` = terug naar de
+    /// standaard; anders `action` (`null` = doet niets).
+    #[serde(rename = "panel_assign")]
+    PanelAssign {
+        mode: PanelMode,
+        element: panel::Element,
+        #[serde(default)]
+        action: Option<Action>,
+        #[serde(default)]
+        reset: bool,
+    },
+    /// Alle eigen functies van de BCF2000 terug naar de standaard.
+    #[serde(rename = "panel_reset")]
+    PanelReset,
     /// MIDI-functie leren (of stoppen met `null`).
     #[serde(rename = "midi_learn")]
     MidiLearn {
@@ -796,6 +810,21 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::PanelEncoders { attrs } => {
             panel::set_encoders(&state.surface, attrs);
+            surface_msg(state)
+        }
+        ClientMsg::PanelAssign { mode, element, action, reset } => {
+            let custom = panel::assign(
+                &state.surface,
+                mode,
+                element,
+                if reset { None } else { Some(action) },
+            )?;
+            save_settings(state, |s| s.bcf2000 = custom)?;
+            surface_msg(state)
+        }
+        ClientMsg::PanelReset => {
+            let custom = panel::reset_custom(&state.surface);
+            save_settings(state, |s| s.bcf2000 = custom)?;
             surface_msg(state)
         }
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),

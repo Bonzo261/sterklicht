@@ -89,6 +89,162 @@ on("midi", (m) => {
   if (!m.mappings.length) body.append(el("tr", null, el("td", { class: "muted" }, "Nog geen koppelingen. Kies een functie, druk op Leren en beweeg de knop of fader.")));
 });
 
+// --- BCF2000: tekening met wat elke knop doet ----------------------------------
+// Knopnummers zoals de server ze kent: 0–7 bovenste rij, 8–15 onderste rij,
+// 16–23 draaiknop indrukken. Draaiknop 8 indrukken (23) wisselt de stand en ligt vast.
+const BCF_FIXED = 23;
+let bcfMode = null;   // stand die de tekening toont (null = die van het paneel)
+let bcfSel = null;    // { kind, index } dat nu bewerkt wordt
+const BCF_LEVEL_FNS = ["grandmaster", "sub", "fxspeed", "subspeed", "smokehold"];
+const BCF_BUTTON_SKIP = ["grandmaster", "fxspeed", "subspeed"];
+
+function bcfFnLabel(a) {
+  if (!a) return "Niets";
+  const id = a.id;
+  switch (a.fn) {
+    case "go": return "GO";
+    case "back": return "Back";
+    case "pause": return "Pause";
+    case "blackout": return "Blackout";
+    case "grandmaster": return "Grandmaster";
+    case "sub": return subName(id);
+    case "fxstop": return "Effecten stop";
+    case "fxspeed": return "Snelheid alle fx";
+    case "subspeed": return "Snelheid fx " + subName(id);
+    case "smokestop": return "Rook noodstop";
+    case "smokeburst": return "Rookstoot";
+    case "smokehold": return "Rook (vasthouden)";
+    case "hazetimer": return "Haze-timer";
+  }
+  return a.fn;
+}
+function subName(id) {
+  const s = ((S.show && S.show.submasters) || []).find((x) => x.id === id);
+  return s && s.name ? `Sub ${id} ${s.name}` : `Sub ${id}`;
+}
+function attrLabel(attr) {
+  for (const f of (S.show && S.show.fixtures) || []) {
+    const c = (f.controls || []).find((x) => x.attr === attr);
+    if (c) return c.label;
+  }
+  return attr;
+}
+
+// De standaardindeling (zie crates/app/src/surface.rs).
+function bcfDefault(mode, kind, i, p) {
+  if (kind === "button") {
+    if (i === 8) return "Back";
+    if (i === 9) return "GO";
+    if (i === 10) return "Pause";
+    if (i === BCF_FIXED) return "Stand";
+  }
+  if (mode === "channels") {
+    const ch = (p.first_channel || 1) + (i % 8);
+    if (kind === "fader") return `Kanaal ${p.universe}.${ch}`;
+    if (kind === "encoder") return p.encoders && p.encoders[i] ? attrLabel(p.encoders[i]) : "–";
+    if (i < 8) return `Kanaal ${ch} vol/uit`;
+    return { 12: "Universe −", 13: "Universe +", 14: "Kanalen −8", 15: "Kanalen +8" }[i] || "–";
+  }
+  const sub = (p.sub_page || 0) * 7 + (i % 8) + 1;
+  if (kind === "fader") return i === 7 ? "Grandmaster" : subName(sub);
+  if (kind === "encoder") return i === 7 ? "Snelheid alle fx" : "Snelheid fx " + subName(sub);
+  if (i < 7) return subName(sub) + " vol/uit";
+  if (i === 7) return "Blackout";
+  return { 12: "Pagina −", 13: "Pagina +" }[i] || "–";
+}
+
+function bcfCustom(p, mode, kind, index) {
+  return (p.custom || []).find((c) => c.mode === mode && c.element.kind === kind && c.element.index === index);
+}
+
+function bcfElementName(kind, i) {
+  if (kind === "fader") return `Fader ${i + 1}`;
+  if (kind === "encoder") return `Draaiknop ${i + 1} (draaien)`;
+  if (i < 8) return `Bovenste knop ${i + 1}`;
+  if (i < 16) return `Onderste knop ${i - 7}`;
+  return `Draaiknop ${i - 15} (indrukken)`;
+}
+
+function renderBcf() {
+  const p = S.panel;
+  if (!p) return;
+  const mode = bcfMode || p.mode;
+  $("bcf-status").textContent = p.name
+    ? `Aangesloten. Het paneel staat nu in de stand ${p.mode === "channels" ? "Kanalen" : "Masters"}.`
+    : "Niet aangesloten. Je kunt de indeling toch al aanpassen.";
+  for (const b of document.querySelectorAll(".bcfmodes button")) b.classList.toggle("on", b.dataset.mode === mode);
+  const item = (kind, i, cls, ...shape) => {
+    const custom = bcfCustom(p, mode, kind, i);
+    const fixed = kind === "button" && i === BCF_FIXED;
+    const label = custom ? bcfFnLabel(custom.action) : bcfDefault(mode, kind, i, p);
+    const sel = bcfSel && bcfSel.kind === kind && bcfSel.index === i;
+    return el("button", {
+      type: "button", class: `bcf-el ${cls}${custom ? " custom" : ""}${fixed ? " fixed" : ""}${sel ? " sel" : ""}`,
+      title: bcfElementName(kind, i) + ": " + label, disabled: fixed,
+      onclick: () => { bcfSel = { kind, index: i }; renderBcf(); },
+    }, ...shape, el("span", { class: "lbl" }, label));
+  };
+  const cols = [];
+  for (let i = 0; i < 8; i++) {
+    cols.push(el("div", { class: "bcf-col" },
+      item("encoder", i, "knob", el("span", { class: "dial" })),
+      item("button", 16 + i, "push", el("span", { class: "tag" }, "druk")),
+      item("button", i, "key"),
+      item("button", 8 + i, "key"),
+      item("fader", i, "fader", el("span", { class: "slot" }, el("span", { class: "cap" })))));
+  }
+  const side = el("div", { class: "bcf-side", "aria-hidden": "true" },
+    el("div", { class: "name" }, "BCF2000"),
+    el("div", { class: "grid4" }, el("i"), el("i"), el("i"), el("i")),
+    el("div", { class: "muted small" }, "Preset"),
+    el("div", { class: "grid2" }, el("i"), el("i")),
+    el("div", { class: "spacer" }),
+    el("div", { class: "grid4" }, el("i"), el("i"), el("i"), el("i")));
+  $("bcf").replaceChildren(el("div", { class: "bcf-main" }, ...cols), side);
+  renderBcfEdit(p, mode);
+}
+
+function renderBcfEdit(p, mode) {
+  const box = $("bcf-edit");
+  box.hidden = !bcfSel;
+  if (!bcfSel) return;
+  const { kind, index } = bcfSel;
+  const custom = bcfCustom(p, mode, kind, index);
+  $("bcf-edit-name").textContent = bcfElementName(kind, index) + " · stand " + (mode === "channels" ? "Kanalen" : "Masters");
+  $("bcf-edit-default").textContent = "Standaard: " + bcfDefault(mode, kind, index, p);
+  const fns = MIDI_FNS.filter(([v]) => kind === "button" ? !BCF_BUTTON_SKIP.includes(v) : BCF_LEVEL_FNS.includes(v));
+  const sel = $("bcf-fn");
+  sel.replaceChildren(new Option("Standaard", "default"), new Option("Niets", "none"),
+    ...fns.map(([v, l]) => new Option(kind === "button" && v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
+  sel.value = !custom ? "default" : !custom.action ? "none" : custom.action.fn;
+  if (custom && custom.action && custom.action.id) $("bcf-sub").value = custom.action.id;
+  syncBcfSub();
+}
+const syncBcfSub = () => { $("bcf-sub").hidden = !MIDI_WITH_ID.includes($("bcf-fn").value); };
+$("bcf-fn").onchange = syncBcfSub;
+$("bcf-apply").onclick = () => {
+  if (!bcfSel || !S.panel) return;
+  const mode = bcfMode || S.panel.mode;
+  const f = $("bcf-fn").value;
+  const msg = { type: "panel_assign", mode, element: bcfSel };
+  if (f === "default") msg.reset = true;
+  else if (f === "none") msg.action = null;
+  else msg.action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("bcf-sub").value) || 1)) } : { fn: f };
+  // Back/GO/Pause gelden in beide standen: dan ook in beide aanpassen.
+  const both = bcfSel.kind === "button" && [8, 9, 10].includes(bcfSel.index);
+  send(msg);
+  if (both) send({ ...msg, mode: mode === "channels" ? "masters" : "channels" });
+};
+$("bcf-close").onclick = () => { bcfSel = null; renderBcf(); };
+$("bcf-reset").onclick = async () => {
+  if (await ask("BCF2000 terug naar standaard?", [{ text: "Alle eigen functies op de knoppen, faders en draaiknoppen gaan weg, in beide standen." }], "Terugzetten")) {
+    bcfSel = null; send({ type: "panel_reset" });
+  }
+};
+for (const b of document.querySelectorAll(".bcfmodes button")) b.onclick = () => { bcfMode = b.dataset.mode; bcfSel = null; renderBcf(); };
+on("surface", renderBcf);
+on("showdata", renderBcf);
+
 // --- Tablet en bestanden ---------------------------------------------------------
 on("admin", (m) => {
   admin = m;
