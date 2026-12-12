@@ -14,7 +14,7 @@
 
 Sterklicht is gemaakt voor een voorstelling met één operator en 1 tot 4
 universes. Het programma draait op een gewone pc of laptop en stuurt DMX via
-Art-Net of sACN naar je nodes. Het werkt zoals een grote lichttafel
+Art-Net of sACN naar je nodes, of rechtstreeks via een USB-DMX-adapter. Het werkt zoals een grote lichttafel
 (commandoregel, programmer, cuelijst met tracking), maar zonder dikke
 handleiding: alles is Nederlands en met de **?**-knop zie je op elk scherm
 wat een knop doet.
@@ -58,7 +58,7 @@ wat een knop doet.
 1. Download de nieuwste versie bij [Releases](https://github.com/Bonzo261/sterklicht/releases/latest):
    `…_x64-setup.exe` voor Windows, `.AppImage` of `.deb` voor Linux.
 2. Start **Sterklicht** en kies **Nieuwe show**.
-3. Kies rechtsboven bij **Beheer** › **Netwerk** de netwerkkaart naar je node, en Art-Net of sACN.
+3. Kies rechtsboven bij **Beheer** › **Netwerk** › **Uitgangen instellen…** de netwerkkaart naar je node en Art-Net of sACN, of voeg je USB-DMX-adapter toe.
 4. **Patch** je lampen (zoek ze op in de bibliotheek).
 5. Ga naar **Programmeren**, tik lampen aan, zet ze klaar en druk op **Opnemen**.
 6. Ga naar **Spelen** en druk op **GO** (of de spatiebalk).
@@ -68,7 +68,11 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
 ## Wat je nodig hebt
 
 - Een pc of laptop met Windows 10/11 of Linux (bijv. Ubuntu, Mint of Zorin OS), 64-bit.
-- Een Art-Net- of sACN-node (of lampen met netwerk), via een netwerkkabel.
+- Een Art-Net- of sACN-node (of lampen met netwerk), via een netwerkkabel, óf
+  een USB-DMX-adapter: uDMX (Anyma en klonen), Enttec DMX USB Pro (en
+  compatibel, zoals DMXking ultraDMX) of Open DMX / FTDI-kabel. Een uDMX heeft
+  op Windows eenmalig de WinUSB-driver nodig (met Zadig); de uitleg staat in
+  het programma.
 - Liefst één of meer Full HD-schermen (1920×1080); kleinere schermen werken ook, Sterklicht schaalt mee.
 - Optioneel: een Behringer BCF2000, andere MIDI-bediening, een tablet.
 

@@ -4,9 +4,9 @@ use std::net::Ipv4Addr;
 
 use serde::Serialize;
 use sterklicht_core::DmxOutput;
-use sterklicht_output::{ArtNetOutput, SacnOutput};
+use sterklicht_output::{ArtNetOutput, SacnOutput, UsbDmxOutput};
 
-use crate::settings::NetworkSettings;
+use crate::settings::{NetworkSettings, UsbDmx};
 
 /// Een netwerkkaart met een IPv4-adres.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -49,6 +49,8 @@ pub struct Plan {
     pub artnet: Option<Ipv4Addr>,
     /// sACN: `None` = uit, `Some(None)` = multicast, `Some(Some(ip))` = naar één node.
     pub sacn: Option<Option<Ipv4Addr>>,
+    /// USB-DMX-adapters.
+    pub usb: Vec<UsbDmx>,
     /// Meldingen voor op het scherm.
     pub warnings: Vec<String>,
 }
@@ -73,10 +75,26 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
         })
     });
     let sacn = settings.sacn.then_some(settings.sacn_target);
-    if artnet.is_none() && sacn.is_none() {
-        warnings.push("Art-Net en sACN staan allebei uit: er gaat geen DMX naar buiten.".into());
+    let mut usb: Vec<UsbDmx> = Vec::new();
+    for u in &settings.usb {
+        if u.universe == 0 {
+            continue;
+        }
+        if usb.iter().any(|o| o.port == u.port) {
+            warnings.push(format!(
+                "USB-DMX-adapter {} staat er twee keer in; de tweede is genegeerd.",
+                u.port
+            ));
+            continue;
+        }
+        usb.push(u.clone());
     }
-    Plan { bind: chosen.map(|i| i.ip), artnet, sacn, warnings }
+    if artnet.is_none() && sacn.is_none() && usb.is_empty() {
+        warnings.push(
+            "Art-Net, sACN en USB-DMX staan allemaal uit: er gaat geen DMX naar buiten.".into(),
+        );
+    }
+    Plan { bind: chosen.map(|i| i.ip), artnet, sacn, usb, warnings }
 }
 
 /// Bouwt de uitgangen volgens een plan. Fouten komen bij de meldingen.
@@ -92,6 +110,12 @@ pub fn build_outputs(plan: &mut Plan) -> Vec<Box<dyn DmxOutput>> {
         match SacnOutput::new(unicast, plan.bind, 100) {
             Ok(o) => outputs.push(Box::new(o)),
             Err(e) => plan.warnings.push(format!("sACN kan niet starten: {e}")),
+        }
+    }
+    for u in &plan.usb {
+        match UsbDmxOutput::new(&u.port, u.kind, u.universe) {
+            Ok(o) => outputs.push(Box::new(o)),
+            Err(e) => plan.warnings.push(format!("USB-DMX op {} kan niet starten: {e}", u.port)),
         }
     }
     for w in &plan.warnings {
@@ -176,6 +200,24 @@ mod tests {
         assert_eq!(p.artnet, None);
         assert_eq!(p.sacn, None);
         assert_eq!(p.warnings.len(), 1);
+    }
+
+    #[test]
+    fn alleen_usb_is_genoeg() {
+        let usb = |port: &str| UsbDmx {
+            port: port.into(),
+            kind: sterklicht_output::UsbKind::Udmx,
+            universe: 1,
+        };
+        let s = NetworkSettings {
+            artnet: false,
+            usb: vec![usb("udmx"), usb("udmx")],
+            ..Default::default()
+        };
+        let p = plan(&s, &ifaces());
+        assert_eq!(p.usb.len(), 1, "dubbele adapter wordt maar één keer gebruikt");
+        assert_eq!(p.warnings.len(), 1);
+        assert!(p.warnings[0].contains("twee keer"));
     }
 
     #[test]

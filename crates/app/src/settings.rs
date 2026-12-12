@@ -25,11 +25,31 @@ pub struct NetworkSettings {
     pub sacn: bool,
     /// sACN naar één node; `None` = multicast.
     pub sacn_target: Option<Ipv4Addr>,
+    /// USB-DMX-adapters die rechtstreeks aan deze computer hangen.
+    pub usb: Vec<UsbDmx>,
+}
+
+/// Eén USB-DMX-adapter en de universe die eruit komt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsbDmx {
+    /// `udmx` (de eerste uDMX), `udmx:<serienummer>`, of een seriële poort
+    /// zoals `COM3` of `/dev/ttyUSB0`.
+    pub port: String,
+    pub kind: sterklicht_output::UsbKind,
+    /// Sterklicht-universe, vanaf 1.
+    pub universe: u16,
 }
 
 impl Default for NetworkSettings {
     fn default() -> Self {
-        Self { interface: None, artnet: true, artnet_target: None, sacn: false, sacn_target: None }
+        Self {
+            interface: None,
+            artnet: true,
+            artnet_target: None,
+            sacn: false,
+            sacn_target: None,
+            usb: Vec::new(),
+        }
     }
 }
 
@@ -106,6 +126,11 @@ mod tests {
                 artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),
                 sacn: true,
                 sacn_target: None,
+                usb: vec![UsbDmx {
+                    port: "udmx".into(),
+                    kind: sterklicht_output::UsbKind::Udmx,
+                    universe: 1,
+                }],
             },
             ..Default::default()
         };

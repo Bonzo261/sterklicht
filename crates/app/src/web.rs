@@ -311,6 +311,8 @@ pub enum ServerMsg {
     },
     Network {
         interfaces: Vec<Interface>,
+        /// Aangesloten USB-DMX-adapters.
+        usb_ports: Vec<sterklicht_output::usb::UsbPort>,
         settings: NetworkSettings,
         warnings: Vec<String>,
     },
@@ -734,6 +736,7 @@ fn hello(state: &AppState) -> ServerMsg {
 fn network_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Network {
         interfaces: network::list_interfaces(),
+        usb_ports: sterklicht_output::usb::list_ports(),
         settings: state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
         warnings: state.net.warnings.lock().map(|w| w.clone()).unwrap_or_default(),
     }

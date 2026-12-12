@@ -8,6 +8,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **USB-DMX-adapters**: DMX rechtstreeks uit de computer, zonder node. Onder
+  Beheer > Netwerk > Uitgangen instellen… voeg je een adapter toe en kies je
+  welke universe eruit komt. Werkt met uDMX (Anyma en klonen), Enttec DMX USB
+  Pro (en compatibel, zoals DMXking ultraDMX) en Open DMX / FTDI-kabels, naast
+  of in plaats van Art-Net en sACN. Een losgetrokken adapter doet het weer
+  zodra hij terug is; de rest van de uitvoer hapert daar niet door.
+
 - **Webinterface van een node openen**: bij elke Art-Net-node staat een knop
   die de eigen webpagina van de node opent in de browser, voor instellingen
   die via Art-Net niet kunnen (failsafe, merge, netwerk).
