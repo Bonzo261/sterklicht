@@ -237,8 +237,8 @@ function renderUpdate() {
   inst.disabled = !!u.busy;
   inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
   $("up-restart").hidden = !u.restart;
-  $("adminbtn").classList.toggle("dot", !!u.newer && !u.restart);
-  document.querySelector('#adminnav [data-group="app"]').classList.toggle("dot", !!u.newer || !!u.restart);
+  $("adminbtn").classList.toggle("newer", !!u.newer && !u.restart);
+  document.querySelector('#adminnav [data-group="app"]').classList.toggle("newer", !!u.newer || !!u.restart);
   $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
 }
 on("update", (m) => { UPD = m; renderUpdate(); });
