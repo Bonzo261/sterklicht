@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sterklicht · Tablet koppelen</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+  .pair { width: min(520px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+  .pair img { height: 44px; align-self: flex-start; }
+  .pair h1 { margin: 0; font-size: 26px; }
+  .pair label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+  .pair input { font-size: 20px; min-height: 52px; }
+  .pair button { min-height: 60px; font-size: 20px; }
+  .code { font-size: 72px; font-weight: 800; letter-spacing: 12px; color: var(--yellow); text-align: center; font-variant-numeric: tabular-nums; }
+  .pair p { margin: 0; line-height: 1.45; }
+  .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="pair">
+  <img src="/logo.png" alt="Sterklicht">
+  <h1>Tablet koppelen</h1>
+  <div id="ask">
+    <p class="muted">Deze tablet mag de lichttafel pas bedienen als iemand hem op de lichttafel goedkeurt.</p>
+    <label style="margin-top:16px">Naam van deze tablet <input type="text" id="name" maxlength="40" autocomplete="off"></label>
+    <p class="bad" id="err" hidden></p>
+    <button type="button" class="primary" id="go" style="width:100%;margin-top:16px">Koppelen</button>
+  </div>
+  <div id="wait" hidden>
+    <p>Keur deze tablet goed op de lichttafel. Controleer dat daar dezelfde code staat:</p>
+    <div class="code" id="code"></div>
+    <p class="muted" id="waittext">Wachten op goedkeuring…</p>
+    <button type="button" id="again" hidden>Opnieuw proberen</button>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const back = (() => { const t = new URLSearchParams(location.search).get("terug") || "/"; return t.startsWith("/") && !t.startsWith("//") ? t : "/"; })();
+function guess() {
+  const ua = navigator.userAgent;
+  if (/iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return "iPad";
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android-telefoon" : "Android-tablet";
+  return "Tablet";
+}
+$("name").value = localStorage.getItem("sterklicht-tabletnaam") || guess();
+let timer = null;
+function showAsk(msg) {
+  clearTimeout(timer);
+  $("ask").hidden = false; $("wait").hidden = true;
+  $("err").hidden = !msg; $("err").textContent = msg || "";
+}
+async function start() {
+  const name = $("name").value.trim();
+  localStorage.setItem("sterklicht-tabletnaam", name);
+  $("go").disabled = true;
+  try {
+    const r = await fetch("/koppelen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    if (!r.ok) { showAsk(await r.text()); return; }
+    const { id, code } = await r.json();
+    $("ask").hidden = true; $("wait").hidden = false; $("again").hidden = true;
+    $("code").textContent = code; $("waittext").textContent = "Wachten op goedkeuring…";
+    poll(id);
+  } catch (e) { showAsk("Geen verbinding met de lichttafel. Zitten ze op hetzelfde netwerk?"); }
+  finally { $("go").disabled = false; }
+}
+async function poll(id) {
+  try {
+    const r = await fetch("/koppelen/status?id=" + encodeURIComponent(id), { cache: "no-store" });
+    const { state } = await r.json();
+    if (state === "approved") { $("waittext").textContent = "Goedgekeurd!"; location.replace(back); return; }
+    if (state === "denied") { $("waittext").textContent = "De lichttafel heeft deze tablet geweigerd."; $("again").hidden = false; return; }
+    if (state === "gone") { $("waittext").textContent = "Het verzoek is verlopen."; $("again").hidden = false; return; }
+  } catch (e) { /* even geen verbinding: blijf proberen */ }
+  timer = setTimeout(() => poll(id), 1500);
+}
+$("go").onclick = start;
+$("name").onkeydown = (e) => { if (e.key === "Enter") start(); };
+$("again").onclick = () => showAsk();
+</script>
+</body>
+</html>
