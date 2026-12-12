@@ -1,0 +1,11 @@
+[package]
+name = "sterklicht-control"
+description = "Bedieningspanelen voor Sterklicht: abstractielaag en drivers (BCF2000)"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+midir = "0.10"
+log = "0.4"

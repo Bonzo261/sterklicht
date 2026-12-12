@@ -1,0 +1,341 @@
+//! Afspelen van de cuelijst: GO, Back, Pause en Goto, met fades.
+
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::cue::CueNumber;
+use crate::file::Show;
+use crate::fixture::Attribute;
+use crate::values::Levels;
+
+#[derive(Debug, Clone)]
+struct Fade {
+    from: Levels,
+    start: Instant,
+    paused: Option<Instant>,
+    fade_in: f64,
+    fade_out: f64,
+    delay: f64,
+}
+
+impl Fade {
+    fn elapsed(&self, now: Instant) -> f64 {
+        let end = self.paused.unwrap_or(now);
+        end.saturating_duration_since(self.start).as_secs_f64()
+    }
+
+    fn total(&self) -> f64 {
+        self.delay + self.fade_in.max(self.fade_out)
+    }
+}
+
+/// Stand van het afspelen.
+#[derive(Debug, Default)]
+pub struct Playback {
+    /// Index van de huidige cue in de lijst, of `None` voor "nog geen cue".
+    current: Option<usize>,
+    fade: Option<Fade>,
+    cache: Option<(u64, Option<usize>, Levels)>,
+}
+
+/// Wat de schermen over het afspelen moeten weten.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlaybackStatus {
+    pub current: Option<CueNumber>,
+    pub next: Option<CueNumber>,
+    /// Voortgang van de fade, 0 t/m 1 (1 = klaar).
+    pub progress: f64,
+    pub fading: bool,
+    pub paused: bool,
+}
+
+fn fraction(elapsed: f64, delay: f64, time: f64) -> f64 {
+    let t = elapsed - delay;
+    if t <= 0.0 {
+        return if time <= 0.0 && delay <= 0.0 { 1.0 } else { 0.0 };
+    }
+    if time <= 0.0 {
+        1.0
+    } else {
+        (t / time).min(1.0)
+    }
+}
+
+fn mix(from: u16, to: u16, f: f64) -> u16 {
+    (from as f64 + (to as f64 - from as f64) * f).round() as u16
+}
+
+impl Playback {
+    pub fn current(&self) -> Option<usize> {
+        self.current
+    }
+
+    /// Volledige stand van een cue: beginwaarden van alle armaturen, met daarover
+    /// alles wat er tot en met die cue is gezet.
+    fn state(&mut self, show: &Show, rev: u64, index: Option<usize>) -> Levels {
+        if let Some((r, i, l)) = &self.cache {
+            if *r == rev && *i == index {
+                return l.clone();
+            }
+        }
+        let mut out = Levels::new();
+        for r in show.patch.resolved() {
+            let entry = out.entry(r.fixture.number).or_default();
+            for a in r.mode.controls() {
+                let v = r.mode.default_of(&a);
+                entry.insert(a, v);
+            }
+        }
+        if let Some(i) = index.filter(|i| *i < show.cues.cues.len()) {
+            let tracked = show.palettes.resolve_all(&show.cues.tracked(i));
+            for (f, attrs) in tracked {
+                if let Some(entry) = out.get_mut(&f) {
+                    for (a, v) in attrs {
+                        if entry.contains_key(&a) {
+                            entry.insert(a, v);
+                        }
+                    }
+                }
+            }
+        }
+        self.cache = Some((rev, index, out.clone()));
+        out
+    }
+
+    /// De waarden die de cuelijst op dit moment geeft.
+    pub fn levels(&mut self, show: &Show, rev: u64, now: Instant) -> Levels {
+        let target = self.state(show, rev, self.current);
+        let Some(fade) = &self.fade else { return target };
+        let elapsed = fade.elapsed(now);
+        if fade.paused.is_none() && elapsed >= fade.total() {
+            self.fade = None;
+            return target;
+        }
+        let mut out = target;
+        for (f, attrs) in out.iter_mut() {
+            let Some(from_attrs) = fade.from.get(f) else { continue };
+            for (a, to) in attrs.iter_mut() {
+                let Some(&from) = from_attrs.get(a) else { continue };
+                let time = if *a == Attribute::Dimmer && *to < from {
+                    fade.fade_out
+                } else {
+                    fade.fade_in
+                };
+                *to = mix(from, *to, fraction(elapsed, fade.delay, time));
+            }
+        }
+        out
+    }
+
+    fn start(
+        &mut self,
+        show: &Show,
+        rev: u64,
+        now: Instant,
+        index: Option<usize>,
+        times: (f64, f64, f64),
+    ) {
+        let from = self.levels(show, rev, now);
+        self.current = index;
+        self.fade = Some(Fade {
+            from,
+            start: now,
+            paused: None,
+            fade_in: times.0,
+            fade_out: times.1,
+            delay: times.2,
+        });
+    }
+
+    fn times(show: &Show, index: usize) -> (f64, f64, f64) {
+        let c = &show.cues.cues[index];
+        (c.fade_in, c.fade_out, c.delay)
+    }
+
+    /// Volgende cue. Staat er een pauze, dan gaat de fade eerst verder.
+    pub fn go(&mut self, show: &Show, rev: u64, now: Instant) -> Result<(), String> {
+        if self.resume(now) {
+            return Ok(());
+        }
+        let next = self.current.map_or(0, |i| i + 1);
+        if next >= show.cues.cues.len() {
+            return Err(if show.cues.cues.is_empty() {
+                "de cuelijst is nog leeg".into()
+            } else {
+                "dit is de laatste cue".into()
+            });
+        }
+        self.start(show, rev, now, Some(next), Self::times(show, next));
+        Ok(())
+    }
+
+    /// Terug naar de vorige cue (in de tijden van die cue).
+    pub fn back(&mut self, show: &Show, rev: u64, now: Instant) -> Result<(), String> {
+        match self.current {
+            None => Err("er is nog geen cue actief".into()),
+            Some(0) => {
+                self.start(show, rev, now, None, (2.0, 2.0, 0.0));
+                Ok(())
+            }
+            Some(i) => {
+                self.start(show, rev, now, Some(i - 1), Self::times(show, i - 1));
+                Ok(())
+            }
+        }
+    }
+
+    /// Naar een cue, in de tijden van die cue (of direct met `snap`).
+    pub fn goto(
+        &mut self,
+        show: &Show,
+        rev: u64,
+        now: Instant,
+        number: CueNumber,
+        snap: bool,
+    ) -> Result<(), String> {
+        let i = show.cues.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        if snap {
+            self.current = Some(i);
+            self.fade = None;
+        } else {
+            self.start(show, rev, now, Some(i), Self::times(show, i));
+        }
+        Ok(())
+    }
+
+    /// Alles terug naar de beginstand ("nog geen cue"), in `seconds`.
+    pub fn reset(&mut self, show: &Show, rev: u64, now: Instant, seconds: f64) {
+        self.start(show, rev, now, None, (seconds, seconds, 0.0));
+    }
+
+    /// Pauzeer de lopende fade. Geeft `false` als er niets te pauzeren valt.
+    pub fn pause(&mut self, now: Instant) -> bool {
+        match &mut self.fade {
+            Some(f) if f.paused.is_none() => {
+                f.paused = Some(now);
+                true
+            }
+            Some(_) => self.resume(now),
+            None => false,
+        }
+    }
+
+    /// Staat de lopende fade op pauze?
+    pub fn paused(&self) -> bool {
+        self.fade.as_ref().is_some_and(|f| f.paused.is_some())
+    }
+
+    fn resume(&mut self, now: Instant) -> bool {
+        if let Some(f) = &mut self.fade {
+            if let Some(p) = f.paused.take() {
+                f.start += now.saturating_duration_since(p);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Na het wijzigen van de cuelijst: de huidige cue terugzoeken op nummer.
+    pub fn follow(&mut self, show: &Show, number: Option<CueNumber>) {
+        self.current = number.and_then(|n| show.cues.index_of(n));
+        self.cache = None;
+    }
+
+    pub fn status(&self, show: &Show, now: Instant) -> PlaybackStatus {
+        let cues = &show.cues.cues;
+        let current = self.current.and_then(|i| cues.get(i)).map(|c| c.number);
+        let next = cues.get(self.current.map_or(0, |i| i + 1)).map(|c| c.number);
+        let (progress, fading, paused) = match &self.fade {
+            Some(f) => {
+                let total = f.total();
+                let p = if total <= 0.0 { 1.0 } else { (f.elapsed(now) / total).min(1.0) };
+                (p, p < 1.0, f.paused.is_some())
+            }
+            None => (1.0, false, false),
+        };
+        PlaybackStatus { current, next, progress, fading, paused }
+    }
+}
+
+/// Handig in tests: een moment `secs` na `t`.
+pub fn after(t: Instant, secs: f64) -> Instant {
+    t + Duration::from_secs_f64(secs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cue::RecordMode;
+    use crate::values::{Value, Values};
+
+    fn show() -> Show {
+        let mut s = crate::programmer::tests::test_show();
+        let mut v1 = Values::new();
+        v1.entry(1).or_default().insert(Attribute::Dimmer, Value::Raw(1000));
+        s.cues.record("1".parse().unwrap(), v1, RecordMode::Track, &|_, _| 0).unwrap();
+        let mut v2 = Values::new();
+        v2.entry(1).or_default().insert(Attribute::Dimmer, Value::Raw(0));
+        v2.entry(2).or_default().insert(Attribute::Dimmer, Value::Raw(2000));
+        s.cues.record("2".parse().unwrap(), v2, RecordMode::Track, &|_, _| 0).unwrap();
+        s.cues.cues[0].fade_in = 2.0;
+        s.cues.cues[1].fade_in = 1.0;
+        s.cues.cues[1].fade_out = 4.0;
+        s
+    }
+
+    fn dim(l: &Levels, f: u32) -> u16 {
+        l[&f][&Attribute::Dimmer]
+    }
+
+    #[test]
+    fn go_fadet_in_de_tijd_van_de_cue() {
+        let s = show();
+        let mut p = Playback::default();
+        let t = Instant::now();
+        assert_eq!(dim(&p.levels(&s, 0, t), 1), 0);
+        p.go(&s, 0, t).unwrap();
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 1.0)), 1), 500, "halverwege 2 s");
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 2.5)), 1), 1000);
+        // Cue 2: 1 omlaag in 4 s, 2 omhoog in 1 s.
+        let t2 = after(t, 3.0);
+        p.go(&s, 0, t2).unwrap();
+        let l = p.levels(&s, 0, after(t2, 1.0));
+        assert_eq!(dim(&l, 2), 2000);
+        assert_eq!(dim(&l, 1), 750);
+        assert!(p.status(&s, after(t2, 1.0)).fading);
+        assert_eq!(dim(&p.levels(&s, 0, after(t2, 5.0)), 1), 0);
+        assert!(!p.status(&s, after(t2, 5.0)).fading);
+        assert!(p.go(&s, 0, after(t2, 6.0)).unwrap_err().contains("laatste"));
+    }
+
+    #[test]
+    fn pauze_en_back() {
+        let s = show();
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.go(&s, 0, t).unwrap();
+        assert!(p.pause(after(t, 1.0)));
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 10.0)), 1), 500, "staat stil");
+        p.go(&s, 0, after(t, 10.0)).unwrap(); // GO hervat
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 10.5)), 1), 750);
+        assert_eq!(p.status(&s, after(t, 20.0)).current, Some("1".parse().unwrap()));
+        p.back(&s, 0, after(t, 20.0)).unwrap();
+        assert_eq!(p.current(), None);
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 30.0)), 1), 0);
+    }
+
+    #[test]
+    fn goto_direct_en_tracking() {
+        let s = show();
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.goto(&s, 0, t, "2".parse().unwrap(), true).unwrap();
+        let l = p.levels(&s, 0, t);
+        assert_eq!(dim(&l, 2), 2000);
+        assert_eq!(dim(&l, 1), 0);
+        // Beginwaarden voor wat geen cue zet: RGB-kleur vol.
+        assert_eq!(l[&5][&Attribute::Red], u16::MAX);
+        assert!(p.goto(&s, 0, t, "9".parse().unwrap(), true).is_err());
+    }
+}

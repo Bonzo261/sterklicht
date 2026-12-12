@@ -1,0 +1,204 @@
+//! MIDI-aansluiting van de BCF2000, met automatisch (her)verbinden.
+//!
+//! Een achtergrondthread kijkt elke seconde of de BCF2000 is aangesloten. Wordt
+//! hij losgetrokken en weer ingeplugd, dan verbindt Sterklicht vanzelf opnieuw.
+
+use std::io;
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
+
+use crate::bcf2000::{Bcf2000Map, LAYOUT};
+use crate::surface::{ControlEvent, Feedback, Layout, Surface};
+
+/// Wat de verbindingsthread meldt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SurfaceMsg {
+    Connected(String),
+    Disconnected,
+    Event(ControlEvent),
+}
+
+/// Kiest de juiste poort uit een lijst namen. Op Windows heeft de BCF2000 ook
+/// extra poorten zoals "MIDIIN2 (BCF2000)"; die slaan we over.
+pub fn pick_port(names: &[String], wanted: &str) -> Option<usize> {
+    let w = wanted.to_lowercase();
+    let candidates: Vec<usize> = names
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.to_lowercase().contains(&w))
+        .map(|(i, _)| i)
+        .collect();
+    candidates
+        .iter()
+        .copied()
+        .find(|&i| {
+            let n = names[i].to_lowercase();
+            !n.starts_with("midiin") && !n.starts_with("midiout")
+        })
+        .or_else(|| candidates.first().copied())
+}
+
+/// Een verbonden BCF2000.
+pub struct Bcf2000 {
+    name: String,
+    map: Bcf2000Map,
+    _input: MidiInputConnection<()>,
+    output: MidiOutputConnection,
+}
+
+impl Surface for Bcf2000 {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+
+    fn layout(&self) -> Layout {
+        LAYOUT
+    }
+
+    fn send(&mut self, feedback: Feedback) -> io::Result<()> {
+        match self.map.encode(feedback) {
+            Some(msg) => self.output.send(&msg).map_err(|e| io::Error::other(e.to_string())),
+            None => Ok(()),
+        }
+    }
+}
+
+fn port_names(input: &MidiInput) -> Vec<String> {
+    input.ports().iter().filter_map(|p| input.port_name(p).ok()).collect()
+}
+
+fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<Bcf2000> {
+    let input = MidiInput::new("Sterklicht in").ok()?;
+    let in_ports = input.ports();
+    let in_names: Vec<String> =
+        in_ports.iter().map(|p| input.port_name(p).unwrap_or_default()).collect();
+    let in_port = in_ports.get(pick_port(&in_names, wanted)?)?.clone();
+
+    let output = MidiOutput::new("Sterklicht uit").ok()?;
+    let out_ports = output.ports();
+    let out_names: Vec<String> =
+        out_ports.iter().map(|p| output.port_name(p).unwrap_or_default()).collect();
+    let out_port = out_ports.get(pick_port(&out_names, wanted)?)?.clone();
+
+    let name = input.port_name(&in_port).unwrap_or_else(|_| wanted.to_string());
+    let tx = events.clone();
+    let input_conn = input
+        .connect(
+            &in_port,
+            "sterklicht-bcf2000-in",
+            move |_, msg, _| {
+                if let Some(ev) = map.decode(msg) {
+                    let _ = tx.send(SurfaceMsg::Event(ev));
+                }
+            },
+            (),
+        )
+        .map_err(|e| log::warn!("BCF2000-ingang niet te openen: {e}"))
+        .ok()?;
+    let output_conn = output
+        .connect(&out_port, "sterklicht-bcf2000-out")
+        .map_err(|e| log::warn!("BCF2000-uitgang niet te openen: {e}"))
+        .ok()?;
+    Some(Bcf2000 { name, map, _input: input_conn, output: output_conn })
+}
+
+/// Gedeelde toegang tot het verbonden paneel (of niets).
+pub type SharedSurface = Arc<Mutex<Option<Box<dyn Surface>>>>;
+
+/// Start de thread die de BCF2000 zoekt en verbonden houdt.
+pub fn start_bcf2000(map: Bcf2000Map, events: Sender<SurfaceMsg>) -> SharedSurface {
+    let shared: SharedSurface = Arc::new(Mutex::new(None));
+    let surface = shared.clone();
+    thread::Builder::new()
+        .name("bcf2000".into())
+        .spawn(move || {
+            let wanted = "BCF2000";
+            let mut connected = false;
+            // Eén vaste MIDI-client om poorten op te zoeken. Lukt dat niet (geen
+            // MIDI op dit systeem), dan steeds minder vaak opnieuw proberen.
+            let mut lister: Option<MidiInput> = None;
+            let mut wait = Duration::from_secs(1);
+            loop {
+                if lister.is_none() {
+                    match MidiInput::new("Sterklicht zoeken") {
+                        Ok(i) => {
+                            lister = Some(i);
+                            wait = Duration::from_secs(1);
+                        }
+                        Err(e) => {
+                            if wait == Duration::from_secs(1) {
+                                log::warn!("MIDI is niet beschikbaar: {e}");
+                            }
+                            thread::sleep(wait);
+                            wait = (wait * 2).min(Duration::from_secs(60));
+                            continue;
+                        }
+                    }
+                }
+                let names = lister.as_ref().map(port_names).unwrap_or_default();
+                let present = pick_port(&names, wanted).is_some();
+                if connected && !present {
+                    if let Ok(mut s) = surface.lock() {
+                        *s = None;
+                    }
+                    connected = false;
+                    log::info!("BCF2000 losgekoppeld");
+                    if events.send(SurfaceMsg::Disconnected).is_err() {
+                        return;
+                    }
+                }
+                if !connected && present {
+                    if let Some(dev) = connect(wanted, map, events.clone()) {
+                        let name = dev.name();
+                        if let Ok(mut s) = surface.lock() {
+                            *s = Some(Box::new(dev));
+                        }
+                        connected = true;
+                        log::info!("BCF2000 verbonden: {name}");
+                        if events.send(SurfaceMsg::Connected(name)).is_err() {
+                            return;
+                        }
+                    }
+                }
+                thread::sleep(Duration::from_secs(1));
+            }
+        })
+        .expect("kan de BCF2000-thread niet starten");
+    shared
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn kiest_de_hoofdpoort_op_windows() {
+        let n = names(&["Microsoft GS Wavetable", "MIDIIN2 (BCF2000)", "BCF2000"]);
+        assert_eq!(pick_port(&n, "BCF2000"), Some(2));
+    }
+
+    #[test]
+    fn werkt_met_alsa_namen_op_linux() {
+        let n = names(&["Midi Through:Midi Through Port-0 14:0", "BCF2000:BCF2000 MIDI 1 24:0"]);
+        assert_eq!(pick_port(&n, "BCF2000"), Some(1));
+    }
+
+    #[test]
+    fn geen_bcf_geeft_niets() {
+        assert_eq!(pick_port(&names(&["USB MIDI Keyboard"]), "BCF2000"), None);
+        assert_eq!(pick_port(&[], "BCF2000"), None);
+    }
+
+    #[test]
+    fn alleen_een_extra_poort_is_beter_dan_niets() {
+        assert_eq!(pick_port(&names(&["MIDIIN2 (BCF2000)"]), "BCF2000"), Some(0));
+    }
+}

@@ -1,0 +1,1173 @@
+//! Bedienpagina en WebSocket.
+//!
+//! Elke browser (scherm, later tablet) praat via dezelfde WebSocket met de
+//! kern. Een wijziging van het ene scherm gaat direct naar alle andere.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::DefaultBodyLimit;
+use axum::extract::State;
+use axum::http::header;
+use axum::response::{Html, IntoResponse};
+use axum::routing::get;
+use axum::Router;
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use sterklicht_core::{replace_outputs, OutputStatus, PendingOutputs, SharedState};
+use tokio::sync::broadcast;
+
+use crate::actions::Action;
+use crate::library::{self, LibraryCtl, LibraryInfo};
+use crate::midi::{MidiCtx, MidiInfo};
+use crate::network::{self, Interface};
+use crate::pairing::{self, Pairing};
+use crate::settings::{self, NetworkSettings, Settings};
+use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
+use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
+
+/// Antwoord op /sterklicht: zo herkent een tweede start dat Sterklicht al draait.
+pub const ALIVE: &str = "Sterklicht draait";
+
+const INDEX_HTML: &str = include_str!("../static/index.html");
+const PAIR_HTML: &str = include_str!("../static/koppelen.html");
+const TABLET_HTML: &str = include_str!("../static/tablet.html");
+const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
+const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
+
+/// Overige bestanden van de bedienpagina: pad, type en inhoud.
+const FILES: &[(&str, &str, &str)] = &[
+    ("/app.css", "text/css; charset=utf-8", include_str!("../static/app.css")),
+    ("/js/core.js", "text/javascript; charset=utf-8", include_str!("../static/js/core.js")),
+    ("/js/channels.js", "text/javascript; charset=utf-8", include_str!("../static/js/channels.js")),
+    ("/js/playback.js", "text/javascript; charset=utf-8", include_str!("../static/js/playback.js")),
+    (
+        "/js/programmer.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/js/programmer.js"),
+    ),
+    ("/js/effects.js", "text/javascript; charset=utf-8", include_str!("../static/js/effects.js")),
+    ("/js/smoke.js", "text/javascript; charset=utf-8", include_str!("../static/js/smoke.js")),
+    ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
+    ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
+    ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
+    ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
+    ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
+    ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
+    ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
+    ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
+    ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
+    ("/js/tablet.js", "text/javascript; charset=utf-8", include_str!("../static/js/tablet.js")),
+    ("/js/remote.js", "text/javascript; charset=utf-8", include_str!("../static/js/remote.js")),
+    ("/tablet.css", "text/css; charset=utf-8", include_str!("../static/tablet.css")),
+];
+
+/// Alles wat nodig is om de netwerkuitgang te wisselen.
+#[derive(Clone)]
+pub struct NetworkControl {
+    pub outputs: PendingOutputs,
+    pub settings: Arc<Mutex<Settings>>,
+    pub settings_path: Option<PathBuf>,
+    pub warnings: Arc<Mutex<Vec<String>>>,
+}
+
+/// Gedeelde gegevens voor alle verbindingen.
+#[derive(Clone)]
+pub struct AppState {
+    dmx: SharedState,
+    status: Arc<Mutex<Vec<OutputStatus>>>,
+    universes: u16,
+    net: NetworkControl,
+    surface: SharedInfo,
+    show: ShowControl,
+    midi: MidiCtx,
+    library: LibraryCtl,
+    update: crate::update::UpdateCtl,
+    pairing: Pairing,
+    /// Ingetrokken tablets: hun open verbindingen gaan dicht.
+    revoked: broadcast::Sender<String>,
+    port: u16,
+    remote: bool,
+    /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
+    welcome: Arc<std::sync::atomic::AtomicBool>,
+    quit: Arc<tokio::sync::Notify>,
+    tx: broadcast::Sender<String>,
+}
+
+impl AppState {
+    pub fn new(
+        dmx: SharedState,
+        status: Arc<Mutex<Vec<OutputStatus>>>,
+        universes: u16,
+        net: NetworkControl,
+        surface: SharedInfo,
+        show: ShowControl,
+    ) -> Self {
+        let (tx, _) = broadcast::channel(1024);
+        let midi = MidiCtx::new(show.clone(), net.settings.clone(), net.settings_path.clone());
+        let library =
+            LibraryCtl::load(net.settings_path.as_ref().and_then(|p| p.parent()).map(Into::into));
+        Self {
+            dmx,
+            status,
+            universes,
+            net,
+            surface,
+            show,
+            midi,
+            library,
+            update: Default::default(),
+            pairing: Pairing::default(),
+            revoked: broadcast::channel(16).0,
+            port: 8080,
+            remote: false,
+            welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            quit: Arc::new(tokio::sync::Notify::new()),
+            tx,
+        }
+    }
+
+    /// Poort en of de bedienpagina ook vanaf het netwerk bereikbaar is.
+    pub fn with_server(mut self, port: u16, remote: bool) -> Self {
+        self.port = port;
+        self.remote = remote;
+        self
+    }
+
+    /// Bij het starten: eerst vragen of je verder wilt, een nieuwe show wilt of er een opent.
+    pub fn with_welcome(self) -> Self {
+        self.welcome.store(true, std::sync::atomic::Ordering::SeqCst);
+        self
+    }
+
+    /// Wordt gesignaleerd als iemand op "Sterklicht afsluiten" drukt.
+    pub fn quit_handle(&self) -> Arc<tokio::sync::Notify> {
+        self.quit.clone()
+    }
+
+    pub fn midi(&self) -> MidiCtx {
+        self.midi.clone()
+    }
+
+    /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
+    pub fn sender(&self) -> broadcast::Sender<String> {
+        self.tx.clone()
+    }
+}
+
+/// Berichten van een scherm naar de kern.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ClientMsg {
+    Set {
+        universe: u16,
+        channel: u16,
+        value: u8,
+    },
+    Clear,
+    /// Vraag de lijst met netwerkkaarten opnieuw op.
+    GetNetwork,
+    /// Nieuwe netwerkinstellingen: direct toepassen en bewaren.
+    Network {
+        settings: NetworkSettings,
+    },
+    /// Verplaats de bank van het bedieningspaneel.
+    Bank {
+        universe: u16,
+        first_channel: u16,
+    },
+    /// Alles van de show: patch, programmer, cues en afspelen.
+    Show {
+        cmd: ShowCmd,
+    },
+    /// Vraag de lijst met automatische back-ups op.
+    GetBackups,
+    /// Stand van het bedieningspaneel: kanalen of masters.
+    Panel {
+        mode: PanelMode,
+        #[serde(default)]
+        sub_page: Option<u32>,
+    },
+    /// Eigenschappen op de draaiknoppen van het paneel (de encoderbalk).
+    #[serde(rename = "panel_encoders")]
+    PanelEncoders {
+        attrs: Vec<sterklicht_show::fixture::Attribute>,
+    },
+    /// MIDI-functie leren (of stoppen met `null`).
+    #[serde(rename = "midi_learn")]
+    MidiLearn {
+        action: Option<Action>,
+    },
+    #[serde(rename = "midi_delete")]
+    MidiDelete {
+        index: usize,
+    },
+    /// Gegevens voor het Beheer-scherm.
+    #[serde(rename = "get_admin")]
+    GetAdmin,
+    /// Profiel uit de armatuurbibliotheek aan de show toevoegen.
+    #[serde(rename = "library_add")]
+    LibraryAdd {
+        key: String,
+    },
+    /// Armatuurbibliotheek bijwerken via internet.
+    #[serde(rename = "library_update")]
+    LibraryUpdate,
+    /// Zoeken naar een nieuwe versie van Sterklicht.
+    #[serde(rename = "update_check")]
+    UpdateCheck,
+    /// Nieuwe versie downloaden en installeren.
+    #[serde(rename = "update_install")]
+    UpdateInstall,
+    /// Na het vervangen van het AppImage: opnieuw starten.
+    #[serde(rename = "update_restart")]
+    UpdateRestart,
+    /// Tablet koppelen: toestaan, weigeren of later intrekken (alleen op de lichttafel zelf).
+    #[serde(rename = "pair_approve")]
+    PairApprove {
+        id: String,
+    },
+    #[serde(rename = "pair_deny")]
+    PairDeny {
+        id: String,
+    },
+    #[serde(rename = "pair_revoke")]
+    PairRevoke {
+        id: String,
+    },
+    /// Tablet: bedienpagina ook via het netwerk (na opnieuw starten).
+    Remote {
+        on: bool,
+    },
+    /// Sterklicht afsluiten (knop in Beheer).
+    Quit,
+    /// Volledig armatuurtype opvragen (voor de fixture builder).
+    #[serde(rename = "get_type")]
+    GetType {
+        key: String,
+    },
+    /// Keuze op het welkomstscherm: "continue" of "new" (openen gaat via open_show).
+    Welcome {
+        choice: String,
+    },
+}
+
+/// Berichten van de kern naar de schermen.
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ServerMsg {
+    Hello {
+        universes: u16,
+        values: Vec<Vec<u8>>,
+    },
+    Set {
+        universe: u16,
+        channel: u16,
+        value: u8,
+    },
+    Clear,
+    Status {
+        outputs: Vec<StatusItem>,
+    },
+    Network {
+        interfaces: Vec<Interface>,
+        settings: NetworkSettings,
+        warnings: Vec<String>,
+    },
+    /// Stand van het bedieningspaneel (BCF2000).
+    Surface(SurfaceInfo),
+    /// Patch, groepen, presets en cuelijst.
+    ShowData(ShowData),
+    Programmer(ProgrammerData),
+    Playback(sterklicht_show::PlaybackStatus),
+    /// Uitvoer per armatuur en attribuut (voor de tegels op het scherm).
+    Output {
+        levels: sterklicht_show::Levels,
+    },
+    /// Wat er echt naar buiten gaat: DMX-waarden per universe, na alles.
+    Dmxout {
+        values: Vec<Vec<u8>>,
+    },
+    /// Grandmaster, blackout en submasterfaders.
+    Masters(Masters),
+    /// Rook en haze: wat er nu uitgaat, stoot, timer, noodstop.
+    Smoke(crate::smoke::SmokeStatus),
+    Backups {
+        list: Vec<BackupInfo>,
+    },
+    /// Andere MIDI-apparaten en hun functies.
+    Midi(MidiInfo),
+    /// Beheer: tablet, mappen.
+    Admin(AdminInfo),
+    /// Sterklicht stopt.
+    Bye,
+    /// Tablets: wachtende verzoeken en gekoppelde apparaten.
+    Pairing {
+        requests: Vec<pairing::Request>,
+        devices: Vec<pairing::DeviceInfo>,
+    },
+    /// Alleen naar dit scherm: ben je de lichttafel zelf of een tablet?
+    You {
+        tablet: Option<String>,
+    },
+    /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
+    Library(LibraryInfo),
+    /// Updates van Sterklicht zelf.
+    Update(crate::update::UpdateInfo),
+    /// Volledig armatuurtype (antwoord op get_type).
+    Fixturetype {
+        fixture_type: sterklicht_show::FixtureType,
+    },
+    /// Welkomstscherm: tonen (`pending`) of bij iedereen sluiten.
+    Welcome(WelcomeInfo),
+    Error {
+        message: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+pub struct WelcomeInfo {
+    pub pending: bool,
+    pub show_name: String,
+    pub fixtures: usize,
+    pub cues: usize,
+    /// Cue waar de show verder gaat.
+    pub cue: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AdminInfo {
+    /// Nu bereikbaar vanaf het netwerk?
+    pub remote_active: bool,
+    /// Zo ingesteld voor de volgende start.
+    pub remote_saved: bool,
+    /// Adressen om op een tablet in te typen.
+    pub addresses: Vec<String>,
+    pub show_file: Option<String>,
+    pub backup_dir: Option<String>,
+    pub settings_file: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StatusItem {
+    name: String,
+    ok: bool,
+    error: Option<String>,
+}
+
+pub fn router(state: AppState) -> Router {
+    spawn_status_ticker(state.clone());
+    spawn_show_ticker(state.clone());
+    Router::new()
+        .route("/koppelen", get(|| async { Html(PAIR_HTML) }).post(pair_request))
+        .route("/koppelen/status", get(pair_status))
+        .route("/", get(|| async { Html(INDEX_HTML) }))
+        .route("/tablet", get(|| async { Html(TABLET_HTML) }))
+        .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
+        .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
+        .route("/ws", get(ws_handler))
+        .route("/show.json", get(download_show))
+        .route("/bibliotheek.json", get(library_index))
+        .route(
+            "/bibliotheek",
+            axum::routing::post(library_upload).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
+        .route("/sterklicht", get(|| async { ALIVE }))
+        .fallback(static_file)
+        .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
+        .with_state(state)
+}
+
+/// Wie er aan de andere kant zit: de lichttafel zelf (`device: None`) of een
+/// gekoppelde tablet.
+#[derive(Debug, Clone)]
+pub struct Peer {
+    pub device: Option<pairing::Device>,
+}
+
+/// Zonder koppeling bereikbaar (voor de pagina Koppelen).
+const OPEN_PATHS: &[&str] =
+    &["/koppelen", "/koppelen/status", "/logo.png", "/icon.png", "/app.css", "/sterklicht"];
+
+/// Alleen deze computer zelf, of een tablet die op de lichttafel is goedgekeurd.
+async fn gate(
+    State(state): State<AppState>,
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    let ip = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|c| c.0.ip());
+    let peer = match ip {
+        Some(ip) if pairing::is_local(ip) => Some(Peer { device: None }),
+        _ => req
+            .headers()
+            .get(header::COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(pairing::token_from_cookie)
+            .and_then(|t| {
+                let s = state.net.settings.lock().ok()?;
+                pairing::find(&s.devices, t).cloned()
+            })
+            .map(|d| Peer { device: Some(d) }),
+    };
+    let path = req.uri().path().to_string();
+    match peer {
+        // Een tablet die gewoon het adres opent, krijgt de tabletschermen.
+        Some(Peer { device: Some(_) }) if path == "/" && req.uri().query().is_none() => {
+            axum::response::Redirect::to("/tablet").into_response()
+        }
+        Some(p) => {
+            req.extensions_mut().insert(p);
+            next.run(req).await
+        }
+        None if OPEN_PATHS.contains(&path.as_str()) => next.run(req).await,
+        None if path == "/" || path == "/tablet" => {
+            let back = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+            let to = format!("/koppelen?terug={}", url_encode(&format!("{path}{back}")));
+            axum::response::Redirect::to(&to).into_response()
+        }
+        None => (StatusCode::UNAUTHORIZED, "Deze tablet is nog niet gekoppeld.").into_response(),
+    }
+}
+
+fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'/' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+struct PairAsk {
+    #[serde(default)]
+    name: String,
+}
+
+/// Een tablet vraagt om te koppelen.
+async fn pair_request(
+    State(state): State<AppState>,
+    axum::extract::ConnectInfo(addr): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    axum::Json(ask): axum::Json<PairAsk>,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if !state.remote {
+        return (StatusCode::FORBIDDEN, "Tablet-toegang staat uit (Beheer › Tablet).")
+            .into_response();
+    }
+    match state.pairing.request(&ask.name, addr.ip()) {
+        Ok(r) => {
+            log::info!("Tablet wil koppelen: {} ({})", r.name, r.ip);
+            let _ = state.tx.send(to_json(&pairing_msg(&state)));
+            axum::Json(serde_json::json!({ "id": r.id, "code": r.code })).into_response()
+        }
+        Err(e) => (StatusCode::TOO_MANY_REQUESTS, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct PairPoll {
+    id: String,
+}
+
+/// De tablet vraagt of hij al is goedgekeurd. Zo ja, dan krijgt hij de sleutel als cookie.
+async fn pair_status(
+    State(state): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<PairPoll>,
+) -> axum::response::Response {
+    let reply = |s: &str| axum::Json(serde_json::json!({ "state": s }));
+    match state.pairing.poll(&q.id) {
+        pairing::State::Waiting => reply("waiting").into_response(),
+        pairing::State::Denied => {
+            let _ = state.tx.send(to_json(&pairing_msg(&state)));
+            reply("denied").into_response()
+        }
+        pairing::State::Gone => reply("gone").into_response(),
+        pairing::State::Approved(token) => {
+            let cookie = format!(
+                "{}={token}; Path=/; Max-Age=315360000; HttpOnly; SameSite=Strict",
+                pairing::COOKIE
+            );
+            ([(header::SET_COOKIE, cookie)], reply("approved")).into_response()
+        }
+    }
+}
+
+fn pairing_msg(state: &AppState) -> ServerMsg {
+    let devices = state.net.settings.lock().map(|s| s.devices.clone()).unwrap_or_default();
+    ServerMsg::Pairing { requests: state.pairing.waiting(), devices: state.pairing.infos(&devices) }
+}
+
+pub(crate) fn to_json(msg: &ServerMsg) -> String {
+    serde_json::to_string(msg).expect("bericht is altijd te serialiseren")
+}
+
+fn status_msg(state: &AppState) -> ServerMsg {
+    let outputs = state
+        .status
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| StatusItem { name: s.name, ok: s.ok, error: s.last_error.filter(|_| !s.ok) })
+        .collect();
+    ServerMsg::Status { outputs }
+}
+
+fn spawn_status_ticker(state: AppState) {
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+            let _ = state.tx.send(to_json(&status_msg(&state)));
+        }
+    });
+}
+
+/// Tien keer per seconde: voortgang van fades en de uitvoer per armatuur, alleen als die veranderd is.
+fn spawn_show_ticker(state: AppState) {
+    // Elke 10 minuten een back-up als de show is veranderd.
+    let backup = state.show.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(600));
+        tick.tick().await;
+        let mut last_rev = backup.lock().rev;
+        loop {
+            tick.tick().await;
+            let (rev, show) = {
+                let core = backup.lock();
+                (core.rev, core.show.clone())
+            };
+            if rev != last_rev {
+                last_rev = rev;
+                let b = backup.clone();
+                let _ = tokio::task::spawn_blocking(move || b.backup(&show, "automatisch")).await;
+            }
+        }
+    });
+    // Eén keer kort na het starten stil zoeken naar een nieuwe versie.
+    {
+        let (up, tx) = (state.update.clone(), state.tx.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            if up.start("Zoeken naar updates…") {
+                up.check(true);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            }
+        });
+    }
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(100));
+        let mut last_play = String::new();
+        let mut last_out = String::new();
+        let mut last_dmx = String::new();
+        let mut last_smoke = String::new();
+        loop {
+            tick.tick().await;
+            let play = to_json(&ServerMsg::Playback(state.show.playback()));
+            if play != last_play {
+                let _ = state.tx.send(play.clone());
+                last_play = play;
+            }
+            let out = to_json(&ServerMsg::Output { levels: state.show.output() });
+            if out != last_out {
+                let _ = state.tx.send(out.clone());
+                last_out = out;
+            }
+            let smoke = to_json(&ServerMsg::Smoke(state.show.smoke()));
+            if smoke != last_smoke {
+                let _ = state.tx.send(smoke.clone());
+                last_smoke = smoke;
+            }
+            let dmx = to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() });
+            if dmx != last_dmx {
+                let _ = state.tx.send(dmx.clone());
+                last_dmx = dmx;
+            }
+        }
+    });
+}
+
+async fn static_file(uri: axum::http::Uri) -> axum::response::Response {
+    match FILES.iter().find(|(p, _, _)| *p == uri.path()) {
+        Some((_, mime, body)) => ([(header::CONTENT_TYPE, *mime)], *body).into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
+    }
+}
+
+async fn library_index(State(state): State<AppState>) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "application/json")], state.library.index_json().as_ref().clone())
+}
+
+/// Bijwerken met een zip-bestand van open-fixture-library (uit Beheer).
+async fn library_upload(
+    State(state): State<AppState>,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
+    use axum::http::StatusCode;
+    if !state.library.start() {
+        return (StatusCode::CONFLICT, "de bibliotheek wordt al bijgewerkt".to_string());
+    }
+    let _ = state.tx.send(to_json(&ServerMsg::Library(state.library.info())));
+    let lib = state.library.clone();
+    let result = tokio::task::spawn_blocking(move || lib.install_zip(&body, &library::today()))
+        .await
+        .unwrap_or_else(|e| Err(format!("interne fout: {e}")));
+    let ok = result.is_ok();
+    let error = result.as_ref().err().cloned().unwrap_or_default();
+    let info = state.library.finish(result);
+    let _ = state.tx.send(to_json(&ServerMsg::Library(info)));
+    if ok {
+        (StatusCode::OK, String::new())
+    } else {
+        (StatusCode::BAD_REQUEST, error)
+    }
+}
+
+async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
+    let (name, text) = {
+        let core = state.show.lock();
+        (core.show.name.clone(), core.show.to_json())
+    };
+    let safe: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
+        .collect();
+    let file = if safe.trim().is_empty() { "show".to_string() } else { safe.trim().to_string() };
+    (
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{file}.sterklicht.json\""),
+            ),
+        ],
+        text,
+    )
+}
+
+/// Berichten voor de schermen na een showcommando.
+pub(crate) fn show_msgs(show: &ShowControl, c: crate::show::Changed) -> Vec<ServerMsg> {
+    let mut out = Vec::new();
+    if c.show {
+        out.push(ServerMsg::ShowData(show.data()));
+    }
+    if c.programmer || c.show {
+        out.push(ServerMsg::Programmer(show.programmer()));
+    }
+    if c.playback || c.show {
+        out.push(ServerMsg::Playback(show.playback()));
+    }
+    if c.masters {
+        out.push(ServerMsg::Masters(show.masters()));
+    }
+    out
+}
+
+fn hello(state: &AppState) -> ServerMsg {
+    let values = match state.dmx.read() {
+        Ok(d) => d.iter().map(|(_, u)| u.as_slice().to_vec()).collect(),
+        Err(_) => Vec::new(),
+    };
+    ServerMsg::Hello { universes: state.universes, values }
+}
+
+fn network_msg(state: &AppState) -> ServerMsg {
+    ServerMsg::Network {
+        interfaces: network::list_interfaces(),
+        settings: state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
+        warnings: state.net.warnings.lock().map(|w| w.clone()).unwrap_or_default(),
+    }
+}
+
+fn admin_msg(state: &AppState) -> ServerMsg {
+    let show_path = |p: Option<&PathBuf>| p.map(|p| p.display().to_string());
+    ServerMsg::Admin(AdminInfo {
+        remote_active: state.remote,
+        remote_saved: state.net.settings.lock().map(|s| s.remote).unwrap_or(false),
+        addresses: std::iter::once(crate::mdns::url(state.port))
+            .chain(
+                network::list_interfaces()
+                    .into_iter()
+                    .map(|i| format!("http://{}:{}", i.ip, state.port)),
+            )
+            .collect(),
+        show_file: show_path(state.show.path.as_ref()),
+        backup_dir: show_path(state.show.backup_dir().as_ref()),
+        settings_file: show_path(state.net.settings_path.as_ref()),
+    })
+}
+
+fn welcome_msg(state: &AppState) -> ServerMsg {
+    let core = state.show.lock();
+    ServerMsg::Welcome(WelcomeInfo {
+        pending: state.welcome.load(std::sync::atomic::Ordering::SeqCst),
+        show_name: core.show.name.clone(),
+        fixtures: core.show.patch.fixtures.len(),
+        cues: core.show.cues.cues.len(),
+        cue: core.show.active_cue.map(|n| n.to_string()),
+    })
+}
+
+fn save_settings(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    let saved = {
+        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        change(&mut s);
+        s.clone()
+    };
+    if let Some(path) = &state.net.settings_path {
+        settings::save(path, &saved).map_err(|e| format!("Instellingen niet bewaard: {e}"))?;
+    }
+    Ok(())
+}
+
+fn surface_msg(state: &AppState) -> ServerMsg {
+    ServerMsg::Surface(
+        state.surface.lock().map(|i| i.clone()).unwrap_or_else(|_| SurfaceInfo::new()),
+    )
+}
+
+/// Past nieuwe netwerkinstellingen toe zonder het licht te onderbreken, en
+/// bewaart ze voor de volgende keer.
+fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, String> {
+    let mut plan = network::plan(&new, &network::list_interfaces());
+    let outputs = network::build_outputs(&mut plan);
+    replace_outputs(&state.net.outputs, outputs);
+    if let Ok(mut w) = state.net.warnings.lock() {
+        *w = plan.warnings;
+    }
+    let saved = {
+        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        s.network = new;
+        s.clone()
+    };
+    if let Some(path) = &state.net.settings_path {
+        if let Err(e) = settings::save(path, &saved) {
+            log::warn!("Instellingen niet bewaard: {e}");
+            if let Ok(mut w) = state.net.warnings.lock() {
+                w.push(format!("Instellingen konden niet worden bewaard: {e}"));
+            }
+        }
+    }
+    Ok(network_msg(state))
+}
+
+/// Voert een bericht van een scherm uit. Geeft de berichten terug die naar
+/// alle schermen moeten, of een foutmelding voor alleen dit scherm.
+pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String> {
+    let dmx = || state.dmx.write().map_err(|_| "interne fout".to_string());
+    let one = match msg {
+        ClientMsg::Set { universe, channel, value } => {
+            dmx()?.set(universe, channel, value).map_err(|e| e.to_string())?;
+            ServerMsg::Set { universe, channel, value }
+        }
+        ClientMsg::Clear => {
+            dmx()?.clear();
+            ServerMsg::Clear
+        }
+        ClientMsg::GetNetwork => network_msg(state),
+        ClientMsg::Network { settings } => apply_network(state, settings)?,
+        ClientMsg::Bank { universe, first_channel } => {
+            if !panel::set_bank(&state.surface, state.universes, universe, first_channel) {
+                return Err(format!("universe {universe} bestaat niet"));
+            }
+            surface_msg(state)
+        }
+        ClientMsg::Show { cmd } => {
+            let changed = state.show.apply(cmd)?;
+            return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
+        ClientMsg::Panel { mode, sub_page } => {
+            panel::set_mode(&state.surface, mode, sub_page);
+            surface_msg(state)
+        }
+        ClientMsg::PanelEncoders { attrs } => {
+            panel::set_encoders(&state.surface, attrs);
+            surface_msg(state)
+        }
+        ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
+        ClientMsg::MidiDelete { index } => return state.midi.delete(index),
+        ClientMsg::GetAdmin => admin_msg(state),
+        ClientMsg::Quit => {
+            state.quit.notify_one();
+            return Ok(Vec::new());
+        }
+        ClientMsg::GetType { key } => {
+            let t = state.show.lock().show.patch.kind(&key).cloned();
+            ServerMsg::Fixturetype {
+                fixture_type: t.ok_or_else(|| format!("onbekend type \"{key}\""))?,
+            }
+        }
+        ClientMsg::Welcome { choice } => {
+            let mut out = match choice.as_str() {
+                "continue" => Vec::new(),
+                "new" => show_msgs(&state.show, state.show.apply(ShowCmd::NewShow)?),
+                _ => return Err(format!("onbekende keuze: {choice}")),
+            };
+            state.welcome.store(false, std::sync::atomic::Ordering::SeqCst);
+            out.push(welcome_msg(state));
+            return Ok(out);
+        }
+        ClientMsg::Remote { on } => {
+            save_settings(state, |s| s.remote = on)?;
+            admin_msg(state)
+        }
+        ClientMsg::PairApprove { id } => {
+            let dev = state.pairing.approve(&id)?;
+            log::info!("Tablet gekoppeld: {}", dev.name);
+            save_settings(state, |s| s.devices.push(dev))?;
+            pairing_msg(state)
+        }
+        ClientMsg::PairDeny { id } => {
+            state.pairing.deny(&id);
+            pairing_msg(state)
+        }
+        ClientMsg::PairRevoke { id } => {
+            save_settings(state, |s| s.devices.retain(|d| d.id != id))?;
+            let _ = state.revoked.send(id);
+            pairing_msg(state)
+        }
+        ClientMsg::LibraryAdd { key } => {
+            let fixture_type = state.library.fixture(&key)?;
+            let changed = state.show.apply(ShowCmd::AddLibraryType { fixture_type })?;
+            return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::LibraryUpdate => {
+            if !state.library.start() {
+                return Err("de bibliotheek wordt al bijgewerkt".into());
+            }
+            let (lib, tx) = (state.library.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                let result =
+                    library::download().and_then(|zip| lib.install_zip(&zip, &library::today()));
+                let _ = tx.send(to_json(&ServerMsg::Library(lib.finish(result))));
+            });
+            ServerMsg::Library(state.library.info())
+        }
+        ClientMsg::UpdateCheck => {
+            if !state.update.start("Zoeken naar updates…") {
+                return Err("er wordt al naar updates gezocht".into());
+            }
+            let (up, tx) = (state.update.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                up.check(false);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateInstall => {
+            if !state.update.start("Downloaden…") {
+                return Err("er is al een update bezig".into());
+            }
+            let (up, tx, quit) = (state.update.clone(), state.tx.clone(), state.quit.clone());
+            std::thread::spawn(move || {
+                let send = |i| {
+                    let _ = tx.send(to_json(&ServerMsg::Update(i)));
+                };
+                let must_quit = up.install(&send);
+                send(up.info());
+                if must_quit {
+                    // Even wachten zodat de schermen de melding nog zien.
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    quit.notify_one();
+                }
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateRestart => {
+            state.update.restart()?;
+            state.quit.notify_one();
+            return Ok(Vec::new());
+        }
+    };
+    Ok(vec![one])
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    State(state): State<AppState>,
+    peer: Option<axum::Extension<Peer>>,
+) -> impl IntoResponse {
+    let device = peer.and_then(|p| p.0.device);
+    ws.on_upgrade(move |socket| handle_socket(socket, state, device))
+}
+
+/// Mag alleen op de lichttafel zelf, niet vanaf een tablet.
+fn console_only(msg: &ClientMsg) -> bool {
+    matches!(
+        msg,
+        ClientMsg::PairApprove { .. }
+            | ClientMsg::PairDeny { .. }
+            | ClientMsg::PairRevoke { .. }
+            | ClientMsg::Remote { .. }
+            | ClientMsg::Quit
+            | ClientMsg::LibraryUpdate
+            | ClientMsg::UpdateCheck
+            | ClientMsg::UpdateInstall
+            | ClientMsg::UpdateRestart
+    )
+}
+
+async fn handle_socket(socket: WebSocket, state: AppState, device: Option<pairing::Device>) {
+    if let Some(d) = &device {
+        state.pairing.connected(&d.id, true);
+        let _ = state.tx.send(to_json(&pairing_msg(&state)));
+    }
+    serve_socket(socket, state.clone(), device.clone()).await;
+    if let Some(d) = &device {
+        state.pairing.connected(&d.id, false);
+        let _ = state.tx.send(to_json(&pairing_msg(&state)));
+    }
+}
+
+async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing::Device>) {
+    let (mut sender, mut receiver) = socket.split();
+    let mut rx = state.tx.subscribe();
+    let mut revoked = state.revoked.subscribe();
+    let my_id = device.as_ref().map(|d| d.id.clone());
+    let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
+
+    let first = [
+        to_json(&hello(&state)),
+        to_json(&status_msg(&state)),
+        to_json(&network_msg(&state)),
+        to_json(&surface_msg(&state)),
+        to_json(&ServerMsg::ShowData(state.show.data())),
+        to_json(&ServerMsg::Programmer(state.show.programmer())),
+        to_json(&ServerMsg::Playback(state.show.playback())),
+        to_json(&ServerMsg::Output { levels: state.show.output() }),
+        to_json(&state.midi.msg()),
+        to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
+        to_json(&ServerMsg::Masters(state.show.masters())),
+        to_json(&ServerMsg::Smoke(state.show.smoke())),
+        to_json(&welcome_msg(&state)),
+        to_json(&ServerMsg::Library(state.library.info())),
+        to_json(&ServerMsg::Update(state.update.info())),
+        to_json(&pairing_msg(&state)),
+        to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
+    ];
+    for m in first {
+        if sender.send(Message::Text(m.into())).await.is_err() {
+            return;
+        }
+    }
+
+    let mut send_task = tokio::spawn(async move {
+        loop {
+            let text = tokio::select! {
+                m = rx.recv() => match m {
+                    Ok(t) => t,
+                    // Te ver achter: stuur de volledige stand opnieuw.
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                },
+                m = direct_rx.recv() => match m { Some(t) => t, None => break },
+                r = revoked.recv() => match r {
+                    Ok(id) if Some(&id) == my_id.as_ref() => {
+                        let _ = sender.send(Message::Close(None)).await;
+                        break;
+                    }
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                },
+            };
+            if sender.send(Message::Text(text.into())).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    let recv_state = state.clone();
+    let tablet = device.is_some();
+    let mut recv_task = tokio::spawn(async move {
+        while let Some(Ok(msg)) = receiver.next().await {
+            let Message::Text(text) = msg else { continue };
+            let reply = match serde_json::from_str::<ClientMsg>(text.as_str()) {
+                Ok(m) if tablet && console_only(&m) => {
+                    Err("Dit kan alleen op de lichttafel zelf.".to_string())
+                }
+                Ok(m) => apply(&recv_state, m),
+                Err(e) => Err(format!("onbekend bericht: {e}")),
+            };
+            match reply {
+                Ok(out) => {
+                    for m in out {
+                        let _ = recv_state.tx.send(to_json(&m));
+                    }
+                }
+                Err(message) => {
+                    let _ = direct_tx.send(to_json(&ServerMsg::Error { message })).await;
+                }
+            }
+        }
+    });
+
+    tokio::select! {
+        _ = &mut send_task => recv_task.abort(),
+        _ = &mut recv_task => send_task.abort(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::RwLock;
+    use sterklicht_core::DmxState;
+
+    fn state_with_path(path: Option<PathBuf>) -> AppState {
+        let net = NetworkControl {
+            outputs: Arc::new(Mutex::new(None)),
+            settings: Arc::new(Mutex::new(Settings::default())),
+            settings_path: path,
+            warnings: Arc::new(Mutex::new(vec![])),
+        };
+        AppState::new(
+            Arc::new(RwLock::new(DmxState::new(2))),
+            Arc::new(Mutex::new(vec![])),
+            2,
+            net,
+            Arc::new(Mutex::new(SurfaceInfo::new())),
+            ShowControl::new(sterklicht_show::Show::default(), None, 2),
+        )
+    }
+
+    fn state() -> AppState {
+        state_with_path(None)
+    }
+
+    #[test]
+    fn netwerkinstellingen_worden_toegepast_en_bewaard() {
+        let dir = std::env::temp_dir().join(format!("sterklicht-web-{}", std::process::id()));
+        let path = dir.join("instellingen.json");
+        let s = state_with_path(Some(path.clone()));
+        let msg: ClientMsg = serde_json::from_str(
+            r#"{"type":"network","settings":{"interface":null,"artnet":true,"artnet_target":"127.0.0.1","sacn":false,"sacn_target":null}}"#,
+        )
+        .unwrap();
+        let reply = to_json(&apply(&s, msg).unwrap()[0]);
+        assert!(reply.contains(r#""artnet_target":"127.0.0.1""#), "{reply}");
+        let pending = s.net.outputs.lock().unwrap().take().expect("nieuwe uitgangen klaargezet");
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].name(), "Art-Net naar 127.0.0.1");
+        assert_eq!(
+            settings::load(&path).network.artnet_target,
+            Some(std::net::Ipv4Addr::LOCALHOST)
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn berichten_worden_gelezen() {
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"set","universe":1,"channel":5,"value":200}"#).unwrap();
+        assert_eq!(m, ClientMsg::Set { universe: 1, channel: 5, value: 200 });
+        let m: ClientMsg = serde_json::from_str(r#"{"type":"clear"}"#).unwrap();
+        assert_eq!(m, ClientMsg::Clear);
+        assert!(serde_json::from_str::<ClientMsg>(
+            r#"{"type":"set","universe":1,"channel":5,"value":300}"#
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn set_en_clear_wijzigen_de_dmx() {
+        let s = state();
+        apply(&s, ClientMsg::Set { universe: 2, channel: 10, value: 77 }).unwrap();
+        assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(77));
+        apply(&s, ClientMsg::Clear).unwrap();
+        assert_eq!(s.dmx.read().unwrap().universe(2).unwrap().get(10), Ok(0));
+    }
+
+    #[test]
+    fn ongeldige_invoer_geeft_een_nette_fout() {
+        let s = state();
+        let e = apply(&s, ClientMsg::Set { universe: 3, channel: 1, value: 1 }).unwrap_err();
+        assert_eq!(e, "universe 3 bestaat niet");
+        let e = apply(&s, ClientMsg::Set { universe: 1, channel: 0, value: 1 }).unwrap_err();
+        assert_eq!(e, "kanaal 0 bestaat niet (1 t/m 512)");
+    }
+
+    #[test]
+    fn bank_verplaatsen_vanaf_het_scherm() {
+        let s = state();
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"bank","universe":2,"first_channel":12}"#).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&to_json(&apply(&s, m).unwrap()[0])).unwrap();
+        assert_eq!(v["type"], "surface");
+        assert_eq!(v["universe"], 2);
+        assert_eq!(v["first_channel"], 9);
+        assert_eq!(v["name"], serde_json::Value::Null);
+        let e = apply(&s, ClientMsg::Bank { universe: 5, first_channel: 1 }).unwrap_err();
+        assert_eq!(e, "universe 5 bestaat niet");
+    }
+
+    #[test]
+    fn showcommando_via_de_websocket() {
+        let s = state();
+        let m: ClientMsg = serde_json::from_str(
+            r#"{"type":"show","cmd":{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}}"#,
+        )
+        .unwrap();
+        let out: Vec<String> = apply(&s, m).unwrap().iter().map(to_json).collect();
+        assert!(out[0].starts_with(r#"{"type":"showdata""#), "{}", out[0]);
+        assert!(out[0].contains(r#""type_name":"LED RGB""#));
+        let m: ClientMsg =
+            serde_json::from_str(r#"{"type":"show","cmd":{"op":"command","text":"1 @ 5"}}"#)
+                .unwrap();
+        let out: Vec<String> = apply(&s, m).unwrap().iter().map(to_json).collect();
+        assert_eq!(out.len(), 1);
+        assert!(out[0].contains(r#""message":"1 op 5%""#), "{}", out[0]);
+        let m: ClientMsg = serde_json::from_str(r#"{"type":"show","cmd":{"op":"go"}}"#).unwrap();
+        assert_eq!(apply(&s, m).unwrap_err(), "de cuelijst is nog leeg");
+    }
+
+    #[test]
+    fn profiel_uit_de_bibliotheek_toevoegen() {
+        let st = state();
+        let key = "uking/b117-par-can-4in1-rgbw-18-leds";
+        let m: ClientMsg =
+            serde_json::from_str(&format!(r#"{{"type":"library_add","key":"{key}"}}"#)).unwrap();
+        apply(&st, m).unwrap();
+        let t = st.show.lock().show.patch.kind(key).cloned().unwrap();
+        assert_eq!(t.manufacturer, "U`King");
+        assert_eq!(t.modes.iter().map(|m| m.footprint()).collect::<Vec<_>>(), [8, 4]);
+        let bad: ClientMsg = serde_json::from_str(r#"{"type":"library_add","key":"x/y"}"#).unwrap();
+        assert!(apply(&st, bad).unwrap_err().contains("niet in de bibliotheek"));
+        // Een scherm kan geen kant-en-klaar profiel als showcommando sturen.
+        let sneaky = r#"{"type":"show","cmd":{"op":"add_library_type","fixture_type":{}}}"#;
+        assert!(serde_json::from_str::<ClientMsg>(sneaky).is_err());
+    }
+
+    #[test]
+    fn welkomstscherm_sluit_na_een_keuze() {
+        let s = state().with_welcome();
+        let ServerMsg::Welcome(w) = welcome_msg(&s) else { panic!() };
+        assert!(w.pending);
+        assert!(apply(&s, ClientMsg::Welcome { choice: "iets".into() }).is_err());
+        let out = apply(&s, ClientMsg::Welcome { choice: "new".into() }).unwrap();
+        assert!(matches!(out.last(), Some(ServerMsg::Welcome(w)) if !w.pending));
+        assert!(matches!(out.first(), Some(ServerMsg::ShowData(_))));
+    }
+
+    #[test]
+    fn hello_bevat_alle_universes() {
+        let s = state();
+        let json = to_json(&hello(&s));
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["type"], "hello");
+        assert_eq!(v["universes"], 2);
+        assert_eq!(v["values"].as_array().unwrap().len(), 2);
+        assert_eq!(v["values"][0].as_array().unwrap().len(), 512);
+    }
+}

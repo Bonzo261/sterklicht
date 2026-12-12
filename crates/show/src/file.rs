@@ -1,0 +1,332 @@
+//! Het show-bestand: alles van één voorstelling in één leesbaar JSON-bestand.
+//!
+//! Opslaan gaat veilig: eerst naar een tijdelijk bestand, dan hernoemen. De
+//! vorige versie blijft bewaard als `.bak`, zodat een stroomstoring of crash
+//! tijdens het opslaan nooit de hele show kost.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::cue::{CueList, CueNumber};
+use crate::fixture::builtin_types;
+use crate::master::Submasters;
+use crate::palette::Palettes;
+use crate::patch::Patch;
+
+/// Herkenning van een Sterklicht-show.
+pub const FORMAT: &str = "sterklicht-show";
+/// Huidige versie van het bestandsformaat.
+pub const VERSION: u32 = 1;
+
+/// Eén scherm (venster) met zijn tabbladen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Screen {
+    pub id: u32,
+    pub name: String,
+    /// Tabbladen in volgorde: "play", "prog", "stage", "faders", "patch", "chan", "out".
+    pub tabs: Vec<String>,
+}
+
+/// Bekende tabbladen.
+pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out", "stage"];
+
+/// Tabbladen van vóór het Toneel: oudere shows kenden alleen deze. Wat een
+/// show nog niet kende, komt er bij het openen bij (zie [`Show::add_new_tabs`]).
+fn tabs_before_stage() -> Vec<String> {
+    ["play", "prog", "faders", "patch", "chan", "out"].iter().map(|t| t.to_string()).collect()
+}
+
+fn all_tabs() -> Vec<String> {
+    TABS.iter().map(|t| t.to_string()).collect()
+}
+
+/// Standaard: drie schermen zoals in het plan. Met één venster zie je scherm 1
+/// met alle tabbladen.
+pub fn default_screens() -> Vec<Screen> {
+    let s = |id: u32, name: &str, tabs: &[&str]| Screen {
+        id,
+        name: name.into(),
+        tabs: tabs.iter().map(|t| t.to_string()).collect(),
+    };
+    vec![
+        s(1, "Afspelen", &["play", "prog", "stage", "faders", "patch", "chan", "out"]),
+        s(2, "Programmeren", &["prog", "stage", "patch", "chan", "out"]),
+        s(3, "Faders", &["faders", "chan", "out"]),
+    ]
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Show {
+    pub format: String,
+    pub version: u32,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub patch: Patch,
+    #[serde(default)]
+    pub palettes: Palettes,
+    #[serde(default)]
+    pub cues: CueList,
+    #[serde(default)]
+    pub submasters: Submasters,
+    /// Indeling van de schermen (welke tabbladen op welk scherm).
+    #[serde(default = "default_screens")]
+    pub screens: Vec<Screen>,
+    /// Tabbladen die deze show al kende toen de schermindeling werd bewaard.
+    #[serde(default = "tabs_before_stage")]
+    pub known_tabs: Vec<String>,
+    /// Het toneel en de plek van de lampen (bovenaanzicht).
+    #[serde(default)]
+    pub stage: crate::stage::Stage,
+    /// De cue die actief was bij het opslaan; na een herstart gaat Sterklicht
+    /// daar direct verder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_cue: Option<CueNumber>,
+    /// Rook en haze: maximale duur en standaardwaarden.
+    #[serde(default)]
+    pub smoke: crate::smoke::SmokeSettings,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Self {
+            format: FORMAT.into(),
+            version: VERSION,
+            name: "Nieuwe show".into(),
+            patch: Patch { types: builtin_types(), fixtures: Vec::new() },
+            palettes: Palettes::default(),
+            cues: CueList::default(),
+            submasters: Submasters::default(),
+            screens: default_screens(),
+            known_tabs: all_tabs(),
+            stage: Default::default(),
+            active_cue: None,
+            smoke: Default::default(),
+        }
+    }
+}
+
+impl Show {
+    /// Lees een show uit tekst.
+    pub fn from_json(text: &str) -> Result<Show, String> {
+        let mut show: Show =
+            serde_json::from_str(text).map_err(|e| format!("geen geldig show-bestand: {e}"))?;
+        if show.format != FORMAT {
+            return Err("dit is geen Sterklicht-show".into());
+        }
+        if show.version > VERSION {
+            return Err(format!(
+                "deze show is gemaakt met een nieuwere Sterklicht (formaat {}); werk Sterklicht bij",
+                show.version
+            ));
+        }
+        show.add_new_tabs();
+        // Nieuwe ingebouwde profielen (zoals de rookmachine) ook in oude shows.
+        for t in builtin_types() {
+            if !show.patch.types.iter().any(|x| x.key == t.key) {
+                show.patch.types.push(t);
+            }
+        }
+        Ok(show)
+    }
+
+    /// Nieuwe tabbladen (zoals Toneel) ook tonen in een show die van vóór dat
+    /// tabblad is: op dezelfde schermen als in de standaardindeling, en anders
+    /// op het eerste scherm. Wat iemand zelf heeft uitgezet blijft uit.
+    pub fn add_new_tabs(&mut self) {
+        let defaults = default_screens();
+        for tab in TABS {
+            if self.known_tabs.iter().any(|k| k == tab) {
+                continue;
+            }
+            let mut placed = false;
+            for sc in &mut self.screens {
+                let Some(def) = defaults.iter().find(|d| d.id == sc.id) else { continue };
+                let Some(pos) = def.tabs.iter().position(|t| t == tab) else { continue };
+                if sc.tabs.iter().any(|t| t == tab) {
+                    placed = true;
+                    continue;
+                }
+                // Na het tabblad dat er in de standaardindeling voor staat.
+                let at = def.tabs[..pos]
+                    .iter()
+                    .rev()
+                    .find_map(|p| sc.tabs.iter().position(|t| t == p).map(|i| i + 1))
+                    .unwrap_or(sc.tabs.len());
+                sc.tabs.insert(at, tab.to_string());
+                placed = true;
+            }
+            if !placed {
+                if let Some(first) = self.screens.first_mut() {
+                    first.tabs.push(tab.to_string());
+                }
+            }
+        }
+        self.known_tabs = all_tabs();
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("show is altijd te serialiseren")
+    }
+
+    pub fn load(path: &Path) -> Result<Show, String> {
+        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Show::from_json(&text)
+    }
+
+    /// Opslaan, met de vorige versie als `.bak`.
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, self.to_json())?;
+        if path.exists() {
+            let _ = fs::copy(path, backup_path(path));
+        }
+        fs::rename(&tmp, path)
+    }
+}
+
+pub fn backup_path(path: &Path) -> PathBuf {
+    path.with_extension("json.bak")
+}
+
+/// Open de show, of de back-up als de show zelf beschadigd is.
+pub fn load_with_backup(path: &Path) -> Result<(Show, Option<String>), String> {
+    match Show::load(path) {
+        Ok(s) => Ok((s, None)),
+        Err(e) => {
+            let bak = backup_path(path);
+            match Show::load(&bak) {
+                Ok(s) => Ok((s, Some(format!("{e}; de back-up is geopend")))),
+                Err(_) => Err(e),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patch::PatchedFixture;
+
+    fn temp(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("sterklicht-show-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir.join("show.json")
+    }
+
+    #[test]
+    fn effecten_blijven_bewaard() {
+        use crate::cue::{Cue, CueNumber};
+        use crate::effect::{Effect, Kind, Preset, Step};
+        use crate::values::{Value, Values};
+        let mut show = Show::default();
+        let mut cue = Cue::new(CueNumber::whole(1));
+        let mut steps = Effect::new(3, vec![1, 2], Preset::Steps);
+        let mut v = Values::new();
+        v.entry(2)
+            .or_default()
+            .insert(crate::fixture::Attribute::Dimmer, Value::Preset { preset: 5 });
+        if let Kind::Steps { steps: list, .. } = &mut steps.kind {
+            list.push(Step { values: v });
+        }
+        cue.effects = vec![steps, Effect::new(4, vec![1], Preset::Rainbow)];
+        cue.effects_off = true;
+        show.cues.cues.push(cue);
+        show.submasters
+            .store(
+                1,
+                "Fx".into(),
+                Values::new(),
+                vec![Effect::new(9, vec![1], Preset::Strobe)],
+                false,
+            )
+            .unwrap();
+        let back = Show::from_json(&show.to_json()).unwrap();
+        assert_eq!(back.cues, show.cues);
+        assert_eq!(back.submasters, show.submasters);
+    }
+
+    #[test]
+    fn oude_show_krijgt_het_toneel_erbij() {
+        let old = Show {
+            screens: vec![
+                Screen {
+                    id: 1,
+                    name: "A".into(),
+                    tabs: vec!["play".into(), "prog".into(), "faders".into()],
+                },
+                Screen { id: 2, name: "B".into(), tabs: vec!["prog".into(), "patch".into()] },
+                Screen { id: 3, name: "C".into(), tabs: vec!["faders".into()] },
+            ],
+            ..Show::default()
+        };
+        let mut v: serde_json::Value = serde_json::from_str(&old.to_json()).unwrap();
+        v.as_object_mut().unwrap().remove("known_tabs");
+        let show = Show::from_json(&v.to_string()).unwrap();
+        assert_eq!(show.screens[0].tabs, ["play", "prog", "stage", "faders"]);
+        assert_eq!(show.screens[1].tabs, ["prog", "stage", "patch"]);
+        assert_eq!(show.screens[2].tabs, ["faders"]);
+
+        // Zelf uitgezet na het bijwerken: blijft uit.
+        let mut s = show.clone();
+        s.screens[0].tabs.retain(|t| t != "stage");
+        let again = Show::from_json(&s.to_json()).unwrap();
+        assert_eq!(again.screens[0].tabs, ["play", "prog", "faders"]);
+    }
+
+    #[test]
+    fn opslaan_en_openen() {
+        let path = temp("roundtrip");
+        let mut show = Show::default();
+        show.patch
+            .add(
+                PatchedFixture {
+                    number: 1,
+                    label: "Front".into(),
+                    type_key: "sterklicht/dimmer".into(),
+                    mode: "1-kanaals".into(),
+                    universe: 1,
+                    address: 1,
+                },
+                1,
+            )
+            .unwrap();
+        show.save(&path).unwrap();
+        assert_eq!(Show::load(&path).unwrap(), show);
+        // Tweede keer opslaan maakt een back-up.
+        show.name = "Versie 2".into();
+        show.save(&path).unwrap();
+        assert_eq!(Show::load(&backup_path(&path)).unwrap().name, "Nieuwe show");
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn beschadigde_show_valt_terug_op_back_up() {
+        let path = temp("backup");
+        let show = Show::default();
+        show.save(&path).unwrap();
+        show.save(&path).unwrap();
+        fs::write(&path, "{kapot").unwrap();
+        let (s, warning) = load_with_backup(&path).unwrap();
+        assert_eq!(s, show);
+        assert!(warning.unwrap().contains("back-up"));
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn vreemde_bestanden_worden_geweigerd() {
+        assert!(Show::from_json(r#"{"format":"iets","version":1}"#)
+            .unwrap_err()
+            .contains("geen Sterklicht"));
+        assert!(Show::from_json(r#"{"format":"sterklicht-show","version":99}"#)
+            .unwrap_err()
+            .contains("nieuwere"));
+    }
+}
