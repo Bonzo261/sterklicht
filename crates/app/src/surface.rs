@@ -548,13 +548,24 @@ fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
 }
 
 /// Moet het lampje van een knop met deze functie aan?
-fn action_lit(core: &crate::show::Core, smoke: &crate::smoke::SmokeStatus, action: Action) -> bool {
+pub(crate) fn action_lit(
+    core: &crate::show::Core,
+    smoke: &crate::smoke::SmokeStatus,
+    action: Action,
+) -> bool {
     match action {
         Action::Blackout => core.blackout,
         Action::Pause => core.playback.paused(),
         Action::Sub(id) => core.sub_levels.get(&id).copied().unwrap_or(0) > 0,
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),
+        Action::Group(id) => core.show.palettes.group(id).is_some_and(|g| {
+            let mut a = g.fixtures.clone();
+            let mut b = core.programmer.selection.clone();
+            a.sort_unstable();
+            b.sort_unstable();
+            !a.is_empty() && a == b
+        }),
         _ => false,
     }
 }

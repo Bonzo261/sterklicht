@@ -9,14 +9,14 @@ Terug naar de [README](../README.md).
 | --- | --- |
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten |
-| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver en andere MIDI-apparaten |
+| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
 | `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), patch, groepen, presets, programmer, cuelijst en afspelen |
 | `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
 | `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
 
 ## Bouwen
 
-Op Linux zijn `libasound2-dev` en `libwebkit2gtk-4.1-dev` nodig om te bouwen.
+Op Linux zijn `libasound2-dev`, `libudev-dev` (Stream Deck) en `libwebkit2gtk-4.1-dev` nodig om te bouwen.
 
 - `cargo test` draait alle tests.
 - `cargo run -p sterklicht` start de browserversie, `cargo run -p sterklicht-desktop` het programmavenster.

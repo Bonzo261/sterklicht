@@ -425,7 +425,7 @@
     <button type="button" data-group="show"><b>Show en back-ups</b><span>Showbestand openen, bewaren en terugzetten</span></button>
     <button type="button" data-group="screens"><b>Schermen</b><span>Welke tabbladen op welk scherm</span></button>
     <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar buiten (Art-Net / sACN / USB)</span></button>
-    <button type="button" data-group="control"><b>Bediening</b><span>MIDI-apparaten en tablets</span></button>
+    <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
   </nav>
@@ -496,7 +496,7 @@
           <div class="bcfedit-head"><b id="bcf-edit-name"></b> <span class="muted small" id="bcf-edit-default"></span></div>
           <div class="learn">
             <select id="bcf-fn" aria-label="Functie"></select>
-            <input type="number" id="bcf-sub" min="1" max="99" value="1" aria-label="Submasternummer">
+            <input type="number" id="bcf-sub" min="1" max="99" value="1" aria-label="Nummer">
             <button type="button" id="bcf-apply" class="primary">Toepassen</button>
             <button type="button" id="bcf-close">Sluiten</button>
           </div>
@@ -504,12 +504,44 @@
         <p class="muted small uitleg-bcf">Tik op een knop, fader of draaiknop om er een andere functie op te leggen. Geel = eigen keuze. Dat geldt alleen voor de stand die hierboven gekozen is.</p>
         <div class="actions"><button type="button" id="bcf-reset" class="danger">Alles terug naar standaard</button></div>
       </div>
+      <div class="card form bcfcard deckcard">
+        <h2>Stream Deck</h2>
+        <p class="muted small" id="deck-status"></p>
+        <div class="deckpages" id="deck-pages" role="tablist"></div>
+        <div class="deck" id="deck"></div>
+        <div class="bcfedit" id="deck-edit" hidden>
+          <div class="bcfedit-head"><b id="deck-edit-name"></b></div>
+          <div class="learn">
+            <select id="deck-fn" aria-label="Functie"></select>
+            <input type="number" id="deck-id" min="1" max="99" value="1" aria-label="Nummer">
+            <select id="deck-color" aria-label="Kleur"></select>
+          </div>
+          <div class="learn">
+            <input type="text" id="deck-label" maxlength="40" placeholder="Eigen tekst (leeg = naam van de functie)" aria-label="Eigen tekst">
+            <button type="button" id="deck-apply" class="primary">Toepassen</button>
+            <button type="button" id="deck-close">Sluiten</button>
+          </div>
+        </div>
+        <label class="row deckbright">Helderheid <input type="range" id="deck-bright" min="0" max="100" step="5"> <span id="deck-bright-val"></span></label>
+        <p class="muted small">Tik op een knop om er een functie, eigen tekst of kleur op te leggen, of druk de knop op de Stream Deck zelf in. Je ziet het meteen op de Stream Deck. Op de Stream Deck licht een knop geel op als hij aan staat (submaster, groep, Pause); blackout knippert rood.</p>
+        <details class="usbhelp">
+          <summary>Stream Deck wordt niet gevonden?</summary>
+          <p><b>Elgato-app:</b> Sterklicht praat zelf met de Stream Deck. Draait de Elgato Stream Deck-app ook, sluit die dan af (en haal hem uit Opstarten), anders vechten ze om de knoppen.</p>
+          <p><b>Linux:</b> met het .deb-pakket is dit al geregeld (steek de Stream Deck na het installeren één keer opnieuw in). Met de AppImage geef je jezelf eenmalig toegang met deze opdracht in een terminal, en steek de Stream Deck daarna opnieuw in:</p>
+          <pre>echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", MODE="0666", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/60-sterklicht-streamdeck.rules
+sudo udevadm control --reload-rules</pre>
+        </details>
+        <div class="actions">
+          <button type="button" id="deck-remove-page" class="danger">Deze pagina weghalen</button>
+          <button type="button" id="deck-reset" class="danger">Alles terug naar standaard</button>
+        </div>
+      </div>
       <div class="card form">
         <h2>MIDI-apparaten</h2>
         <p class="muted small" id="midi-ports"></p>
         <div class="learn">
           <select id="midi-fn" aria-label="Functie"></select>
-          <input type="number" id="midi-sub" min="1" max="99" value="1" aria-label="Submasternummer">
+          <input type="number" id="midi-sub" min="1" max="99" value="1" aria-label="Nummer">
           <button type="button" id="midi-learn" class="primary">Leren</button>
         </div>
         <p class="learning" id="midi-learning" hidden>Beweeg nu de knop of fader op het apparaat… <button type="button" id="midi-cancel">Stoppen</button></p>
@@ -785,6 +817,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/deck.js"></script>
 <script src="/js/output.js"></script>
 <script src="/js/views.js"></script>
 <script src="/js/welcome.js"></script>

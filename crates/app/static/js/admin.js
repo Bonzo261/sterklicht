@@ -135,8 +135,9 @@ $("bk-refresh").onclick = () => send({ type: "getbackups" });
 // --- MIDI ----------------------------------------------------------------------
 const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"],
   ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
-  ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"]];
-const MIDI_WITH_ID = ["sub", "subspeed"];
+  ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
+  ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"]];
+const MIDI_WITH_ID = ["sub", "subspeed", "group", "preset"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
@@ -189,8 +190,19 @@ function bcfFnLabel(a) {
     case "smokeburst": return "Rookstoot";
     case "smokehold": return "Rook (vasthouden)";
     case "hazetimer": return "Haze-timer";
+    case "group": return groupName(id);
+    case "preset": return presetName(id);
+    case "clear": return "Programmer wissen";
   }
   return a.fn;
+}
+function groupName(id) {
+  const g = ((S.show && S.show.groups) || []).find((x) => x.id === id);
+  return g && g.name ? g.name : `Groep ${id}`;
+}
+function presetName(id) {
+  const p = ((S.show && S.show.presets) || []).find((x) => x.id === id);
+  return p && p.name ? p.name : `Preset ${id}`;
 }
 function subName(id) {
   const s = ((S.show && S.show.submasters) || []).find((x) => x.id === id);

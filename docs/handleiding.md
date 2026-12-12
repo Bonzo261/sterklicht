@@ -145,6 +145,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 | `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
 | `--no-browser` | Browser niet automatisch openen |
 | `--no-bcf2000` | Niet zoeken naar een BCF2000 |
+| `--no-streamdeck` | Niet zoeken naar een Stream Deck |
 
 `sterklicht --help` toont alle opties.
 
@@ -717,3 +718,51 @@ Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
 **Linux:** werkt de BCF2000 niet, controleer dan dat je gebruiker in de groep
 `audio` zit.
+
+## Elgato Stream Deck
+
+Sterklicht praat zelf met de Stream Deck via USB; de Elgato-software is niet
+nodig. Sluit de Stream Deck aan en hij doet het binnen een paar seconden, ook
+als je hem later aansluit of even lostrekt. Alle modellen met knopschermpjes
+werken (Original/MK1, MK.2, Mini, XL, Neo, +); Sterklicht herkent het model
+zelf.
+
+**Sluit de Elgato Stream Deck-app af** (en haal hem uit Opstarten): twee
+programma's tegelijk op één Stream Deck gaat niet goed.
+
+De Stream Deck heeft **pagina's**. De standaardindeling (15 knoppen):
+
+| Pagina 1 | | | | |
+| --- | --- | --- | --- | --- |
+| GO | Back | Pause | Blackout | Pagina › |
+| Sub 1 | Sub 2 | Sub 3 | Sub 4 | Sub 5 |
+| Groep 1 | Groep 2 | Groep 3 | Groep 4 | Wissen |
+
+| Pagina 2 | | | | |
+| --- | --- | --- | --- | --- |
+| Sub 6 | Sub 7 | Sub 8 | Sub 9 | Pagina › |
+| Preset 1 | Preset 2 | Preset 3 | Preset 4 | Preset 5 |
+| Effecten stop | Rookstoot | Haze-timer | | Sub 10 |
+
+Op elke knop staat wat hij doet, met de namen uit je show (groep "Front",
+submaster "Voorlicht"). De knoppen laten zien wat er gebeurt:
+
+- **GO** toont de volgende cue (nummer en naam), of "Einde".
+- Een **submaster** die aan staat, een **groep** die geselecteerd is, en
+  **Pause** lichten geel op. Een submaster gaat vol zolang je de knop
+  indrukt (flash).
+- **Blackout** knippert rood zolang blackout aan staat.
+- **Pagina ›** bladert verder (na de laatste weer de eerste) en toont op welke
+  pagina je bent.
+
+**Zelf indelen** gaat in **Beheer** › **Bediening** › **Stream Deck**. Daar
+staan de knoppen zoals op het apparaat. Tik op een knop (of druk hem op de
+Stream Deck zelf in) en kies een functie, een eigen tekst en een kleur. Met
+**+ Pagina** maak je een extra pagina. De indeling en de helderheid worden op
+deze computer bewaard en gelden voor elke show. **Alles terug naar
+standaard** zet de standaardindeling terug.
+
+**Linux:** met het .deb-pakket is de toegang tot de Stream Deck geregeld
+(steek hem na het installeren één keer opnieuw in). Met de AppImage staat de
+opdracht voor de udev-regel in Beheer onder "Stream Deck wordt niet
+gevonden?".

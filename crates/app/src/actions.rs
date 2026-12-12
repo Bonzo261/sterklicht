@@ -1,6 +1,6 @@
 //! Functies die je op een paneel kunt leggen: GO, Back, Pause, blackout,
-//! grandmaster en submasters. De BCF2000 en andere MIDI-apparaten gebruiken
-//! dezelfde functies.
+//! grandmaster, submasters, groepen en presets. De BCF2000, de Stream Deck en
+//! andere MIDI-apparaten gebruiken dezelfde functies.
 
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +33,12 @@ pub enum Action {
     SmokeHold,
     /// Haze-timer aan/uit.
     HazeTimer,
+    /// Groep selecteren (in de programmer).
+    Group(u32),
+    /// Preset toepassen op de selectie.
+    Preset(u32),
+    /// Programmer wissen.
+    Clear,
 }
 
 impl Action {
@@ -64,6 +70,9 @@ impl Action {
             Action::SmokeBurst => "Rookstoot".into(),
             Action::SmokeHold => "Rook (vasthouden)".into(),
             Action::HazeTimer => "Haze-timer aan/uit".into(),
+            Action::Group(id) => format!("Groep {id}"),
+            Action::Preset(id) => format!("Preset {id}"),
+            Action::Clear => "Programmer wissen".into(),
         }
     }
 }
@@ -89,6 +98,9 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
             let on = show.smoke().timer.is_none();
             ShowCmd::SmokeTimer { on, timer: None }
         }
+        Action::Group(id) => ShowCmd::SelectGroup { id },
+        Action::Preset(id) => ShowCmd::ApplyPreset { id },
+        Action::Clear => ShowCmd::Clear,
     };
     match show.apply(cmd) {
         Ok(changed) => show_msgs(show, changed),
@@ -125,6 +137,8 @@ mod tests {
         assert_eq!(serde_json::to_string(&Action::Sub(3)).unwrap(), r#"{"fn":"sub","id":3}"#);
         let a: Action = serde_json::from_str(r#"{"fn":"grandmaster"}"#).unwrap();
         assert_eq!(a, Action::Grandmaster);
+        assert_eq!(serde_json::to_string(&Action::Group(2)).unwrap(), r#"{"fn":"group","id":2}"#);
+        assert_eq!(serde_json::to_string(&Action::Clear).unwrap(), r#"{"fn":"clear"}"#);
     }
 
     #[test]
