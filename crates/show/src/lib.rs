@@ -30,7 +30,7 @@ pub mod smoke;
 pub mod stage;
 pub mod values;
 
-pub use cue::{Cue, CueList, CueNumber, RecordMode};
+pub use cue::{Cue, CueList, CueNumber, GroupTimes, Part, RecordMode, Timing, Trigger};
 pub use effect::{Effect, Order, Wave};
 pub use file::Show;
 pub use fixture::{

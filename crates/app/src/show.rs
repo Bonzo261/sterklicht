@@ -128,6 +128,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
         Release { .. } => ("loslaten", None),
+        Step { .. } => ("volgende lamp", Some("select".into())),
+        Fan { attr, .. } => ("fan", Some(format!("fan:{}", attr.key()))),
         Clear => ("clear", None),
         Home => ("home", None),
         StoreGroup { .. } => ("groep opslaan", None),
@@ -396,6 +398,10 @@ impl Core {
             ..
         } = self;
         let fx_speed = *fx_speed;
+        // Cues op Follow of Wait starten vanzelf.
+        if playback.auto(show, *rev, now) {
+            cue_smoke(show, playback, smoke, now);
+        }
         let mut pb = playback.levels(show, *rev, now);
         if !smoke.armed {
             smoke::disarm(show, &mut pb);
@@ -442,6 +448,10 @@ impl Core {
         let mut out = combine(&pb, &prog);
         effects.advance(now, &|_| fx_speed);
         effect::apply(show, &mut out, &effects.running());
+        if programmer.highlight {
+            let hl = Check { fixtures: programmer.active(), solo: false };
+            apply_check(&mut out, show, &prog, &hl);
+        }
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
         smoke.apply(show, &mut out, now);
@@ -617,6 +627,21 @@ pub enum ShowCmd {
     Release {
         attr: Option<Attribute>,
     },
+    /// Volgende (1) of vorige (-1) lamp uit de selectie; 0 = weer allemaal.
+    Step {
+        dir: i32,
+    },
+    /// Highlight aan, uit of (zonder `on`) omzetten.
+    Highlight {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Fan: een attribuut uitgespreid over de lampen, van `from` tot `to`.
+    Fan {
+        attr: Attribute,
+        from: u16,
+        to: u16,
+    },
     Clear,
     Home,
     // Groepen en presets
@@ -670,6 +695,15 @@ pub enum ShowCmd {
         /// Stopt deze cue de effecten van eerdere cues?
         #[serde(default)]
         effects_off: Option<bool>,
+        /// Met GO, of vanzelf na de vorige cue.
+        #[serde(default)]
+        trigger: Option<sterklicht_show::Trigger>,
+        /// Eigen tijden voor kleur, positie en beam.
+        #[serde(default)]
+        times: Option<sterklicht_show::GroupTimes>,
+        /// Part cues: lampen met eigen tijden.
+        #[serde(default)]
+        parts: Option<Vec<sterklicht_show::Part>>,
     },
     /// Haalt een effect uit een cue.
     CueRemoveEffect {
@@ -1220,6 +1254,26 @@ impl ShowControl {
                 programmer.release(attr.as_ref());
                 PROG
             }
+            ShowCmd::Step { dir } => {
+                if programmer.selection.is_empty() {
+                    return Err("selecteer eerst armaturen".into());
+                }
+                programmer.step(dir);
+                PROG
+            }
+            ShowCmd::Highlight { on } => {
+                programmer.highlight = on.unwrap_or(!programmer.highlight);
+                PROG
+            }
+            ShowCmd::Fan { attr, from, to } => {
+                if programmer.selection.is_empty() {
+                    return Err("selecteer eerst armaturen".into());
+                }
+                if programmer.fan(show, &attr, from, to) == 0 {
+                    return Err(format!("de selectie heeft geen {}", attr.label().to_lowercase()));
+                }
+                PROG
+            }
             ShowCmd::Clear => {
                 programmer.clear();
                 effects.stop_all();
@@ -1364,13 +1418,44 @@ impl ShowControl {
                 fade_out,
                 delay,
                 effects_off,
+                trigger,
+                times,
+                parts,
             } => {
                 let n = self::number(&number)?;
                 let new = new_number.as_deref().map(self::number).transpose()?;
+                if let Some(sterklicht_show::Trigger::Wait { seconds }) = trigger {
+                    if !(0.0..=3600.0).contains(&seconds) || seconds.is_nan() {
+                        return Err("wachttijd gaat van 0 tot 3600 seconden".into());
+                    }
+                }
+                if let Some(t) = &times {
+                    t.check()?;
+                }
+                if let Some(p) = &parts {
+                    sterklicht_show::cue::check_parts(p)?;
+                    if let Some(f) = p
+                        .iter()
+                        .flat_map(|x| &x.fixtures)
+                        .find(|f| !show.patch.fixtures.iter().any(|x| x.number == **f))
+                    {
+                        return Err(format!("lamp {f} bestaat niet"));
+                    }
+                }
                 show.cues.edit(n, new, label, (fade_in, fade_out, delay))?;
+                let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
+                let cue = &mut show.cues.cues[i];
                 if let Some(off) = effects_off {
-                    let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
-                    show.cues.cues[i].effects_off = off;
+                    cue.effects_off = off;
+                }
+                if let Some(t) = trigger {
+                    cue.trigger = t;
+                }
+                if let Some(t) = times {
+                    cue.times = t;
+                }
+                if let Some(p) = parts {
+                    cue.parts = p;
                 }
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
@@ -1619,6 +1704,8 @@ impl ShowControl {
         ProgrammerData {
             selection: core.programmer.selection.clone(),
             values: core.programmer.values.clone(),
+            single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
+            highlight: core.programmer.highlight,
             message,
             check: core.check.clone(),
             effects: core
@@ -1840,6 +1927,9 @@ pub struct CueInfo {
     pub effects: Vec<EffectTag>,
     pub effects_off: bool,
     pub smoke: Option<CueSmoke>,
+    pub trigger: sterklicht_show::Trigger,
+    pub times: sterklicht_show::GroupTimes,
+    pub parts: Vec<sterklicht_show::Part>,
 }
 
 /// Een effect in een cue of op een submaster, voor de lijst op het scherm.
@@ -1880,6 +1970,9 @@ pub struct ShowData {
 pub struct ProgrammerData {
     pub selection: Vec<u32>,
     pub values: Values,
+    /// Volgende/vorige: de ene lamp waar je nu aan werkt.
+    pub single: Option<u32>,
+    pub highlight: bool,
     pub message: Option<String>,
     pub check: Check,
     /// Lopende effecten.
@@ -1980,6 +2073,9 @@ pub fn show_data(show: &Show) -> ShowData {
             effects: effect_tags(&c.effects),
             effects_off: c.effects_off,
             smoke: c.smoke,
+            trigger: c.trigger,
+            times: c.times,
+            parts: c.parts.clone(),
         })
         .collect();
     ShowData {
@@ -2095,6 +2191,38 @@ mod tests {
         let before = c.programmer().undo;
         assert!(c.apply(cmd(r#"{"op":"delete_cue","number":"9"}"#)).is_err());
         assert_eq!(c.programmer().undo, before);
+    }
+
+    #[test]
+    fn cue_volgt_vanzelf() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        for (n, v) in [("1", "50"), ("2", "vol")] {
+            c.apply(cmd(&format!(r#"{{"op":"command","text":"1 @ {v}"}}"#))).unwrap();
+            c.apply(cmd(&format!(r#"{{"op":"record","number":"{n}","mode":"track"}}"#))).unwrap();
+        }
+        c.apply(cmd(r#"{"op":"edit_cue","number":"1","fade_in":0}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"edit_cue","number":"2","fade_in":0,"trigger":{"kind":"wait","seconds":0.2},
+            "times":{"color":{"fade":2,"delay":1}}}"#,
+        ))
+        .unwrap();
+        let cue2 = c.data().cues[1].clone();
+        assert_eq!(cue2.trigger, sterklicht_show::Trigger::Wait { seconds: 0.2 });
+        assert_eq!(cue2.times.color.unwrap().fade, 2.0);
+        assert!(c
+            .apply(cmd(r#"{"op":"edit_cue","number":"2","trigger":{"kind":"wait","seconds":-1}}"#))
+            .is_err());
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"reset"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"go"}"#)).unwrap();
+        let t = Instant::now();
+        let mut frames = vec![(1u16, [0u8; CHANNELS])];
+        c.renderer().render(t, &mut frames);
+        assert_eq!(c.playback().current, Some("1".parse().unwrap()));
+        assert_eq!(c.playback().auto, Some(sterklicht_show::Trigger::Wait { seconds: 0.2 }));
+        c.renderer().render(t + Duration::from_millis(300), &mut frames);
+        assert_eq!(c.playback().current, Some("2".parse().unwrap()));
     }
 
     #[test]
@@ -2364,6 +2492,38 @@ mod tests {
         c.apply(cmd(r#"{"op":"check"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
         assert!(c.programmer().check.fixtures.is_empty());
+    }
+
+    #[test]
+    fn highlight_volgende_en_fan() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3 @ 20"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"set","attr":"red","value":0}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"step","dir":1}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"step","dir":1}"#)).unwrap();
+        assert_eq!(c.programmer().single, Some(2));
+        c.apply(cmd(r#"{"op":"highlight"}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&2][&Attribute::Dimmer], FULL, "lamp 2 vol");
+        assert_eq!(out[&2][&Attribute::Green], FULL, "open wit");
+        assert_eq!(out[&2][&Attribute::Red], 0, "maar de programmer gaat voor");
+        assert_eq!(out[&1][&Attribute::Dimmer], sterklicht_show::values::from_percent(20.0));
+        // Highlight komt niet in de programmer en dus niet in een cue.
+        assert_eq!(
+            c.programmer().values[&2][&Attribute::Dimmer],
+            Value::Raw(sterklicht_show::values::from_percent(20.0))
+        );
+        c.apply(cmd(r#"{"op":"highlight","on":false}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(20.0));
+        // Terug naar allemaal en een fan.
+        c.apply(cmd(r#"{"op":"step","dir":0}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"fan","attr":"dimmer","from":0,"to":1000}"#)).unwrap();
+        let p = c.programmer();
+        assert_eq!(p.values[&1][&Attribute::Dimmer], Value::Raw(0));
+        assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(500));
+        assert_eq!(p.values[&3][&Attribute::Dimmer], Value::Raw(1000));
+        assert!(c.apply(cmd(r#"{"op":"fan","attr":"pan","from":0,"to":1}"#)).is_err());
     }
 
     #[test]

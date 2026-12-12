@@ -308,6 +308,17 @@ ook een palet met **Lee-filterkleuren**.
   +. Bij een kleurenwiel of gobowiel toont de encoder de naam van het vak. Een
   geel kader = de eigenschap staat in de programmer. Dezelfde 8 liggen op de
   draaiknoppen van de BCF2000 (stand Kanalen).
+- **Lamp voor lamp** (rechts in de encoderbalk): met **Lamp ▶** en **◀ Lamp**
+  werk je aan één lamp uit de selectie tegelijk, in de volgorde waarin je ze
+  koos. Die lamp krijgt een geel kader, en encoders, schuiven, presets en Home
+  gelden alleen voor hem. **Alle lampen** gaat terug naar de hele selectie.
+  **Highlight** zet de lampen waar je aan werkt vol in open wit, zodat je ziet
+  welke het is. Een kleur of positie uit de programmer blijft wel staan.
+  Highlight komt nooit in een cue.
+- **Fan**: zet Fan aan en draai een encoder. De waarde spreidt zich dan over de
+  lampen: de eerste gaat omlaag, de laatste omhoog en het midden blijft staan.
+  De encoder toont de waarde van de eerste en de laatste lamp, bijv. `25–75%`.
+  Handig voor een waaier van pan of een verloop in intensiteit.
 
 **Opnemen** maakt een nieuwe cue (nummer leeg = automatisch, of typ bijv.
 `2.5`). **Bijwerken** voegt de programmer toe aan de huidige (of getypte) cue.
@@ -406,7 +417,36 @@ Cues bewerk je **in de lijst zelf**: tik een cue aan, en tik dan op het
 nummer, het label of een tijd om dat te wijzigen. **Enter** bewaart, **Tab**
 gaat naar het volgende vak, **Esc** gaat terug. Onder de lijst staan dan de
 knoppen voor de gekozen cue: **Effecten uit**, **Ga naar**, **Kopiëren…**,
-**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue. De kopie krijgt precies hetzelfde beeld,
+**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue.
+
+**Cues die vanzelf starten.** In de kolom **Start** staat hoe een cue begint:
+
+| Start | Wat er gebeurt |
+| --- | --- |
+| GO | Gewoon: de cue wacht op GO |
+| Volgt | Start vanzelf zodra de vorige cue helemaal klaar is (fade en delay) |
+| Na … s | Start vanzelf dat aantal seconden nadat de vorige cue begon |
+
+Tik op het vakje Start van de gekozen cue om het te wijzigen. Zo maak je een
+reeks die met één GO loopt, bijvoorbeeld een bliksem of een zonsopkomst in
+stappen. Een reeks loopt alleen vanzelf na GO, niet na Back of Ga naar. Pause
+houdt hem ook vast. Bij **Volgende** (op Afspelen en in de onderbalk) zie je
+"volgt vanzelf" of "vanzelf over 2,5 s".
+
+**Tijden per soort.** Met **Tijden…** geef je kleur, positie en beam een eigen
+fadetijd en delay. Intensiteit volgt altijd In, Uit en Delay van de cue. Zo
+kan een kleur in 6 seconden verlopen terwijl het licht in 2 seconden aangaat,
+of een moving head pas na 1 seconde gaan bewegen. Een cue met eigen tijden
+krijgt het labeltje **tijden** in de lijst.
+
+**Delen (part cues).** Met **Delen…** geef je groepjes lampen binnen één cue
+hun eigen fade in, fade uit en delay. Typ de lampen als `1-4, 7` of
+`groep 2`; de huidige selectie staat al ingevuld bij een nieuw deel. Lampen die
+niet in een deel staan, volgen de tijden van de cue. Zo gaat bijvoorbeeld het
+front in 3 seconden aan en komt het tegenlicht pas na 2 seconden, in 6
+seconden. Eigen tijden voor kleur, positie en beam gelden ook voor de delen.
+Een cue met delen krijgt het labeltje **2 delen** (met de muis erop zie je
+welke). De kopie krijgt precies hetzelfde beeld,
 label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
 cues (bijv. `2.5`) kan ook.
 

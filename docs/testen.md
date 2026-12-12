@@ -186,3 +186,21 @@ Fase 2 is klaar als de BCF2000 en het scherm elkaar volgen:
 
 Werkt een knop maar om de keer, dan staat die knop op de BCF2000 als
 schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
+
+## Test voor Follow, Wait en tijden per soort
+
+1. Maak drie cues. Tik op Afspelen cue 2 aan en zet bij **Start** "Volgt". Zet bij cue 3 "Na … s" met 2 seconden.
+2. Ga naar de beginstand en druk GO: cue 1 fadet, cue 2 start vanzelf als cue 1 klaar is, en 2 seconden na het begin van cue 2 start cue 3.
+3. Bij **Volgende** staat "volgt vanzelf" of "vanzelf over … s".
+4. Druk tijdens het wachten op Pause: de teller staat stil. Nog eens Pause of GO: hij loopt verder.
+5. Druk Back: er start niets vanzelf.
+6. Geef cue 2 met **Tijden…** een kleurtijd van 6 s met 1 s delay. GO naar cue 2: de intensiteit volgt In, de kleur begint na 1 s en is na 7 s klaar.
+7. Kies cue 2 en **Delen…**: deel 1 = `groep 1`, delay 2 s. GO naar cue 2: de lampen van groep 1 beginnen 2 s later dan de rest. Deel leegmaken en bewaren haalt het weer weg.
+8. Op Programmeren › Effecten heeft elke effectknop een klein symbool (golf, blokgolf, bliksem, cirkel, …).
+
+## Test voor highlight, volgende/vorige en fan
+
+1. Selecteer 4 lampen en druk in de encoderbalk op **Lamp ▶**: de eerste lamp krijgt een geel kader en er staat "Lamp 1 (1 van 4)".
+2. Draai aan Intensiteit: alleen die lamp verandert. **Lamp ▶** en **◀ Lamp** gaan rond; **Alle lampen** werkt weer met allemaal.
+3. Druk **Highlight**: de lamp waar je aan werkt brandt vol in wit. Neem een cue op: daar staat de highlight niet in. Nog eens Highlight = uit.
+4. Zet alle 4 op 50%, zet **Fan** aan en sleep de Intensiteit-encoder omhoog: de eerste lamp gaat omlaag, de laatste omhoog, en de encoder toont bijv. `25–75%`.

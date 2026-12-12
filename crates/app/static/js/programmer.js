@@ -44,6 +44,8 @@ let xyEl = null;
 function fixtures() { return S.show ? S.show.fixtures : []; }
 function fixture(n) { return fixtures().find((f) => f.number === n); }
 function selection() { return S.prog ? S.prog.selection : []; }
+/** De lampen waar je nu aan werkt: de selectie, of met volgende/vorige één lamp. */
+function active() { return S.prog && S.prog.single ? [S.prog.single] : selection(); }
 function progValues(n) { return (S.prog && S.prog.values[n]) || {}; }
 
 /** Huidige waarde van een attribuut van een armatuur: uit de programmer of de uitvoer. */
@@ -88,7 +90,7 @@ function renderTiles() {
   for (const f of list) {
     const inProg = Object.keys(progValues(f.number)).length > 0;
     box.append(el("div", {
-      class: "tile" + (sel.includes(f.number) ? " sel" : "") + (inProg ? " prog" : ""),
+      class: "tile" + (sel.includes(f.number) ? " sel" : "") + (inProg ? " prog" : "") + (S.prog && S.prog.single === f.number ? " cur" : ""),
       dataset: { n: f.number }, role: "button", tabindex: 0,
       onclick: () => cmd("toggle", { fixture: f.number }),
     },
@@ -177,7 +179,7 @@ function renderFixList() {
   const body = $("fixrows"); body.replaceChildren();
   const sel = selection();
   for (const f of fixtures()) {
-    const tr = el("tr", { dataset: { n: f.number }, class: sel.includes(f.number) ? "sel" : null, onclick: () => cmd("toggle", { fixture: f.number }) },
+    const tr = el("tr", { dataset: { n: f.number }, class: (sel.includes(f.number) ? "sel" : "") + (S.prog && S.prog.single === f.number ? " cur" : "") || null, onclick: () => cmd("toggle", { fixture: f.number }) },
       el("td", { class: "num" }, String(f.number)),
       el("td", { class: "name", title: f.type_name }, f.label || f.type_name));
     for (const [k, test] of LIST_COLS) {
@@ -399,7 +401,7 @@ on("error", (m) => {
 /** Alle bedieningen van de geselecteerde armaturen, per attribuut (van de eerste armatuur die hem heeft). */
 function selectedControls() {
   const out = new Map();
-  for (const n of selection()) {
+  for (const n of active()) {
     const f = fixture(n); if (!f) continue;
     for (const c of f.controls) if (!out.has(c.attr)) out.set(c.attr, { ...c, fixture: n });
   }
@@ -566,7 +568,7 @@ let changedKey = "";
 /** Attributen die bij de geselecteerde armaturen in de programmer staan. */
 function changedAttrs() {
   const out = new Set();
-  for (const n of selection()) for (const a of Object.keys(progValues(n))) out.add(a);
+  for (const n of active()) for (const a of Object.keys(progValues(n))) out.add(a);
   return out;
 }
 
@@ -675,7 +677,7 @@ function updateAttrs() {
   updateWheel();
   for (const [attr, s] of sliderEls) {
     const val = valueOf(s.fixture, attr);
-    const inProg = selection().some((n) => progValues(n)[attr] !== undefined);
+    const inProg = active().some((n) => progValues(n)[attr] !== undefined);
     s.name.classList.toggle("prog", inProg);
     if (draggingAttr === attr) continue;
     if (val !== null) { s.input.value = Math.round(val / FULL * 1000); s.v.textContent = pct16(val) + "%"; }
@@ -710,7 +712,7 @@ on("programmer", () => {
   renderTiles();
   renderGroups();
   renderFixList();
-  const key = selection().join(",");
+  const key = active().join(",");
   const ck = [...changedAttrs()].sort().join(",");
   if (key !== lastSelection || (ck !== changedKey && !draggingAttr)) { lastSelection = key; renderAttrs(); } else updateAttrs();
   const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
@@ -757,8 +759,55 @@ function drawEnc(attr, v) {
   const f = v === null ? 0 : v / FULL;
   e.ring.setAttribute("stroke-dasharray", (f * RING).toFixed(1) + " " + RING.toFixed(1));
   e.val.textContent = encLabel(attr, v, e.ranges);
-  e.box.classList.toggle("prog", selection().some((n) => progValues(n)[attr] !== undefined));
+  const ends = fanOn ? fanEnds(attr) : null;
+  if (ends) e.val.textContent = pct16(ends[0]) + "–" + pct16(ends[1]) + "%";
+  e.box.classList.toggle("prog", active().some((n) => progValues(n)[attr] !== undefined));
 }
+
+// --- Fan ---------------------------------------------------------------------
+// Met Fan aan spreidt een encoder de waarde over de lampen: de eerste lamp
+// gaat omlaag, de laatste omhoog en het midden blijft staan.
+let fanOn = false;
+
+/** Lampen waar je aan werkt die dit attribuut hebben, in volgorde van selecteren. */
+function withAttr(attr) {
+  return active().filter((n) => { const f = fixture(n); return f && f.controls.some((c) => c.attr === attr); });
+}
+
+/** Waarde van de eerste en de laatste lamp (alleen bij twee of meer lampen). */
+function fanEnds(attr) {
+  const list = withAttr(attr);
+  if (list.length < 2) return null;
+  return [valueOf(list[0], attr) || 0, valueOf(list[list.length - 1], attr) || 0];
+}
+
+/** Spreiding `d` erbij: de eerste lamp omlaag, de laatste omhoog. */
+function fanSet(attr, a, b, d) {
+  const clamp = (x) => Math.max(0, Math.min(FULL, Math.round(x)));
+  const from = clamp(a - d), to = clamp(b + d);
+  const e = encEls.get(attr);
+  if (e) { e.ring.setAttribute("stroke-dasharray", (from / FULL * RING).toFixed(1) + " " + RING.toFixed(1)); e.val.textContent = pct16(from) + "–" + pct16(to) + "%"; }
+  cmdThrottled("fan:" + attr, "fan", { attr, from, to });
+}
+
+// --- Volgende / vorige en highlight -------------------------------------------
+function renderStep() {
+  const p = S.prog, sel = selection();
+  const i = p && p.single ? sel.indexOf(p.single) : -1;
+  $("step-info").textContent = i >= 0 ? "Lamp " + p.single + " (" + (i + 1) + " van " + sel.length + ")" : sel.length > 1 ? sel.length + " lampen" : "";
+  $("step-all").hidden = i < 0;
+  for (const id of ["step-prev", "step-next"]) $(id).disabled = sel.length < 2;
+  $("hl-btn").classList.toggle("on", !!(p && p.highlight));
+  $("hl-btn").setAttribute("aria-pressed", p && p.highlight ? "true" : "false");
+  $("fan-btn").classList.toggle("on", fanOn);
+  $("fan-btn").setAttribute("aria-pressed", fanOn ? "true" : "false");
+}
+$("step-prev").onclick = () => cmd("step", { dir: -1 });
+$("step-next").onclick = () => cmd("step", { dir: 1 });
+$("step-all").onclick = () => cmd("step", { dir: 0 });
+$("hl-btn").onclick = () => cmd("highlight", {});
+$("fan-btn").onclick = () => { fanOn = !fanOn; renderStep(); updateEnc(); };
+on("programmer", renderStep);
 
 function encoder(c) {
   const ns = "http://www.w3.org/2000/svg";
@@ -770,7 +819,10 @@ function encoder(c) {
   ring.setAttribute("transform", "rotate(-90 24 24)");
   svg.append(back, ring);
   const val = el("b", { class: "encval" }, "–");
-  const step = (d) => { const cur = valueOf(c.fixture, c.attr) || 0; encSet(c.attr, cur + d * FULL / 100); };
+  const step = (d) => {
+    if (fanOn && fanEnds(c.attr)) { const [a, b] = fanEnds(c.attr); fanSet(c.attr, a, b, d * FULL / 100); return; }
+    const cur = valueOf(c.fixture, c.attr) || 0; encSet(c.attr, cur + d * FULL / 100);
+  };
   const box = el("div", { class: "enc", dataset: { attr: c.attr }, title: c.label + ": slepen, scrollen of − / +" },
     svg,
     el("div", { class: "enctext" }, el("span", { class: "encname" }, c.label), val),
@@ -781,14 +833,15 @@ function encoder(c) {
     if (e.target.closest("button")) return;
     e.preventDefault();
     box.setPointerCapture(e.pointerId);
-    encDrag = { attr: c.attr, y: e.clientY, x: e.clientX, v: valueOf(c.fixture, c.attr) || 0 };
+    encDrag = { attr: c.attr, y: e.clientY, x: e.clientX, v: valueOf(c.fixture, c.attr) || 0, fan: fanOn ? fanEnds(c.attr) : null };
     draggingAttr = c.attr;
   });
   box.addEventListener("pointermove", (e) => {
     if (!encDrag || encDrag.attr !== c.attr) return;
     // 240 px slepen = het hele bereik; omhoog of naar rechts = meer.
     const d = (encDrag.y - e.clientY) + (e.clientX - encDrag.x);
-    encSet(c.attr, encDrag.v + d / 240 * FULL);
+    if (encDrag.fan) fanSet(c.attr, encDrag.fan[0], encDrag.fan[1], d / 240 * FULL);
+    else encSet(c.attr, encDrag.v + d / 240 * FULL);
   });
   const end = () => { if (encDrag && encDrag.attr === c.attr) { encDrag = null; draggingAttr = null; } };
   box.addEventListener("pointerup", end);
@@ -807,7 +860,7 @@ function renderEnc() {
   encPage = Math.min(encPage, pages - 1);
   const shown = list.slice(encPage * ENC_PER_PAGE, (encPage + 1) * ENC_PER_PAGE);
   const changed = changedAttrs();
-  const key = [group, encPage, selection().join(","), shown.map((c) => c.attr).join(","), [...changed].sort().join(",")].join("|");
+  const key = [group, encPage, active().join(","), shown.map((c) => c.attr).join(","), [...changed].sort().join(",")].join("|");
   if (key !== encKey && !encDrag) {
     encKey = key;
     const bar = $("enc-groups"); bar.replaceChildren();

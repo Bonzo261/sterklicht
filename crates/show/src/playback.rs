@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use crate::cue::CueNumber;
+use std::collections::BTreeMap;
+
+use crate::cue::{CueNumber, GroupTimes, Part, Trigger};
 use crate::file::Show;
 use crate::fixture::Attribute;
 use crate::values::Levels;
@@ -17,6 +19,10 @@ struct Fade {
     fade_in: f64,
     fade_out: f64,
     delay: f64,
+    /// Eigen tijden voor kleur, positie en beam.
+    groups: GroupTimes,
+    /// Part cues: per lamp eigen (fade in, fade uit, delay).
+    parts: BTreeMap<u32, (f64, f64, f64)>,
 }
 
 impl Fade {
@@ -26,7 +32,13 @@ impl Fade {
     }
 
     fn total(&self) -> f64 {
-        self.delay + self.fade_in.max(self.fade_out)
+        let g = &self.groups;
+        [g.color, g.position, g.beam]
+            .into_iter()
+            .flatten()
+            .map(|t| t.delay + t.fade)
+            .chain(self.parts.values().map(|(i, o, d)| d + i.max(*o)))
+            .fold(self.delay + self.fade_in.max(self.fade_out), f64::max)
     }
 }
 
@@ -37,6 +49,10 @@ pub struct Playback {
     current: Option<usize>,
     fade: Option<Fade>,
     cache: Option<(u64, Option<usize>, Levels)>,
+    /// Wanneer de huidige cue begon (pauzes eraf), en of de volgende cue
+    /// vanzelf mag starten (alleen na GO of een automatische cue).
+    started: Option<Instant>,
+    chain: bool,
 }
 
 /// Wat de schermen over het afspelen moeten weten.
@@ -48,6 +64,10 @@ pub struct PlaybackStatus {
     pub progress: f64,
     pub fading: bool,
     pub paused: bool,
+    /// De volgende cue start vanzelf (Follow of Wait).
+    pub auto: Option<Trigger>,
+    /// Bij Wait: nog zoveel seconden (afgerond op 0,1).
+    pub auto_in: Option<f64>,
 }
 
 fn fraction(elapsed: f64, delay: f64, time: f64) -> f64 {
@@ -115,14 +135,16 @@ impl Playback {
         let mut out = target;
         for (f, attrs) in out.iter_mut() {
             let Some(from_attrs) = fade.from.get(f) else { continue };
+            let (fade_in, fade_out, base_delay) =
+                fade.parts.get(f).copied().unwrap_or((fade.fade_in, fade.fade_out, fade.delay));
             for (a, to) in attrs.iter_mut() {
                 let Some(&from) = from_attrs.get(a) else { continue };
-                let time = if *a == Attribute::Dimmer && *to < from {
-                    fade.fade_out
-                } else {
-                    fade.fade_in
+                let (time, delay) = match fade.groups.of(a) {
+                    Some(t) => (t.fade, t.delay),
+                    None if *a == Attribute::Dimmer && *to < from => (fade_out, base_delay),
+                    None => (fade_in, base_delay),
                 };
-                *to = mix(from, *to, fraction(elapsed, fade.delay, time));
+                *to = mix(from, *to, fraction(elapsed, delay, time));
             }
         }
         out
@@ -134,10 +156,13 @@ impl Playback {
         rev: u64,
         now: Instant,
         index: Option<usize>,
-        times: (f64, f64, f64),
+        times: (f64, f64, f64, GroupTimes),
+        parts: &[Part],
     ) {
         let from = self.levels(show, rev, now);
         self.current = index;
+        self.started = Some(now);
+        self.chain = false;
         self.fade = Some(Fade {
             from,
             start: now,
@@ -145,12 +170,55 @@ impl Playback {
             fade_in: times.0,
             fade_out: times.1,
             delay: times.2,
+            groups: times.3,
+            parts: parts
+                .iter()
+                .flat_map(|p| p.fixtures.iter().map(|f| (*f, (p.fade_in, p.fade_out, p.delay))))
+                .collect(),
         });
     }
 
-    fn times(show: &Show, index: usize) -> (f64, f64, f64) {
+    fn times(show: &Show, index: usize) -> (f64, f64, f64, GroupTimes) {
         let c = &show.cues.cues[index];
-        (c.fade_in, c.fade_out, c.delay)
+        (c.fade_in, c.fade_out, c.delay, c.times)
+    }
+
+    /// Start de volgende cue vanzelf als die op Follow of Wait staat. Alleen
+    /// na GO (of een eerdere automatische cue), niet na Back of Ga naar, en
+    /// niet tijdens een pauze. Geeft `true` als er een cue is gestart.
+    pub fn auto(&mut self, show: &Show, rev: u64, now: Instant) -> bool {
+        if !self.chain || self.paused() {
+            return false;
+        }
+        let next = self.current.map_or(0, |i| i + 1);
+        let Some(cue) = show.cues.cues.get(next) else { return false };
+        let since =
+            self.started.map_or(f64::MAX, |s| now.saturating_duration_since(s).as_secs_f64());
+        let due = match cue.trigger {
+            Trigger::Go => return false,
+            Trigger::Wait { seconds } => since >= seconds,
+            Trigger::Follow => self.fade.as_ref().is_none_or(|f| f.elapsed(now) >= f.total()),
+        };
+        if !due {
+            return false;
+        }
+        self.start(
+            show,
+            rev,
+            now,
+            Some(next),
+            Self::times(show, next),
+            &show.cues.cues[next].parts,
+        );
+        self.chain = true;
+        true
+    }
+
+    /// Wacht de volgende cue om vanzelf te starten? Voor het scherm.
+    pub fn waiting(&self, show: &Show) -> Option<Trigger> {
+        let next = self.current.map_or(0, |i| i + 1);
+        let t = show.cues.cues.get(next)?.trigger;
+        (self.chain && !t.is_go()).then_some(t)
     }
 
     /// Volgende cue. Staat er een pauze, dan gaat de fade eerst verder.
@@ -166,7 +234,15 @@ impl Playback {
                 "dit is de laatste cue".into()
             });
         }
-        self.start(show, rev, now, Some(next), Self::times(show, next));
+        self.start(
+            show,
+            rev,
+            now,
+            Some(next),
+            Self::times(show, next),
+            &show.cues.cues[next].parts,
+        );
+        self.chain = true;
         Ok(())
     }
 
@@ -175,11 +251,18 @@ impl Playback {
         match self.current {
             None => Err("er is nog geen cue actief".into()),
             Some(0) => {
-                self.start(show, rev, now, None, (2.0, 2.0, 0.0));
+                self.start(show, rev, now, None, (2.0, 2.0, 0.0, GroupTimes::default()), &[]);
                 Ok(())
             }
             Some(i) => {
-                self.start(show, rev, now, Some(i - 1), Self::times(show, i - 1));
+                self.start(
+                    show,
+                    rev,
+                    now,
+                    Some(i - 1),
+                    Self::times(show, i - 1),
+                    &show.cues.cues[i - 1].parts,
+                );
                 Ok(())
             }
         }
@@ -198,15 +281,17 @@ impl Playback {
         if snap {
             self.current = Some(i);
             self.fade = None;
+            self.started = Some(now);
+            self.chain = false;
         } else {
-            self.start(show, rev, now, Some(i), Self::times(show, i));
+            self.start(show, rev, now, Some(i), Self::times(show, i), &show.cues.cues[i].parts);
         }
         Ok(())
     }
 
     /// Alles terug naar de beginstand ("nog geen cue"), in `seconds`.
     pub fn reset(&mut self, show: &Show, rev: u64, now: Instant, seconds: f64) {
-        self.start(show, rev, now, None, (seconds, seconds, 0.0));
+        self.start(show, rev, now, None, (seconds, seconds, 0.0, GroupTimes::default()), &[]);
     }
 
     /// Pauzeer de lopende fade. Geeft `false` als er niets te pauzeren valt.
@@ -229,7 +314,11 @@ impl Playback {
     fn resume(&mut self, now: Instant) -> bool {
         if let Some(f) = &mut self.fade {
             if let Some(p) = f.paused.take() {
-                f.start += now.saturating_duration_since(p);
+                let d = now.saturating_duration_since(p);
+                f.start += d;
+                if let Some(s) = &mut self.started {
+                    *s += d;
+                }
                 return true;
             }
         }
@@ -254,7 +343,17 @@ impl Playback {
             }
             None => (1.0, false, false),
         };
-        PlaybackStatus { current, next, progress, fading, paused }
+        let auto = self.waiting(show);
+        let auto_in = match auto {
+            Some(Trigger::Wait { seconds }) => {
+                let pause = self.fade.as_ref().and_then(|f| f.paused).unwrap_or(now);
+                let since =
+                    self.started.map_or(0.0, |s| pause.saturating_duration_since(s).as_secs_f64());
+                Some(((seconds - since).max(0.0) * 10.0).ceil() / 10.0)
+            }
+            _ => None,
+        };
+        PlaybackStatus { current, next, progress, fading, paused, auto, auto_in }
     }
 }
 
@@ -323,6 +422,81 @@ mod tests {
         p.back(&s, 0, after(t, 20.0)).unwrap();
         assert_eq!(p.current(), None);
         assert_eq!(dim(&p.levels(&s, 0, after(t, 30.0)), 1), 0);
+    }
+
+    #[test]
+    fn follow_en_wait() {
+        let mut s = show();
+        // Een derde cue die 1,5 s na cue 2 vanzelf start, en cue 2 volgt cue 1.
+        let mut v3 = Values::new();
+        v3.entry(2).or_default().insert(Attribute::Dimmer, Value::Raw(500));
+        s.cues.record("3".parse().unwrap(), v3, RecordMode::Track, &|_, _| 0).unwrap();
+        s.cues.cues[0].fade_out = 2.0;
+        s.cues.cues[1].trigger = Trigger::Follow;
+        s.cues.cues[2].trigger = Trigger::Wait { seconds: 1.5 };
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.go(&s, 0, t).unwrap();
+        assert!(!p.auto(&s, 0, after(t, 1.0)), "cue 1 fadet nog (2 s)");
+        assert_eq!(p.status(&s, after(t, 1.0)).auto, Some(Trigger::Follow));
+        assert!(p.auto(&s, 0, after(t, 2.0)), "cue 1 klaar: cue 2 start");
+        assert_eq!(p.status(&s, after(t, 2.0)).current, Some("2".parse().unwrap()));
+        assert_eq!(p.status(&s, after(t, 2.5)).auto_in, Some(1.0));
+        assert!(!p.auto(&s, 0, after(t, 3.0)));
+        assert!(p.auto(&s, 0, after(t, 3.5)), "1,5 s na cue 2");
+        assert_eq!(p.status(&s, after(t, 3.5)).current, Some("3".parse().unwrap()));
+        assert!(!p.auto(&s, 0, after(t, 9.0)), "einde van de lijst");
+        // Na Back loopt er niets vanzelf.
+        p.back(&s, 0, after(t, 10.0)).unwrap();
+        assert!(!p.auto(&s, 0, after(t, 20.0)));
+        assert_eq!(p.status(&s, after(t, 20.0)).auto, None);
+        // Pauze houdt een Wait vast.
+        p.goto(&s, 0, after(t, 30.0), "1".parse().unwrap(), true).unwrap();
+        p.go(&s, 0, after(t, 30.0)).unwrap();
+        assert!(p.pause(after(t, 30.5)));
+        assert!(!p.auto(&s, 0, after(t, 40.0)));
+        p.go(&s, 0, after(t, 40.0)).unwrap(); // hervat
+        assert!(!p.auto(&s, 0, after(t, 40.9)));
+        assert!(p.auto(&s, 0, after(t, 41.0)));
+    }
+
+    #[test]
+    fn tijden_per_soort() {
+        let mut s = show();
+        let mut v = Values::new();
+        v.entry(5).or_default().insert(Attribute::Red, Value::Raw(0));
+        v.entry(5).or_default().insert(Attribute::Dimmer, Value::Raw(1000));
+        s.cues.cues[0].values = v;
+        s.cues.cues[0].fade_in = 1.0;
+        s.cues.cues[0].times.color = Some(crate::cue::Timing { fade: 4.0, delay: 2.0 });
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.go(&s, 0, t).unwrap();
+        let l = p.levels(&s, 0, after(t, 1.0));
+        assert_eq!(l[&5][&Attribute::Dimmer], 1000, "intensiteit in 1 s");
+        assert_eq!(l[&5][&Attribute::Red], u16::MAX, "kleur wacht 2 s");
+        let l = p.levels(&s, 0, after(t, 4.0));
+        assert_eq!(l[&5][&Attribute::Red], u16::MAX / 2 + 1, "halverwege 4 s");
+        assert!(p.status(&s, after(t, 5.0)).fading, "totaal 6 s");
+        assert_eq!(p.levels(&s, 0, after(t, 6.0))[&5][&Attribute::Red], 0);
+    }
+
+    #[test]
+    fn part_cues() {
+        let mut s = show();
+        // Cue 2: lamp 2 omhoog in 1 s; als deel: pas na 2 s, in 4 s.
+        s.cues.cues[1].parts =
+            vec![crate::cue::Part { fixtures: vec![2], fade_in: 4.0, fade_out: 4.0, delay: 2.0 }];
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.goto(&s, 0, t, "1".parse().unwrap(), true).unwrap();
+        p.go(&s, 0, t).unwrap();
+        let l = p.levels(&s, 0, after(t, 1.0));
+        assert_eq!(dim(&l, 2), 0, "deel wacht nog");
+        assert_eq!(dim(&l, 1), 750, "lamp 1 volgt de cue (uit in 4 s)");
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 4.0)), 2), 1000, "halverwege");
+        assert!(p.status(&s, after(t, 5.5)).fading, "totaal 6 s");
+        assert_eq!(dim(&p.levels(&s, 0, after(t, 6.0)), 2), 2000);
     }
 
     #[test]

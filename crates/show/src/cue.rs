@@ -109,6 +109,113 @@ pub struct Cue {
     /// Rookstoot of haze-timer bij GO naar deze cue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smoke: Option<crate::smoke::CueSmoke>,
+    /// Hoe deze cue start: met GO, of vanzelf na de vorige cue.
+    #[serde(default, skip_serializing_if = "Trigger::is_go")]
+    pub trigger: Trigger,
+    /// Eigen tijden voor kleur, positie en beam (leeg = de fade in van de cue).
+    #[serde(default, skip_serializing_if = "GroupTimes::is_empty")]
+    pub times: GroupTimes,
+    /// Part cues: lampen met eigen fade in, fade uit en delay binnen deze cue.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Part>,
+}
+
+/// Een deel van een cue: deze lampen krijgen eigen tijden (in plaats van die
+/// van de cue). Eigen tijden voor kleur, positie en beam gelden ook hier.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Part {
+    pub fixtures: Vec<u32>,
+    pub fade_in: f64,
+    pub fade_out: f64,
+    #[serde(default)]
+    pub delay: f64,
+}
+
+/// Controleert de delen: geldige tijden, en geen lamp in twee delen.
+pub fn check_parts(parts: &[Part]) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    for (i, p) in parts.iter().enumerate() {
+        if p.fixtures.is_empty() {
+            return Err(format!("deel {} heeft geen lampen", i + 1));
+        }
+        for x in [p.fade_in, p.fade_out, p.delay] {
+            if !(0.0..=3600.0).contains(&x) || x.is_nan() {
+                return Err("tijden gaan van 0 tot 3600 seconden".into());
+            }
+        }
+        for f in &p.fixtures {
+            if !seen.insert(*f) {
+                return Err(format!("lamp {f} staat in twee delen"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Hoe een cue start.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Trigger {
+    /// Met GO (gewoon).
+    #[default]
+    Go,
+    /// Vanzelf zodra de vorige cue helemaal klaar is (fade en delay).
+    Follow,
+    /// Vanzelf, een aantal seconden nadat de vorige cue begon.
+    Wait { seconds: f64 },
+}
+
+impl Trigger {
+    pub fn is_go(&self) -> bool {
+        *self == Trigger::Go
+    }
+}
+
+/// Fade en delay voor één soort eigenschappen.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Timing {
+    pub fade: f64,
+    #[serde(default)]
+    pub delay: f64,
+}
+
+/// Eigen tijden per soort. Intensiteit volgt altijd fade in/uit en delay van de cue.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct GroupTimes {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Timing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<Timing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beam: Option<Timing>,
+}
+
+impl GroupTimes {
+    pub fn is_empty(&self) -> bool {
+        self.color.is_none() && self.position.is_none() && self.beam.is_none()
+    }
+
+    /// De eigen tijd voor de soort van dit attribuut, als die er is.
+    pub fn of(&self, attr: &crate::fixture::Attribute) -> Option<Timing> {
+        match attr.group() {
+            crate::fixture::Group::Color => self.color,
+            crate::fixture::Group::Position => self.position,
+            crate::fixture::Group::Beam => self.beam,
+            _ => None,
+        }
+    }
+
+    /// Klopt elke tijd (0 tot 3600 s)?
+    pub fn check(&self) -> Result<(), String> {
+        for t in [self.color, self.position, self.beam].into_iter().flatten() {
+            for x in [t.fade, t.delay] {
+                if !(0.0..=3600.0).contains(&x) || x.is_nan() {
+                    return Err("tijden gaan van 0 tot 3600 seconden".into());
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn is_false(b: &bool) -> bool {
@@ -137,6 +244,9 @@ impl Cue {
             effects: Vec::new(),
             effects_off: false,
             smoke: None,
+            trigger: Trigger::Go,
+            times: GroupTimes::default(),
+            parts: Vec::new(),
         }
     }
 }

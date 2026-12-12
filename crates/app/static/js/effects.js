@@ -27,6 +27,34 @@ function speedLabel(bpm) {
   return Math.round(bpm) + " BPM · " + (s >= 10 ? Math.round(s) : s.toFixed(1).replace(".", ",")) + " s";
 }
 
+// Kleine symbolen op de effectknoppen (32×16). Lijnen in de tekstkleur,
+// kleureffecten in kleur.
+const FX_ICONS = {
+  pulse: '<path d="M0 8C2.7 0 5.3 0 8 8S13.3 16 16 8S21.3 0 24 8S29.3 16 32 8"/>',
+  chase: '<circle cx="4" cy="8" r="2.5" class="f"/><circle cx="12" cy="8" r="2.5"/><circle cx="20" cy="8" r="2.5"/><circle cx="28" cy="8" r="2.5"/>',
+  strobe: '<path d="M0 13H4V3H8V13H12V3H16V13H20V3H24V13H28V3H32"/>',
+  flicker: '<path d="M0 10L3 5L5 12L8 3L11 9L13 6L16 13L19 4L22 10L25 7L28 12L32 5"/>',
+  lightning: '<path class="f" d="M19 0L9 9H15L11 16L23 6H17L21 0Z"/>',
+  ramp: '<path d="M1 14L11 2V14L21 2V14L31 2V14"/>',
+  rainbow: '<rect x="1" y="3" width="6" height="10" fill="#ff3030" stroke="none"/><rect x="7" y="3" width="6" height="10" fill="#ffb000" stroke="none"/><rect x="13" y="3" width="6" height="10" fill="#30d040" stroke="none"/><rect x="19" y="3" width="6" height="10" fill="#2a7bff" stroke="none"/><rect x="25" y="3" width="6" height="10" fill="#b040ff" stroke="none"/>',
+  color_switch: '<rect x="3" y="3" width="10" height="10" rx="2" fill="#ff3030" stroke="none"/><path d="M15 8H18"/><rect x="19" y="3" width="10" height="10" rx="2" fill="#2a60ff" stroke="none"/>',
+  color_wave: '<path d="M0 8C2.7 0 5.3 0 8 8S13.3 16 16 8S21.3 0 24 8S29.3 16 32 8" stroke="url(#fxcw)" stroke-width="2.5"/>',
+  circle: '<circle cx="16" cy="8" r="6"/><path d="M22 4L22 8L18 7" />',
+  eight: '<path d="M16 8C12 2 5 2 5 8S12 14 16 8S27 2 27 8S20 14 16 8Z"/>',
+  pan_swing: '<path d="M3 8H29M3 8L7 4M3 8L7 12M29 8L25 4M29 8L25 12"/>',
+  tilt_swing: '<path d="M16 1V15M16 1L12 5M16 1L20 5M16 15L12 11M16 15L20 11"/>',
+  zoom_pulse: '<path d="M4 8L28 1M4 8L28 15"/><path d="M4 8L28 5M4 8L28 11" opacity=".5"/>',
+  iris_pulse: '<circle cx="16" cy="8" r="7"/><circle cx="16" cy="8" r="3.5" opacity=".6"/>',
+  steps: '<path d="M1 14H8V10H16V6H24V2H31"/>',
+};
+function fxIcon(preset) {
+  const body = FX_ICONS[preset];
+  if (!body) return null;
+  const span = el("span", { class: "fxicon", "aria-hidden": "true" });
+  span.innerHTML = '<svg viewBox="0 0 32 16" width="32" height="16"><defs><linearGradient id="fxcw"><stop offset="0" stop-color="#2a60ff"/><stop offset="1" stop-color="#b040ff"/></linearGradient></defs>' + body + "</svg>";
+  return span;
+}
+
 let fxBusy = 0;            // > 0 zolang er aan een schuif getrokken wordt
 const taps = new Map();    // effect-id -> tijdstippen van tikken
 let fxShown = "";
@@ -39,7 +67,7 @@ function renderWaves() {
   const box = $("fx-waves"); box.replaceChildren();
   for (const [group, list] of FX_PRESETS) {
     box.append(el("div", { class: "fxgroup" }, el("span", { class: "muted small" }, group),
-      list.map(([p, label]) => el("button", { type: "button", onclick: () => cmd("effect_start", { preset: p }) }, label))));
+      list.map(([p, label]) => el("button", { type: "button", class: "fxbtn", onclick: () => cmd("effect_start", { preset: p }) }, fxIcon(p), label))));
   }
 }
 

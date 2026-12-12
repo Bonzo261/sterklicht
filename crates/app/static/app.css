@@ -331,7 +331,7 @@ body.blackout header { box-shadow: inset 0 -3px 0 var(--bad); }
 .adminnav button b { font-size: 17px; }
 .adminnav button span { font-size: 13px; color: var(--muted); font-weight: 400; }
 .adminnav button.on span { color: #cfd6ee; }
-.adminnav button.dot b::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%;
+.adminnav button.newer b::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%;
   background: var(--yellow); vertical-align: middle; }
 .adminbody { flex: 1; min-width: 0; overflow: auto; }
 .admgroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-items: start; }
@@ -584,7 +584,7 @@ button.smokestop.active { background: #e5484d; color: #fff; }
 .card.smoke button.active { background: var(--yellow); color: #141414; }
 .card.smoke p.bad { color: #ff8a8d; }
 .fxtag.smoke { background: #9AA0A6; }
-#adminbtn.dot::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--yellow); vertical-align: middle; }
+#adminbtn.newer::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--yellow); vertical-align: middle; }
 #up-info.bad { color: #ff8a8d; }
 #up-notes { white-space: pre-wrap; max-height: 120px; overflow: auto; }
 button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-weight: 700; white-space: nowrap; }
@@ -671,7 +671,7 @@ table.fixlist .sw { display: inline-block; width: 18px; height: 18px; border-rad
 /* --- Cues in de lijst bewerken --- */
 table.cues tr.sel td[data-field] { cursor: text; }
 table.cues tr.sel td[data-field]:hover { box-shadow: inset 0 -2px 0 var(--yellow); }
-table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
+table.cues input.cellin, table.cues select.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
   background: #0b0c0e; border: 2px solid var(--yellow); border-radius: 6px; padding: 0 8px; }
 .cueedit { align-items: center; }
 .cueedit .cesel { font-weight: 700; font-size: 16px; }
@@ -680,3 +680,31 @@ table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: 
 header .viewbtn { font-size: 14px; white-space: nowrap; }
 .viewpop { position: fixed; z-index: 45; top: 84px; right: 16px; width: 520px; max-width: calc(100vw - 32px); box-shadow: 0 12px 40px #000c; }
 .viewpop .pool { max-height: 340px; }
+
+/* --- Cues die vanzelf starten --- */
+table.cues td.trig { width: 90px; }
+table.cues td.trig.auto { color: var(--yellow); font-weight: 600; }
+table.cues .trigedit { display: flex; gap: 6px; }
+table.cues .trigedit select.cellin { min-width: 100px; }
+table.cues .trigedit input.secs { width: 64px; min-width: 0; }
+.now .autonote { margin-top: 6px; color: var(--yellow); font-weight: 600; font-size: 15px; }
+
+/* --- Symbolen op de effectknoppen --- */
+.fxbtn { gap: 8px; }
+.fxicon { display: inline-flex; flex: none; }
+.fxicon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.fxicon svg .f { fill: currentColor; }
+.fxbtn:hover .fxicon, .fxbtn:active .fxicon { color: var(--yellow); }
+
+/* Velden naast elkaar in het vraagvenster */
+dialog .fieldrow { display: flex; gap: 10px; }
+dialog .fieldrow label.field { flex: 1 1 0; min-width: 0; }
+dialog .fieldrow label.field.wide { flex: 2.4 1 0; }
+dialog .fieldrow label.field input { width: 100%; }
+
+/* Lamp voor lamp: highlight, volgende/vorige en fan in de encoderbalk */
+.stepbar { display: flex; align-items: center; gap: 6px; }
+.stepbar button.on { background: var(--yellow); color: #141414; border-color: var(--yellow); }
+.stepbar #step-info { min-width: 110px; text-align: center; white-space: nowrap; }
+.tile.cur { outline: 3px solid var(--yellow); outline-offset: -3px; }
+table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 0 var(--yellow); }

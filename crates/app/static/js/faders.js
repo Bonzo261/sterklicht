@@ -145,7 +145,7 @@ function renderQuick() {
   $("q-cur").textContent = p.current || "–";
   const lab = (n) => { const c = S.show && n ? S.show.cues.find((x) => x.number === n) : null; return c && c.label ? c.label : ""; };
   $("q-label").textContent = lab(p.current);
-  $("q-next").textContent = p.next ? "Volgende: " + p.next + (lab(p.next) ? " " + lab(p.next) : "") : "Einde van de lijst";
+  $("q-next").textContent = p.next ? "Volgende: " + p.next + (lab(p.next) ? " " + lab(p.next) : "") + (p.auto ? " · " + autoLabel(p) : "") : "Einde van de lijst";
   $("q-progress").style.width = Math.round(p.progress * 100) + "%";
   $("q-go").disabled = !p.next && !p.paused;
   $("q-go").textContent = p.paused ? "GO (verder)" : "GO";
