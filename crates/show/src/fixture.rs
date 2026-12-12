@@ -37,6 +37,10 @@ pub enum Attribute {
     Iris,
     Prism,
     Speed,
+    /// Rook of haze: hoeveel de machine uitstoot.
+    Fog,
+    /// Ventilator van een rookmachine of hazer.
+    Fan,
     /// Alle andere functies, met de naam van het kanaal.
     Other(String),
 }
@@ -49,6 +53,8 @@ pub enum Group {
     Color,
     Position,
     Beam,
+    /// Rook en haze: een eigen laag, los van grandmaster en blackout.
+    Smoke,
     Other,
 }
 
@@ -74,6 +80,8 @@ const NAMED: &[(Attribute, &str, &str)] = &[
     (Attribute::Iris, "iris", "Iris"),
     (Attribute::Prism, "prism", "Prisma"),
     (Attribute::Speed, "speed", "Snelheid"),
+    (Attribute::Fog, "fog", "Rook"),
+    (Attribute::Fan, "fan", "Ventilator"),
 ];
 
 impl Attribute {
@@ -102,6 +110,7 @@ impl Attribute {
             }
             Pan | Tilt => Group::Position,
             Gobo | GoboRotation | Shutter | Zoom | Focus | Iris | Prism => Group::Beam,
+            Fog | Fan => Group::Smoke,
             Speed | Other(_) => Group::Other,
         }
     }
@@ -152,6 +161,9 @@ pub struct Range {
     pub name: String,
     /// DMX-waarde (8 bits) om te gebruiken als je hem kiest.
     pub value: u8,
+    /// Echte kleur (#rrggbb) als die bekend is, bijv. een vak van een kleurenwiel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 /// Eén DMX-kanaal van een modus.
@@ -168,6 +180,14 @@ pub struct Channel {
     pub default: u16,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ranges: Vec<Range>,
+    /// DMX-waarde waar de functie begint (alleen bij rook): bijv. 0–31 doet
+    /// niets en 32–255 is rook. Elke waarde boven 0 komt dan in 32–255 terecht.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub start: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 /// Een kanaalindeling van een armatuur, bijv. "11-channel".
@@ -230,6 +250,11 @@ impl Mode {
             .map_or(&[], |c| c.ranges.as_slice())
     }
 
+    /// Heeft deze modus een rookkanaal?
+    pub fn has_fog(&self) -> bool {
+        self.channels.iter().any(|c| c.attribute == Attribute::Fog)
+    }
+
     /// Is dit attribuut 16 bits (heeft het een fijn-kanaal)?
     pub fn is_16bit(&self, attr: &Attribute) -> bool {
         self.channels.iter().any(|c| &c.attribute == attr && c.fine)
@@ -249,6 +274,33 @@ pub struct FixtureType {
     pub modes: Vec<Mode>,
 }
 
+/// Wat voor rookmachine een armatuur is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmokeKind {
+    /// Rookmachine: stoten, en vanzelf uit na de maximale duur.
+    Smoke,
+    /// Hazer: mag lang aan blijven.
+    Haze,
+    /// Allebei (bijv. een machine die rook en haze kan).
+    Both,
+}
+
+impl FixtureType {
+    /// Rookmachine of hazer, als de modus een rookkanaal heeft.
+    pub fn smoke_kind(&self, mode: &Mode) -> Option<SmokeKind> {
+        if !mode.has_fog() {
+            return None;
+        }
+        let has = |c: &str| self.categories.iter().any(|x| x == c);
+        Some(match (has("Smoke"), has("Hazer")) {
+            (true, true) => SmokeKind::Both,
+            (false, true) => SmokeKind::Haze,
+            _ => SmokeKind::Smoke,
+        })
+    }
+}
+
 impl FixtureType {
     pub fn mode(&self, name: &str) -> Option<&Mode> {
         self.modes.iter().find(|m| m.name == name)
@@ -263,8 +315,83 @@ impl FixtureType {
     }
 }
 
+impl FixtureType {
+    /// Controleert een zelfgemaakt (of gewijzigd) type. Geeft een uitleg bij een fout.
+    pub fn check(&self) -> Result<(), String> {
+        if self.name.trim().is_empty() {
+            return Err("geef het armatuur een naam".into());
+        }
+        if self.modes.is_empty() {
+            return Err("een armatuur heeft minstens één modus nodig".into());
+        }
+        for (i, m) in self.modes.iter().enumerate() {
+            let mname =
+                if m.name.trim().is_empty() { format!("modus {}", i + 1) } else { m.name.clone() };
+            if m.name.trim().is_empty() {
+                return Err(format!("{mname} heeft geen naam"));
+            }
+            if self.modes[..i].iter().any(|x| x.name == m.name) {
+                return Err(format!("er zijn twee modi met de naam \"{}\"", m.name));
+            }
+            if m.channels.is_empty() {
+                return Err(format!("modus \"{mname}\" heeft nog geen kanalen"));
+            }
+            if m.channels.len() > 512 {
+                return Err(format!("modus \"{mname}\" heeft meer dan 512 kanalen"));
+            }
+            for (k, c) in m.channels.iter().enumerate() {
+                let label = format!("kanaal {} van \"{mname}\"", k + 1);
+                if c.name.trim().is_empty() {
+                    return Err(format!("{label} heeft geen naam"));
+                }
+                if let Attribute::Other(n) = &c.attribute {
+                    if n.trim().is_empty() {
+                        return Err(format!("{label}: geef de functie een naam"));
+                    }
+                }
+                let earlier = &m.channels[..k];
+                let same = |x: &&Channel| x.attribute == c.attribute;
+                if c.fine {
+                    if !earlier.iter().any(|x| same(&x) && !x.fine) {
+                        return Err(format!(
+                            "{label} is een fijn-kanaal, maar er staat geen grof kanaal voor {} vóór",
+                            c.attribute.label()
+                        ));
+                    }
+                    if earlier.iter().any(|x| same(&x) && x.fine) {
+                        return Err(format!(
+                            "{label}: {} heeft al een fijn-kanaal",
+                            c.attribute.label()
+                        ));
+                    }
+                } else if earlier.iter().any(|x| same(&x) && !x.fine) {
+                    return Err(format!(
+                        "{label}: {} komt twee keer voor (maak er een fijn-kanaal van, of kies een andere functie)",
+                        c.attribute.label()
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Maakt een sleutel voor een eigen armatuur, bijv. "eigen/acme-par-7".
+pub fn custom_key(manufacturer: &str, name: &str) -> String {
+    let mut slug = String::new();
+    for c in format!("{manufacturer} {name}").to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.ends_with('-') && !slug.is_empty() {
+            slug.push('-');
+        }
+    }
+    let slug = slug.trim_end_matches('-');
+    format!("eigen/{}", if slug.is_empty() { "armatuur" } else { slug })
+}
+
 fn ch(name: &str, attribute: Attribute, default: u16) -> Channel {
-    Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new() }
+    Channel { name: name.into(), attribute, fine: false, default, ranges: Vec::new(), start: 0 }
 }
 
 fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> FixtureType {
@@ -310,6 +437,14 @@ pub fn builtin_types() -> Vec<FixtureType> {
                 ch("Blauw", Blue, FULL),
             ],
         ),
+        builtin("rook-1", "Rookmachine", "Smoke", vec![ch("Rook", Fog, 0)]),
+        builtin(
+            "rook-2",
+            "Rookmachine met ventilator",
+            "Smoke",
+            vec![ch("Rook", Fog, 0), ch("Ventilator", Fan, 0)],
+        ),
+        builtin("hazer-2", "Hazer", "Hazer", vec![ch("Haze", Fog, 0), ch("Ventilator", Fan, 0)]),
     ]
 }
 

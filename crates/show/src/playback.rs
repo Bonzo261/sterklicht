@@ -221,6 +221,11 @@ impl Playback {
         }
     }
 
+    /// Staat de lopende fade op pauze?
+    pub fn paused(&self) -> bool {
+        self.fade.as_ref().is_some_and(|f| f.paused.is_some())
+    }
+
     fn resume(&mut self, now: Instant) -> bool {
         if let Some(f) = &mut self.fade {
             if let Some(p) = f.paused.take() {

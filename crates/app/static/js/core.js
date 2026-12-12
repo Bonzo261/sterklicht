@@ -9,9 +9,11 @@ const S = {
   play: null,      // afspelen
   output: {},      // uitvoer per armatuur en attribuut
   panel: null,     // BCF2000
+  masters: null,   // grandmaster, blackout, submasterfaders
+  midi: null,      // andere MIDI-apparaten
 };
 const handlers = {};
-let ws = null, retry = 500;
+let ws = null, retry = 500, stopped = false;
 
 function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
 
@@ -57,16 +59,192 @@ function cmdThrottled(key, op, extra) {
   }
 }
 
-// --- Tabbladen -------------------------------------------------------------
-let currentTab = localStorage.getItem("sterklicht-tab") || "play";
+// --- Schermen en tabbladen -------------------------------------------------
+// Elk venster is een "scherm" (1, 2 of 3) met zijn eigen tabbladen. Het nummer
+// staat in het adres (?scherm=2) of wordt onthouden in deze browser.
+const TAB_NAMES = { play: "Afspelen", prog: "Programmeren", stage: "Toneel", faders: "Faders", patch: "Patch", chan: "Kanalen", out: "Uitvoer" };
+let screenNo = Number(new URLSearchParams(location.search).get("scherm")) || Number(localStorage.getItem("sterklicht-scherm")) || 1;
+let currentTab = null;
+
+function screenDef() {
+  const list = (S.show && S.show.screens) || [];
+  return list.find((x) => x.id === screenNo) || list[0] || { id: 1, name: "Scherm", tabs: Object.keys(TAB_NAMES) };
+}
+
+function setScreen(n) {
+  screenNo = n;
+  localStorage.setItem("sterklicht-scherm", String(n));
+  const url = new URL(location.href);
+  url.searchParams.set("scherm", String(n));
+  history.replaceState(null, "", url);
+  applyScreen();
+}
+
+// --- Werkstanden -------------------------------------------------------------
+// Scherm 1 heeft drie standen: Opbouwen, Programmeren en Spelen. Elke stand
+// toont alleen de tabbladen die je dan nodig hebt (binnen de tabbladen van dit
+// scherm). De andere schermen tonen gewoon al hun tabbladen.
+const MODES = {
+  build: ["patch", "stage", "chan", "out"],
+  prog: ["prog", "stage", "faders", "chan", "out"],
+  play: ["play", "faders", "stage"],
+};
+let mode = localStorage.getItem("sterklicht-stand") || "prog";
+if (!MODES[mode]) mode = "prog";
+
+/** Tabbladen die nu zichtbaar zijn: die van het scherm, op scherm 1 gefilterd op de stand. */
+function visibleTabs(def) {
+  if (screenNo !== 1) return def.tabs;
+  const t = def.tabs.filter((x) => MODES[mode].includes(x));
+  return t.length ? t : def.tabs;
+}
+
+function setMode(m) {
+  mode = m;
+  localStorage.setItem("sterklicht-stand", m);
+  const def = screenDef();
+  const tabs = visibleTabs(def);
+  const last = localStorage.getItem("sterklicht-tab-stand-" + m);
+  currentTab = tabs.includes(last) ? last : tabs[0];
+  applyScreen();
+}
+for (const b of document.querySelectorAll("#modes button")) b.onclick = () => setMode(b.dataset.mode);
+
+function applyScreen() {
+  const def = screenDef();
+  const shown = visibleTabs(def);
+  $("modes").hidden = screenNo !== 1;
+  for (const b of document.querySelectorAll("#modes button")) {
+    b.classList.toggle("on", b.dataset.mode === mode);
+    b.hidden = !def.tabs.some((x) => MODES[b.dataset.mode].includes(x));
+  }
+  document.body.dataset.mode = screenNo === 1 ? mode : "";
+  for (const b of document.querySelectorAll("#tabs button")) b.hidden = !shown.includes(b.dataset.tab);
+  $("screenbtn").textContent = def.id + " · " + def.name;
+  document.title = "Sterklicht · " + def.name;
+  const saved = localStorage.getItem("sterklicht-tab-" + screenNo);
+  let tab = currentTab || saved;
+  if (tab !== "admin" && !shown.includes(tab)) tab = shown.includes(saved) ? saved : shown[0];
+  showTab(tab);
+}
+
 function showTab(tab) {
   currentTab = tab;
-  localStorage.setItem("sterklicht-tab", tab);
-  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
+  localStorage.setItem("sterklicht-tab-" + screenNo, tab);
+  if (screenNo === 1 && tab !== "admin") localStorage.setItem("sterklicht-tab-stand-" + mode, tab);
+  for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const p of document.querySelectorAll(".page")) p.classList.toggle("active", p.id === "page-" + tab);
+  // Op Afspelen staan GO, Back en Pause al groot in beeld; de rest van de onderbalk blijft.
+  document.body.classList.toggle("tab-play", tab === "play");
+  for (const fn of handlers["tab"] || []) fn(tab);
 }
-for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
-showTab(currentTab);
+for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.onclick = () => showTab(b.dataset.tab);
+
+$("screenbtn").onclick = async () => {
+  const list = (S.show && S.show.screens) || [];
+  const r = await ask("Welk scherm is dit venster?", [
+    { text: "Elk scherm toont zijn eigen tabbladen. De indeling pas je aan bij Beheer › Schermen." },
+    { id: "n", label: "Scherm", value: String(screenNo), options: list.map((x) => [String(x.id), x.id + " · " + x.name]) },
+  ], "Kiezen");
+  if (r) setScreen(Number(r.n));
+};
+// In het programmavenster (Sterklicht-desktop) is er window.__TAURI__.
+const DESKTOP = window.__TAURI__ || null;
+function desktopWindow() { return DESKTOP && DESKTOP.window.getCurrentWindow(); }
+
+$("fullbtn").onclick = async () => {
+  if (DESKTOP) {
+    const w = desktopWindow();
+    await w.setFullscreen(!(await w.isFullscreen()));
+    return;
+  }
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => message("Volledig scherm lukt hier niet; druk op F11.", true));
+};
+if (DESKTOP) {
+  // Weergavegrootte. De bedienpagina is gemaakt voor 1920×1080; bij een kleiner
+  // venster of Windows-schaal (125%, 150%) zoomt Sterklicht uit tot het past.
+  // Ctrl + en Ctrl − maken alles groter of kleiner, Ctrl 0 zet het terug.
+  const wv = DESKTOP.webview.getCurrentWebview();
+  const KEY = "sterklicht-zoom-" + wv.label;
+  let zoom = Number(sessionStorage.getItem("sterklicht-zoom-nu")) || 1;
+  let extra = Number(localStorage.getItem(KEY)) || 1;
+  const fit = (say) => {
+    const w = innerWidth * zoom, h = innerHeight * zoom;  // venstermaat bij zoom 1
+    const auto = Math.max(0.6, Math.min(1, w / 1600, h / 860));
+    const z = Math.round(Math.max(0.4, Math.min(2.5, auto * extra)) * 100) / 100;
+    if (Math.abs(z - zoom) > 0.005) {
+      zoom = z; sessionStorage.setItem("sterklicht-zoom-nu", String(z));
+      wv.setZoom(z).catch((e) => console.error("zoom", e));
+    }
+    if (say) message("Weergave " + Math.round(zoom * 100) + "% (Ctrl 0 = passend)");
+  };
+  let fitTimer = 0;
+  addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fit(false), 200); });
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key;
+    if (k === "+" || k === "=") extra = Math.min(2, extra * 1.1);
+    else if (k === "-" || k === "_") extra = Math.max(0.5, extra / 1.1);
+    else if (k === "0") extra = 1;
+    else return;
+    e.preventDefault();
+    localStorage.setItem(KEY, String(extra));
+    fit(true);
+  });
+  fit(false);
+  // F11 werkt in het programmavenster niet vanzelf.
+  document.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); $("fullbtn").click(); } });
+}
+applyScreen();
+
+// --- Infostand ----------------------------------------------------------------
+// "?" zet de infostand aan: de uitlegteksten verschijnen, en een tik op een
+// knop of vak doet dan niets maar toont wat het is. Nog een keer "?" of Esc = uit.
+function setHelp(on) {
+  document.body.classList.toggle("help-on", on);
+  $("helpbtn").classList.toggle("on", on);
+  $("helptip").hidden = true;
+  if (on) message("Infostand: tik op een knop voor uitleg. Tik op ? of druk Esc om te stoppen.");
+  else message("");
+}
+$("helpbtn").onclick = () => setHelp(!document.body.classList.contains("help-on"));
+function helpText(t) {
+  const x = t.closest("[title], [aria-label], label, button, h2, th");
+  if (!x) return null;
+  const head = (x.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
+  const t1 = x.getAttribute("title") || "";
+  const t2 = x.getAttribute("aria-label") || "";
+  const body = t1 || (t2 && t2 !== head ? t2 : "");
+  return body || head ? { x, head: body ? head : "", body: body || head } : null;
+}
+document.addEventListener("click", (e) => {
+  if (!document.body.classList.contains("help-on")) return;
+  if (e.target.closest("#helpbtn, dialog")) return;
+  e.preventDefault(); e.stopPropagation();
+  const h = helpText(e.target);
+  const tip = $("helptip");
+  if (!h) { tip.hidden = true; return; }
+  tip.replaceChildren(...(h.head ? [el("b", null, h.head)] : []), el("span", null, h.body));
+  tip.hidden = false;
+  const r = h.x.getBoundingClientRect();
+  const w = Math.min(360, innerWidth - 20);
+  tip.style.maxWidth = w + "px";
+  tip.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left)) + "px";
+  const below = r.bottom + 8, th = tip.offsetHeight;
+  tip.style.top = (below + th < innerHeight - 10 ? below : Math.max(10, r.top - th - 8)) + "px";
+}, true);
+for (const t of ["pointerdown", "input", "change", "wheel"]) {
+  document.addEventListener(t, (e) => {
+    if (!document.body.classList.contains("help-on") || e.target.closest("#helpbtn, dialog")) return;
+    if (t !== "pointerdown") { e.preventDefault(); e.stopPropagation(); return; }
+    // Schuiven en encoders niet laten bewegen in de infostand.
+    if (e.target.closest("input, .enc, svg, .vslot, .xy")) { e.preventDefault(); e.stopPropagation(); }
+  }, { capture: true, passive: false });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("help-on")) setHelp(false);
+});
 
 // --- Vraagvenster ----------------------------------------------------------
 /** Toont een venster met velden. `fields`: [{id, label, value, type, options}]. Geeft de waarden of null. */
@@ -119,8 +297,8 @@ function renderStatus(outputs) {
   const s = $("status"); s.replaceChildren();
   if (!outputs.length) { s.textContent = "Geen uitgang actief: er gaat geen DMX naar buiten"; return; }
   for (const o of outputs) {
-    s.append(el("span", null, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }),
-      o.name + (o.ok ? "" : ": " + (o.error || "fout"))));
+    const text = o.name + (o.ok ? "" : ": " + (o.error || "fout"));
+    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }), text));
   }
 }
 on("status", (m) => renderStatus(m.outputs));
@@ -131,7 +309,16 @@ on("surface", (m) => {
   $("panelname").title = m.name || "Sluit een BCF2000 aan via USB";
 });
 on("error", (m) => message(m.message, true));
-on("showdata", (m) => { S.show = m; });
+on("bye", () => {
+  stopped = true;
+  document.body.replaceChildren(el("div", { class: "bye" },
+    el("img", { src: "/logo.png", alt: "Sterklicht" }),
+    el("h2", null, "Sterklicht is afgesloten"),
+    el("p", { class: "muted" }, "De show is bewaard. Je kunt dit venster sluiten.")));
+});
+on("showdata", (m) => { S.show = m; applyScreen(); });
+on("masters", (m) => { S.masters = m; });
+on("midi", (m) => { S.midi = m; });
 on("programmer", (m) => { S.prog = m; });
 on("playback", (m) => { S.play = m; });
 on("output", (m) => { S.output = m.levels; });
@@ -145,6 +332,11 @@ function connect() {
     for (const fn of handlers[m.type] || []) fn(m);
   };
   ws.onclose = () => {
+    if (stopped) return;
+    if (S.tablet !== undefined && S.tablet !== null) {
+      // Een tablet: is de koppeling ingetrokken? Dan terug naar Koppelen.
+      fetch("/", { cache: "no-store" }).then((r) => { if (r.redirected && /\/koppelen/.test(r.url)) location.replace("/koppelen?terug=" + encodeURIComponent(location.pathname + location.search)); }).catch(() => {});
+    }
     message("Verbinding met Sterklicht verbroken. Opnieuw verbinden…", true);
     $("status").textContent = "Niet verbonden";
     setTimeout(connect, retry);

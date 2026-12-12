@@ -8,15 +8,20 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
+use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
+use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
+use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
+use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
+    file::{Screen, TABS},
     ofl, Attribute, CueNumber, Group, Levels, PatchedFixture, Playback, PlaybackStatus, PresetKind,
-    Programmer, Range, RecordMode, Show, Value, Values,
+    Programmer, Range, RecordMode, Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -28,6 +33,213 @@ pub struct Core {
     pub playback: Playback,
     /// Laatste melding van de commandoregel.
     pub message: Option<String>,
+    /// Stand van de submasterfaders (0..=65535). Begint altijd op 0.
+    pub sub_levels: BTreeMap<u32, u16>,
+    pub grandmaster: u16,
+    pub blackout: bool,
+    /// Stellen: lampen vol aan om te richten, los van de show.
+    pub check: Check,
+    /// Lopende effecten (uit de programmer).
+    pub effects: Effects,
+    /// Effecten uit de cuelijst, en voor welke stand (show-versie, cue) ze gelden.
+    pub cue_fx: Effects,
+    cue_fx_for: Option<(u64, Option<usize>)>,
+    /// Effecten op submasters.
+    pub sub_fx: Effects,
+    /// Rook en haze (na grandmaster en blackout).
+    pub smoke: Smoke,
+    /// Snelheid van alle effecten (1 = zoals ingesteld).
+    pub fx_speed: f64,
+    /// Snelheid van de effecten per submaster.
+    pub sub_speed: BTreeMap<u32, f64>,
+}
+
+/// Een lopend effect met zijn eigen klok.
+#[derive(Debug, Clone)]
+pub struct EffectRun {
+    pub effect: Effect,
+    /// Hoeveel rondjes al gedraaid (loopt door bij een andere snelheid).
+    phase: f64,
+    /// Hoe sterk het nu meedoet (0..=1).
+    amount: f64,
+    /// Wordt gestopt: zakt weg en verdwijnt dan.
+    pub stopping: bool,
+    /// Extra schaal (de stand van een submasterfader).
+    scale: f64,
+}
+
+/// Alle lopende effecten.
+#[derive(Debug, Clone, Default)]
+pub struct Effects {
+    pub runs: Vec<EffectRun>,
+    last: Option<Instant>,
+}
+
+impl Effects {
+    /// Een nieuw effect met een id boven `min_id` (de ids in de show) en boven
+    /// de lopende effecten, zodat opnemen in een cue nooit een ander effect raakt.
+    pub fn start(&mut self, mut effect: Effect, min_id: u32) -> u32 {
+        effect.id = self.runs.iter().map(|r| r.effect.id + 1).max().unwrap_or(1).max(min_id);
+        effect.clamp();
+        let id = effect.id;
+        self.push(effect, false);
+        id
+    }
+
+    fn push(&mut self, effect: Effect, instant: bool) {
+        let amount = if instant || effect.fade <= 0.0 { 1.0 } else { 0.0 };
+        self.runs.push(EffectRun { effect, phase: 0.0, amount, stopping: false, scale: 1.0 });
+    }
+
+    /// Laat de lopende effecten een lijst volgen (op id): nieuwe beginnen,
+    /// ontbrekende stoppen, bestaande nemen de nieuwe instellingen over en
+    /// lopen in hun eigen fase door. `instant`: direct vol in plaats van aanzwellen.
+    pub fn follow(&mut self, wanted: &[Effect], instant: bool) {
+        for r in &mut self.runs {
+            if !wanted.iter().any(|e| e.id == r.effect.id) {
+                r.stopping = true;
+            }
+        }
+        for e in wanted {
+            match self.runs.iter_mut().find(|r| r.effect.id == e.id) {
+                Some(r) => {
+                    if r.effect != *e {
+                        r.effect = e.clone();
+                        r.effect.clamp();
+                    }
+                    r.stopping = false;
+                }
+                None => {
+                    let mut e = e.clone();
+                    e.clamp();
+                    self.push(e, instant);
+                }
+            }
+        }
+    }
+
+    /// Neemt de lopende effecten van `other` over (bij opnemen in een cue), met
+    /// fase en al, zodat er niets verspringt.
+    fn adopt(&mut self, other: &mut Effects) {
+        for r in other.runs.drain(..).filter(|r| !r.stopping) {
+            self.runs.retain(|x| x.effect.id != r.effect.id);
+            self.runs.push(r);
+        }
+    }
+
+    /// De effecten die nu meedoen (niet aan het stoppen).
+    pub fn active(&self) -> Vec<Effect> {
+        self.runs.iter().filter(|r| !r.stopping).map(|r| r.effect.clone()).collect()
+    }
+
+    /// Instellingen aanpassen; de fase loopt gewoon door.
+    pub fn edit(&mut self, mut effect: Effect) -> Result<(), String> {
+        effect.clamp();
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|r| r.effect.id == effect.id && !r.stopping)
+            .ok_or("dat effect loopt niet meer")?;
+        run.effect = effect;
+        Ok(())
+    }
+
+    pub fn stop(&mut self, id: u32) {
+        for r in self.runs.iter_mut().filter(|r| r.effect.id == id) {
+            r.stopping = true;
+        }
+    }
+
+    pub fn stop_all(&mut self) {
+        for r in &mut self.runs {
+            r.stopping = true;
+        }
+    }
+
+    /// Klok vooruit: fase en aanzwellen/wegzakken. `speed` geeft per effect-id
+    /// een extra snelheid (fader of draaiknop).
+    fn advance(&mut self, now: Instant, speed: &dyn Fn(u32) -> f64) {
+        let dt = match self.last {
+            Some(t) if now > t => (now - t).min(Duration::from_secs(1)).as_secs_f64(),
+            Some(_) => 0.0,
+            None => 0.0,
+        };
+        if self.last.is_none_or(|t| now > t) {
+            self.last = Some(now);
+        }
+        for r in &mut self.runs {
+            r.phase += dt * r.effect.bpm / 60.0 * speed(r.effect.id);
+            let target = if r.stopping { 0.0 } else { 1.0 };
+            let step = if r.effect.fade > 0.0 { dt / r.effect.fade } else { 1.0 };
+            r.amount = if r.amount < target {
+                (r.amount + step).min(target)
+            } else {
+                (r.amount - step).max(target)
+            };
+        }
+        self.runs.retain(|r| !(r.stopping && r.amount <= 0.0));
+    }
+
+    pub fn running(&self) -> Vec<effect::Running<'_>> {
+        self.runs
+            .iter()
+            .map(|r| effect::Running {
+                effect: &r.effect,
+                phase: r.phase,
+                amount: r.amount * r.scale,
+            })
+            .collect()
+    }
+}
+
+/// Lampen stellen (richten): de gekozen lampen vol in open wit, moving heads
+/// in het midden (of waar de programmer ze heeft), en eventueel de rest uit.
+/// Wordt niet bewaard en verandert niets aan cues of programmer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Check {
+    pub fixtures: Vec<u32>,
+    /// Alle andere lampen uit.
+    #[serde(default)]
+    pub solo: bool,
+}
+
+/// Zet de stel-laag over de uitvoer.
+fn apply_check(out: &mut Levels, show: &Show, prog: &Levels, check: &Check) {
+    if check.fixtures.is_empty() {
+        return;
+    }
+    for r in show.patch.resolved() {
+        let n = r.fixture.number;
+        if !check.fixtures.contains(&n) {
+            if check.solo {
+                out.entry(n).or_default().insert(Attribute::Dimmer, 0);
+            }
+            continue;
+        }
+        let mut v: BTreeMap<Attribute, u16> = BTreeMap::new();
+        for ch in r.mode.channels.iter().filter(|c| !c.fine) {
+            let level = match ch.attribute {
+                Attribute::Red | Attribute::Green | Attribute::Blue | Attribute::White => FULL,
+                Attribute::Cyan | Attribute::Magenta | Attribute::Yellow => 0,
+                Attribute::Pan | Attribute::Tilt => FULL / 2 + 1,
+                _ => continue,
+            };
+            v.insert(ch.attribute.clone(), level);
+        }
+        if let Some(p) = prog.get(&n) {
+            v.extend(p.iter().map(|(a, x)| (a.clone(), *x)));
+        }
+        v.insert(Attribute::Dimmer, FULL);
+        // Stellen raakt rook nooit.
+        if let Some(old) = out.get(&n) {
+            for a in [Attribute::Fog, Attribute::Fan] {
+                if let Some(x) = old.get(&a) {
+                    v.insert(a, *x);
+                }
+            }
+        }
+        out.insert(n, v);
+    }
 }
 
 impl Core {
@@ -38,6 +250,17 @@ impl Core {
             programmer: Programmer::default(),
             playback: Playback::default(),
             message: None,
+            sub_levels: BTreeMap::new(),
+            grandmaster: FULL,
+            blackout: false,
+            check: Check::default(),
+            effects: Effects::default(),
+            cue_fx: Effects::default(),
+            cue_fx_for: None,
+            sub_fx: Effects::default(),
+            smoke: Smoke::default(),
+            fx_speed: 1.0,
+            sub_speed: BTreeMap::new(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -48,13 +271,113 @@ impl Core {
         core
     }
 
-    /// Alle waarden zoals ze nu naar buiten gaan (cuelijst + programmer).
+    /// Alle waarden zoals ze nu naar buiten gaan: cuelijst, submasters,
+    /// programmer, en daarna grandmaster en blackout.
     pub fn levels(&mut self, now: Instant) -> Levels {
-        let Core { show, rev, programmer, playback, .. } = self;
-        let pb = playback.levels(show, *rev, now);
+        let Core {
+            show,
+            rev,
+            programmer,
+            playback,
+            sub_levels,
+            grandmaster,
+            blackout,
+            check,
+            effects,
+            cue_fx,
+            cue_fx_for,
+            sub_fx,
+            smoke,
+            fx_speed,
+            sub_speed,
+            ..
+        } = self;
+        let fx_speed = *fx_speed;
+        let mut pb = playback.levels(show, *rev, now);
+        if !smoke.armed {
+            smoke::disarm(show, &mut pb);
+        }
+        // Effecten uit de cuelijst: alleen opnieuw opzoeken als er iets veranderd is.
+        let at = (*rev, playback.current());
+        if *cue_fx_for != Some(at) {
+            let wanted = at.1.map(|i| show.cues.tracked_effects(i)).unwrap_or_default();
+            cue_fx.follow(&wanted, false);
+            *cue_fx_for = Some(at);
+        }
+        cue_fx.advance(now, &|_| fx_speed);
+        effect::apply(show, &mut pb, &cue_fx.running());
+        apply_submasters(
+            &mut pb,
+            &show.submasters,
+            &|id| sub_levels.get(&id).copied().unwrap_or(0),
+            &show.palettes,
+        );
+        // Effecten op submasters: de fader is de sterkte.
+        let mut wanted = Vec::new();
+        let mut scales = BTreeMap::new();
+        for s in &show.submasters.list {
+            let level = sub_levels.get(&s.id).copied().unwrap_or(0);
+            if level == 0 {
+                continue;
+            }
+            for e in &s.effects {
+                let mut e = e.clone();
+                e.id = sub_effect_id(s.id, e.id);
+                scales.insert(e.id, level as f64 / FULL as f64);
+                wanted.push(e);
+            }
+        }
+        sub_fx.follow(&wanted, true);
+        for r in &mut sub_fx.runs {
+            if let Some(v) = scales.get(&r.effect.id) {
+                r.scale = *v;
+            }
+        }
+        sub_fx.advance(now, &|id| fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0));
+        effect::apply(show, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
-        combine(&pb, &prog)
+        let mut out = combine(&pb, &prog);
+        effects.advance(now, &|_| fx_speed);
+        effect::apply(show, &mut out, &effects.running());
+        apply_check(&mut out, show, &prog, check);
+        apply_master(&mut out, *grandmaster, *blackout);
+        smoke.apply(show, &mut out, now);
+        out
     }
+
+    pub fn masters(&self) -> Masters {
+        Masters {
+            grandmaster: self.grandmaster,
+            blackout: self.blackout,
+            subs: self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect(),
+            fx_speed: self.fx_speed,
+            sub_speed: self.sub_speed.clone(),
+        }
+    }
+}
+
+/// Zet een effectsnelheid, binnen ¼× tot 4×.
+fn core_speed(target: &mut f64, speed: f64) {
+    *target = if speed.is_finite() { speed.clamp(0.25, 4.0) } else { 1.0 };
+}
+
+/// Na GO naar een cue: de rook van die cue starten.
+fn cue_smoke(show: &Show, playback: &Playback, smoke: &mut Smoke, now: Instant) {
+    smoke.armed = true;
+    let c = playback.current().and_then(|i| show.cues.cues.get(i)).and_then(|c| c.smoke);
+    if let Some(c) = c {
+        smoke.cue(&c, now);
+    }
+}
+
+/// Id van een submaster-effect tijdens het spelen (uniek over alle submasters).
+fn sub_effect_id(sub: u32, effect: u32) -> u32 {
+    sub.wrapping_mul(1 << 24).wrapping_add(effect)
+}
+
+/// Hoogste effect-id in de show: nieuwe effecten krijgen een hoger id.
+fn max_effect_id(show: &Show) -> u32 {
+    show.cues.max_effect_id().max(show.submasters.max_effect_id())
 }
 
 pub type SharedCore = Arc<Mutex<Core>>;
@@ -64,14 +387,34 @@ fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
 }
 
 /// Laat de uitvoer-thread de armaturen in de DMX-frames zetten.
-pub struct ShowRenderer(pub SharedCore);
+pub struct ShowRenderer {
+    core: SharedCore,
+    frames: SharedFrames,
+}
+
+/// De laatste DMX-frames zoals ze echt naar buiten gingen (voor het uitvoerscherm).
+pub type SharedFrames = Arc<Mutex<Vec<(u16, [u8; CHANNELS])>>>;
 
 impl Renderer for ShowRenderer {
     fn render(&self, now: Instant, frames: &mut [(u16, [u8; CHANNELS])]) {
-        let mut core = lock(&self.0);
-        let levels = core.levels(now);
-        render(&core.show, &levels, frames);
+        {
+            let mut core = lock(&self.core);
+            scale_direct(frames, core.grandmaster, core.blackout);
+            let levels = core.levels(now);
+            render(&core.show, &levels, frames);
+        }
+        if let Ok(mut last) = self.frames.lock() {
+            last.clear();
+            last.extend_from_slice(frames);
+        }
     }
+}
+
+/// Een lamp met zijn plek op het toneel.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct FixturePlace {
+    pub fixture: u32,
+    pub place: sterklicht_show::Place,
 }
 
 /// Commando's van de schermen.
@@ -91,8 +434,18 @@ pub enum ShowCmd {
         filename: String,
         text: String,
     },
+    /// Profiel uit de ingebouwde bibliotheek (de kern vult het in, niet de schermen).
+    #[serde(skip_deserializing)]
+    AddLibraryType {
+        fixture_type: sterklicht_show::FixtureType,
+    },
     RemoveType {
         key: String,
+    },
+    /// Eigen armatuur opslaan (fixture builder). Zonder `key`: nieuw type.
+    SaveType {
+        key: Option<String>,
+        fixture_type: sterklicht_show::FixtureType,
     },
     PatchAdd {
         fixture: PatchedFixture,
@@ -104,6 +457,36 @@ pub enum ShowCmd {
     },
     PatchRemove {
         numbers: Vec<u32>,
+    },
+    // Toneel (bovenaanzicht)
+    StageSize {
+        width: f32,
+        depth: f32,
+        #[serde(default)]
+        audience: Option<f32>,
+        #[serde(default)]
+        wings: Option<f32>,
+    },
+    /// Ophangpunten (trekken, bruggen, torens).
+    RigAdd {
+        position: sterklicht_show::RigPosition,
+    },
+    RigUpdate {
+        position: sterklicht_show::RigPosition,
+    },
+    RigRemove {
+        id: u32,
+    },
+    Place {
+        fixture: u32,
+        place: sterklicht_show::Place,
+    },
+    /// Meerdere lampen tegelijk neerzetten of verplaatsen (alles of niets).
+    PlaceMany {
+        places: Vec<FixturePlace>,
+    },
+    Unplace {
+        fixtures: Vec<u32>,
     },
     // Programmer
     Select {
@@ -164,6 +547,12 @@ pub enum ShowCmd {
     DeleteCue {
         number: String,
     },
+    /// Cue kopiëren naar een nieuwe cue (zonder nummer: achteraan).
+    CopyCue {
+        number: String,
+        #[serde(default)]
+        new_number: Option<String>,
+    },
     EditCue {
         number: String,
         new_number: Option<String>,
@@ -171,6 +560,46 @@ pub enum ShowCmd {
         fade_in: Option<f64>,
         fade_out: Option<f64>,
         delay: Option<f64>,
+        /// Stopt deze cue de effecten van eerdere cues?
+        #[serde(default)]
+        effects_off: Option<bool>,
+    },
+    /// Haalt een effect uit een cue.
+    CueRemoveEffect {
+        number: String,
+        id: u32,
+    },
+    /// Haalt een effect van een submaster.
+    SubRemoveEffect {
+        id: u32,
+        effect: u32,
+    },
+    // Submasters en masters
+    StoreSub {
+        id: Option<u32>,
+        name: String,
+        merge: bool,
+    },
+    DeleteSub {
+        id: u32,
+    },
+    SubLevel {
+        id: u32,
+        level: u16,
+    },
+    Grandmaster {
+        level: u16,
+    },
+    Blackout {
+        on: Option<bool>,
+    },
+    // Schermen
+    Screens {
+        screens: Vec<Screen>,
+    },
+    // Back-ups
+    RestoreBackup {
+        name: String,
     },
     // Afspelen
     Go,
@@ -180,6 +609,77 @@ pub enum ShowCmd {
         number: String,
     },
     Reset,
+    /// Lampen stellen (lege lijst = stoppen).
+    Check {
+        #[serde(default)]
+        fixtures: Vec<u32>,
+        #[serde(default)]
+        solo: bool,
+    },
+    // Effecten
+    /// Nieuw effect op de geselecteerde lampen.
+    EffectStart {
+        preset: effect::Preset,
+    },
+    EffectEdit {
+        effect: Effect,
+    },
+    EffectStop {
+        id: u32,
+    },
+    /// Stap aan een stappen-chase toevoegen: de stand uit de programmer, of
+    /// (met `preset`) een verwijzing naar een preset.
+    EffectAddStep {
+        id: u32,
+        #[serde(default)]
+        preset: Option<u32>,
+    },
+    EffectRemoveStep {
+        id: u32,
+        index: usize,
+    },
+    EffectStopAll,
+    // Rook en haze
+    /// Noodstop aan/uit (`None` = omzetten).
+    SmokeStop {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Rookstoot (zonder waarden: de standaard van de show).
+    SmokeBurst {
+        #[serde(default)]
+        burst: Option<Burst>,
+    },
+    /// Rook zolang de knop wordt vastgehouden. Een scherm herhaalt dit
+    /// steeds; een MIDI-knop (`latch`) blijft aan tot hij loslaat.
+    SmokeHold {
+        on: bool,
+        #[serde(default)]
+        latch: bool,
+    },
+    /// Snelheid van alle effecten (1 = normaal, ¼ tot 4).
+    FxSpeed {
+        speed: f64,
+    },
+    /// Snelheid van de effecten op een submaster.
+    SubSpeed {
+        id: u32,
+        speed: f64,
+    },
+    /// Haze-timer aan (met of zonder eigen waarden) of uit.
+    SmokeTimer {
+        on: bool,
+        #[serde(default)]
+        timer: Option<Timer>,
+    },
+    SmokeSettings {
+        settings: SmokeSettings,
+    },
+    /// Rook bij GO naar een cue (`None` = geen).
+    CueSmoke {
+        number: String,
+        smoke: Option<CueSmoke>,
+    },
 }
 
 /// Wat een commando heeft veranderd: daarvan krijgen de schermen een nieuwe versie.
@@ -188,16 +688,22 @@ pub struct Changed {
     pub show: bool,
     pub programmer: bool,
     pub playback: bool,
+    pub masters: bool,
 }
 
-const SHOW: Changed = Changed { show: true, programmer: true, playback: true };
-const PROG: Changed = Changed { show: false, programmer: true, playback: false };
-const PLAY: Changed = Changed { show: false, programmer: false, playback: true };
+const SHOW: Changed = Changed { show: true, programmer: true, playback: true, masters: true };
+const PROG: Changed = Changed { show: false, programmer: true, playback: false, masters: false };
+const PLAY: Changed = Changed { show: false, programmer: false, playback: true, masters: false };
+const MASTERS: Changed = Changed { show: false, programmer: false, playback: false, masters: true };
+/// Niets om te sturen (de rookstand gaat elke 100 ms mee).
+const NONE: Changed = Changed { show: false, programmer: false, playback: false, masters: false };
 
 /// De show met opslag.
 #[derive(Clone)]
 pub struct ShowControl {
     pub core: SharedCore,
+    /// Wat er bij het laatste frame naar buiten ging.
+    pub frames: SharedFrames,
     pub path: Option<PathBuf>,
     pub universes: u16,
 }
@@ -229,11 +735,88 @@ fn number(s: &str) -> Result<CueNumber, String> {
 
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
-        Self { core: Arc::new(Mutex::new(Core::new(show))), path, universes }
+        Self {
+            core: Arc::new(Mutex::new(Core::new(show))),
+            frames: Arc::new(Mutex::new(Vec::new())),
+            path,
+            universes,
+        }
+    }
+
+    /// De renderer voor de uitvoerlus.
+    pub fn renderer(&self) -> ShowRenderer {
+        ShowRenderer { core: self.core.clone(), frames: self.frames.clone() }
+    }
+
+    /// De DMX-waarden van het laatste frame, per universe (leeg als de uitvoer nog niet liep).
+    pub fn dmx_out(&self) -> Vec<Vec<u8>> {
+        self.frames.lock().map(|f| f.iter().map(|(_, d)| d.to_vec()).collect()).unwrap_or_default()
+    }
+
+    /// Map met automatische back-ups (naast het show-bestand).
+    pub fn backup_dir(&self) -> Option<PathBuf> {
+        self.path.as_ref().and_then(|p| p.parent()).map(|d| d.join("back-ups"))
+    }
+
+    fn backup_file(&self, name: &str) -> Result<PathBuf, String> {
+        if name.contains(['/', '\\']) || name.contains("..") || !name.ends_with(".json") {
+            return Err("ongeldige naam".into());
+        }
+        let path = self.backup_dir().ok_or("geen back-upmap")?.join(name);
+        if !path.exists() {
+            return Err(format!("back-up {name} bestaat niet"));
+        }
+        Ok(path)
+    }
+
+    /// Maakt een back-up met datum en tijd in de naam. Bewaart de laatste 50.
+    pub fn backup(&self, show: &Show, reason: &str) {
+        let Some(dir) = self.backup_dir() else { return };
+        if show.patch.fixtures.is_empty() && show.cues.cues.is_empty() {
+            return; // lege show: niets om te bewaren
+        }
+        let name = format!("{}-{reason}.json", timestamp(std::time::SystemTime::now()));
+        if let Err(e) = std::fs::create_dir_all(&dir)
+            .and_then(|_| std::fs::write(dir.join(&name), show.to_json()))
+        {
+            log::warn!("Back-up mislukt: {e}");
+            return;
+        }
+        let mut list = self.backups();
+        while list.len() > 50 {
+            if let Some(old) = list.pop() {
+                let _ = std::fs::remove_file(dir.join(old.name));
+            }
+        }
+    }
+
+    /// Alle back-ups, nieuwste eerst.
+    pub fn backups(&self) -> Vec<BackupInfo> {
+        let Some(dir) = self.backup_dir() else { return Vec::new() };
+        let Ok(entries) = std::fs::read_dir(&dir) else { return Vec::new() };
+        let mut out: Vec<BackupInfo> = entries
+            .filter_map(|e| e.ok())
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                if !name.ends_with(".json") {
+                    return None;
+                }
+                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                Some(BackupInfo { name, size })
+            })
+            .collect();
+        out.sort_by(|a, b| b.name.cmp(&a.name));
+        out
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Core> {
         lock(&self.core)
+    }
+
+    /// Nu bewaren (bij het afsluiten), met de cue waar de show staat.
+    pub fn save_now(&self) {
+        let mut core = self.lock();
+        self.save(&mut core);
     }
 
     fn save(&self, core: &mut Core) {
@@ -265,20 +848,41 @@ impl ShowControl {
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         let universes = self.universes;
-        let Core { show, rev, programmer, playback, message } = core;
+        let Core {
+            show,
+            rev,
+            programmer,
+            playback,
+            message,
+            sub_levels,
+            grandmaster,
+            blackout,
+            check,
+            effects,
+            cue_fx,
+            cue_fx_for: _,
+            sub_fx: _,
+            smoke,
+            fx_speed,
+            sub_speed,
+        } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
         Ok(match cmd {
             ShowCmd::NewShow => {
+                self.backup(show, "voor-nieuwe-show");
                 *show = Show::default();
                 programmer.clear();
+                effects.stop_all();
                 *playback = Playback::default();
                 SHOW
             }
             ShowCmd::OpenShow { text } => {
                 let new = Show::from_json(&text)?;
+                self.backup(show, "voor-openen");
                 *show = new;
                 programmer.clear();
+                effects.stop_all();
                 *playback = Playback::default();
                 if let Some(n) = show.active_cue {
                     let _ = playback.goto(show, *rev + 1, now, n, true);
@@ -293,9 +897,58 @@ impl ShowControl {
                 let key = filename.trim_end_matches(".json").replace('\\', "/");
                 let key = key.rsplit('/').next().unwrap_or("").to_string();
                 let t = ofl::parse(&text, &format!("ofl/{key}"))?;
+                add_type_checked(show, t, universes, message)?;
+                SHOW
+            }
+            ShowCmd::AddLibraryType { fixture_type } => {
+                add_type_checked(show, fixture_type, universes, message)?;
+                SHOW
+            }
+            ShowCmd::SaveType { key, fixture_type } => {
+                let mut t = fixture_type;
+                t.name = t.name.trim().to_string();
+                t.manufacturer = t.manufacturer.trim().to_string();
+                if t.manufacturer.is_empty() {
+                    t.manufacturer = "Eigen".into();
+                }
+                for m in &mut t.modes {
+                    m.name = m.name.trim().to_string();
+                    for c in &mut m.channels {
+                        c.name = c.name.trim().to_string();
+                        c.ranges.retain(|r| !r.name.trim().is_empty());
+                    }
+                }
+                t.check()?;
+                t.key = match key {
+                    Some(k) if k.starts_with("sterklicht/") => {
+                        return Err("ingebouwde typen kun je niet wijzigen; maak een kopie".into())
+                    }
+                    Some(k) => k,
+                    None => {
+                        let base = sterklicht_show::fixture::custom_key(&t.manufacturer, &t.name);
+                        let mut k = base.clone();
+                        let mut i = 2;
+                        while show.patch.kind(&k).is_some() {
+                            k = format!("{base}-{i}");
+                            i += 1;
+                        }
+                        k
+                    }
+                };
                 let name = t.name.clone();
+                let key = t.key.clone();
+                let before = show.patch.clone();
                 show.patch.add_type(t)?;
-                *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+                // Gepatchte armaturen van dit type moeten nog passen (meer kanalen = mogelijk overlap).
+                let users: Vec<_> =
+                    show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
+                for f in users {
+                    if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
+                        show.patch = before;
+                        return Err(format!("armatuur {} past niet meer: {e}", f.number));
+                    }
+                }
+                *message = Some(format!("Armatuur \"{name}\" opgeslagen"));
                 SHOW
             }
             ShowCmd::RemoveType { key } => {
@@ -317,9 +970,50 @@ impl ShowControl {
                 }
                 SHOW
             }
+            ShowCmd::StageSize { width, depth, audience, wings } => {
+                show.stage.resize(width, depth, audience, wings)?;
+                SHOW
+            }
+            ShowCmd::RigAdd { position } => {
+                show.stage.add_position(position)?;
+                SHOW
+            }
+            ShowCmd::RigUpdate { position } => {
+                show.stage.update_position(position)?;
+                SHOW
+            }
+            ShowCmd::RigRemove { id } => {
+                show.stage.remove_position(id);
+                SHOW
+            }
+            ShowCmd::Place { fixture, place } => {
+                if show.patch.get(fixture).is_none() {
+                    return Err(format!("armatuur {fixture} bestaat niet"));
+                }
+                show.stage.place(fixture, place)?;
+                SHOW
+            }
+            ShowCmd::PlaceMany { places } => {
+                if let Some(p) = places.iter().find(|p| show.patch.get(p.fixture).is_none()) {
+                    return Err(format!("armatuur {} bestaat niet", p.fixture));
+                }
+                let mut stage = show.stage.clone();
+                for p in places {
+                    stage.place(p.fixture, p.place)?;
+                }
+                show.stage = stage;
+                SHOW
+            }
+            ShowCmd::Unplace { fixtures } => {
+                for f in fixtures {
+                    show.stage.remove(f);
+                }
+                SHOW
+            }
             ShowCmd::PatchRemove { numbers } => {
                 for n in &numbers {
                     show.patch.remove(*n);
+                    show.stage.remove(*n);
                 }
                 programmer.selection.retain(|f| !numbers.contains(f));
                 programmer.values.retain(|f, _| !numbers.contains(f));
@@ -361,6 +1055,7 @@ impl ShowControl {
             }
             ShowCmd::Clear => {
                 programmer.clear();
+                effects.stop_all();
                 *message = Some("Programmer leeg".into());
                 PROG
             }
@@ -403,6 +1098,9 @@ impl ShowControl {
                 if let Some(n) = show.cues.uses_preset(id) {
                     return Err(format!("preset {id} wordt nog gebruikt in cue {n}"));
                 }
+                if let Some(n) = show.submasters.uses_preset(id) {
+                    return Err(format!("preset {id} wordt nog gebruikt in submaster {n}"));
+                }
                 if show.palettes.preset_used_in(id, &programmer.values) {
                     return Err(format!("preset {id} staat nog in de programmer"));
                 }
@@ -410,7 +1108,8 @@ impl ShowControl {
                 SHOW
             }
             ShowCmd::Record { number, mode } => {
-                if programmer.is_empty() {
+                let fx = effects.active();
+                if programmer.is_empty() && fx.is_empty() {
                     return Err("de programmer is leeg; zet eerst iets klaar".into());
                 }
                 let current = playback.status(show, now).current;
@@ -423,17 +1122,24 @@ impl ShowControl {
                 let result = show
                     .cues
                     .record(n, values.clone(), mode, &|f, a| default_from(&defaults, f, a));
-                if let Err(e) = result {
-                    programmer.values = values;
-                    return Err(e);
-                }
+                let index = match result {
+                    Ok(i) => i,
+                    Err(e) => {
+                        programmer.values = values;
+                        return Err(e);
+                    }
+                };
+                // Effecten gaan mee de cue in en lopen zonder hapering door.
+                show.cues.add_effects(index, &fx);
+                cue_fx.adopt(effects);
                 // Direct naar de nieuwe cue, zodat het toneel er hetzelfde uitziet.
                 show.active_cue = Some(n);
                 *message = Some(format!("Cue {n} opgeslagen"));
                 SHOW
             }
             ShowCmd::Update { number, mode } => {
-                if programmer.is_empty() {
+                let fx = effects.active();
+                if programmer.is_empty() && fx.is_empty() {
                     return Err("de programmer is leeg; er is niets om bij te werken".into());
                 }
                 let n = match number.filter(|s| !s.trim().is_empty()) {
@@ -448,9 +1154,18 @@ impl ShowControl {
                 let result = show
                     .cues
                     .update(n, values.clone(), mode, &|f, a| default_from(&defaults, f, a));
-                if let Err(e) = result {
-                    programmer.values = values;
-                    return Err(e);
+                let index = match result {
+                    Ok(i) => i,
+                    Err(e) => {
+                        programmer.values = values;
+                        return Err(e);
+                    }
+                };
+                show.cues.add_effects(index, &fx);
+                if playback.current() == Some(index) {
+                    cue_fx.adopt(effects);
+                } else {
+                    effects.stop_all();
                 }
                 *message = Some(format!("Cue {n} bijgewerkt"));
                 SHOW
@@ -463,21 +1178,155 @@ impl ShowControl {
                 }
                 SHOW
             }
-            ShowCmd::EditCue { number, new_number, label, fade_in, fade_out, delay } => {
+            ShowCmd::CopyCue { number, new_number } => {
+                let n = self::number(&number)?;
+                let to = match new_number.filter(|s| !s.trim().is_empty()) {
+                    Some(s) => self::number(&s)?,
+                    None => show.cues.next_number(),
+                };
+                let defaults = defaults(show);
+                show.cues.copy(n, to, &|f, a| default_from(&defaults, f, a))?;
+                *message = Some(format!("Cue {n} gekopieerd naar cue {to}"));
+                SHOW
+            }
+            ShowCmd::EditCue {
+                number,
+                new_number,
+                label,
+                fade_in,
+                fade_out,
+                delay,
+                effects_off,
+            } => {
                 let n = self::number(&number)?;
                 let new = new_number.as_deref().map(self::number).transpose()?;
                 show.cues.edit(n, new, label, (fade_in, fade_out, delay))?;
+                if let Some(off) = effects_off {
+                    let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
+                    show.cues.cues[i].effects_off = off;
+                }
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
                 }
                 SHOW
             }
+            ShowCmd::StoreSub { id, name, merge } => {
+                let id = id.unwrap_or_else(|| {
+                    show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
+                });
+                let values = std::mem::take(&mut programmer.values);
+                let fx = effects.active();
+                if let Err(e) = show.submasters.store(id, name, values.clone(), fx, merge) {
+                    programmer.values = values;
+                    return Err(e);
+                }
+                effects.stop_all();
+                *message = Some(format!("Submaster {id} opgeslagen"));
+                SHOW
+            }
+            ShowCmd::CueRemoveEffect { number, id } => {
+                let n = self::number(&number)?;
+                let i = show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+                show.cues.cues[i].effects.retain(|e| e.id != id);
+                SHOW
+            }
+            ShowCmd::SubRemoveEffect { id, effect } => {
+                let s = show
+                    .submasters
+                    .list
+                    .iter_mut()
+                    .find(|s| s.id == id)
+                    .ok_or_else(|| format!("submaster {id} bestaat niet"))?;
+                s.effects.retain(|e| e.id != effect);
+                if s.values.is_empty() && s.effects.is_empty() {
+                    show.submasters.remove(id);
+                    sub_levels.remove(&id);
+                }
+                SHOW
+            }
+            ShowCmd::SmokeStop { on } => {
+                smoke.set_stop(on.unwrap_or(!smoke.stop));
+                NONE
+            }
+            ShowCmd::SmokeBurst { burst } => {
+                smoke.burst(burst.unwrap_or(show.smoke.burst), now)?;
+                NONE
+            }
+            ShowCmd::SmokeHold { on, latch } => {
+                smoke.hold(on, latch, now)?;
+                NONE
+            }
+            ShowCmd::FxSpeed { speed } => {
+                core_speed(fx_speed, speed);
+                MASTERS
+            }
+            ShowCmd::SubSpeed { id, speed } => {
+                let mut s = 1.0;
+                core_speed(&mut s, speed);
+                if s == 1.0 {
+                    sub_speed.remove(&id);
+                } else {
+                    sub_speed.insert(id, s);
+                }
+                MASTERS
+            }
+            ShowCmd::SmokeTimer { on, timer } => {
+                smoke.timer(on.then(|| timer.unwrap_or(show.smoke.timer)), now)?;
+                NONE
+            }
+            ShowCmd::SmokeSettings { settings } => {
+                show.smoke = settings.clamp();
+                SHOW
+            }
+            ShowCmd::CueSmoke { number, smoke: cs } => {
+                let n = self::number(&number)?;
+                let i = show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+                show.cues.cues[i].smoke = cs.map(CueSmoke::clamp).filter(|c| !c.is_empty());
+                SHOW
+            }
+            ShowCmd::DeleteSub { id } => {
+                show.submasters.remove(id);
+                sub_levels.remove(&id);
+                SHOW
+            }
+            ShowCmd::SubLevel { id, level } => {
+                if show.submasters.get(id).is_none() {
+                    return Err(format!("submaster {id} bestaat niet"));
+                }
+                sub_levels.insert(id, level);
+                MASTERS
+            }
+            ShowCmd::Grandmaster { level } => {
+                *grandmaster = level;
+                MASTERS
+            }
+            ShowCmd::Blackout { on } => {
+                *blackout = on.unwrap_or(!*blackout);
+                MASTERS
+            }
+            ShowCmd::Screens { screens } => {
+                check_screens(&screens)?;
+                show.screens = screens;
+                SHOW
+            }
+            ShowCmd::RestoreBackup { name } => {
+                let path = self.backup_file(&name)?;
+                let new = Show::load(&path)?;
+                self.backup(show, "voor-herstel");
+                *show = new;
+                programmer.clear();
+                *playback = Playback::default();
+                *message = Some(format!("Back-up {name} teruggezet"));
+                SHOW
+            }
             ShowCmd::Go => {
                 playback.go(show, *rev, now)?;
+                cue_smoke(show, playback, smoke, now);
                 PLAY
             }
             ShowCmd::Back => {
                 playback.back(show, *rev, now)?;
+                smoke.armed = true;
                 PLAY
             }
             ShowCmd::Pause => {
@@ -488,11 +1337,104 @@ impl ShowControl {
             }
             ShowCmd::Goto { number } => {
                 playback.goto(show, *rev, now, self::number(&number)?, false)?;
+                cue_smoke(show, playback, smoke, now);
                 PLAY
             }
             ShowCmd::Reset => {
                 playback.reset(show, *rev, now, 2.0);
+                smoke.armed = true;
                 PLAY
+            }
+            ShowCmd::Check { mut fixtures, solo } => {
+                fixtures.retain(|n| show.patch.fixtures.iter().any(|f| f.number == *n));
+                fixtures.sort_unstable();
+                fixtures.dedup();
+                *check = Check { fixtures, solo };
+                PROG
+            }
+            ShowCmd::EffectStart { preset } => {
+                if programmer.selection.is_empty() {
+                    return Err("Kies eerst lampen voor het effect".into());
+                }
+                let fixtures = programmer.selection.clone();
+                effects.start(Effect::new(0, fixtures, preset), max_effect_id(show) + 1);
+                *message = Some(format!("Effect {} loopt", preset.label()));
+                PROG
+            }
+            ShowCmd::EffectEdit { effect } => {
+                effects.edit(effect)?;
+                PROG
+            }
+            ShowCmd::EffectAddStep { id, preset } => {
+                let run = effects
+                    .runs
+                    .iter_mut()
+                    .find(|r| r.effect.id == id && !r.stopping)
+                    .ok_or("dat effect loopt niet meer")?;
+                let fixtures = run.effect.fixtures.clone();
+                let effect::Kind::Steps { steps, .. } = &mut run.effect.kind else {
+                    return Err("dit is geen stappen-chase".into());
+                };
+                if steps.len() >= effect::MAX_STEPS {
+                    return Err(format!("hooguit {} stappen", effect::MAX_STEPS));
+                }
+                let mut values = Values::new();
+                match preset {
+                    None => {
+                        for f in &fixtures {
+                            if let Some(a) = programmer.values.get(f) {
+                                values.insert(*f, a.clone());
+                            }
+                        }
+                        if values.is_empty() {
+                            return Err(
+                                "Zet eerst een stand in de programmer voor deze lampen".into()
+                            );
+                        }
+                    }
+                    Some(p) => {
+                        let pr =
+                            show.palettes.preset(p).ok_or(format!("preset {p} bestaat niet"))?;
+                        for f in &fixtures {
+                            if let Some(a) = pr.values.get(f) {
+                                values.insert(
+                                    *f,
+                                    a.keys()
+                                        .map(|k| (k.clone(), Value::Preset { preset: p }))
+                                        .collect(),
+                                );
+                            }
+                        }
+                        if values.is_empty() {
+                            return Err(format!("preset {p} heeft geen van deze lampen"));
+                        }
+                    }
+                }
+                steps.push(effect::Step { values });
+                *message = Some(format!("Stap {} toegevoegd", steps.len()));
+                PROG
+            }
+            ShowCmd::EffectRemoveStep { id, index } => {
+                let run = effects
+                    .runs
+                    .iter_mut()
+                    .find(|r| r.effect.id == id && !r.stopping)
+                    .ok_or("dat effect loopt niet meer")?;
+                if let effect::Kind::Steps { steps, .. } = &mut run.effect.kind {
+                    if index < steps.len() {
+                        steps.remove(index);
+                    }
+                }
+                PROG
+            }
+            ShowCmd::EffectStop { id } => {
+                effects.stop(id);
+                PROG
+            }
+            ShowCmd::EffectStopAll => {
+                effects.stop_all();
+                *message = Some("Alle effecten gestopt".into());
+                PROG
             }
         })
     }
@@ -511,12 +1453,29 @@ impl ShowControl {
             selection: core.programmer.selection.clone(),
             values: core.programmer.values.clone(),
             message,
+            check: core.check.clone(),
+            effects: core
+                .effects
+                .runs
+                .iter()
+                .filter(|r| !r.stopping)
+                .map(|r| r.effect.clone())
+                .collect(),
         }
+    }
+
+    pub fn masters(&self) -> Masters {
+        self.lock().masters()
     }
 
     pub fn playback(&self) -> PlaybackStatus {
         let core = self.lock();
         core.playback.status(&core.show, Instant::now())
+    }
+
+    pub fn smoke(&self) -> SmokeStatus {
+        let core = self.lock();
+        core.smoke.status(&core.show, Instant::now())
     }
 
     /// Huidige uitvoer per armatuur (voor de tegels op het scherm).
@@ -544,6 +1503,7 @@ fn default_from(d: &Defaults, f: u32, a: &Attribute) -> u16 {
 
 /// Een armatuur krijgt een ander nummer: overal meenemen.
 fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u32) {
+    show.stage.renumber(from, to);
     let move_key = |v: &mut Values| {
         if let Some(x) = v.remove(&from) {
             v.insert(to, x);
@@ -570,6 +1530,91 @@ fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u
             *f = to;
         }
     }
+}
+
+/// Voeg een profiel toe (of vervang het). Gepatchte armaturen van dit type
+/// moeten daarna nog passen (meer kanalen = mogelijk overlap).
+fn add_type_checked(
+    show: &mut Show,
+    t: sterklicht_show::FixtureType,
+    universes: u16,
+    message: &mut Option<String>,
+) -> Result<(), String> {
+    let name = t.name.clone();
+    let key = t.key.clone();
+    let before = show.patch.clone();
+    show.patch.add_type(t)?;
+    let users: Vec<_> = show.patch.fixtures.iter().filter(|f| f.type_key == key).cloned().collect();
+    for f in users {
+        if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
+            show.patch = before;
+            return Err(format!("armatuur {} past niet meer: {e}", f.number));
+        }
+    }
+    *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+    Ok(())
+}
+
+/// Tijd als "2026-12-06_14-05-09" (UTC), zonder extra bibliotheek.
+pub fn timestamp(t: std::time::SystemTime) -> String {
+    let secs = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Van dagen sinds 1970 naar jaar-maand-dag (algoritme van Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02}_{:02}-{:02}-{:02}", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+fn check_screens(screens: &[Screen]) -> Result<(), String> {
+    if screens.is_empty() || screens.len() > 6 {
+        return Err("kies 1 tot 6 schermen".into());
+    }
+    for (i, s) in screens.iter().enumerate() {
+        if s.id != i as u32 + 1 {
+            return Err("schermen moeten genummerd zijn vanaf 1".into());
+        }
+        if s.tabs.is_empty() {
+            return Err(format!("scherm {} heeft geen tabbladen", s.id));
+        }
+        if let Some(t) = s.tabs.iter().find(|t| !TABS.contains(&t.as_str())) {
+            return Err(format!("onbekend tabblad \"{t}\""));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupInfo {
+    pub name: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Masters {
+    pub grandmaster: u16,
+    pub blackout: bool,
+    /// Alleen submasters die boven 0 staan.
+    pub subs: BTreeMap<u32, u16>,
+    /// Snelheid van alle effecten (1 = normaal).
+    pub fx_speed: f64,
+    /// Snelheid van de effecten per submaster (alleen als die niet 1 is).
+    pub sub_speed: BTreeMap<u32, f64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SubInfo {
+    pub id: u32,
+    pub name: String,
+    pub fixtures: Vec<u32>,
+    pub effects: Vec<EffectTag>,
 }
 
 // --- Gegevens voor de schermen ---------------------------------------------
@@ -619,6 +1664,24 @@ pub struct CueInfo {
     pub fade_out: f64,
     pub delay: f64,
     pub changes: usize,
+    /// Wat deze cue zelf zet (per lamp per attribuut), voor de kleuren in de
+    /// lijstweergave: gewijzigd in deze cue of getrackt uit een eerdere.
+    pub values: Values,
+    /// Effecten die in deze cue beginnen.
+    pub effects: Vec<EffectTag>,
+    pub effects_off: bool,
+    pub smoke: Option<CueSmoke>,
+}
+
+/// Een effect in een cue of op een submaster, voor de lijst op het scherm.
+#[derive(Debug, Clone, Serialize)]
+pub struct EffectTag {
+    pub id: u32,
+    pub name: String,
+}
+
+fn effect_tags(list: &[Effect]) -> Vec<EffectTag> {
+    list.iter().map(|e| EffectTag { id: e.id, name: e.name.clone() }).collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -639,6 +1702,9 @@ pub struct ShowData {
     pub groups: Vec<sterklicht_show::FixtureGroup>,
     pub presets: Vec<PresetInfo>,
     pub cues: Vec<CueInfo>,
+    pub submasters: Vec<SubInfo>,
+    pub screens: Vec<Screen>,
+    pub stage: sterklicht_show::Stage,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -646,6 +1712,9 @@ pub struct ProgrammerData {
     pub selection: Vec<u32>,
     pub values: Values,
     pub message: Option<String>,
+    pub check: Check,
+    /// Lopende effecten.
+    pub effects: Vec<Effect>,
 }
 
 fn swatch(values: &Levels) -> Option<String> {
@@ -735,6 +1804,10 @@ pub fn show_data(show: &Show) -> ShowData {
             fade_out: c.fade_out,
             delay: c.delay,
             changes: sterklicht_show::values::count(&c.values),
+            values: c.values.clone(),
+            effects: effect_tags(&c.effects),
+            effects_off: c.effects_off,
+            smoke: c.smoke,
         })
         .collect();
     ShowData {
@@ -744,6 +1817,19 @@ pub fn show_data(show: &Show) -> ShowData {
         groups: show.palettes.groups.clone(),
         presets,
         cues,
+        submasters: show
+            .submasters
+            .list
+            .iter()
+            .map(|s| SubInfo {
+                id: s.id,
+                name: s.name.clone(),
+                fixtures: s.values.keys().copied().collect(),
+                effects: effect_tags(&s.effects),
+            })
+            .collect(),
+        screens: show.screens.clone(),
+        stage: show.stage.clone(),
     }
 }
 
@@ -760,6 +1846,49 @@ mod tests {
     }
 
     #[test]
+    fn eigen_armatuur_maken_en_wijzigen() {
+        let c = control();
+        let par = r#"{"op":"save_type","key":null,"fixture_type":{"key":"","manufacturer":"Acme","name":"Par 7",
+            "categories":["Color Changer"],"modes":[{"name":"4-kanaals","channels":[
+            {"name":"Dimmer","attribute":"dimmer"},{"name":"Rood","attribute":"red","default":65535},
+            {"name":"Groen","attribute":"green","default":65535},{"name":"Strobe","attribute":"shutter",
+             "ranges":[{"name":"Open","value":0},{"name":"Strobe","value":128}]}]}]}}"#;
+        c.apply(cmd(par)).unwrap();
+        let key = "eigen/acme-par-7";
+        assert!(c.lock().show.patch.kind(key).is_some());
+        // Nog een keer: krijgt een eigen sleutel.
+        c.apply(cmd(par)).unwrap();
+        assert!(c.lock().show.patch.kind("eigen/acme-par-7-2").is_some());
+        // Patchen en gebruiken.
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"eigen/acme-par-7","mode":"4-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":2,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":5}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        let mut frames = vec![(1u16, [0u8; CHANNELS])];
+        c.renderer().render(Instant::now(), &mut frames);
+        assert_eq!(&frames[0].1[..4], &[255, 255, 255, 0]);
+        // Een kanaal erbij zou over armatuur 2 heen vallen: geweigerd, type blijft gelijk.
+        let bigger = par
+            .replace(
+                r#"{"name":"Dimmer","attribute":"dimmer"},"#,
+                r#"{"name":"Dimmer","attribute":"dimmer"},{"name":"Blauw","attribute":"blue"},"#,
+            )
+            .replace(r#""key":null"#, r#""key":"eigen/acme-par-7""#);
+        let e = c.apply(cmd(&bigger)).unwrap_err();
+        assert!(e.contains("armatuur 1 past niet meer"), "{e}");
+        assert_eq!(c.lock().show.patch.kind(key).unwrap().modes[0].footprint(), 4);
+        // Ingebouwd type wijzigen mag niet; fouten in het type worden uitgelegd.
+        let builtin = par.replace(r#""key":null"#, r#""key":"sterklicht/dimmer""#);
+        assert!(c.apply(cmd(&builtin)).is_err());
+        let twice = par.replace(r#""attribute":"green""#, r#""attribute":"red""#);
+        assert!(c.apply(cmd(&twice)).unwrap_err().contains("twee keer"));
+        let fine = par.replace(
+            r#"{"name":"Dimmer","attribute":"dimmer"}"#,
+            r#"{"name":"Pan fijn","attribute":"pan","fine":true}"#,
+        );
+        assert!(c.apply(cmd(&fine)).unwrap_err().contains("fijn-kanaal"));
+    }
+
+    #[test]
     fn van_patch_tot_cue() {
         let c = control();
         c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
@@ -767,14 +1896,18 @@ mod tests {
         assert!(c.programmer().message.unwrap().contains("50%"));
         // Uitvoer: 1 en 2 op 50%.
         let mut frames = vec![(1u16, [0u8; CHANNELS]), (2u16, [0u8; CHANNELS])];
-        ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+        c.renderer().render(Instant::now(), &mut frames);
         assert_eq!(&frames[0].1[..3], &[128, 128, 0]);
+        // Het uitvoerscherm ziet hetzelfde als wat naar buiten ging.
+        let shown = c.dmx_out();
+        assert_eq!(shown.len(), 2);
+        assert_eq!(&shown[0][..3], &[128, 128, 0]);
         // Opnemen als cue 1: programmer leeg, licht blijft gelijk.
         c.apply(cmd(r#"{"op":"record","number":null,"mode":"track"}"#)).unwrap();
         assert!(c.lock().programmer.is_empty());
         assert_eq!(c.playback().current, Some("1".parse().unwrap()));
         let mut frames = vec![(1u16, [0u8; CHANNELS])];
-        ShowRenderer(c.core.clone()).render(Instant::now(), &mut frames);
+        c.renderer().render(Instant::now(), &mut frames);
         assert_eq!(frames[0].1[0], 128);
         // Cue 2 maken en terug naar het begin.
         c.apply(cmd(r#"{"op":"command","text":"3 @ vol"}"#)).unwrap();
@@ -798,6 +1931,275 @@ mod tests {
         assert!(e.contains("bestaat al"));
         assert!(!c.lock().programmer.is_empty(), "waarden niet kwijt na een fout");
         assert!(c.apply(cmd(r#"{"op":"record","number":"x","mode":"track"}"#)).is_err());
+    }
+
+    #[test]
+    fn rook_en_haze() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/rook-1","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":2,"type_key":"sterklicht/hazer-2","mode":"2-kanaals","universe":1,"address":2}}"#)).unwrap();
+        let fog = |l: &Levels, f: u32| l[&f][&Attribute::Fog];
+        let from_pct = sterklicht_show::values::from_percent;
+        let t0 = Instant::now();
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        // Stoot (80%, 4 s) op de rookmachine, ook bij blackout; de hazer niet.
+        c.apply(cmd(r#"{"op":"blackout","on":true}"#)).unwrap();
+        c.lock().smoke.burst(Burst { level: 80.0, seconds: 4.0 }, t0).unwrap();
+        let l = c.lock().levels(at(1000));
+        assert_eq!(fog(&l, 1), from_pct(80.0));
+        assert_eq!(fog(&l, 2), 0, "stoot is voor de rookmachine");
+        assert!(c.smoke().burst_left.is_some());
+        assert_eq!(fog(&c.lock().levels(at(4100)), 1), 0, "na 4 s vanzelf uit");
+        // Haze-timer: 5 s aan, elke 60 s, op de hazer.
+        c.lock().smoke.timer(Some(Timer { level: 40.0, on: 5.0, every: 60.0 }), at(5000)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(6000)), 2), from_pct(40.0));
+        assert_eq!(fog(&c.lock().levels(at(11000)), 2), 0);
+        assert_eq!(fog(&c.lock().levels(at(66000)), 2), from_pct(40.0), "volgende ronde");
+        // Noodstop wint van alles en wist de timer.
+        c.apply(cmd(r#"{"op":"smoke_stop","on":true}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(66100)), 2), 0);
+        assert!(c.apply(cmd(r#"{"op":"smoke_burst"}"#)).is_err());
+        c.apply(cmd(r#"{"op":"smoke_stop","on":false}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(at(66200)), 2), 0, "timer is weg");
+        c.apply(cmd(r#"{"op":"blackout","on":false}"#)).unwrap();
+
+        // Haze-niveau in een cue: pas na GO (niet na het starten), en Stellen
+        // raakt het niet. De hazer mag lang aan, de rookmachine niet.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 2"}"#)).unwrap();
+        c.apply(ShowCmd::Set { attr: Attribute::Fog, value: from_pct(30.0) }).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        c.lock().smoke.armed = false;
+        let t1 = Instant::now();
+        let l = c.lock().levels(t1);
+        assert_eq!((fog(&l, 1), fog(&l, 2)), (0, 0), "na het starten nog geen rook");
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        let later = |s: u64| t1 + Duration::from_secs(s);
+        let l = c.lock().levels(later(5));
+        assert_eq!((fog(&l, 1), fog(&l, 2)), (from_pct(30.0), from_pct(30.0)));
+        c.apply(cmd(r#"{"op":"check","fixtures":[2],"solo":true}"#)).unwrap();
+        assert_eq!(fog(&c.lock().levels(later(6)), 2), from_pct(30.0), "Stellen raakt rook niet");
+        c.apply(cmd(r#"{"op":"check","fixtures":[]}"#)).unwrap();
+        let l = c.lock().levels(later(40));
+        assert_eq!(fog(&l, 1), 0, "rookmachine na 30 s vanzelf uit");
+        assert_eq!(fog(&l, 2), from_pct(30.0), "hazer blijft aan");
+        assert!(c.smoke().note.unwrap().contains("vanzelf uit"));
+
+        // Stoot in een cue: start bij GO.
+        // "@" raakt geen rook ("alles vol" zet geen rookmachine aan).
+        assert!(
+            c.apply(cmd(r#"{"op":"command","text":"1 @ 100"}"#)).is_err()
+                || c.programmer().values.is_empty()
+        );
+        c.apply(ShowCmd::SetOne { fixture: 1, attr: Attribute::Fog, value: 0 }).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"2","mode":"track"}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"cue_smoke","number":"2","smoke":{"burst":{"level":100,"seconds":3}}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"go"}"#)).unwrap();
+        assert_eq!(c.smoke().burst_left.map(|s| s > 2.0), Some(true));
+    }
+
+    #[test]
+    fn effect_in_cue_en_op_submaster() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).unwrap();
+        let dim = |l: &Levels, f: u32| l[&f][&Attribute::Dimmer];
+        let t0 = Instant::now();
+        {
+            let mut core = c.lock();
+            core.levels(t0);
+            let l = core.levels(t0 + Duration::from_millis(1100));
+            assert_eq!(dim(&l, 1), FULL);
+        }
+        // Opnemen zonder waarden in de programmer: het effect gaat de cue in
+        // en loopt zonder hapering door.
+        c.apply(cmd(r#"{"op":"record","number":null,"mode":"track"}"#)).unwrap();
+        assert!(c.programmer().effects.is_empty());
+        let data = show_data(&c.lock().show);
+        assert_eq!(data.cues[0].effects.len(), 1);
+        {
+            let mut core = c.lock();
+            let l = core.levels(t0 + Duration::from_millis(1350));
+            assert_eq!(dim(&l, 2), FULL, "loopt door: lamp 2");
+            assert_eq!(dim(&l, 1), 0);
+        }
+        // Cue 2 zonder effect: het effect trackt door.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4 @ 0"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":null,"mode":"track"}"#)).unwrap();
+        {
+            let mut core = c.lock();
+            let l = core.levels(t0 + Duration::from_millis(1600));
+            assert_eq!(dim(&l, 3), FULL, "trackt door in cue 2");
+        }
+        // Cue 2 op "effecten uit": weg na de fade van het effect.
+        c.apply(cmd(r#"{"op":"edit_cue","number":"2","effects_off":true}"#)).unwrap();
+        {
+            let mut core = c.lock();
+            core.levels(t0 + Duration::from_millis(1700));
+            let l = core.levels(t0 + Duration::from_millis(2800));
+            assert!((1..=4).all(|f| dim(&l, f) == 0));
+            assert!(core.cue_fx.runs.is_empty());
+        }
+        // Op een submaster: de fader is de sterkte.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"strobe"}"#)).unwrap();
+        let fx_id = c.programmer().effects[0].id;
+        assert!(fx_id > data.cues[0].effects[0].id, "nieuw id, botst niet met de cue");
+        c.apply(cmd(r#"{"op":"store_sub","id":1,"name":"Knipper","merge":false}"#)).unwrap();
+        assert_eq!(show_data(&c.lock().show).submasters[0].effects.len(), 1);
+        c.apply(cmd(r#"{"op":"sub_level","id":1,"level":32768}"#)).unwrap();
+        let mut core = c.lock();
+        let mut top = 0;
+        for ms in (0..1000).step_by(50) {
+            let l = core.levels(t0 + Duration::from_millis(3000 + ms));
+            top = top.max(dim(&l, 1));
+        }
+        assert!((32000..=33000).contains(&top), "half: {top}");
+    }
+
+    #[test]
+    fn effect_loopt_zwelt_aan_en_stopt() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        assert!(
+            c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).is_err(),
+            "eerst lampen kiezen"
+        );
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).unwrap();
+        let fx = c.programmer().effects;
+        assert_eq!(fx.len(), 1);
+        assert_eq!(fx[0].fixtures, [1, 2, 3, 4]);
+        let t0 = Instant::now();
+        let dim = |l: &Levels, f: u32| {
+            l.get(&f).and_then(|a| a.get(&Attribute::Dimmer)).copied().unwrap_or(0)
+        };
+        {
+            let mut core = c.lock();
+            core.levels(t0);
+            // Na 1,1 s (fade 1 s, 60 BPM): volledig aan, lamp 1 is weer aan de beurt.
+            let l = core.levels(t0 + Duration::from_millis(1100));
+            assert_eq!(dim(&l, 1), FULL);
+            assert_eq!(dim(&l, 2), 0);
+            let l = core.levels(t0 + Duration::from_millis(1350));
+            assert_eq!(dim(&l, 2), FULL, "een kwart rondje later: lamp 2");
+        }
+        // Sneller zetten: geen sprong terug naar het begin.
+        let mut e = fx[0].clone();
+        e.bpm = 120.0;
+        c.apply(ShowCmd::EffectEdit { effect: e }).unwrap();
+        assert_eq!(c.programmer().effects[0].bpm, 120.0);
+        // Stoppen zakt weg in de fadetijd en verdwijnt dan.
+        c.apply(cmd(r#"{"op":"effect_stop_all"}"#)).unwrap();
+        assert!(c.programmer().effects.is_empty());
+        let mut core = c.lock();
+        core.levels(t0 + Duration::from_millis(1400));
+        let l = core.levels(t0 + Duration::from_millis(2500));
+        assert!((1..=4).all(|f| dim(&l, f) == 0));
+        assert!(core.effects.runs.is_empty());
+    }
+
+    #[test]
+    fn stappen_chase_opbouwen() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"steps"}"#)).unwrap();
+        let id = c.programmer().effects[0].id;
+        let add =
+            |extra: &str| c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id}{extra}}}"#)));
+        assert!(add("").is_err(), "programmer is nog leeg");
+        c.apply(cmd(r#"{"op":"command","text":"1 @ 100"}"#)).unwrap();
+        add("").unwrap();
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap_or_default();
+        // Clear stopt ook de effecten: opnieuw beginnen en via presets.
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"steps"}"#)).unwrap();
+        let id = c.programmer().effects[0].id;
+        c.apply(cmd(r#"{"op":"command","text":"2 @ 100"}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"store_preset","id":3,"name":"Twee","kind":"intensity","merge":false}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id},"preset":3}}"#))).unwrap();
+        c.apply(cmd(&format!(r#"{{"op":"effect_add_step","id":{id}}}"#))).unwrap();
+        let fx = &c.programmer().effects[0];
+        let effect::Kind::Steps { steps, .. } = &fx.kind else { panic!() };
+        assert_eq!(steps.len(), 2);
+        assert_eq!(steps[0].values[&2][&Attribute::Dimmer], Value::Preset { preset: 3 });
+        c.apply(cmd(&format!(r#"{{"op":"effect_remove_step","id":{id},"index":0}}"#))).unwrap();
+        let fx = &c.programmer().effects[0];
+        let effect::Kind::Steps { steps, .. } = &fx.kind else { panic!() };
+        assert_eq!(steps.len(), 1);
+    }
+
+    #[test]
+    fn lampen_stellen_los_van_de_show() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3 @ 50"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"check","fixtures":[2,99],"solo":true}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&2][&Attribute::Dimmer], FULL, "lamp 2 vol");
+        assert_eq!(out[&1][&Attribute::Dimmer], 0, "de rest uit");
+        assert_eq!(out[&3][&Attribute::Dimmer], 0);
+        assert_eq!(c.lock().check.fixtures, vec![2], "onbekende lamp valt weg");
+        // Zonder solo blijft de rest zoals de show hem heeft.
+        c.apply(cmd(r#"{"op":"check","fixtures":[2]}"#)).unwrap();
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
+        // Stoppen: alles weer als voorheen, de programmer is niet veranderd.
+        c.apply(cmd(r#"{"op":"check"}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
+        assert!(c.programmer().check.fixtures.is_empty());
+    }
+
+    #[test]
+    fn lampen_op_het_toneel() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"place","fixture":1,"place":{"x":2.5,"y":1,"height":6,"rotation":0}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"place","fixture":2,"place":{"x":50,"y":1,"rotation":-90}}"#))
+            .unwrap();
+        assert!(
+            c.apply(cmd(r#"{"op":"place","fixture":9,"place":{"x":1,"y":1}}"#)).is_err(),
+            "niet gepatcht"
+        );
+        {
+            let s = c.lock();
+            assert_eq!(s.show.stage.places[&1].height, 6.0);
+            assert_eq!(s.show.stage.places[&2].x, 13.0, "binnen toneel en coulisse gehouden");
+            assert_eq!(s.show.stage.places[&2].rotation, 270.0);
+        }
+        // Hernummeren neemt de plek mee, verwijderen haalt hem weg.
+        c.apply(cmd(r#"{"op":"patch_update","number":1,"fixture":{"number":7,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        assert!(c.lock().show.stage.places.contains_key(&7));
+        c.apply(cmd(r#"{"op":"patch_remove","numbers":[7]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"unplace","fixtures":[2]}"#)).unwrap();
+        assert!(c.lock().show.stage.places.is_empty());
+        c.apply(cmd(r#"{"op":"stage_size","width":12,"depth":6}"#)).unwrap();
+        // Meerdere tegelijk: alles of niets.
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":31,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":40}}"#)).unwrap();
+        let bad = r#"{"op":"place_many","places":[{"fixture":31,"place":{"x":1,"y":1}},{"fixture":99,"place":{"x":2,"y":1}}]}"#;
+        assert!(c.apply(cmd(bad)).is_err());
+        assert!(c.lock().show.stage.places.is_empty(), "niets geplaatst na een fout");
+        c.apply(cmd(r#"{"op":"place_many","places":[{"fixture":31,"place":{"x":1,"y":1}},{"fixture":32,"place":{"x":2,"y":1}}]}"#)).unwrap();
+        assert_eq!(c.lock().show.stage.places.len(), 2);
+        // Ophangpunt: lamp 31 hangt eraan en schuift mee.
+        c.apply(cmd(r#"{"op":"rig_add","position":{"name":"Zaalbrug","kind":"bar","x1":0,"y1":-4,"x2":12,"y2":-4,"height":7}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"place","fixture":31,"place":{"x":3,"y":-4,"height":7,"rotation":180,"on":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"rig_update","position":{"id":1,"name":"Zaalbrug","kind":"bar","x1":0,"y1":-5,"x2":12,"y2":-5,"height":8}}"#)).unwrap();
+        let p = c.lock().show.stage.places[&31];
+        assert_eq!((p.y, p.height, p.on), (-5.0, 8.0, Some(1)));
+        c.apply(cmd(r#"{"op":"rig_remove","id":1}"#)).unwrap();
+        assert_eq!(c.lock().show.stage.places[&31].on, None);
+        assert!(c.apply(cmd(r#"{"op":"stage_size","width":0,"depth":6}"#)).is_err());
     }
 
     #[test]
@@ -829,6 +2231,66 @@ mod tests {
         assert_eq!(c2.playback().current, Some("1".parse().unwrap()));
         assert_eq!(c2.data().cues.len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn submasters_grandmaster_en_blackout() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_sub","id":null,"name":"Zaal","merge":false}"#)).unwrap();
+        assert!(c.lock().programmer.is_empty());
+        assert_eq!(c.data().submasters[0].name, "Zaal");
+        let out = |c: &ShowControl| {
+            let mut frames = vec![(1u16, [0u8; CHANNELS])];
+            frames[0].1[1] = 200; // los kanaal 2
+            c.renderer().render(Instant::now(), &mut frames);
+            (frames[0].1[0], frames[0].1[1])
+        };
+        assert_eq!(out(&c), (0, 200));
+        c.apply(cmd(r#"{"op":"sub_level","id":1,"level":32768}"#)).unwrap();
+        assert_eq!(out(&c), (128, 200));
+        c.apply(cmd(r#"{"op":"grandmaster","level":32768}"#)).unwrap();
+        assert_eq!(out(&c), (64, 100));
+        c.apply(cmd(r#"{"op":"blackout","on":null}"#)).unwrap();
+        assert_eq!(out(&c), (0, 0));
+        assert!(c.masters().blackout);
+        c.apply(cmd(r#"{"op":"blackout","on":null}"#)).unwrap();
+        assert_eq!(out(&c), (64, 100));
+        assert!(c.apply(cmd(r#"{"op":"sub_level","id":9,"level":1}"#)).is_err());
+    }
+
+    #[test]
+    fn schermen_en_back_ups() {
+        let dir = std::env::temp_dir().join(format!("sterklicht-app-bak-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let c = ShowControl::new(Show::default(), Some(dir.join("show.json")), 1);
+        assert!(c.apply(cmd(r#"{"op":"screens","screens":[]}"#)).is_err());
+        assert!(c
+            .apply(cmd(r#"{"op":"screens","screens":[{"id":1,"name":"A","tabs":["play","nee"]}]}"#))
+            .unwrap_err()
+            .contains("onbekend"));
+        c.apply(cmd(r#"{"op":"screens","screens":[{"id":1,"name":"A","tabs":["play"]},{"id":2,"name":"B","tabs":["prog"]}]}"#)).unwrap();
+        assert_eq!(c.data().screens.len(), 2);
+        // Back-up bij een nieuwe show, en terugzetten.
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":5,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"new_show"}"#)).unwrap();
+        assert!(c.data().fixtures.is_empty());
+        let list = c.backups();
+        assert_eq!(list.len(), 1);
+        assert!(list[0].name.ends_with("-voor-nieuwe-show.json"));
+        let name = list[0].name.clone();
+        c.apply(ShowCmd::RestoreBackup { name }).unwrap();
+        assert_eq!(c.data().fixtures[0].fixture.number, 5);
+        assert!(c.apply(ShowCmd::RestoreBackup { name: "../show.json".into() }).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn tijdstempel() {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_796_565_909);
+        assert_eq!(timestamp(t), "2026-12-06_14-05-09");
+        assert_eq!(timestamp(std::time::UNIX_EPOCH), "1970-01-01_00-00-00");
     }
 
     #[test]
