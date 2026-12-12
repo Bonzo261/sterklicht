@@ -11,6 +11,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::effect::Effect;
 use crate::fixture::Attribute;
 use crate::values::{merge, Value, Values};
 
@@ -98,6 +99,30 @@ pub struct Cue {
     /// Alleen de wijzigingen van deze cue.
     #[serde(default)]
     pub values: Values,
+    /// Effecten die in deze cue beginnen (of een eerder effect met hetzelfde
+    /// id aanpassen). Ze lopen door ("tracken") in de volgende cues.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<Effect>,
+    /// Stopt de effecten van eerdere cues.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub effects_off: bool,
+    /// Rookstoot of haze-timer bij GO naar deze cue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smoke: Option<crate::smoke::CueSmoke>,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// Zet effecten in een lijst: hetzelfde id vervangt, een nieuw id komt erbij.
+pub fn merge_effects(list: &mut Vec<Effect>, extra: &[Effect]) {
+    for e in extra {
+        match list.iter_mut().find(|x| x.id == e.id) {
+            Some(x) => *x = e.clone(),
+            None => list.push(e.clone()),
+        }
+    }
 }
 
 impl Cue {
@@ -109,6 +134,9 @@ impl Cue {
             fade_out: 3.0,
             delay: 0.0,
             values: Values::new(),
+            effects: Vec::new(),
+            effects_off: false,
+            smoke: None,
         }
     }
 }
@@ -141,6 +169,30 @@ impl CueList {
             merge(&mut state, &c.values);
         }
         state
+    }
+
+    /// De effecten die in cue `index` lopen (tracking).
+    pub fn tracked_effects(&self, index: usize) -> Vec<Effect> {
+        let mut list = Vec::new();
+        for c in self.cues.iter().take(index + 1) {
+            if c.effects_off {
+                list.clear();
+            }
+            merge_effects(&mut list, &c.effects);
+        }
+        list
+    }
+
+    /// Effecten opnemen in cue `index` (bij een bestaand id: vervangen).
+    pub fn add_effects(&mut self, index: usize, effects: &[Effect]) {
+        if let Some(c) = self.cues.get_mut(index) {
+            merge_effects(&mut c.effects, effects);
+        }
+    }
+
+    /// Hoogste effect-id in de cuelijst (nieuwe effecten krijgen een hoger id).
+    pub fn max_effect_id(&self) -> u32 {
+        self.cues.iter().flat_map(|c| c.effects.iter().map(|e| e.id)).max().unwrap_or(0)
     }
 
     /// Waarde zoals hij geldt vlak vóór cue `index`.
@@ -221,8 +273,12 @@ impl CueList {
                 }
             }
         }
+        let effects = self.tracked_effects(src);
         let index = self.record(to, values, RecordMode::CueOnly, default)?;
         let c = &mut self.cues[index];
+        // Precies dezelfde effecten: eerst alles uit, dan die van de bron.
+        c.effects = effects;
+        c.effects_off = true;
         c.label = label;
         (c.fade_in, c.fade_out, c.delay) = times;
         Ok(index)
@@ -360,6 +416,32 @@ mod tests {
             Value::Raw(x) => Some(*x),
             _ => None,
         }
+    }
+
+    #[test]
+    fn effecten_tracken_tot_effecten_uit() {
+        use crate::effect::{Effect, Preset};
+        let d = |_: u32, _: &Attribute| 0;
+        let mut l = CueList::default();
+        for i in 1..=4 {
+            l.record(CueNumber::whole(i), Values::new(), RecordMode::Track, &d).unwrap();
+        }
+        let mut chase = Effect::new(7, vec![1, 2], Preset::Chase);
+        l.add_effects(0, std::slice::from_ref(&chase));
+        chase.bpm = 200.0;
+        l.add_effects(1, &[chase, Effect::new(8, vec![3], Preset::Rainbow)]);
+        l.cues[3].effects_off = true;
+        let ids = |l: &CueList, i| {
+            l.tracked_effects(i).iter().map(|e| (e.id, e.bpm as u32)).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&l, 0), [(7, 60)]);
+        assert_eq!(ids(&l, 1), [(7, 200), (8, 6)], "zelfde id vervangt, nieuw komt erbij");
+        assert_eq!(ids(&l, 2), ids(&l, 1), "trackt door");
+        assert!(ids(&l, 3).is_empty(), "effecten uit");
+        assert_eq!(l.max_effect_id(), 8);
+        // Kopie heeft precies dezelfde effecten, ook als er eerder andere liepen.
+        l.copy(CueNumber::whole(2), CueNumber::whole(9), &d).unwrap();
+        assert_eq!(ids(&l, 4), ids(&l, 1));
     }
 
     #[test]

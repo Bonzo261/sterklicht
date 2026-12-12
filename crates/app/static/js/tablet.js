@@ -47,5 +47,14 @@ on("pairing", (m) => {
   if (m.requests.length && !dlg.open) dlg.showModal();
   if (!m.requests.length && dlg.open) dlg.close();
 });
+// Stellen (vaak vanaf een tablet): laat op de lichttafel zien dat het aan staat.
+on("programmer", (m) => {
+  const list = (m.check && m.check.fixtures) || [];
+  const b = $("checkbtn");
+  b.hidden = !list.length;
+  if (list.length) b.textContent = "Stellen: " + (list.length === 1 ? "lamp " + list[0] : list.length + " lampen") + " · stoppen";
+});
+$("checkbtn").onclick = () => cmd("check", { fixtures: [] });
+
 // Esc sluit de vraag niet stilletjes: kies Toestaan of Weigeren.
 $("pairdlg").addEventListener("cancel", (e) => e.preventDefault());

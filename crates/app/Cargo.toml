@@ -24,6 +24,7 @@ if-addrs = "0.13"
 dirs = "6"
 ureq = "2"
 getrandom = "0.3"
+mdns-sd = "0.22.1"
 
 [dev-dependencies]
 zip = { version = "2", default-features = false, features = ["deflate"] }
