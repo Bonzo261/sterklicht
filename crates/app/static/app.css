@@ -32,7 +32,7 @@ header .brand { display: flex; align-items: center; gap: 10px; }
 header .brand img.icon { height: 40px; }
 header .brand img.word { height: 26px; }
 .tabs { display: flex; gap: 6px; margin: 0 auto 0 12px; }
-.tabs button { min-width: 140px; font-weight: 600; }
+.tabs button { min-width: 112px; font-weight: 600; }
 .status { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
@@ -163,9 +163,6 @@ button.paused { background: var(--navy); border-color: var(--yellow); }
 .slider .v { text-align: right; font-variant-numeric: tabular-nums; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatches button { width: 52px; min-height: 44px; padding: 0; border: 2px solid var(--btn-line); }
-.presets { display: flex; gap: 6px; flex-wrap: wrap; }
-.presets button { min-height: 44px; padding: 0 12px; gap: 6px; }
-.presets .sw { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .ranges { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px 120px; }
 .ranges button { min-height: 38px; font-size: 13px; padding: 0 10px; }
 .xy { position: relative; height: 220px; background: var(--bg); border: 1px solid var(--btn-line); border-radius: 10px; touch-action: none; cursor: crosshair; }
@@ -255,16 +252,74 @@ button.bo.active { background: var(--bad); color: #fff; border-color: #fff; anim
 .panelmode .label, #quick .label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 
-/* Balk onderaan */
-#quick { display: flex; align-items: center; gap: 14px; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 12px; padding: 8px 14px; }
-#quick .qcue { font-size: 28px; font-weight: 800; color: var(--yellow); min-width: 60px; }
-#quick .qprog { width: 160px; height: 8px; background: var(--btn); border-radius: 4px; overflow: hidden; }
+/* Balk onderaan: commandoregel, cue, speelbalk en GO */
+#quick { display: flex; align-items: stretch; gap: 12px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 8px 12px; flex: none; }
+#quick .qcmd { width: 340px; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+#quick .cmdline { min-height: 46px; padding: 6px 12px; font-size: 20px; }
+#quick .qcmdrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#quick .qcmdrow .cmdmsg { flex: 1; min-height: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick .qcmdrow button { min-height: 36px; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; }
+#quick .qsep { width: 1px; background: var(--line); flex: none; }
+#quick .qcuebox { width: 210px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+#quick .qcuerow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+#quick .qcue { font-size: 28px; font-weight: 800; color: var(--yellow); line-height: 1; }
+#quick .qlabel { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick #q-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quick .qprog { width: 100%; height: 6px; background: var(--btn); border-radius: 3px; overflow: hidden; }
 #quick .qprog div { height: 100%; width: 0; background: var(--yellow); }
-#quick .qm { color: var(--yellow); font-weight: 700; }
-#quick button { min-height: 64px; min-width: 120px; font-size: 20px; font-weight: 700; }
-#quick button.go { min-height: 64px; min-width: 200px; font-size: 28px; border-radius: 12px; }
-#quick button.bo { font-size: 16px; min-width: 120px; }
+#quick .qfaders { display: flex; gap: 6px; }
+#quick .qf { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#quick .qf .qn { font-size: 11px; max-width: 62px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+#quick .qf.up .qn { color: var(--yellow); font-weight: 600; }
+#quick .qf .vslot { width: 36px; height: 58px; }
+#quick .qf button.qv { min-height: 24px; min-width: 0; width: 100%; padding: 0; font-size: 12px; font-weight: 600; border-radius: 6px; }
+#quick .qf.off { opacity: 0.4; }
+#quick .qbank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+#quick .qbank button { min-height: 30px; min-width: 40px; padding: 0; font-size: 13px; }
+#quick button.bo, #quick button.qplay { min-height: 88px; min-width: 100px; font-size: 18px; font-weight: 700; align-self: center; }
+#quick button.go { min-width: 170px; font-size: 30px; background: var(--yellow); color: #141414; border: 0; border-radius: 12px; }
+body.tab-play #quick .qplay { display: none; }
+@media (max-width: 1800px) {
+  #quick .qcmd { width: 260px; }
+  #quick .qcuebox { width: 160px; }
+  #quick button.bo, #quick button.qplay { min-width: 84px; }
+  #quick button.go { min-width: 130px; }
+}
+
+/* Programmer-badge in de bovenbalk */
+header .progbadge { background: transparent; border-color: var(--yellow); color: var(--yellow); font-size: 14px; font-weight: 600; white-space: nowrap; }
+header #progclear { font-size: 14px; }
+
+/* Keypad als zwevend paneel */
+.keypadpop { position: fixed; left: 16px; bottom: 300px; width: 380px; z-index: 40; display: flex; flex-direction: column; gap: 8px;
+  background: var(--panel); border: 1px solid var(--btn-line); border-radius: 12px; padding: 10px 12px; box-shadow: 0 16px 48px rgba(0,0,0,.6); }
+.keypadpop[hidden] { display: none; }
+.kphead { display: flex; align-items: center; gap: 8px; cursor: move; touch-action: none; user-select: none; }
+.kphead button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+
+/* Programmeren: encoderbalk onderaan */
+#page-prog { flex-direction: column; }
+#page-prog .progrow { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.encbar { flex: none; gap: 8px; padding: 8px 12px; }
+.encgroups { display: flex; align-items: center; gap: 8px; }
+.enctabs { display: flex; gap: 6px; }
+.enctabs button, .encgroups > button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.enctabs button.touched::after { content: ""; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--yellow); }
+.encs { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; min-height: 60px; }
+.encempty { grid-column: 1 / -1; margin: 0; align-self: center; }
+.enc { display: flex; align-items: center; gap: 8px; background: var(--btn); border: 1px solid var(--line); border-radius: 10px;
+  padding: 6px 8px; min-width: 0; touch-action: none; user-select: none; cursor: ns-resize; }
+.enc.prog { border-color: var(--yellow); }
+.enc svg { width: 44px; height: 44px; flex: none; }
+.enc .rback { fill: none; stroke: #2f3339; stroke-width: 5; }
+.enc .rval { fill: none; stroke: var(--yellow); stroke-width: 5; }
+.enctext { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.encname { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enc.prog .encname { color: var(--yellow); }
+.encval { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.encbtns { display: flex; flex-direction: column; gap: 4px; }
+.encbtns button { min-height: 24px; width: 30px; padding: 0; font-size: 15px; border-radius: 6px; }
 body.blackout header { box-shadow: inset 0 -3px 0 var(--bad); }
 
 /* Beheer */
@@ -443,7 +498,7 @@ label.check input { width: 22px; height: 22px; accent-color: var(--yellow); }
 .masters .vfader.gm { flex: 1 0 auto; min-height: 290px; }
 header { flex-wrap: nowrap; }
 header > * { flex: none; }
-.status { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+.status { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .status > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #panel { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 #panel .name { overflow: hidden; text-overflow: ellipsis; }
@@ -555,3 +610,71 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .progmain > .card.grow { min-height: 175px; }
 #cuerows td:last-child { white-space: nowrap; }
 .fxspeed input { accent-color: var(--yellow); }
+body.tab-play #quick .qcuebox, body.tab-play #quick .qcuebox + .qsep { display: none; }
+
+/* --- Werkstanden in de bovenbalk --- */
+.modes { display: flex; gap: 0; border: 1px solid var(--btn-line); border-radius: 10px; overflow: hidden; }
+.modes button { border: 0; border-radius: 0; min-height: 44px; padding: 0 14px; font-weight: 600; color: var(--muted); background: transparent; }
+.modes button + button { border-left: 1px solid var(--btn-line); }
+.modes button.on { background: var(--yellow); color: #141414; }
+body:not([data-mode=""]) .tabs { margin-left: 4px; }
+
+/* --- Infostand --- */
+.uitleg { display: none !important; }
+body.help-on .uitleg { display: revert !important; }
+header .helpbtn { min-width: 48px; padding: 0; font-weight: 800; font-size: 20px; border-radius: 50%; }
+header .helpbtn.on { background: var(--yellow); color: #141414; border-color: var(--yellow); }
+body.help-on main, body.help-on .page.active, body.help-on #quick { cursor: help; }
+body.help-on .page.active { outline: 2px dashed #ffed0055; outline-offset: 4px; border-radius: 12px; }
+.helptip { position: fixed; z-index: 90; background: #fffbd1; color: #141414; border-radius: 10px; padding: 10px 14px;
+  box-shadow: 0 8px 30px #000a; font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.helptip b { font-size: 15px; }
+
+/* --- Pools: groepen en presets als tegels --- */
+.pools .cardhead { flex-wrap: wrap; }
+.pooltabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.pooltabs button { min-height: 40px; padding: 0 12px; gap: 6px; font-weight: 600; }
+.pooltabs .cnt { font-size: 11px; background: #ffffff1a; border-radius: 8px; padding: 1px 6px; font-weight: 500; }
+.pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 172px; overflow: auto; align-content: start; }
+.ptile { position: relative; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
+  min-height: 76px; padding: 8px 10px; text-align: left; border-radius: 10px; }
+.ptile .pid { font-size: 12px; color: var(--muted); font-weight: 700; }
+.ptile .pname { font-weight: 600; font-size: 14px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ptile .psub { font-size: 11px; color: var(--muted); margin-top: auto; }
+.ptile .sw { position: absolute; right: 8px; top: 8px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #0006; }
+.ptile.on .pid { color: var(--yellow); }
+.ptile.add { border-style: dashed; color: var(--muted); background: transparent; align-items: center; justify-content: center; }
+.ptile.add .plus { font-size: 24px; line-height: 1; }
+
+/* --- Armaturen als lijst --- */
+#fixview button { min-height: 36px; min-width: 0; padding: 0 12px; font-size: 14px; }
+#fixlegend i { font-style: normal; margin-right: 12px; }
+#fixlegend i::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: currentColor; }
+table.fixlist { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.fixlist th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; position: sticky; top: 0; background: var(--panel); }
+table.fixlist td { padding: 6px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+table.fixlist tr { cursor: pointer; }
+table.fixlist tr.sel td { background: var(--navy); }
+table.fixlist td.num { font-weight: 800; width: 56px; }
+table.fixlist td.name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+table.fixlist td.v { font-variant-numeric: tabular-nums; }
+table.fixlist td.beam, table.fixlist td.other { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+table.fixlist .sw { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #0006; vertical-align: middle; }
+.st-none { color: #5b6068; }
+.st-tracked { color: #8f959c; }
+.st-cue { color: #ffffff; }
+.st-changed { color: #6fa8ff; font-weight: 700; }
+.st-prog { color: var(--yellow); font-weight: 700; }
+
+/* --- Cues in de lijst bewerken --- */
+table.cues tr.sel td[data-field] { cursor: text; }
+table.cues tr.sel td[data-field]:hover { box-shadow: inset 0 -2px 0 var(--yellow); }
+table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
+  background: #0b0c0e; border: 2px solid var(--yellow); border-radius: 6px; padding: 0 8px; }
+.cueedit { align-items: center; }
+.cueedit .cesel { font-weight: 700; font-size: 16px; }
+
+/* --- Opgeslagen weergaven --- */
+header .viewbtn { font-size: 14px; white-space: nowrap; }
+.viewpop { position: fixed; z-index: 45; top: 84px; right: 16px; width: 520px; max-width: calc(100vw - 32px); box-shadow: 0 12px 40px #000c; }
+.viewpop .pool { max-height: 340px; }
