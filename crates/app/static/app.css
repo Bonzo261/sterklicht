@@ -757,3 +757,4 @@ table.nodes { width: 100%; border-collapse: collapse; }
 table.nodes th, table.nodes td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line, #2a2f3a); vertical-align: top; }
 table.nodes td:nth-child(3) { white-space: pre; font-variant-numeric: tabular-nums; }
 #nodes-info.warn { color: var(--bad); }
+.admgroup > .nodescard { grid-column: 1 / -1; }
