@@ -11,11 +11,16 @@
 //! - bovenste knoppenrij 1–8: kanaal aan op vol, of weer uit;
 //! - onderste knoppenrij 5 en 6: vorige / volgende universe;
 //! - onderste knoppenrij 7 en 8: vorige / volgende 8 kanalen.
+//! - draaiknop 1–8: de encoderbalk op het scherm (Programmeren). Het scherm
+//!   zegt welke eigenschappen erop liggen; de knop zet die eigenschap voor de
+//!   geselecteerde armaturen en de lichtkrans toont de waarde van de eerste.
 //!
 //! **Stand Masters**: submasters en grandmaster.
 //! - fader 1–7: submaster (pagina × 7 + 1 … 7); fader 8: grandmaster;
 //! - bovenste knoppenrij 1–7: submaster vol of weer uit; knop 8: blackout;
-//! - onderste knoppenrij 5 en 6: vorige / volgende pagina met submasters.
+//! - onderste knoppenrij 5 en 6: vorige / volgende pagina met submasters;
+//! - draaiknop 1–7: snelheid van de effecten op die submaster (midden =
+//!   normaal, links ¼×, rechts 4×); draaiknop 8: snelheid van alle effecten.
 //!
 //! Verandert iets ergens anders (op een scherm, een cue), dan bewegen de
 //! motorfaders mee. Een fader die net is aangeraakt, krijgt even geen
@@ -29,11 +34,12 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use sterklicht_control::{ControlEvent, Feedback, SharedSurface, SurfaceMsg};
 use sterklicht_core::SharedState;
+use sterklicht_show::fixture::Attribute;
 use tokio::sync::broadcast;
 
 use crate::actions::{self, Action};
-use crate::show::ShowControl;
-use crate::web::{to_json, ServerMsg};
+use crate::show::{ShowCmd, ShowControl};
+use crate::web::{show_msgs, to_json, ServerMsg};
 
 /// Aantal faders per bank.
 pub const BANK: u16 = 8;
@@ -81,6 +87,9 @@ pub struct SurfaceInfo {
     pub size: u16,
     /// Pagina met submasters (0 = submasters 1–7).
     pub sub_page: u32,
+    /// Eigenschappen op de draaiknoppen 1–8 in de stand Kanalen (de
+    /// encoderbalk op het scherm). Leeg = de draaiknoppen doen niets.
+    pub encoders: Vec<Attribute>,
 }
 
 impl SurfaceInfo {
@@ -92,6 +101,7 @@ impl SurfaceInfo {
             first_channel: 1,
             size: BANK,
             sub_page: 0,
+            encoders: Vec::new(),
         }
     }
 }
@@ -117,6 +127,7 @@ pub struct Link {
     universes: u16,
     last_fader: [Option<u8>; 8],
     last_led: [Option<bool>; 24],
+    last_enc: [Option<u8>; 8],
     touched: [Option<Instant>; 8],
     /// Knoppen waarvan het lampje uit moet.
     clear_leds: Vec<u8>,
@@ -137,6 +148,7 @@ impl Link {
             universes,
             last_fader: [None; 8],
             last_led: [None; 24],
+            last_enc: [None; 8],
             touched: [None; 8],
             clear_leds: Vec::new(),
             last_mode: PanelMode::Channels,
@@ -171,6 +183,7 @@ impl Link {
     fn resend_all(&mut self) {
         self.last_fader = [None; 8];
         self.last_led = [None; 24];
+        self.last_enc = [None; 8];
         self.touched = [None; 8];
     }
 
@@ -235,6 +248,20 @@ impl Link {
         first: u16,
     ) -> Vec<ServerMsg> {
         match ev {
+            ControlEvent::Encoder { index, level } if index < 8 => {
+                let Some(attr) = self.info().encoders.get(index as usize).cloned() else {
+                    return Vec::new();
+                };
+                self.last_enc[index as usize] = Some(level);
+                let cmd = ShowCmd::Set { attr, value: level as u16 * 257 };
+                match self.show.apply(cmd) {
+                    Ok(changed) => show_msgs(&self.show, changed),
+                    Err(e) => {
+                        log::debug!("draaiknop {}: {e}", index + 1);
+                        Vec::new()
+                    }
+                }
+            }
             ControlEvent::Fader { index, level } if index < 8 => {
                 let i = index as usize;
                 self.touched[i] = Some(now);
@@ -278,6 +305,15 @@ impl Link {
             }
             ControlEvent::Button { index: 7, pressed: true } => {
                 actions::run(&self.show, Action::Blackout, None)
+            }
+            ControlEvent::Encoder { index, level } if index < 8 => {
+                self.last_enc[index as usize] = Some(level);
+                let action = if index == 7 {
+                    Action::FxSpeed
+                } else {
+                    Action::SubSpeed(sub_id(page, index))
+                };
+                actions::run(&self.show, action, Some(level))
             }
             ControlEvent::Button { index, pressed: true }
                 if index == BTN_PAGE_DOWN || index == BTN_PAGE_UP =>
@@ -330,6 +366,7 @@ impl Link {
         }
         let mut faders = [0u8; 8];
         let mut leds = [false; 8];
+        let mut rings = [0u8; 8];
         let paused = match info.mode {
             PanelMode::Channels => {
                 for i in 0..8u8 {
@@ -337,7 +374,9 @@ impl Link {
                     faders[i as usize] = v;
                     leds[i as usize] = v > 0;
                 }
-                self.show.lock().playback.paused()
+                let mut core = self.show.lock();
+                encoder_rings(&mut core, &info.encoders, &mut rings, now);
+                core.playback.paused()
             }
             PanelMode::Masters => {
                 let core = self.show.lock();
@@ -348,6 +387,11 @@ impl Link {
                 }
                 faders[7] = level8(core.grandmaster);
                 leds[7] = core.blackout;
+                for i in 0..7u8 {
+                    let s = core.sub_speed.get(&sub_id(info.sub_page, i)).copied();
+                    rings[i as usize] = actions::level_of(s.unwrap_or(1.0));
+                }
+                rings[7] = actions::level_of(core.fx_speed);
                 core.playback.paused()
             }
         };
@@ -358,6 +402,10 @@ impl Link {
             if !hands_on && self.last_fader[k] != Some(v) {
                 self.last_fader[k] = Some(v);
                 out.push(Feedback::Fader { index: i, level: v });
+            }
+            if self.last_enc[k] != Some(rings[k]) {
+                self.last_enc[k] = Some(rings[k]);
+                out.push(Feedback::Encoder { index: i, level: rings[k] });
             }
             if self.last_led[k] != Some(leds[k]) {
                 self.last_led[k] = Some(leds[k]);
@@ -370,6 +418,45 @@ impl Link {
             out.push(Feedback::Button { index: BTN_PAUSE, lit: paused });
         }
         out
+    }
+}
+
+/// Lichtkransen van de draaiknoppen in de stand Kanalen: de waarde van elke
+/// eigenschap op de encoderbalk bij de eerste geselecteerde armatuur (uit de
+/// programmer, anders wat er nu uit de lamp komt).
+fn encoder_rings(
+    core: &mut crate::show::Core,
+    attrs: &[Attribute],
+    rings: &mut [u8; 8],
+    now: Instant,
+) {
+    let Some(&first) = core.programmer.selection.first() else { return };
+    if attrs.is_empty() {
+        return;
+    }
+    let mut out = None;
+    for (i, a) in attrs.iter().take(8).enumerate() {
+        let prog = core
+            .programmer
+            .values
+            .get(&first)
+            .and_then(|m| m.get(a))
+            .and_then(|v| core.show.palettes.resolve(first, a, *v));
+        let v = match prog {
+            Some(v) => v,
+            None => {
+                let levels = out.get_or_insert_with(|| core.levels(now));
+                levels.get(&first).and_then(|m| m.get(a)).copied().unwrap_or(0)
+            }
+        };
+        rings[i] = level8(v);
+    }
+}
+
+/// Zet de eigenschappen op de draaiknoppen (stand Kanalen) vanaf een scherm.
+pub fn set_encoders(info: &SharedInfo, attrs: Vec<Attribute>) {
+    if let Ok(mut i) = info.lock() {
+        i.encoders = attrs.into_iter().take(8).collect();
     }
 }
 
@@ -614,6 +701,16 @@ mod tests {
         l.handle(button(BTN_PAGE_DOWN), now);
         l.handle(button(BTN_PAGE_DOWN), now);
         assert_eq!(l.info().sub_page, 0);
+        // Draaiknop 1 = snelheid effecten submaster 1, draaiknop 8 = alle effecten.
+        l.resend_all();
+        let fb = l.feedback(now);
+        assert!(fb.contains(&Feedback::Encoder { index: 0, level: 128 }), "midden = normaal");
+        l.handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 0, level: 255 }), now);
+        assert_eq!(l.show.lock().sub_speed.get(&1), Some(&4.0));
+        l.handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 7, level: 0 }), now);
+        assert_eq!(l.show.lock().fx_speed, 0.25);
+        l.show.apply(crate::show::ShowCmd::FxSpeed { speed: 1.0 }).unwrap();
+        assert!(l.feedback(now).contains(&Feedback::Encoder { index: 7, level: 128 }));
         // Terug naar kanalen.
         l.handle(button(BTN_MODE), now);
         assert_eq!(l.info().mode, PanelMode::Channels);
@@ -653,5 +750,47 @@ mod tests {
         assert!(!set_bank(&info, 2, 0, 1));
         assert!(set_bank(&info, 2, 2, 20));
         assert_eq!(info.lock().unwrap().first_channel, 17);
+    }
+
+    #[test]
+    fn draaiknoppen_volgen_de_encoderbalk() {
+        let mut l = link();
+        let now = Instant::now();
+        for c in [
+            r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#,
+            r#"{"op":"select","fixtures":[1]}"#,
+        ] {
+            let cmd: crate::show::ShowCmd = serde_json::from_str(c).unwrap();
+            l.show.apply(cmd).unwrap();
+        }
+        connect(&mut l, now);
+        // Zonder eigenschappen op de knoppen gebeurt er niets.
+        assert!(l
+            .handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 0, level: 200 }), now)
+            .is_empty());
+        set_encoders(&l.info, vec![Attribute::Dimmer]);
+        l.handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 0, level: 255 }), now);
+        let v = l
+            .show
+            .lock()
+            .programmer
+            .values
+            .get(&1)
+            .and_then(|m| m.get(&Attribute::Dimmer))
+            .copied();
+        assert_eq!(v, Some(sterklicht_show::values::Value::Raw(65535)));
+        // De lichtkrans volgt een wijziging van het scherm.
+        let cmd: crate::show::ShowCmd =
+            serde_json::from_str(r#"{"op":"command","text":"1 @ 50"}"#).unwrap();
+        l.show.apply(cmd).unwrap();
+        let fb = l.feedback(now);
+        assert!(
+            fb.iter().any(|f| matches!(f, Feedback::Encoder { index: 0, level: 127 | 128 })),
+            "{fb:?}"
+        );
+        // Draaiknop 2 heeft geen eigenschap: niets.
+        assert!(l
+            .handle(SurfaceMsg::Event(ControlEvent::Encoder { index: 1, level: 9 }), now)
+            .is_empty());
     }
 }

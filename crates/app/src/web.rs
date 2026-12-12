@@ -48,10 +48,13 @@ const FILES: &[(&str, &str, &str)] = &[
         "text/javascript; charset=utf-8",
         include_str!("../static/js/programmer.js"),
     ),
+    ("/js/effects.js", "text/javascript; charset=utf-8", include_str!("../static/js/effects.js")),
+    ("/js/smoke.js", "text/javascript; charset=utf-8", include_str!("../static/js/smoke.js")),
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
+    ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
     ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
     ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
@@ -82,6 +85,7 @@ pub struct AppState {
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
+    update: crate::update::UpdateCtl,
     pairing: Pairing,
     /// Ingetrokken tablets: hun open verbindingen gaan dicht.
     revoked: broadcast::Sender<String>,
@@ -115,6 +119,7 @@ impl AppState {
             show,
             midi,
             library,
+            update: Default::default(),
             pairing: Pairing::default(),
             revoked: broadcast::channel(16).0,
             port: 8080,
@@ -186,6 +191,11 @@ pub enum ClientMsg {
         #[serde(default)]
         sub_page: Option<u32>,
     },
+    /// Eigenschappen op de draaiknoppen van het paneel (de encoderbalk).
+    #[serde(rename = "panel_encoders")]
+    PanelEncoders {
+        attrs: Vec<sterklicht_show::fixture::Attribute>,
+    },
     /// MIDI-functie leren (of stoppen met `null`).
     #[serde(rename = "midi_learn")]
     MidiLearn {
@@ -206,6 +216,15 @@ pub enum ClientMsg {
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
+    /// Zoeken naar een nieuwe versie van Sterklicht.
+    #[serde(rename = "update_check")]
+    UpdateCheck,
+    /// Nieuwe versie downloaden en installeren.
+    #[serde(rename = "update_install")]
+    UpdateInstall,
+    /// Na het vervangen van het AppImage: opnieuw starten.
+    #[serde(rename = "update_restart")]
+    UpdateRestart,
     /// Tablet koppelen: toestaan, weigeren of later intrekken (alleen op de lichttafel zelf).
     #[serde(rename = "pair_approve")]
     PairApprove {
@@ -274,6 +293,8 @@ pub enum ServerMsg {
     },
     /// Grandmaster, blackout en submasterfaders.
     Masters(Masters),
+    /// Rook en haze: wat er nu uitgaat, stoot, timer, noodstop.
+    Smoke(crate::smoke::SmokeStatus),
     Backups {
         list: Vec<BackupInfo>,
     },
@@ -294,6 +315,8 @@ pub enum ServerMsg {
     },
     /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
     Library(LibraryInfo),
+    /// Updates van Sterklicht zelf.
+    Update(crate::update::UpdateInfo),
     /// Volledig armatuurtype (antwoord op get_type).
     Fixturetype {
         fixture_type: sterklicht_show::FixtureType,
@@ -531,11 +554,23 @@ fn spawn_show_ticker(state: AppState) {
             }
         }
     });
+    // Eén keer kort na het starten stil zoeken naar een nieuwe versie.
+    {
+        let (up, tx) = (state.update.clone(), state.tx.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            if up.start("Zoeken naar updates…") {
+                up.check(true);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            }
+        });
+    }
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_millis(100));
         let mut last_play = String::new();
         let mut last_out = String::new();
         let mut last_dmx = String::new();
+        let mut last_smoke = String::new();
         loop {
             tick.tick().await;
             let play = to_json(&ServerMsg::Playback(state.show.playback()));
@@ -547,6 +582,11 @@ fn spawn_show_ticker(state: AppState) {
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
+            }
+            let smoke = to_json(&ServerMsg::Smoke(state.show.smoke()));
+            if smoke != last_smoke {
+                let _ = state.tx.send(smoke.clone());
+                last_smoke = smoke;
             }
             let dmx = to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() });
             if dmx != last_dmx {
@@ -654,9 +694,12 @@ fn admin_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Admin(AdminInfo {
         remote_active: state.remote,
         remote_saved: state.net.settings.lock().map(|s| s.remote).unwrap_or(false),
-        addresses: network::list_interfaces()
-            .into_iter()
-            .map(|i| format!("http://{}:{}", i.ip, state.port))
+        addresses: std::iter::once(crate::mdns::url(state.port))
+            .chain(
+                network::list_interfaces()
+                    .into_iter()
+                    .map(|i| format!("http://{}:{}", i.ip, state.port)),
+            )
             .collect(),
         show_file: show_path(state.show.path.as_ref()),
         backup_dir: show_path(state.show.backup_dir().as_ref()),
@@ -748,6 +791,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             panel::set_mode(&state.surface, mode, sub_page);
             surface_msg(state)
         }
+        ClientMsg::PanelEncoders { attrs } => {
+            panel::set_encoders(&state.surface, attrs);
+            surface_msg(state)
+        }
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
         ClientMsg::GetAdmin => admin_msg(state),
@@ -807,6 +854,41 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             });
             ServerMsg::Library(state.library.info())
         }
+        ClientMsg::UpdateCheck => {
+            if !state.update.start("Zoeken naar updates…") {
+                return Err("er wordt al naar updates gezocht".into());
+            }
+            let (up, tx) = (state.update.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                up.check(false);
+                let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateInstall => {
+            if !state.update.start("Downloaden…") {
+                return Err("er is al een update bezig".into());
+            }
+            let (up, tx, quit) = (state.update.clone(), state.tx.clone(), state.quit.clone());
+            std::thread::spawn(move || {
+                let send = |i| {
+                    let _ = tx.send(to_json(&ServerMsg::Update(i)));
+                };
+                let must_quit = up.install(&send);
+                send(up.info());
+                if must_quit {
+                    // Even wachten zodat de schermen de melding nog zien.
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    quit.notify_one();
+                }
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateRestart => {
+            state.update.restart()?;
+            state.quit.notify_one();
+            return Ok(Vec::new());
+        }
     };
     Ok(vec![one])
 }
@@ -830,6 +912,9 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::Remote { .. }
             | ClientMsg::Quit
             | ClientMsg::LibraryUpdate
+            | ClientMsg::UpdateCheck
+            | ClientMsg::UpdateInstall
+            | ClientMsg::UpdateRestart
     )
 }
 
@@ -864,8 +949,10 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
         to_json(&state.midi.msg()),
         to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
         to_json(&ServerMsg::Masters(state.show.masters())),
+        to_json(&ServerMsg::Smoke(state.show.smoke())),
         to_json(&welcome_msg(&state)),
         to_json(&ServerMsg::Library(state.library.info())),
+        to_json(&ServerMsg::Update(state.update.info())),
         to_json(&pairing_msg(&state)),
         to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
     ];
