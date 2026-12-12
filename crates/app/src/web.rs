@@ -230,6 +230,10 @@ pub enum ClientMsg {
     /// De ingebouwde testshow laden (de huidige show gaat eerst in een back-up).
     #[serde(rename = "test_show")]
     TestShow,
+    /// Preview: de stand van een cue opvragen, zonder hem af te spelen.
+    Preview {
+        cue: String,
+    },
     /// Art-Net-nodes in het netwerk zoeken (ArtPoll).
     #[serde(rename = "artnet_discover")]
     ArtnetDiscover,
@@ -304,6 +308,11 @@ pub enum ServerMsg {
         interfaces: Vec<Interface>,
         settings: NetworkSettings,
         warnings: Vec<String>,
+    },
+    /// Stand van een cue voor Preview (alleen naar het scherm dat erom vroeg).
+    Preview {
+        cue: String,
+        levels: sterklicht_show::Levels,
     },
     /// Gevonden Art-Net-nodes.
     #[serde(rename = "artnet_nodes")]
@@ -912,6 +921,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             let changed = state.show.apply(ShowCmd::OpenShow { text: show.to_json() })?;
             return Ok(show_msgs(&state.show, changed));
         }
+        ClientMsg::Preview { cue } => {
+            let levels = state.show.preview(&cue)?;
+            ServerMsg::Preview { cue, levels }
+        }
         ClientMsg::ArtnetDiscover => {
             let targets = discover_targets(state);
             let tx = state.tx.clone();
@@ -1131,7 +1144,12 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             match reply {
                 Ok(out) => {
                     for m in out {
-                        let _ = recv_state.tx.send(to_json(&m));
+                        // Een preview is alleen voor het scherm dat erom vroeg.
+                        if matches!(m, ServerMsg::Preview { .. }) {
+                            let _ = direct_tx.send(to_json(&m)).await;
+                        } else {
+                            let _ = recv_state.tx.send(to_json(&m));
+                        }
                     }
                 }
                 Err(message) => {

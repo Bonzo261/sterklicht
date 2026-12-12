@@ -39,6 +39,8 @@ pub struct Core {
     pub blackout: bool,
     /// Stellen: lampen vol aan om te richten, los van de show.
     pub check: Check,
+    /// Blind: de programmer komt niet op het toneel (wel op de schermen).
+    pub blind: bool,
     /// Lopende effecten (uit de programmer).
     pub effects: Effects,
     /// Effecten uit de cuelijst, en voor welke stand (show-versie, cue) ze gelden.
@@ -359,6 +361,7 @@ impl Core {
             grandmaster: FULL,
             blackout: false,
             check: Check::default(),
+            blind: false,
             effects: Effects::default(),
             cue_fx: Effects::default(),
             cue_fx_for: None,
@@ -389,6 +392,7 @@ impl Core {
             grandmaster,
             blackout,
             check,
+            blind,
             effects,
             cue_fx,
             cue_fx_for,
@@ -446,10 +450,13 @@ impl Core {
         sub_fx.advance(now, &|id| fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0));
         effect::apply(show, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
-        let mut out = combine(&pb, &prog);
         effects.advance(now, &|_| fx_speed);
-        effect::apply(show, &mut out, &effects.running());
-        if programmer.highlight {
+        // Blind: programmer, zijn effecten en highlight blijven van het toneel af.
+        let mut out = if *blind { pb } else { combine(&pb, &prog) };
+        if !*blind {
+            effect::apply(show, &mut out, &effects.running());
+        }
+        if programmer.highlight && !*blind {
             let hl = Check { fixtures: programmer.active(), solo: false };
             apply_check(&mut out, show, &prog, &hl);
         }
@@ -631,6 +638,11 @@ pub enum ShowCmd {
     /// Volgende (1) of vorige (-1) lamp uit de selectie; 0 = weer allemaal.
     Step {
         dir: i32,
+    },
+    /// Blind aan, uit of (zonder `on`) omzetten.
+    Blind {
+        #[serde(default)]
+        on: Option<bool>,
     },
     /// Highlight aan, uit of (zonder `on`) omzetten.
     Highlight {
@@ -1065,6 +1077,7 @@ impl ShowControl {
             grandmaster,
             blackout,
             check,
+            blind,
             effects,
             cue_fx,
             cue_fx_for: _,
@@ -1285,6 +1298,10 @@ impl ShowControl {
                 programmer.step(dir);
                 PROG
             }
+            ShowCmd::Blind { on } => {
+                *blind = on.unwrap_or(!*blind);
+                PROG
+            }
             ShowCmd::Highlight { on } => {
                 programmer.highlight = on.unwrap_or(!programmer.highlight);
                 PROG
@@ -1376,10 +1393,16 @@ impl ShowControl {
                 };
                 // Effecten gaan mee de cue in en lopen zonder hapering door.
                 show.cues.add_effects(index, &fx);
-                cue_fx.adopt(effects);
-                // Direct naar de nieuwe cue, zodat het toneel er hetzelfde uitziet.
-                show.active_cue = Some(n);
-                *message = Some(format!("Cue {n} opgeslagen"));
+                if *blind {
+                    // Blind: het toneel blijft zoals het was.
+                    effects.stop_all();
+                    *message = Some(format!("Cue {n} blind opgeslagen"));
+                } else {
+                    cue_fx.adopt(effects);
+                    // Direct naar de nieuwe cue, zodat het toneel er hetzelfde uitziet.
+                    show.active_cue = Some(n);
+                    *message = Some(format!("Cue {n} opgeslagen"));
+                }
                 SHOW
             }
             ShowCmd::Update { number, mode } => {
@@ -1730,6 +1753,7 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
             highlight: core.programmer.highlight,
+            blind: core.blind,
             message,
             check: core.check.clone(),
             effects: core
@@ -1765,6 +1789,20 @@ impl ShowControl {
     /// Huidige uitvoer per armatuur (voor de tegels op het scherm).
     pub fn output(&self) -> Levels {
         self.lock().levels(Instant::now())
+    }
+
+    /// Preview: hoe een cue eruitziet, zonder hem af te spelen. Staat Blind
+    /// aan, dan ligt de programmer eroverheen (waar je blind aan werkt).
+    pub fn preview(&self, number: &str) -> Result<Levels, String> {
+        let core = self.lock();
+        let n: sterklicht_show::CueNumber = number.trim().parse()?;
+        let i = core.show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+        let mut out = Playback::cue_levels(&core.show, Some(i));
+        if core.blind {
+            let prog = core.show.palettes.resolve_all(&core.programmer.values);
+            out = combine(&out, &prog);
+        }
+        Ok(out)
     }
 }
 
@@ -2002,6 +2040,8 @@ pub struct ProgrammerData {
     /// Volgende/vorige: de ene lamp waar je nu aan werkt.
     pub single: Option<u32>,
     pub highlight: bool,
+    /// Blind: de programmer komt niet op het toneel.
+    pub blind: bool,
     pub message: Option<String>,
     pub check: Check,
     /// Lopende effecten.
@@ -2554,6 +2594,30 @@ mod tests {
         assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(500));
         assert_eq!(p.values[&3][&Attribute::Dimmer], Value::Raw(1000));
         assert!(c.apply(cmd(r#"{"op":"fan","attr":"pan","from":0,"to":1}"#)).is_err());
+    }
+
+    #[test]
+    fn blind_en_preview() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ 50"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        // Blind: de programmer gaat niet naar buiten, maar opnemen werkt gewoon.
+        c.apply(cmd(r#"{"op":"blind"}"#)).unwrap();
+        assert!(c.programmer().blind);
+        c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], 0, "blind: niet op het toneel");
+        // Preview van cue 1 toont de cue met de blinde programmer erover.
+        let p = c.preview("1").unwrap();
+        assert_eq!(p[&1][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
+        assert_eq!(p[&2][&Attribute::Dimmer], FULL);
+        c.apply(cmd(r#"{"op":"record","number":"2","mode":"track"}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], 0, "cue 2 is opgenomen, niet gespeeld");
+        assert_eq!(c.preview("2").unwrap()[&2][&Attribute::Dimmer], FULL);
+        assert!(c.preview("9").is_err());
+        c.apply(cmd(r#"{"op":"blind","on":false}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], FULL, "zonder blind weer op het toneel");
     }
 
     #[test]

@@ -758,3 +758,10 @@ table.nodes th, table.nodes td { text-align: left; padding: 8px 10px; border-bot
 table.nodes td:nth-child(3) { white-space: pre; font-variant-numeric: tabular-nums; }
 #nodes-info.warn { color: var(--bad); }
 .admgroup > .nodescard { grid-column: 1 / -1; }
+
+/* Blind en Preview */
+button.blindbadge { background: #3a6df0; color: #fff; border: 0; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+button.previewbadge { background: #8a4df0; color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
+#prog-blind.on { background: #3a6df0; color: #fff; border-color: #3a6df0; }
+body.blind-on header { box-shadow: inset 0 -3px 0 #3a6df0; }
+body.preview-on .tiles, body.preview-on #fixlistwrap, body.preview-on svg.stage { outline: 2px dashed #8a4df0; outline-offset: 4px; }

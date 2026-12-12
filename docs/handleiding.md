@@ -350,6 +350,20 @@ toneel blijft gelijk. Een cue bewaart alleen wat hij verandert; de rest loopt
 door uit eerdere cues (tracking). Met **Alleen deze cue** geldt een wijziging
 alleen in die ene cue.
 
+**Blind.** Met **Blind** (naast Opnemen) werk je in de programmer zonder dat
+het toneel verandert. Wat je instelt gaat niet naar de lampen; het publiek
+blijft de lopende cue zien. Bovenin staat dan een blauw **BLIND**. Neem je op,
+dan komt de cue in de lijst, maar de cuelijst blijft staan waar hij stond.
+Zet Blind uit om de programmer weer live te zien.
+
+**Preview.** Met **Preview…** kies je een cue (standaard de volgende) en zie je
+op dit scherm hoe die eruitziet: tegels, lijst, Toneel en Live licht tonen dan
+die cue, met een paarse stippelrand en bovenin **Preview cue 3 ✕**. De
+uitvoer naar de lampen verandert niet. In Blind zie je de programmer bovenop
+die cue, zodat je een cue in het donker kunt bijwerken. Tik op ✕ om te
+stoppen. Bij Afspelen kan het ook met **Preview** onder de cuelijst, voor de
+gekozen cue. Preview geldt alleen voor het scherm waarop je hem aanzet.
+
 ### Effecten
 
 Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en

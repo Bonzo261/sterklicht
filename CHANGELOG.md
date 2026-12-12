@@ -20,6 +20,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   nodes in het netwerk. Je ziet per node de naam, het IP- en MAC-adres en de
   universe per uitgang, en met Instellen… geef je een node een andere naam of
   andere universes.
+- **Blind en Preview**: met Blind werk je in de programmer zonder dat het
+  toneel verandert, en neem je cues op in het donker. Met Preview zie je op
+  één scherm hoe een cue eruitziet, zonder dat de lampen meedoen.
 
 ### Opgelost
 

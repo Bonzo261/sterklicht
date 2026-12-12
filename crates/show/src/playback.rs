@@ -137,6 +137,12 @@ impl Playback {
         out
     }
 
+    /// Volledige stand van een cue (beginwaarden plus tracking), los van wat
+    /// er nu speelt. Voor Preview.
+    pub fn cue_levels(show: &Show, index: Option<usize>) -> Levels {
+        Self::compute(show, index)
+    }
+
     /// Stand van de cue na `index` (voor Move in Black), met eigen cache.
     fn next_state(&mut self, show: &Show, rev: u64, index: Option<usize>) -> Option<Levels> {
         let next = index.map_or(0, |i| i + 1);

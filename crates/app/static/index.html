@@ -35,6 +35,8 @@
   <button id="progclear" type="button" class="danger" hidden title="Programmer leegmaken">Clear</button>
   <span id="smokeon" class="smokeon" hidden></span>
   <button id="smokestop" type="button" class="smokestop" hidden>Rook uit</button>
+  <button id="blindbadge" type="button" class="blindbadge" hidden title="Blind: wat je programmeert komt niet op het toneel. Tik om Blind uit te zetten.">Blind</button>
+  <button id="previewbadge" type="button" class="previewbadge" hidden title="Preview: de schermen tonen een cue in plaats van het toneel. Tik om te stoppen."></button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
   <button id="viewbtn" type="button" class="viewbtn" title="Opgeslagen weergaven van dit scherm (Alt+1…9)">Weergaven</button>
   <button id="helpbtn" type="button" class="helpbtn" title="Infostand: tik daarna op een knop voor uitleg (Esc = stoppen)" aria-label="Infostand">?</button>
@@ -67,6 +69,7 @@
       <button type="button" id="ce-times" title="Eigen fadetijd en delay voor kleur, positie en beam">Tijden…</button>
       <button type="button" id="ce-parts" title="Part cues: lampen met eigen fade en delay binnen deze cue">Delen…</button>
       <button type="button" id="ce-goto">Ga naar</button>
+      <button type="button" id="ce-preview" title="Deze cue op dit scherm bekijken zonder hem af te spelen">Preview</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
       <button type="button" id="ce-smoke" hidden>Rook…</button>
       <button type="button" id="ce-delete" class="danger">Verwijderen</button>
@@ -143,6 +146,8 @@
       <button type="button" id="rec-update">Bijwerken</button>
       <label class="row"><input type="checkbox" id="rec-cueonly"> Alleen deze cue</label>
       <span class="spacer"></span>
+      <button type="button" id="prog-blind" aria-pressed="false" title="Blind: programmeren zonder dat het op het toneel komt. Opnemen werkt gewoon.">Blind</button>
+      <button type="button" id="prog-preview" title="Preview: een cue op dit scherm bekijken zonder hem af te spelen">Preview…</button>
       <button type="button" id="prog-home">Home</button>
       <button type="button" id="prog-release">Selectie loslaten</button>
       <button type="button" id="prog-clear" class="danger">Clear</button>

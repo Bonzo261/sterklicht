@@ -327,7 +327,48 @@ on("masters", (m) => { S.masters = m; });
 on("midi", (m) => { S.midi = m; });
 on("programmer", (m) => { S.prog = m; });
 on("playback", (m) => { S.play = m; });
-on("output", (m) => { S.output = m.levels; });
+on("output", (m) => { if (!m.preview) S.live = m.levels; S.output = S.preview ? S.preview.levels : m.levels; });
+
+// --- Preview en Blind ----------------------------------------------------------
+// Preview: dit scherm toont de stand van een cue in plaats van het toneel
+// (tegels, lijst, encoders en Live licht). Alleen op dit scherm.
+S.preview = null;
+let previewCue = null;
+function startPreview(cue) {
+  previewCue = cue ? String(cue) : null;
+  if (!previewCue) {
+    S.preview = null; renderPreviewBadge();
+    // Terug naar het toneel zoals het nu is.
+    if (S.live) for (const fn of handlers["output"] || []) fn({ type: "output", levels: S.live });
+    return;
+  }
+  send({ type: "preview", cue: previewCue });
+}
+function renderPreviewBadge() {
+  const b = $("previewbadge");
+  b.hidden = !previewCue;
+  b.textContent = previewCue ? "Preview cue " + previewCue + " ✕" : "";
+  document.body.classList.toggle("preview-on", !!previewCue);
+}
+on("preview", (m) => {
+  if (m.cue !== previewCue) return;
+  S.preview = m; S.output = m.levels; renderPreviewBadge();
+  for (const fn of handlers["output"] || []) fn({ type: "output", levels: m.levels, preview: true });
+});
+$("previewbadge").onclick = () => startPreview(null);
+// Een cue of de programmer verandert: de preview opnieuw ophalen.
+let previewTimer = null;
+function refreshPreview() {
+  if (!previewCue || previewTimer) return;
+  previewTimer = setTimeout(() => { previewTimer = null; if (previewCue) send({ type: "preview", cue: previewCue }); }, 150);
+}
+on("showdata", (m) => { if (previewCue && !m.cues.some((c) => c.number === previewCue)) startPreview(null); else refreshPreview(); });
+on("programmer", (m) => {
+  $("blindbadge").hidden = !m.blind;
+  document.body.classList.toggle("blind-on", !!m.blind);
+  if (m.blind) refreshPreview();
+});
+$("blindbadge").onclick = () => cmd("blind", { on: false });
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");

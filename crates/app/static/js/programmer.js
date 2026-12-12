@@ -700,6 +700,21 @@ $("rec-update").onclick = () => {
   $("rec-number").value = "";
 };
 $("prog-clear").onclick = () => cmd("clear");
+$("prog-blind").onclick = () => cmd("blind", {});
+$("prog-preview").onclick = async () => {
+  const cues = S.show ? S.show.cues : [];
+  if (!cues.length) { message("Er zijn nog geen cues om te bekijken.", true); return; }
+  const def = (S.play && (S.play.next || S.play.current)) || cues[0].number;
+  const r = await ask("Preview", [
+    { text: "Dit scherm toont de gekozen cue in plaats van het toneel: tegels, lijst, encoders en Live licht. Op het toneel verandert niets. Staat Blind aan, dan zie je je programmer over de cue heen." },
+    { id: "cue", label: "Cue", value: def, options: cues.map((c) => [c.number, c.number + (c.label ? " · " + c.label : "")]) },
+  ], "Bekijken");
+  if (r) startPreview(r.cue);
+};
+on("programmer", (m) => {
+  $("prog-blind").classList.toggle("on", !!m.blind);
+  $("prog-blind").setAttribute("aria-pressed", m.blind ? "true" : "false");
+});
 $("prog-home").onclick = () => cmd("home");
 $("prog-release").onclick = () => cmd("release", { attr: null });
 $("sel-all").onclick = () => cmd("select", { fixtures: fixtures().map((f) => f.number) });
