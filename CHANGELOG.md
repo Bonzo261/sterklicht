@@ -6,6 +6,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+## [0.3.0] - 2026-12-12
+
 ### Nieuw
 
 - **Follow en Wait**: een cue kan vanzelf starten, direct na de vorige cue
@@ -89,5 +91,6 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.2.0...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.3.0...main
+[0.3.0]: https://github.com/Bonzo261/sterklicht/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Bonzo261/sterklicht/releases/tag/v0.2.0
