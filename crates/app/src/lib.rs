@@ -17,6 +17,7 @@ mod settings;
 mod show;
 mod smoke;
 mod surface;
+mod testshow;
 mod update;
 mod web;
 

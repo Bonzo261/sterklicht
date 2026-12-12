@@ -213,6 +213,9 @@ pub enum ClientMsg {
     LibraryAdd {
         key: String,
     },
+    /// De ingebouwde testshow laden (de huidige show gaat eerst in een back-up).
+    #[serde(rename = "test_show")]
+    TestShow,
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
@@ -840,6 +843,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::LibraryAdd { key } => {
             let fixture_type = state.library.fixture(&key)?;
             let changed = state.show.apply(ShowCmd::AddLibraryType { fixture_type })?;
+            return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::TestShow => {
+            let show = crate::testshow::build(&|k| state.library.fixture(k))?;
+            let changed = state.show.apply(ShowCmd::OpenShow { text: show.to_json() })?;
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::LibraryUpdate => {

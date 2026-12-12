@@ -212,4 +212,8 @@ $("show-new").onclick = async () => {
   if (await ask("Nieuwe, lege show beginnen?", [{ text: "Patch, groepen, presets en cues van de huidige show worden gewist. Download hem eerst als je hem wilt bewaren." }], "Nieuwe show")) cmd("new_show");
 };
 
+$("show-test").onclick = async () => {
+  if (await ask("Testshow laden?", [{ text: "De huidige show wordt vervangen door de testshow. Er wordt eerst een back-up van gemaakt." }], "Testshow laden")) send({ type: "test_show" });
+};
+
 on("programmer", (m) => { if (m.message && /Profiel/.test(m.message)) message(m.message); });

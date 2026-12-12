@@ -204,3 +204,10 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 2. Draai aan Intensiteit: alleen die lamp verandert. **Lamp ▶** en **◀ Lamp** gaan rond; **Alle lampen** werkt weer met allemaal.
 3. Druk **Highlight**: de lamp waar je aan werkt brandt vol in wit. Neem een cue op: daar staat de highlight niet in. Nog eens Highlight = uit.
 4. Zet alle 4 op 50%, zet **Fan** aan en sleep de Intensiteit-encoder omhoog: de eerste lamp gaat omlaag, de laatste omhoog, en de encoder toont bijv. `25–75%`.
+
+## Test voor de testshow
+
+1. Kies op het welkomstscherm **Testshow**: de show heet Testshow en heeft 23 lampen en 6 cues.
+2. Ga naar Toneel, zet **Live licht** aan en druk een paar keer GO: de washes worden amber, de spots wit, bij cue 4 wordt alles rood.
+3. Na cue 4 start cue 5 (Feest) na 4 s vanzelf: de pars lopen door de regenboog en de spots draaien rondjes.
+4. In Beheer staat er een back-up van de show van vóór de testshow.
