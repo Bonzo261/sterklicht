@@ -1,0 +1,338 @@
+//! Het toneel van bovenaf: hoe groot het is, de ophangpunten (trekken,
+//! zaalbruggen, torens) en waar elke lamp hangt.
+//!
+//! Afstanden in meters. `x` loopt van links naar rechts zoals het publiek
+//! kijkt, `y` van de voorrand (0) naar achteren; negatief is de zaal. Links
+//! van 0 en rechts van `width` liggen de coulissen. `height` is de hanghoogte
+//! en `rotation` de draaiing in graden (0 = naar het publiek); die zijn er voor
+//! de richting van de bundel en een latere 3D-weergave.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    pub x: f32,
+    pub y: f32,
+    #[serde(default = "default_height")]
+    pub height: f32,
+    #[serde(default)]
+    pub rotation: f32,
+    /// Het ophangpunt waar de lamp aan hangt (schuift mee als dat verplaatst).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<u32>,
+}
+
+fn default_height() -> f32 {
+    5.0
+}
+
+/// Soort ophangpunt. Een trek en een brug zijn lijnen (een trek dwars over
+/// het toneel of door de zaal, een brug langs de zijkant), een toren is een punt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RigKind {
+    Bar,
+    Bridge,
+    Tower,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RigPosition {
+    #[serde(default)]
+    pub id: u32,
+    pub name: String,
+    pub kind: RigKind,
+    pub x1: f32,
+    pub y1: f32,
+    /// Eindpunt (bij een toren gelijk aan het beginpunt).
+    #[serde(default)]
+    pub x2: f32,
+    #[serde(default)]
+    pub y2: f32,
+    /// Hoogte van de trek of brug; bij een toren de bovenkant.
+    #[serde(default = "default_height")]
+    pub height: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stage {
+    pub width: f32,
+    pub depth: f32,
+    /// Diepte van de zaal vóór het toneel (voor zaalbruggen en FOH).
+    #[serde(default = "default_audience")]
+    pub audience: f32,
+    /// Breedte van de coulissen links en rechts.
+    #[serde(default = "default_wings")]
+    pub wings: f32,
+    #[serde(default)]
+    pub positions: Vec<RigPosition>,
+    /// Plek per armatuurnummer. Armaturen zonder plek staan nog niet op het toneel.
+    #[serde(default)]
+    pub places: BTreeMap<u32, Place>,
+}
+
+fn default_audience() -> f32 {
+    8.0
+}
+fn default_wings() -> f32 {
+    3.0
+}
+
+impl Default for Stage {
+    fn default() -> Self {
+        Stage {
+            width: 10.0,
+            depth: 8.0,
+            audience: default_audience(),
+            wings: default_wings(),
+            positions: Vec::new(),
+            places: BTreeMap::new(),
+        }
+    }
+}
+
+/// Grootste toneel dat je kunt opgeven (meters).
+pub const MAX_SIZE: f32 = 100.0;
+
+fn finite(vals: &[f32]) -> Result<(), String> {
+    if vals.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        Err("ongeldige plek".into())
+    }
+}
+
+impl Stage {
+    /// Het hele gebied waar iets mag hangen: toneel, coulissen, zaal en een
+    /// meter achter het toneel.
+    fn clamp_xy(&self, x: f32, y: f32) -> (f32, f32) {
+        (x.clamp(-self.wings, self.width + self.wings), y.clamp(-self.audience, self.depth + 1.0))
+    }
+
+    pub fn resize(
+        &mut self,
+        width: f32,
+        depth: f32,
+        audience: Option<f32>,
+        wings: Option<f32>,
+    ) -> Result<(), String> {
+        for v in [width, depth] {
+            if !v.is_finite() || !(1.0..=MAX_SIZE).contains(&v) {
+                return Err(format!("het toneel moet tussen 1 en {MAX_SIZE} meter zijn"));
+            }
+        }
+        for v in [audience, wings].into_iter().flatten() {
+            if !v.is_finite() || !(0.0..=MAX_SIZE).contains(&v) {
+                return Err(format!("zaal en coulissen moeten tussen 0 en {MAX_SIZE} meter zijn"));
+            }
+        }
+        self.width = width;
+        self.depth = depth;
+        if let Some(a) = audience {
+            self.audience = a;
+        }
+        if let Some(w) = wings {
+            self.wings = w;
+        }
+        // Wat nu buiten het gebied valt, blijft waar het was, maar binnen de rand.
+        let places: Vec<u32> = self.places.keys().copied().collect();
+        for n in places {
+            let p = self.places[&n];
+            let (x, y) = self.clamp_xy(p.x, p.y);
+            self.places.insert(n, Place { x, y, ..p });
+        }
+        for i in 0..self.positions.len() {
+            let r = self.positions[i].clone();
+            let (x1, y1) = self.clamp_xy(r.x1, r.y1);
+            let (x2, y2) = self.clamp_xy(r.x2, r.y2);
+            self.positions[i] = RigPosition { x1, y1, x2, y2, ..r };
+        }
+        Ok(())
+    }
+
+    /// Zet een lamp op een plek (op het toneel, in de coulissen of in de zaal).
+    pub fn place(&mut self, number: u32, mut p: Place) -> Result<(), String> {
+        finite(&[p.x, p.y, p.height, p.rotation])?;
+        (p.x, p.y) = self.clamp_xy(p.x, p.y);
+        p.height = p.height.clamp(0.0, 30.0);
+        p.rotation = p.rotation.rem_euclid(360.0);
+        if p.on.is_some_and(|id| self.position(id).is_none()) {
+            p.on = None;
+        }
+        self.places.insert(number, p);
+        Ok(())
+    }
+
+    pub fn remove(&mut self, number: u32) {
+        self.places.remove(&number);
+    }
+
+    pub fn renumber(&mut self, from: u32, to: u32) {
+        if let Some(p) = self.places.remove(&from) {
+            self.places.insert(to, p);
+        }
+    }
+
+    pub fn position(&self, id: u32) -> Option<&RigPosition> {
+        self.positions.iter().find(|r| r.id == id)
+    }
+
+    fn check_position(&self, r: &mut RigPosition) -> Result<(), String> {
+        finite(&[r.x1, r.y1, r.x2, r.y2, r.height])?;
+        r.name = r.name.trim().to_string();
+        if r.name.is_empty() {
+            return Err("geef het ophangpunt een naam".into());
+        }
+        (r.x1, r.y1) = self.clamp_xy(r.x1, r.y1);
+        (r.x2, r.y2) = self.clamp_xy(r.x2, r.y2);
+        if r.kind == RigKind::Tower {
+            (r.x2, r.y2) = (r.x1, r.y1);
+        }
+        r.height = r.height.clamp(0.0, 30.0);
+        Ok(())
+    }
+
+    /// Voegt een ophangpunt toe en geeft het nummer.
+    pub fn add_position(&mut self, mut r: RigPosition) -> Result<u32, String> {
+        self.check_position(&mut r)?;
+        r.id = self.positions.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+        let id = r.id;
+        self.positions.push(r);
+        Ok(id)
+    }
+
+    /// Wijzigt een ophangpunt. Lampen die eraan hangen schuiven mee, en hangen
+    /// op de nieuwe hoogte (bij een toren houden ze hun eigen hoogte).
+    pub fn update_position(&mut self, mut r: RigPosition) -> Result<(), String> {
+        self.check_position(&mut r)?;
+        let Some(i) = self.positions.iter().position(|p| p.id == r.id) else {
+            return Err(format!("ophangpunt {} bestaat niet", r.id));
+        };
+        let old = self.positions[i].clone();
+        let (dx, dy) = (r.x1 - old.x1, r.y1 - old.y1);
+        let ids: Vec<u32> =
+            self.places.iter().filter(|(_, p)| p.on == Some(r.id)).map(|(n, _)| *n).collect();
+        for n in ids {
+            let p = self.places[&n];
+            // Op de lijn houden als hij korter of gedraaid is.
+            let (x, y) = project(&r, p.x + dx, p.y + dy);
+            let height = if r.kind == RigKind::Tower { p.height } else { r.height };
+            self.places.insert(n, Place { x, y, height, ..p });
+        }
+        self.positions[i] = r;
+        Ok(())
+    }
+
+    /// Haalt een ophangpunt weg; de lampen blijven op hun plek, los.
+    pub fn remove_position(&mut self, id: u32) {
+        self.positions.retain(|p| p.id != id);
+        for p in self.places.values_mut() {
+            if p.on == Some(id) {
+                p.on = None;
+            }
+        }
+    }
+}
+
+/// Dichtstbijzijnde punt op het ophangpunt (lijnstuk of punt).
+pub fn project(r: &RigPosition, x: f32, y: f32) -> (f32, f32) {
+    let (vx, vy) = (r.x2 - r.x1, r.y2 - r.y1);
+    let len2 = vx * vx + vy * vy;
+    if len2 < 1e-6 {
+        return (r.x1, r.y1);
+    }
+    let t = (((x - r.x1) * vx + (y - r.y1) * vy) / len2).clamp(0.0, 1.0);
+    (r.x1 + t * vx, r.y1 + t * vy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(x: f32, y: f32) -> Place {
+        Place { x, y, height: 5.0, rotation: 0.0, on: None }
+    }
+
+    #[test]
+    fn plekken_blijven_binnen_zaal_en_coulissen() {
+        let mut s = Stage::default();
+        s.place(1, Place { rotation: -90.0, ..at(20.0, -20.0) }).unwrap();
+        let p = s.places[&1];
+        assert_eq!((p.x, p.y, p.rotation), (13.0, -8.0, 270.0), "coulisse 3 m, zaal 8 m");
+        s.place(2, at(-1.5, 2.0)).unwrap();
+        assert_eq!(s.places[&2].x, -1.5, "in de linker coulisse mag");
+        s.resize(6.0, 4.0, Some(5.0), Some(1.0)).unwrap();
+        assert_eq!((s.places[&1].x, s.places[&1].y), (7.0, -5.0));
+        assert!(s.resize(0.5, 4.0, None, None).is_err());
+        assert!(s.resize(6.0, 4.0, Some(-1.0), None).is_err());
+        assert!(s.place(3, at(f32::NAN, 0.0)).is_err());
+        s.renumber(1, 7);
+        assert!(s.places.contains_key(&7));
+        s.remove(7);
+        assert_eq!(s.places.len(), 1);
+    }
+
+    #[test]
+    fn lampen_schuiven_mee_met_hun_ophangpunt() {
+        let mut s = Stage::default();
+        let bar = RigPosition {
+            id: 0,
+            name: "Zaalbrug".into(),
+            kind: RigKind::Bar,
+            x1: 0.0,
+            y1: -4.0,
+            x2: 10.0,
+            y2: -4.0,
+            height: 7.0,
+        };
+        let id = s.add_position(bar.clone()).unwrap();
+        assert_eq!(id, 1);
+        s.place(5, Place { on: Some(id), ..at(3.0, -4.0) }).unwrap();
+        s.place(6, Place { on: Some(99), ..at(4.0, 1.0) }).unwrap();
+        assert_eq!(s.places[&6].on, None, "onbekend ophangpunt valt weg");
+        // Brug 1 m naar achteren en hoger: lamp 5 gaat mee.
+        s.update_position(RigPosition { id, y1: -3.0, y2: -3.0, height: 8.0, ..bar.clone() })
+            .unwrap();
+        let p = s.places[&5];
+        assert_eq!((p.x, p.y, p.height), (3.0, -3.0, 8.0));
+        // Korter gemaakt: lamp blijft op de lijn.
+        s.update_position(RigPosition { id, x2: 2.0, y1: -3.0, y2: -3.0, ..bar.clone() }).unwrap();
+        assert_eq!(s.places[&5].x, 2.0);
+        assert!(s.update_position(RigPosition { id: 9, ..bar.clone() }).is_err());
+        assert!(s.add_position(RigPosition { name: "  ".into(), ..bar }).is_err());
+        s.remove_position(id);
+        assert_eq!(s.places[&5].on, None);
+        assert!(s.positions.is_empty());
+    }
+
+    #[test]
+    fn toren_is_een_punt() {
+        let mut s = Stage::default();
+        let id = s
+            .add_position(RigPosition {
+                id: 0,
+                name: "Toren L1".into(),
+                kind: RigKind::Tower,
+                x1: -1.0,
+                y1: 2.0,
+                x2: 5.0,
+                y2: 5.0,
+                height: 4.0,
+            })
+            .unwrap();
+        let t = s.position(id).unwrap();
+        assert_eq!((t.x2, t.y2), (-1.0, 2.0));
+        assert_eq!(project(t, 3.0, 3.0), (-1.0, 2.0));
+    }
+
+    #[test]
+    fn oude_shows_krijgen_een_standaardtoneel() {
+        let s: Stage =
+            serde_json::from_str(r#"{"width":12,"depth":6,"places":{"3":{"x":1,"y":2}}}"#).unwrap();
+        assert_eq!(s.places[&3].height, 5.0);
+        assert_eq!((s.audience, s.wings), (8.0, 3.0));
+        assert!(s.positions.is_empty());
+    }
+}
