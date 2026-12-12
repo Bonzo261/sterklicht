@@ -278,6 +278,9 @@ function renderPlayback() {
   $("pl-next").textContent = p.next ? p.next + (cueLabel(p.next) ? " · " + cueLabel(p.next) : "") : "Einde van de lijst";
   $("pl-auto").textContent = autoLabel(p);
   $("pl-auto").hidden = !p.auto;
+  const mib = p.mib || [];
+  $("pl-mibnote").textContent = mib.length ? "Move in Black: " + (mib.length === 1 ? "lamp " + mib[0] : mib.length + " lampen") + " in het donker klaar voor cue " + p.next : "";
+  $("pl-mibnote").hidden = !mib.length;
   $("pl-progress").style.width = Math.round(p.progress * 100) + "%";
   $("pl-pause").classList.toggle("paused", p.paused);
   $("pl-pause").textContent = p.paused ? "Verder" : "Pause";
@@ -341,3 +344,25 @@ document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (e.code === "Space") { e.preventDefault(); cmd("go"); }
 });
+
+// --- Move in Black -----------------------------------------------------------
+function renderMib() {
+  const m = S.show && S.show.mib; if (!m) return;
+  $("pl-mib").classList.toggle("on", m.on);
+  $("pl-mib").setAttribute("aria-pressed", m.on ? "true" : "false");
+  $("pl-mib").textContent = m.on ? "Move in Black aan" : "Move in Black";
+}
+$("pl-mib").onclick = async () => {
+  const m = S.show.mib;
+  const fmt = (x) => String(x).replace(".", ",");
+  const r = await ask("Move in Black", [
+    { text: "Lampen die nu uit staan en in de volgende cue aangaan, krijgen in het donker alvast hun kleur, positie en beam. Dan zie je ze niet bewegen als ze aangaan." },
+    { id: "on", type: "checkbox", label: "Move in Black aan", value: m.on },
+    { id: "delay", label: "Wachten na de cue (s)", value: fmt(m.delay), inputmode: "decimal", row: 0 },
+    { id: "fade", label: "Klaarzetten in (s)", value: fmt(m.fade), inputmode: "decimal", row: 0 },
+  ], "Bewaren");
+  if (!r) return;
+  const num = (v) => Number(String(v).replace(",", "."));
+  cmd("move_in_black", { on: r.on, delay: num(r.delay), fade: num(r.fade) });
+};
+on("showdata", renderMib);

@@ -128,6 +128,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
         Release { .. } => ("loslaten", None),
+        MoveInBlack { .. } => ("move in black", Some("mib".into())),
         Step { .. } => ("volgende lamp", Some("select".into())),
         Fan { attr, .. } => ("fan", Some(format!("fan:{}", attr.key()))),
         Clear => ("clear", None),
@@ -750,6 +751,14 @@ pub enum ShowCmd {
         number: String,
     },
     Reset,
+    /// Move in Black aan of uit, met wachttijd en duur (seconden).
+    MoveInBlack {
+        on: bool,
+        #[serde(default)]
+        delay: Option<f64>,
+        #[serde(default)]
+        fade: Option<f64>,
+    },
     /// Lampen stellen (lege lijst = stoppen).
     Check {
         #[serde(default)]
@@ -1254,6 +1263,21 @@ impl ShowControl {
                 programmer.release(attr.as_ref());
                 PROG
             }
+            ShowCmd::MoveInBlack { on, delay, fade } => {
+                for v in [delay, fade].into_iter().flatten() {
+                    if !v.is_finite() || !(0.0..=60.0).contains(&v) {
+                        return Err("tijden voor Move in Black: 0 tot 60 seconden".into());
+                    }
+                }
+                show.mib.on = on;
+                if let Some(d) = delay {
+                    show.mib.delay = d;
+                }
+                if let Some(f) = fade {
+                    show.mib.fade = f;
+                }
+                SHOW
+            }
             ShowCmd::Step { dir } => {
                 if programmer.selection.is_empty() {
                     return Err("selecteer eerst armaturen".into());
@@ -1725,8 +1749,12 @@ impl ShowControl {
     }
 
     pub fn playback(&self) -> PlaybackStatus {
-        let core = self.lock();
-        core.playback.status(&core.show, Instant::now())
+        let mut guard = self.lock();
+        let core = &mut *guard;
+        let now = Instant::now();
+        let mut st = core.playback.status(&core.show, now);
+        st.mib = core.playback.mib_fixtures(&core.show, core.rev, now);
+        st
     }
 
     pub fn smoke(&self) -> SmokeStatus {
@@ -1964,6 +1992,7 @@ pub struct ShowData {
     pub submasters: Vec<SubInfo>,
     pub screens: Vec<Screen>,
     pub stage: sterklicht_show::Stage,
+    pub mib: sterklicht_show::MoveInBlack,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2098,6 +2127,7 @@ pub fn show_data(show: &Show) -> ShowData {
             .collect(),
         screens: show.screens.clone(),
         stage: show.stage.clone(),
+        mib: show.mib,
     }
 }
 

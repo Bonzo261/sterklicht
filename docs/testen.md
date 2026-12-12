@@ -211,3 +211,11 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 2. Ga naar Toneel, zet **Live licht** aan en druk een paar keer GO: de washes worden amber, de spots wit, bij cue 4 wordt alles rood.
 3. Na cue 4 start cue 5 (Feest) na 4 s vanzelf: de pars lopen door de regenboog en de spots draaien rondjes.
 4. In Beheer staat er een back-up van de show van vóór de testshow.
+
+## Test voor Move in Black
+
+1. Laad de testshow. Kies op Afspelen **Move in Black**, vink het aan en bewaar: de knop wordt geel.
+2. Ga naar cue 2 (Opkomst). Als de cue klaar is, staat bij Volgende "Move in Black: 4 lampen in het donker klaar voor cue 3".
+3. Kijk op Uitvoer: de spots 1–4 staan nog op intensiteit 0, maar hun gobo staat al zoals in cue 3.
+4. Druk GO: de spots gaan aan zonder te bewegen.
+5. Zet Move in Black weer uit: lampen blijven staan tot de cue waarin ze aangaan.

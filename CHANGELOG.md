@@ -6,6 +6,17 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Move in Black**: lampen die uit staan en in de volgende cue aangaan,
+  krijgen in het donker alvast hun kleur, positie en beam. Aan te zetten met
+  de knop boven de cuelijst.
+
+### Opgelost
+
+- In de handleiding stond een zin over Kopiëren midden in de uitleg over
+  delen.
+
 ## [0.3.0] - 2026-12-12
 
 ### Nieuw

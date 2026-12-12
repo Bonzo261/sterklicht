@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
@@ -42,6 +42,33 @@ impl Fade {
     }
 }
 
+/// Move in Black: lampen die nu uit staan en in de volgende cue aangaan,
+/// krijgen alvast hun kleur, positie en beam van die cue. Zo zie je ze niet
+/// bewegen als ze aangaan.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MoveInBlack {
+    pub on: bool,
+    /// Zoveel seconden nadat de cue klaar is (de lamp echt uit is).
+    #[serde(default = "default_mib_delay")]
+    pub delay: f64,
+    /// Zo lang duurt het klaarzetten.
+    #[serde(default = "default_mib_fade")]
+    pub fade: f64,
+}
+
+fn default_mib_delay() -> f64 {
+    1.0
+}
+fn default_mib_fade() -> f64 {
+    2.0
+}
+
+impl Default for MoveInBlack {
+    fn default() -> Self {
+        MoveInBlack { on: false, delay: default_mib_delay(), fade: default_mib_fade() }
+    }
+}
+
 /// Stand van het afspelen.
 #[derive(Debug, Default)]
 pub struct Playback {
@@ -49,6 +76,10 @@ pub struct Playback {
     current: Option<usize>,
     fade: Option<Fade>,
     cache: Option<(u64, Option<usize>, Levels)>,
+    /// Stand van de volgende cue, voor Move in Black.
+    next_cache: Option<(u64, Option<usize>, Levels)>,
+    /// Sinds wanneer de huidige cue klaar is (geen fade meer).
+    settled: Option<Instant>,
     /// Wanneer de huidige cue begon (pauzes eraf), en of de volgende cue
     /// vanzelf mag starten (alleen na GO of een automatische cue).
     started: Option<Instant>,
@@ -68,6 +99,8 @@ pub struct PlaybackStatus {
     pub auto: Option<Trigger>,
     /// Bij Wait: nog zoveel seconden (afgerond op 0,1).
     pub auto_in: Option<f64>,
+    /// Lampen die nu in het donker worden klaargezet (Move in Black).
+    pub mib: Vec<u32>,
 }
 
 fn fraction(elapsed: f64, delay: f64, time: f64) -> f64 {
@@ -99,6 +132,28 @@ impl Playback {
                 return l.clone();
             }
         }
+        let out = Self::compute(show, index);
+        self.cache = Some((rev, index, out.clone()));
+        out
+    }
+
+    /// Stand van de cue na `index` (voor Move in Black), met eigen cache.
+    fn next_state(&mut self, show: &Show, rev: u64, index: Option<usize>) -> Option<Levels> {
+        let next = index.map_or(0, |i| i + 1);
+        if next >= show.cues.cues.len() {
+            return None;
+        }
+        if let Some((r, i, l)) = &self.next_cache {
+            if *r == rev && *i == Some(next) {
+                return Some(l.clone());
+            }
+        }
+        let out = Self::compute(show, Some(next));
+        self.next_cache = Some((rev, Some(next), out.clone()));
+        Some(out)
+    }
+
+    fn compute(show: &Show, index: Option<usize>) -> Levels {
         let mut out = Levels::new();
         for r in show.patch.resolved() {
             let entry = out.entry(r.fixture.number).or_default();
@@ -119,17 +174,76 @@ impl Playback {
                 }
             }
         }
-        self.cache = Some((rev, index, out.clone()));
         out
+    }
+
+    /// Move in Black over de stand heen: lampen die uit zijn en in de volgende
+    /// cue aangaan, schuiven hun andere waarden alvast naar die cue.
+    fn move_in_black(&mut self, show: &Show, rev: u64, now: Instant, out: &mut Levels) {
+        let mib = show.mib;
+        let Some(settled) = self.settled.filter(|_| mib.on) else { return };
+        let since = now.saturating_duration_since(settled).as_secs_f64();
+        let f = fraction(since, mib.delay, mib.fade);
+        if f <= 0.0 {
+            return;
+        }
+        let Some(next) = self.next_state(show, rev, self.current) else { return };
+        for (n, attrs) in out.iter_mut() {
+            if attrs.get(&Attribute::Dimmer) != Some(&0) {
+                continue;
+            }
+            let Some(to) = next.get(n) else { continue };
+            if to.get(&Attribute::Dimmer).is_none_or(|v| *v == 0) {
+                continue;
+            }
+            for (a, v) in attrs.iter_mut() {
+                if matches!(a, Attribute::Dimmer | Attribute::Fog | Attribute::Fan) {
+                    continue;
+                }
+                if let Some(t) = to.get(a) {
+                    *v = mix(*v, *t, f);
+                }
+            }
+        }
+    }
+
+    /// Welke lampen worden nu in het donker klaargezet voor de volgende cue?
+    pub fn mib_fixtures(&mut self, show: &Show, rev: u64, now: Instant) -> Vec<u32> {
+        if !show.mib.on || self.settled.is_none() {
+            return Vec::new();
+        }
+        let cur = self.state(show, rev, self.current);
+        let Some(next) = self.next_state(show, rev, self.current) else { return Vec::new() };
+        let since = self.settled.map_or(0.0, |s| now.saturating_duration_since(s).as_secs_f64());
+        if since < show.mib.delay {
+            return Vec::new();
+        }
+        cur.iter()
+            .filter(|(n, a)| {
+                a.get(&Attribute::Dimmer) == Some(&0)
+                    && next.get(n).and_then(|t| t.get(&Attribute::Dimmer)).is_some_and(|v| *v > 0)
+                    && a.iter().any(|(k, v)| {
+                        *k != Attribute::Dimmer && next[n].get(k).is_some_and(|t| t != v)
+                    })
+            })
+            .map(|(n, _)| *n)
+            .collect()
     }
 
     /// De waarden die de cuelijst op dit moment geeft.
     pub fn levels(&mut self, show: &Show, rev: u64, now: Instant) -> Levels {
-        let target = self.state(show, rev, self.current);
-        let Some(fade) = &self.fade else { return target };
+        let mut target = self.state(show, rev, self.current);
+        let Some(fade) = &self.fade else {
+            self.move_in_black(show, rev, now, &mut target);
+            return target;
+        };
         let elapsed = fade.elapsed(now);
         if fade.paused.is_none() && elapsed >= fade.total() {
+            let total = fade.total();
+            let start = fade.start;
             self.fade = None;
+            self.settled = Some(start + Duration::from_secs_f64(total.max(0.0)));
+            self.move_in_black(show, rev, now, &mut target);
             return target;
         }
         let mut out = target;
@@ -161,6 +275,7 @@ impl Playback {
     ) {
         let from = self.levels(show, rev, now);
         self.current = index;
+        self.settled = None;
         self.started = Some(now);
         self.chain = false;
         self.fade = Some(Fade {
@@ -281,6 +396,7 @@ impl Playback {
         if snap {
             self.current = Some(i);
             self.fade = None;
+            self.settled = Some(now);
             self.started = Some(now);
             self.chain = false;
         } else {
@@ -353,7 +469,7 @@ impl Playback {
             }
             _ => None,
         };
-        PlaybackStatus { current, next, progress, fading, paused, auto, auto_in }
+        PlaybackStatus { current, next, progress, fading, paused, auto, auto_in, mib: Vec::new() }
     }
 }
 
@@ -367,6 +483,7 @@ mod tests {
     use super::*;
     use crate::cue::RecordMode;
     use crate::values::{Value, Values};
+    const FULL: u16 = u16::MAX;
 
     fn show() -> Show {
         let mut s = crate::programmer::tests::test_show();
@@ -458,6 +575,44 @@ mod tests {
         p.go(&s, 0, after(t, 40.0)).unwrap(); // hervat
         assert!(!p.auto(&s, 0, after(t, 40.9)));
         assert!(p.auto(&s, 0, after(t, 41.0)));
+    }
+
+    #[test]
+    fn move_in_black() {
+        let mut s = show();
+        // Cue 3: lamp 5 (RGB) gaat aan in rood. In cue 1 en 2 is hij uit.
+        let mut v3 = Values::new();
+        v3.entry(5).or_default().insert(Attribute::Dimmer, Value::Raw(FULL));
+        v3.entry(5).or_default().insert(Attribute::Red, Value::Raw(FULL));
+        v3.entry(5).or_default().insert(Attribute::Green, Value::Raw(0));
+        s.cues.record("3".parse().unwrap(), v3, RecordMode::Track, &|_, _| 0).unwrap();
+        let green = |l: &Levels| l[&5][&Attribute::Green];
+        let mut p = Playback::default();
+        let t = Instant::now();
+        p.go(&s, 0, t).unwrap();
+        p.go(&s, 0, after(t, 1.0)).unwrap();
+        // Uit: lamp 5 blijft wit staan.
+        assert_eq!(green(&p.levels(&s, 0, after(t, 20.0))), FULL);
+        // Aan: na de fade en 1 s wachten schuift hij in 2 s naar rood.
+        s.mib.on = true;
+        let mut p = Playback::default();
+        p.go(&s, 1, t).unwrap();
+        p.go(&s, 1, after(t, 1.0)).unwrap();
+        let done = 1.0 + 4.0; // cue 2: uit in 4 s
+        assert_eq!(green(&p.levels(&s, 1, after(t, done + 0.5))), FULL, "nog niet");
+        assert!(p.mib_fixtures(&s, 1, after(t, done + 0.5)).is_empty());
+        let mid = green(&p.levels(&s, 1, after(t, done + 2.0)));
+        assert!(mid > 0 && mid < FULL, "halverwege: {mid}");
+        assert_eq!(p.mib_fixtures(&s, 1, after(t, done + 2.0)), [5]);
+        assert_eq!(green(&p.levels(&s, 1, after(t, done + 3.5))), 0, "klaar");
+        assert_eq!(p.levels(&s, 1, after(t, done + 3.5))[&5][&Attribute::Dimmer], 0, "blijft uit");
+        // GO naar cue 3: de kleur staat al goed, alleen de intensiteit fadet.
+        p.go(&s, 1, after(t, 10.0)).unwrap();
+        let l = p.levels(&s, 1, after(t, 10.5));
+        assert_eq!(green(&l), 0);
+        assert!(l[&5][&Attribute::Dimmer] > 0);
+        // Lamp 1 gaat in cue 3 niet aan: die blijft gewoon staan.
+        assert!(!p.mib_fixtures(&s, 1, after(t, 10.5)).contains(&1));
     }
 
     #[test]

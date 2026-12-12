@@ -88,6 +88,9 @@ pub struct Show {
     /// Rook en haze: maximale duur en standaardwaarden.
     #[serde(default)]
     pub smoke: crate::smoke::SmokeSettings,
+    /// Move in Black: lampen in het donker alvast klaarzetten voor de volgende cue.
+    #[serde(default)]
+    pub mib: crate::playback::MoveInBlack,
 }
 
 impl Default for Show {
@@ -105,6 +108,7 @@ impl Default for Show {
             stage: Default::default(),
             active_cue: None,
             smoke: Default::default(),
+            mib: Default::default(),
         }
     }
 }
