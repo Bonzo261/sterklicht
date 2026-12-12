@@ -417,7 +417,9 @@ Cues bewerk je **in de lijst zelf**: tik een cue aan, en tik dan op het
 nummer, het label of een tijd om dat te wijzigen. **Enter** bewaart, **Tab**
 gaat naar het volgende vak, **Esc** gaat terug. Onder de lijst staan dan de
 knoppen voor de gekozen cue: **Effecten uit**, **Ga naar**, **Kopiëren…**,
-**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue.
+**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue. De kopie krijgt precies hetzelfde beeld,
+label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
+cues (bijv. `2.5`) kan ook.
 
 **Cues die vanzelf starten.** In de kolom **Start** staat hoe een cue begint:
 
@@ -446,9 +448,15 @@ niet in een deel staan, volgen de tijden van de cue. Zo gaat bijvoorbeeld het
 front in 3 seconden aan en komt het tegenlicht pas na 2 seconden, in 6
 seconden. Eigen tijden voor kleur, positie en beam gelden ook voor de delen.
 Een cue met delen krijgt het labeltje **2 delen** (met de muis erop zie je
-welke). De kopie krijgt precies hetzelfde beeld,
-label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
-cues (bijv. `2.5`) kan ook.
+welke).
+
+**Move in Black.** Met de knop **Move in Black** boven de cuelijst zet je dit
+aan. Lampen die uit staan en in de volgende cue aangaan, krijgen dan in het
+donker alvast hun kleur, positie en beam uit die cue. Bij GO gaan ze direct
+goed aan, zonder dat je ze ziet draaien of van kleur wisselen. Het klaarzetten
+begint als de cue klaar is, na een korte wachttijd (standaard 1 s) en duurt
+standaard 2 s; beide stel je in met dezelfde knop. Bij **Volgende** zie je
+hoeveel lampen er klaarstaan. Rook en intensiteit worden nooit klaargezet.
 
 ### Faders
 

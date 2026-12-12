@@ -8,11 +8,19 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Move in Black**: lampen die uit staan en in de volgende cue aangaan,
+  krijgen in het donker alvast hun kleur, positie en beam. Aan te zetten met
+  de knop boven de cuelijst.
 - **BCF2000-indeling op het scherm**: onder Beheer > Bediening staat een
   tekening van de BCF2000 met bij elke knop, fader en draaiknop wat hij doet,
   per stand (Kanalen of Masters). Tik op een element om er een andere functie
   op te leggen (bijv. blackout, een submaster, rook) of om hem uit te zetten.
   Eigen keuzes zijn geel en blijven bewaard in de instellingen.
+
+### Opgelost
+
+- In de handleiding stond een zin over Kopiëren midden in de uitleg over
+  delen.
 
 ## [0.3.0] - 2026-12-12
 
