@@ -38,6 +38,13 @@ impl Default for NetworkSettings {
 #[serde(default)]
 pub struct Settings {
     pub network: NetworkSettings,
+    /// Functies op andere MIDI-apparaten (geleerd in Beheer).
+    pub midi: Vec<crate::midi::Mapping>,
+    /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
+    /// Werkt na opnieuw starten.
+    pub remote: bool,
+    /// Goedgekeurde tablets.
+    pub devices: Vec<crate::pairing::Device>,
 }
 
 /// Standaardlocatie van het instellingenbestand.
@@ -98,6 +105,7 @@ mod tests {
                 sacn: true,
                 sacn_target: None,
             },
+            ..Default::default()
         };
         save(&path, &s).unwrap();
         assert_eq!(load(&path), s);

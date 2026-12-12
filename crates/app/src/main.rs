@@ -1,92 +1,24 @@
-//! Sterklicht: lichttafel voor kleinschalig theater.
-//!
-//! Stuurt DMX via Art-Net en/of sACN, toont een bedienpagina met faders in de
-//! browser en koppelt een Behringer BCF2000 (fase 2).
+//! `sterklicht`: Sterklicht met de bedienpagina in de browser. Handig zonder
+//! eigen scherm (bijv. een Raspberry Pi) of om met `--no-browser` te testen.
+//! Het programmavenster is `sterklicht-desktop`.
 
-mod network;
-mod settings;
-mod surface;
-mod web;
-
-use std::net::{Ipv4Addr, SocketAddr};
-use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use clap::Parser;
-use settings::NetworkSettings;
-use sterklicht_core::{DmxState, OutputEngine, DEFAULT_FPS};
+use sterklicht::{start, sterklicht_running, stop_signal, Args};
 
-/// Sterklicht lichttafel (fase 2: DMX-uitvoer, testfaders en BCF2000)
-///
-/// De netwerkinstellingen kies je op de bedienpagina onder "Netwerk"; ze
-/// worden bewaard. De opties hieronder gelden alleen voor deze keer.
-#[derive(Parser, Debug)]
-#[command(version, about)]
-struct Args {
-    /// Aantal DMX-universes
-    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
-    universes: u16,
-
-    /// Art-Net naar dit adres: het IP van je node, of een broadcast-adres
-    #[arg(long, value_name = "IP")]
-    artnet: Option<Ipv4Addr>,
-
-    /// Geen Art-Net versturen
-    #[arg(long)]
-    no_artnet: bool,
-
-    /// Ook sACN (E1.31) versturen, via multicast
-    #[arg(long)]
-    sacn: bool,
-
-    /// sACN direct naar één node sturen in plaats van multicast
-    #[arg(long, value_name = "IP")]
-    sacn_unicast: Option<Ipv4Addr>,
-
-    /// IP-adres van de netwerkkaart die naar de nodes gaat
-    #[arg(long, value_name = "IP")]
-    interface: Option<Ipv4Addr>,
-
-    /// Verversingen per seconde
-    #[arg(long, default_value_t = DEFAULT_FPS)]
-    fps: u32,
-
-    /// Poort van de bedienpagina
-    #[arg(long, default_value_t = 8080)]
-    port: u16,
-
-    /// Bedienpagina ook bereikbaar maken voor andere apparaten in het netwerk
-    #[arg(long)]
-    network: bool,
-
-    /// Browser niet automatisch openen
-    #[arg(long)]
-    no_browser: bool,
-
-    /// Niet zoeken naar een BCF2000
-    #[arg(long)]
-    no_bcf2000: bool,
+/// Bij een fout: het venster open houden, zodat je de melding kunt lezen
+/// (op Windows sluit het consolevenster anders meteen).
+fn fail(msg: &str) -> ! {
+    log::error!("{msg}");
+    eprintln!("Druk op Enter om te sluiten.");
+    let _ = std::io::stdin().read_line(&mut String::new());
+    std::process::exit(1);
 }
 
-impl Args {
-    /// Opties van de opdrachtregel gaan voor de bewaarde instellingen.
-    fn apply_to(&self, s: &mut NetworkSettings) {
-        if let Some(ip) = self.interface {
-            s.interface = Some(ip);
-        }
-        if let Some(ip) = self.artnet {
-            s.artnet = true;
-            s.artnet_target = Some(ip);
-        }
-        if self.no_artnet {
-            s.artnet = false;
-        }
-        if self.sacn {
-            s.sacn = true;
-        }
-        if let Some(ip) = self.sacn_unicast {
-            s.sacn = true;
-            s.sacn_target = Some(ip);
-        }
+fn open_browser(url: &str) {
+    if let Err(e) = webbrowser::open(url) {
+        log::warn!("Kon de browser niet openen ({e}); open zelf {url}");
     }
 }
 
@@ -95,74 +27,27 @@ async fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let args = Args::parse();
 
-    let state = Arc::new(RwLock::new(DmxState::new(args.universes)));
-    let settings_path = settings::default_path();
-    let mut saved = settings_path.as_deref().map(settings::load).unwrap_or_default();
-    if let Some(p) = &settings_path {
-        log::info!("Instellingen: {}", p.display());
-    }
-    args.apply_to(&mut saved.network);
-    let mut plan = network::plan(&saved.network, &network::list_interfaces());
-    let outputs = network::build_outputs(&mut plan);
-    for o in &outputs {
-        log::info!("Uitgang: {}", o.name());
-    }
-    let mut engine = OutputEngine::start(state.clone(), outputs, args.fps);
-    log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
-
-    let host = if args.network { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
-    let addr = SocketAddr::from((host, args.port));
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            log::error!(
-                "Poort {} is niet beschikbaar ({e}). Kies een andere met --port.",
-                args.port
-            );
-            engine.stop();
-            std::process::exit(1);
+    // Draait Sterklicht al (bijv. omdat alleen de browser dicht is gegaan)? Dan
+    // die openen, in plaats van een tweede die met de eerste gaat vechten.
+    if sterklicht_running(args.port) {
+        let url = format!("http://localhost:{}", args.port);
+        log::info!("Sterklicht draait al; de bedienpagina wordt geopend ({url})");
+        if !args.no_browser {
+            open_browser(&url);
         }
+        std::thread::sleep(Duration::from_secs(2));
+        return;
+    }
+    let running = match start(&args).await {
+        Ok(r) => r,
+        Err(e) => fail(&e),
     };
-    let url = format!("http://localhost:{}", args.port);
-    log::info!("Bedienpagina: {url}");
-    if args.network {
-        log::info!("Ook bereikbaar via het IP-adres van deze computer, poort {}", args.port);
-    }
     if !args.no_browser {
-        if let Err(e) = webbrowser::open(&url) {
-            log::warn!("Kon de browser niet openen ({e}); open zelf {url}");
-        }
+        open_browser(&running.url);
     }
-
-    let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo::new()));
-    let app_state = web::AppState::new(
-        state.clone(),
-        engine.status_handle(),
-        args.universes,
-        web::NetworkControl {
-            outputs: engine.outputs_handle(),
-            settings: Arc::new(std::sync::Mutex::new(saved)),
-            settings_path,
-            warnings: Arc::new(std::sync::Mutex::new(plan.warnings)),
-        },
-        surface_info.clone(),
-    );
-    if args.no_bcf2000 {
-        log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
-    } else {
-        let (events_tx, events_rx) = std::sync::mpsc::channel();
-        let device = sterklicht_control::start_bcf2000(Default::default(), events_tx);
-        let link = surface::Link::new(state.clone(), surface_info, args.universes);
-        surface::spawn(link, events_rx, device, app_state.sender());
-        log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
-    }
-    let app = web::router(app_state);
-    let server = axum::serve(listener, app).with_graceful_shutdown(async {
-        let _ = tokio::signal::ctrl_c().await;
-        log::info!("Stoppen...");
-    });
-    if let Err(e) = server.await {
-        log::error!("Webserver gestopt: {e}");
-    }
-    engine.stop();
+    log::info!("Afsluiten: Beheer › Sterklicht afsluiten, Ctrl+C, of dit venster sluiten");
+    stop_signal(running.quit_handle()).await;
+    running.shutdown().await;
+    // Niet wachten op open browserverbindingen: die houden het programma anders in leven.
+    std::process::exit(0);
 }

@@ -1,0 +1,185 @@
+"use strict";
+// Effecten: een golf over de geselecteerde lampen (tabblad Programmeren),
+// en "Effecten stoppen" op Afspelen.
+
+const FX_PRESETS = [
+  ["Intensiteit", [["pulse", "Puls"], ["chase", "Looplicht"], ["strobe", "Knipper"], ["flicker", "Flikker"], ["lightning", "Bliksem"], ["ramp", "Zaagtand"]]],
+  ["Kleur", [["rainbow", "Regenboog"], ["color_switch", "Kleurwissel"], ["color_wave", "Kleurgolf"]]],
+  ["Positie", [["circle", "Cirkel"], ["eight", "Acht"], ["pan_swing", "Zwaai pan"], ["tilt_swing", "Zwaai tilt"]]],
+  ["Beam", [["zoom_pulse", "Zoom-puls"], ["iris_pulse", "Iris-puls"]]],
+  ["Stappen", [["steps", "Stappen-chase"]]],
+];
+const STEP_MODES = [["forward", "Heen"], ["backward", "Terug"], ["bounce", "Heen en terug"], ["random", "Willekeurig"]];
+const POSITION_KINDS = ["circle", "eight", "pan_swing", "tilt_swing"];
+const ORDERS = [
+  ["selection", "Zoals gekozen"], ["reverse", "Andersom"],
+  ["left_right", "Links → rechts"], ["right_left", "Rechts → links"],
+  ["outside_in", "Buiten → midden"], ["inside_out", "Midden → buiten"],
+];
+const FX_GROUPS = [[0, "Elke lamp"], [2, "Om de 2"], [3, "Om de 3"], [4, "Om de 4"]];
+
+// Snelheid: schuif 0..100 loopt logaritmisch van 1 tot 600 BPM.
+const BPM_MIN = 1, BPM_MAX = 600;
+const bpmToSlider = (b) => Math.round(Math.log(b / BPM_MIN) / Math.log(BPM_MAX / BPM_MIN) * 1000);
+const sliderToBpm = (v) => Math.round(BPM_MIN * Math.pow(BPM_MAX / BPM_MIN, v / 1000) * 10) / 10;
+function speedLabel(bpm) {
+  const s = 60 / bpm;
+  return Math.round(bpm) + " BPM · " + (s >= 10 ? Math.round(s) : s.toFixed(1).replace(".", ",")) + " s";
+}
+
+let fxBusy = 0;            // > 0 zolang er aan een schuif getrokken wordt
+const taps = new Map();    // effect-id -> tijdstippen van tikken
+let fxShown = "";
+
+function effects() { return (S.prog && S.prog.effects) || []; }
+
+function sendEffect(e) { cmdThrottled("fx" + e.id, "effect_edit", { effect: e }); }
+
+function renderWaves() {
+  const box = $("fx-waves"); box.replaceChildren();
+  for (const [group, list] of FX_PRESETS) {
+    box.append(el("div", { class: "fxgroup" }, el("span", { class: "muted small" }, group),
+      list.map(([p, label]) => el("button", { type: "button", onclick: () => cmd("effect_start", { preset: p }) }, label))));
+  }
+}
+
+const hex2 = (n) => n.toString(16).padStart(2, "0");
+const toHex = (c) => "#" + c.map(hex2).join("");
+const fromHex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Kleuren van een kleureffect: aanpassen, erbij, eraf. */
+function colorRow(e) {
+  const k = e.kind;
+  const row = el("div", { class: "fxcolors" });
+  k.colors.forEach((c, i) => {
+    const input = el("input", { type: "color", value: toHex(c), title: "Kleur " + (i + 1) });
+    input.addEventListener("input", () => { k.colors[i] = fromHex(input.value); sendEffect(e); });
+    input.addEventListener("focus", () => fxBusy++);
+    input.addEventListener("change", () => { fxBusy = 0; });
+    row.append(input);
+  });
+  if (k.colors.length > 2) row.append(el("button", { type: "button", title: "Laatste kleur eraf", onclick: () => { k.colors.pop(); cmd("effect_edit", { effect: e }); } }, "−"));
+  if (k.colors.length < 4) row.append(el("button", { type: "button", title: "Kleur erbij", onclick: () => { k.colors.push([255, 255, 255]); cmd("effect_edit", { effect: e }); } }, "+"));
+  const smooth = el("input", { type: "checkbox", checked: k.smooth });
+  smooth.onchange = () => { k.smooth = smooth.checked; cmd("effect_edit", { effect: e }); };
+  row.append(el("label", { class: "row" }, smooth, " Vloeiend"));
+  return el("div", { class: "fxrow" }, el("span", null, "Kleuren"), row);
+}
+
+/** Korte omschrijving van een stap: de preset(s) of het aantal waarden. */
+function stepLabel(step, i) {
+  const names = new Set();
+  let raw = 0;
+  for (const attrs of Object.values(step.values)) {
+    for (const v of Object.values(attrs)) {
+      if (typeof v === "object" && v) {
+        const p = ((S.show && S.show.presets) || []).find((x) => x.id === v.preset);
+        names.add(p ? p.name : "preset " + v.preset);
+      } else raw++;
+    }
+  }
+  const parts = [...names];
+  if (raw) parts.push(raw === 1 ? "1 waarde" : raw + " waarden");
+  return (i + 1) + ". " + (parts.join(", ") || "leeg");
+}
+
+/** Stappen van een stappen-chase: lijst, erbij (programmer of preset), volgorde, overvloeien. */
+function stepRows(e) {
+  const k = e.kind;
+  const chips = el("div", { class: "fxsteps" });
+  k.steps.forEach((st, i) => chips.append(el("span", { class: "fxstep" }, stepLabel(st, i),
+    el("button", { type: "button", title: "Stap weghalen", onclick: () => cmd("effect_remove_step", { id: e.id, index: i }) }, "×"))));
+  if (!k.steps.length) chips.append(el("span", { class: "muted small" }, "Nog geen stappen. Zet een stand in de programmer en tik op + Stap, of kies een preset."));
+  const presets = ((S.show && S.show.presets) || []);
+  const pick = el("select", { title: "Stap uit een preset" },
+    el("option", { value: "" }, "+ Preset…"),
+    presets.map((p) => el("option", { value: p.id }, p.name)));
+  pick.onchange = () => {
+    if (pick.value) cmd("effect_add_step", { id: e.id, preset: Number(pick.value) });
+    pick.value = "";
+  };
+  const add = el("div", { class: "fxadd" },
+    el("button", { type: "button", title: "Huidige stand van de programmer als stap", onclick: () => cmd("effect_add_step", { id: e.id }) }, "+ Stap"),
+    presets.length ? pick : null);
+  const once = el("input", { type: "checkbox", checked: k.once });
+  once.onchange = () => { k.once = once.checked; cmd("effect_edit", { effect: e }); };
+  return [
+    el("div", { class: "fxrow" }, el("span", null, "Stappen"), chips, add),
+    el("div", { class: "fxrow" }, el("span", null, "Volgorde"),
+      fxSelect(STEP_MODES, k.mode, (v) => { k.mode = v; cmd("effect_edit", { effect: e }); }),
+      el("label", { class: "row" }, once, " Eén keer")),
+    fxSlider("Overvloeien", 0, 100, Math.round(k.crossfade), (v) => v + "%", (v) => { k.crossfade = v; sendEffect(e); }),
+  ];
+}
+
+function fxSlider(label, min, max, value, fmt, onInput) {
+  const out = el("span", { class: "fxval" }, fmt(value));
+  const input = el("input", { type: "range", min, max, value });
+  input.addEventListener("pointerdown", () => fxBusy++);
+  const done = () => { fxBusy = Math.max(0, fxBusy - 1); };
+  input.addEventListener("pointerup", done);
+  input.addEventListener("pointercancel", done);
+  input.addEventListener("change", () => { fxBusy = 0; });
+  input.addEventListener("input", () => { const v = Number(input.value); out.textContent = fmt(v); onInput(v); });
+  return el("label", { class: "fxrow" }, el("span", null, label), input, out);
+}
+
+function fxSelect(options, value, onChange) {
+  const s = el("select", { onchange: () => onChange(s.value) },
+    options.map(([v, l]) => el("option", { value: v, selected: String(v) === String(value) }, l)));
+  return s;
+}
+
+function fxTap(e) {
+  const now = performance.now();
+  const list = (taps.get(e.id) || []).filter((t) => now - t < 3000);
+  list.push(now);
+  taps.set(e.id, list.slice(-5));
+  if (list.length < 2) return;
+  const gaps = list.slice(1).map((t, i) => t - list[i]);
+  const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  e.bpm = Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(60000 / avg * 10) / 10));
+  cmd("effect_edit", { effect: e });
+}
+
+function renderEffects() {
+  const list = effects();
+  const key = JSON.stringify(list);
+  if (key === fxShown || fxBusy) return;
+  fxShown = key;
+  const box = $("fx-list"); box.replaceChildren();
+  $("fx-stop").hidden = list.length === 0;
+  $("fx-empty").hidden = list.length > 0;
+  for (const src of list) {
+    const e = JSON.parse(JSON.stringify(src));
+    const lamps = e.fixtures.length === 1 ? "1 lamp" : e.fixtures.length + " lampen";
+    box.append(el("div", { class: "fx", dataset: { id: e.id } },
+      el("div", { class: "fxhead" },
+        el("b", null, e.name), el("span", { class: "muted small" }, lamps),
+        el("span", { class: "spacer" }),
+        el("button", { type: "button", class: "tap", onclick: () => fxTap(e) }, "Tap"),
+        el("button", { type: "button", class: "danger", onclick: () => cmd("effect_stop", { id: e.id }) }, "Stop")),
+      fxSlider("Snelheid", 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
+      fxSlider(e.kind.type === "steps" ? "Sterkte" : "Grootte", 0, 100, Math.round(e.size),
+        POSITION_KINDS.includes(e.kind.type) ? (v) => v + "% (max " + Math.round(v / 4) + "% uitslag)" : (v) => v + "%",
+        (v) => { e.size = v; sendEffect(e); }),
+      e.kind.type === "colors" ? colorRow(e) : null,
+      e.kind.type === "steps" ? stepRows(e) : [
+        fxSlider("Spreiding", 0, 100, Math.round(e.spread), (v) => v + "%", (v) => { e.spread = v; sendEffect(e); }),
+        el("div", { class: "fxrow" },
+          el("span", null, "Volgorde"),
+          fxSelect(ORDERS, e.order, (v) => { e.order = v; cmd("effect_edit", { effect: e }); }),
+          fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }))]));
+  }
+}
+
+$("fx-stop").onclick = () => cmd("effect_stop_all");
+$("pl-fxstop").onclick = () => cmd("effect_stop_all");
+document.addEventListener("pointerup", () => { if (fxBusy) { fxBusy = 0; renderEffects(); } });
+on("programmer", () => {
+  renderEffects();
+  const n = effects().length;
+  $("pl-fxstop").hidden = n === 0;
+  $("pl-fxstop").textContent = n === 1 ? "Effect stoppen" : "Effecten stoppen (" + n + ")";
+});
+renderWaves();

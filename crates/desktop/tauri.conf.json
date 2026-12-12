@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sterklicht",
+  "mainBinaryName": "Sterklicht",
+  "version": "0.1.0",
+  "identifier": "nl.sterklicht.lichttafel",
+  "build": {},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "appimage"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
+    "category": "Utility",
+    "shortDescription": "Lichttafel voor kleinschalig theater",
+    "longDescription": "Sterklicht stuurt theaterlicht via Art-Net en sACN, met patch, programmer, cuelijst, submasters, meerdere schermen en een Behringer BCF2000.",
+    "publisher": "Sterklicht",
+    "windows": {
+      "nsis": { "installMode": "currentUser", "languages": ["Dutch"], "displayLanguageSelector": false }
+    },
+    "linux": {
+      "deb": { "depends": ["libasound2t64 | libasound2"] }
+    }
+  }
+}
