@@ -1,0 +1,3 @@
+# Sterklicht: toegang tot een Elgato Stream Deck zonder root.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0fd9", MODE="0666", TAG+="uaccess"

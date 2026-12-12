@@ -3,16 +3,20 @@
 //! - [`surface`]: de abstractielaag die voor elk paneel hetzelfde is;
 //! - [`bcf2000`]: de vertaling van de Behringer BCF2000;
 //! - [`midi`]: de MIDI-verbinding met automatisch herverbinden;
-//! - [`generic`]: andere MIDI-apparaten (functies kies je met "leren").
-//!
-//! Later komen hier drivers bij, zoals de Stream Deck.
+//! - [`generic`]: andere MIDI-apparaten (functies kies je met "leren");
+//! - [`streamdeck`]: Elgato Stream Deck via USB, zonder de Elgato-software;
+//! - [`deckface`]: de knopbeelden voor de Stream Deck.
 
 pub mod bcf2000;
+pub mod deckface;
 pub mod generic;
 pub mod midi;
+pub mod streamdeck;
 pub mod surface;
 
 pub use bcf2000::Bcf2000Map;
+pub use deckface::KeyFace;
 pub use generic::{start_midi_inputs, MidiInMsg};
 pub use midi::{start_bcf2000, SharedSurface, SurfaceMsg};
+pub use streamdeck::{start_streamdeck, DeckCmd, DeckModel, DeckMsg};
 pub use surface::{ControlEvent, Feedback, Layout, Surface};

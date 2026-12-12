@@ -8,6 +8,15 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Elgato Stream Deck**: Sterklicht bedient de Stream Deck zelf via USB,
+  zonder de Elgato-software, op Windows en Linux. Pagina's met GO, Back,
+  Pause, blackout, submasters (flash), groepen, presets, effecten en rook.
+  Elke knop toont live wat er gebeurt: GO de volgende cue, wat aan staat licht
+  geel op, blackout knippert rood. Zelf indelen (functie, tekst, kleur,
+  pagina's) en helderheid in Beheer > Bediening. Het .deb-pakket zet de
+  udev-regel voor Linux klaar.
+- **Groep selecteren, preset toepassen en programmer wissen** kun je nu ook op
+  de BCF2000 en andere MIDI-apparaten leggen.
 - **Live licht is veel lichter**: het wordt via de grafische chip getekend
   (WebGL; zonder chip op een gewoon canvas), alleen als er iets verandert en
   hooguit 30 keer per seconde. Nieuwe **kwaliteitskeuze** naast de knop:

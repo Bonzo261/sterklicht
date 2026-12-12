@@ -229,6 +229,19 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 5. Probeer uitgang A op 1 en B op 17: je krijgt de melding dat ze in hetzelfde blok van 16 moeten liggen.
 6. Kies **Webinterface openen**: de browser opent de pagina van de node op zijn IP-adres, ook vanuit het Sterklicht-venster.
 
+## Test voor de Stream Deck
+
+1. Sluit de Elgato-app af, start Sterklicht en sluit de Stream Deck aan: binnen een paar seconden staat de standaardindeling erop, en Beheer › Bediening zegt "Verbonden: Stream Deck Original (MK1) (15 knoppen)".
+2. Laad de testshow. **GO** toont de volgende cue; druk GO: de cue start en de knop toont de cue daarna.
+3. Druk **Blackout**: het licht gaat uit en de knop knippert rood. Nog eens: licht terug.
+4. Houd **Sub 1** ingedrukt: de submaster gaat vol en de knop is geel; loslaten = weer uit.
+5. Druk **Groep 1**: de groep is geselecteerd in de programmer en de knop is geel. **Wissen** maakt de programmer leeg.
+6. Druk **Pagina ›**: pagina 2 staat erop (1 / 2 wordt 2 / 2). Nog eens: terug naar pagina 1.
+7. Ga naar Beheer › Bediening › Stream Deck, druk op de Stream Deck een knop in: die knop is in Beheer geselecteerd. Geef hem een andere functie, een eigen tekst en kleur, en **Toepassen**: je ziet het meteen op de Stream Deck.
+8. Zet de helderheid op 20%: de Stream Deck wordt donkerder. Herstart Sterklicht: indeling en helderheid zijn bewaard.
+9. Trek de Stream Deck los en steek hem terug: hij doet het weer zonder herstart.
+10. Linux (AppImage): zonder udev-regel meldt Beheer dat de Stream Deck niet open kan; met de opdracht uit "Stream Deck wordt niet gevonden?" en opnieuw insteken werkt hij.
+
 ## Test voor Blind en Preview
 
 1. Laad de testshow en ga naar cue 1 (Vooraf). Zet **Blind** aan: bovenin staat BLIND.

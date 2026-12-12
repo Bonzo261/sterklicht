@@ -58,6 +58,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/deck.js", "text/javascript; charset=utf-8", include_str!("../static/js/deck.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
     ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
@@ -87,6 +88,7 @@ pub struct AppState {
     universes: u16,
     net: NetworkControl,
     surface: SharedInfo,
+    deck: crate::deck::SharedDeck,
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
@@ -121,6 +123,7 @@ impl AppState {
             universes,
             net,
             surface,
+            deck: Arc::new(Mutex::new(crate::deck::DeckInfo::new(&Default::default()))),
             show,
             midi,
             library,
@@ -139,6 +142,12 @@ impl AppState {
     pub fn with_server(mut self, port: u16, remote: bool) -> Self {
         self.port = port;
         self.remote = remote;
+        self
+    }
+
+    /// De Stream Deck (indeling uit de bewaarde instellingen).
+    pub fn with_deck(mut self, deck: crate::deck::SharedDeck) -> Self {
+        self.deck = deck;
         self
     }
 
@@ -215,6 +224,33 @@ pub enum ClientMsg {
     /// Alle eigen functies van de BCF2000 terug naar de standaard.
     #[serde(rename = "panel_reset")]
     PanelReset,
+    /// Eén knop van de Stream Deck instellen (`key: null` = leeg).
+    #[serde(rename = "deck_key")]
+    DeckKey {
+        page: usize,
+        index: u8,
+        #[serde(default)]
+        key: Option<crate::deck::DeckKey>,
+    },
+    /// Pagina op de Stream Deck zetten.
+    #[serde(rename = "deck_page")]
+    DeckPage {
+        page: usize,
+    },
+    #[serde(rename = "deck_add_page")]
+    DeckAddPage,
+    #[serde(rename = "deck_remove_page")]
+    DeckRemovePage {
+        page: usize,
+    },
+    /// Helderheid van de Stream Deck (0–100).
+    #[serde(rename = "deck_brightness")]
+    DeckBrightness {
+        value: u8,
+    },
+    /// Stream Deck terug naar de standaardindeling.
+    #[serde(rename = "deck_reset")]
+    DeckReset,
     /// MIDI-functie leren (of stoppen met `null`).
     #[serde(rename = "midi_learn")]
     MidiLearn {
@@ -336,6 +372,8 @@ pub enum ServerMsg {
     },
     /// Stand van het bedieningspaneel (BCF2000).
     Surface(SurfaceInfo),
+    /// Stream Deck: model, pagina's en indeling.
+    Deck(crate::deck::DeckInfo),
     /// Patch, groepen, presets en cuelijst.
     ShowData(ShowData),
     Programmer(ProgrammerData),
@@ -802,6 +840,28 @@ fn save_settings(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result
     Ok(())
 }
 
+/// Past de Stream Deck aan, bewaart zo nodig de instellingen en geeft het
+/// bericht voor de schermen.
+fn deck_change(
+    state: &AppState,
+    save: bool,
+    change: impl FnOnce(&mut crate::deck::DeckInfo) -> Result<(), String>,
+) -> Result<ServerMsg, String> {
+    let saved = {
+        let mut d = state.deck.lock().map_err(|_| "interne fout".to_string())?;
+        change(&mut d)?;
+        d.settings()
+    };
+    if save {
+        save_settings(state, |s| s.streamdeck = saved)?;
+    }
+    deck_msg(state)
+}
+
+fn deck_msg(state: &AppState) -> Result<ServerMsg, String> {
+    crate::deck::info_msg(&state.deck).ok_or_else(|| "interne fout".to_string())
+}
+
 fn surface_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Surface(
         state.surface.lock().map(|i| i.clone()).unwrap_or_else(|_| SurfaceInfo::new()),
@@ -882,6 +942,25 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             save_settings(state, |s| s.bcf2000 = custom)?;
             surface_msg(state)
         }
+        ClientMsg::DeckKey { page, index, key } => {
+            deck_change(state, true, |d| d.set_key(page, index, key))?
+        }
+        ClientMsg::DeckPage { page } => deck_change(state, false, |d| {
+            d.show_page(page);
+            Ok(())
+        })?,
+        ClientMsg::DeckAddPage => {
+            deck_change(state, true, |d| d.add_page().map(|p| d.show_page(p)))?
+        }
+        ClientMsg::DeckRemovePage { page } => deck_change(state, true, |d| d.remove_page(page))?,
+        ClientMsg::DeckBrightness { value } => deck_change(state, true, |d| {
+            d.brightness = value.min(100);
+            Ok(())
+        })?,
+        ClientMsg::DeckReset => deck_change(state, true, |d| {
+            d.reset();
+            Ok(())
+        })?,
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
         ClientMsg::GetAdmin => admin_msg(state),
@@ -1103,25 +1182,29 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
     let my_id = device.as_ref().map(|d| d.id.clone());
     let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
 
-    let first = [
-        to_json(&hello(&state)),
-        to_json(&status_msg(&state)),
-        to_json(&network_msg(&state)),
-        to_json(&surface_msg(&state)),
-        to_json(&ServerMsg::ShowData(state.show.data())),
-        to_json(&ServerMsg::Programmer(state.show.programmer())),
-        to_json(&ServerMsg::Playback(state.show.playback())),
-        to_json(&ServerMsg::Output { levels: state.show.output() }),
-        to_json(&state.midi.msg()),
-        to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
-        to_json(&ServerMsg::Masters(state.show.masters())),
-        to_json(&ServerMsg::Smoke(state.show.smoke())),
-        to_json(&welcome_msg(&state)),
-        to_json(&ServerMsg::Library(state.library.info())),
-        to_json(&ServerMsg::Update(state.update.info())),
-        to_json(&pairing_msg(&state)),
-        to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
-    ];
+    let first =
+        [
+            to_json(&hello(&state)),
+            to_json(&status_msg(&state)),
+            to_json(&network_msg(&state)),
+            to_json(&surface_msg(&state)),
+            to_json(&deck_msg(&state).unwrap_or_else(|_| {
+                ServerMsg::Deck(crate::deck::DeckInfo::new(&Default::default()))
+            })),
+            to_json(&ServerMsg::ShowData(state.show.data())),
+            to_json(&ServerMsg::Programmer(state.show.programmer())),
+            to_json(&ServerMsg::Playback(state.show.playback())),
+            to_json(&ServerMsg::Output { levels: state.show.output() }),
+            to_json(&state.midi.msg()),
+            to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
+            to_json(&ServerMsg::Masters(state.show.masters())),
+            to_json(&ServerMsg::Smoke(state.show.smoke())),
+            to_json(&welcome_msg(&state)),
+            to_json(&ServerMsg::Library(state.library.info())),
+            to_json(&ServerMsg::Update(state.update.info())),
+            to_json(&pairing_msg(&state)),
+            to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
+        ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
             return;

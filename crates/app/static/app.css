@@ -728,7 +728,7 @@ table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 
 
 /* BCF2000-tekening in Beheer > Bediening */
 .admgroup > .bcfcard { grid-column: 1 / -1; }
-.bcfmodes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bcfmodes, .deckpages { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .bcf { display: flex; gap: 10px; background: #1d2026; border: 1px solid var(--btn-line); border-radius: 14px;
   padding: 14px; overflow-x: auto; }
 .bcf-main { display: grid; grid-template-columns: repeat(8, minmax(84px, 1fr)); gap: 8px; flex: 1; }
@@ -765,6 +765,19 @@ table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 
 .bcf-side i { display: block; width: 30px; height: 18px; border-radius: 4px; background: #3a3e45; }
 .bcfedit { background: var(--navy); border: 1px solid var(--yellow); border-radius: 10px; padding: 10px 12px;
   display: flex; flex-direction: column; gap: 8px; }
+
+/* Stream Deck in Beheer > Bediening */
+.deck { display: grid; gap: 10px; background: #111214; border: 1px solid var(--btn-line); border-radius: 14px;
+  padding: 16px; width: max-content; max-width: 100%; overflow-x: auto; }
+.deck-key { width: 78px; height: 78px; min-height: 0; padding: 4px; border-radius: 9px; border: 2px solid #000;
+  flex-direction: column; gap: 2px; font-size: 13px; font-weight: 700; line-height: 1.15; text-align: center;
+  overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.deck-key small { font-size: 10px; font-weight: 600; opacity: .85; }
+.deck-key.empty { background: #050506; border-color: #26282d; }
+.deck-key.sel { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#deck-pages .add { border-style: dashed; }
+#deck-label { flex: 1; min-width: 200px; }
+.deckbright input { width: 200px; }
 
 /* Art-Net-nodes in Beheer */
 table.nodes { width: 100%; border-collapse: collapse; }

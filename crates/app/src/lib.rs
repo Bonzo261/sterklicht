@@ -8,6 +8,7 @@
 //! Beide gebruiken [`start`].
 
 mod actions;
+mod deck;
 mod library;
 mod mdns;
 mod midi;
@@ -83,6 +84,10 @@ pub struct Args {
     /// Niet zoeken naar een BCF2000
     #[arg(long)]
     pub no_bcf2000: bool,
+
+    /// Niet zoeken naar een Stream Deck
+    #[arg(long)]
+    pub no_streamdeck: bool,
 }
 
 impl Args {
@@ -252,6 +257,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         None
     };
 
+    let deck_info = Arc::new(std::sync::Mutex::new(deck::DeckInfo::new(&saved.streamdeck)));
     let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo {
         custom: saved.bcf2000.clone(),
         ..surface::SurfaceInfo::new()
@@ -272,6 +278,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         show_control.clone(),
     )
     .with_server(args.port, remote)
+    .with_deck(deck_info.clone())
     .with_welcome();
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
@@ -282,6 +289,14 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             surface::Link::new(state.clone(), surface_info, show_control.clone(), args.universes);
         surface::spawn(link, events_rx, device, app_state.sender());
         log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
+    }
+    if args.no_streamdeck {
+        log::info!("Stream Deck uitgeschakeld (--no-streamdeck)");
+    } else {
+        let (deck_tx, deck_rx) = std::sync::mpsc::channel();
+        let cmds = sterklicht_control::start_streamdeck(deck_tx);
+        deck::spawn(show_control.clone(), deck_info, deck_rx, cmds, app_state.sender());
+        log::info!("Zoeken naar een Stream Deck (USB)...");
     }
     let (midi_tx, midi_rx) = std::sync::mpsc::channel();
     let skip = if args.no_bcf2000 { vec![] } else { vec!["BCF2000".to_string()] };
