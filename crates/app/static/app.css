@@ -32,7 +32,7 @@ header .brand { display: flex; align-items: center; gap: 10px; }
 header .brand img.icon { height: 40px; }
 header .brand img.word { height: 26px; }
 .tabs { display: flex; gap: 6px; margin: 0 auto 0 12px; }
-.tabs button { min-width: 140px; font-weight: 600; }
+.tabs button { min-width: 112px; font-weight: 600; }
 .status { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
@@ -163,9 +163,6 @@ button.paused { background: var(--navy); border-color: var(--yellow); }
 .slider .v { text-align: right; font-variant-numeric: tabular-nums; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatches button { width: 52px; min-height: 44px; padding: 0; border: 2px solid var(--btn-line); }
-.presets { display: flex; gap: 6px; flex-wrap: wrap; }
-.presets button { min-height: 44px; padding: 0 12px; gap: 6px; }
-.presets .sw { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .ranges { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px 120px; }
 .ranges button { min-height: 38px; font-size: 13px; padding: 0 10px; }
 .xy { position: relative; height: 220px; background: var(--bg); border: 1px solid var(--btn-line); border-radius: 10px; touch-action: none; cursor: crosshair; }
@@ -614,3 +611,65 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 #cuerows td:last-child { white-space: nowrap; }
 .fxspeed input { accent-color: var(--yellow); }
 body.tab-play #quick .qcuebox, body.tab-play #quick .qcuebox + .qsep { display: none; }
+
+/* --- Werkstanden in de bovenbalk --- */
+.modes { display: flex; gap: 0; border: 1px solid var(--btn-line); border-radius: 10px; overflow: hidden; }
+.modes button { border: 0; border-radius: 0; min-height: 44px; padding: 0 14px; font-weight: 600; color: var(--muted); background: transparent; }
+.modes button + button { border-left: 1px solid var(--btn-line); }
+.modes button.on { background: var(--yellow); color: #141414; }
+body:not([data-mode=""]) .tabs { margin-left: 4px; }
+
+/* --- Infostand --- */
+.uitleg { display: none !important; }
+body.help-on .uitleg { display: revert !important; }
+header .helpbtn { min-width: 48px; padding: 0; font-weight: 800; font-size: 20px; border-radius: 50%; }
+header .helpbtn.on { background: var(--yellow); color: #141414; border-color: var(--yellow); }
+body.help-on main, body.help-on .page.active, body.help-on #quick { cursor: help; }
+body.help-on .page.active { outline: 2px dashed #ffed0055; outline-offset: 4px; border-radius: 12px; }
+.helptip { position: fixed; z-index: 90; background: #fffbd1; color: #141414; border-radius: 10px; padding: 10px 14px;
+  box-shadow: 0 8px 30px #000a; font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.helptip b { font-size: 15px; }
+
+/* --- Pools: groepen en presets als tegels --- */
+.pools .cardhead { flex-wrap: wrap; }
+.pooltabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.pooltabs button { min-height: 40px; padding: 0 12px; gap: 6px; font-weight: 600; }
+.pooltabs .cnt { font-size: 11px; background: #ffffff1a; border-radius: 8px; padding: 1px 6px; font-weight: 500; }
+.pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 172px; overflow: auto; align-content: start; }
+.ptile { position: relative; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
+  min-height: 76px; padding: 8px 10px; text-align: left; border-radius: 10px; }
+.ptile .pid { font-size: 12px; color: var(--muted); font-weight: 700; }
+.ptile .pname { font-weight: 600; font-size: 14px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ptile .psub { font-size: 11px; color: var(--muted); margin-top: auto; }
+.ptile .sw { position: absolute; right: 8px; top: 8px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #0006; }
+.ptile.on .pid { color: var(--yellow); }
+.ptile.add { border-style: dashed; color: var(--muted); background: transparent; align-items: center; justify-content: center; }
+.ptile.add .plus { font-size: 24px; line-height: 1; }
+
+/* --- Armaturen als lijst --- */
+#fixview button { min-height: 36px; min-width: 0; padding: 0 12px; font-size: 14px; }
+#fixlegend i { font-style: normal; margin-right: 12px; }
+#fixlegend i::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: currentColor; }
+table.fixlist { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.fixlist th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px; position: sticky; top: 0; background: var(--panel); }
+table.fixlist td { padding: 6px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+table.fixlist tr { cursor: pointer; }
+table.fixlist tr.sel td { background: var(--navy); }
+table.fixlist td.num { font-weight: 800; width: 56px; }
+table.fixlist td.name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+table.fixlist td.v { font-variant-numeric: tabular-nums; }
+table.fixlist td.beam, table.fixlist td.other { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+table.fixlist .sw { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #0006; vertical-align: middle; }
+.st-none { color: #5b6068; }
+.st-tracked { color: #8f959c; }
+.st-cue { color: #ffffff; }
+.st-changed { color: #6fa8ff; font-weight: 700; }
+.st-prog { color: var(--yellow); font-weight: 700; }
+
+/* --- Cues in de lijst bewerken --- */
+table.cues tr.sel td[data-field] { cursor: text; }
+table.cues tr.sel td[data-field]:hover { box-shadow: inset 0 -2px 0 var(--yellow); }
+table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
+  background: #0b0c0e; border: 2px solid var(--yellow); border-radius: 6px; padding: 0 8px; }
+.cueedit { align-items: center; }
+.cueedit .cesel { font-weight: 700; font-size: 16px; }

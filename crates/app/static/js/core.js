@@ -80,20 +80,58 @@ function setScreen(n) {
   applyScreen();
 }
 
+// --- Werkstanden -------------------------------------------------------------
+// Scherm 1 heeft drie standen: Opbouwen, Programmeren en Spelen. Elke stand
+// toont alleen de tabbladen die je dan nodig hebt (binnen de tabbladen van dit
+// scherm). De andere schermen tonen gewoon al hun tabbladen.
+const MODES = {
+  build: ["patch", "stage", "chan", "out"],
+  prog: ["prog", "stage", "faders", "chan", "out"],
+  play: ["play", "faders", "stage"],
+};
+let mode = localStorage.getItem("sterklicht-stand") || "prog";
+if (!MODES[mode]) mode = "prog";
+
+/** Tabbladen die nu zichtbaar zijn: die van het scherm, op scherm 1 gefilterd op de stand. */
+function visibleTabs(def) {
+  if (screenNo !== 1) return def.tabs;
+  const t = def.tabs.filter((x) => MODES[mode].includes(x));
+  return t.length ? t : def.tabs;
+}
+
+function setMode(m) {
+  mode = m;
+  localStorage.setItem("sterklicht-stand", m);
+  const def = screenDef();
+  const tabs = visibleTabs(def);
+  const last = localStorage.getItem("sterklicht-tab-stand-" + m);
+  currentTab = tabs.includes(last) ? last : tabs[0];
+  applyScreen();
+}
+for (const b of document.querySelectorAll("#modes button")) b.onclick = () => setMode(b.dataset.mode);
+
 function applyScreen() {
   const def = screenDef();
-  for (const b of document.querySelectorAll("#tabs button")) b.hidden = !def.tabs.includes(b.dataset.tab);
+  const shown = visibleTabs(def);
+  $("modes").hidden = screenNo !== 1;
+  for (const b of document.querySelectorAll("#modes button")) {
+    b.classList.toggle("on", b.dataset.mode === mode);
+    b.hidden = !def.tabs.some((x) => MODES[b.dataset.mode].includes(x));
+  }
+  document.body.dataset.mode = screenNo === 1 ? mode : "";
+  for (const b of document.querySelectorAll("#tabs button")) b.hidden = !shown.includes(b.dataset.tab);
   $("screenbtn").textContent = def.id + " · " + def.name;
   document.title = "Sterklicht · " + def.name;
   const saved = localStorage.getItem("sterklicht-tab-" + screenNo);
   let tab = currentTab || saved;
-  if (tab !== "admin" && !def.tabs.includes(tab)) tab = def.tabs.includes(saved) ? saved : def.tabs[0];
+  if (tab !== "admin" && !shown.includes(tab)) tab = shown.includes(saved) ? saved : shown[0];
   showTab(tab);
 }
 
 function showTab(tab) {
   currentTab = tab;
   localStorage.setItem("sterklicht-tab-" + screenNo, tab);
+  if (screenNo === 1 && tab !== "admin") localStorage.setItem("sterklicht-tab-stand-" + mode, tab);
   for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.classList.toggle("on", b.dataset.tab === tab);
   for (const p of document.querySelectorAll(".page")) p.classList.toggle("active", p.id === "page-" + tab);
   // Op Afspelen staan GO, Back en Pause al groot in beeld; de rest van de onderbalk blijft.
@@ -159,6 +197,54 @@ if (DESKTOP) {
   document.addEventListener("keydown", (e) => { if (e.key === "F11") { e.preventDefault(); $("fullbtn").click(); } });
 }
 applyScreen();
+
+// --- Infostand ----------------------------------------------------------------
+// "?" zet de infostand aan: de uitlegteksten verschijnen, en een tik op een
+// knop of vak doet dan niets maar toont wat het is. Nog een keer "?" of Esc = uit.
+function setHelp(on) {
+  document.body.classList.toggle("help-on", on);
+  $("helpbtn").classList.toggle("on", on);
+  $("helptip").hidden = true;
+  if (on) message("Infostand: tik op een knop voor uitleg. Tik op ? of druk Esc om te stoppen.");
+  else message("");
+}
+$("helpbtn").onclick = () => setHelp(!document.body.classList.contains("help-on"));
+function helpText(t) {
+  const x = t.closest("[title], [aria-label], label, button, h2, th");
+  if (!x) return null;
+  const head = (x.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
+  const t1 = x.getAttribute("title") || "";
+  const t2 = x.getAttribute("aria-label") || "";
+  const body = t1 || (t2 && t2 !== head ? t2 : "");
+  return body || head ? { x, head: body ? head : "", body: body || head } : null;
+}
+document.addEventListener("click", (e) => {
+  if (!document.body.classList.contains("help-on")) return;
+  if (e.target.closest("#helpbtn, dialog")) return;
+  e.preventDefault(); e.stopPropagation();
+  const h = helpText(e.target);
+  const tip = $("helptip");
+  if (!h) { tip.hidden = true; return; }
+  tip.replaceChildren(...(h.head ? [el("b", null, h.head)] : []), el("span", null, h.body));
+  tip.hidden = false;
+  const r = h.x.getBoundingClientRect();
+  const w = Math.min(360, innerWidth - 20);
+  tip.style.maxWidth = w + "px";
+  tip.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left)) + "px";
+  const below = r.bottom + 8, th = tip.offsetHeight;
+  tip.style.top = (below + th < innerHeight - 10 ? below : Math.max(10, r.top - th - 8)) + "px";
+}, true);
+for (const t of ["pointerdown", "input", "change", "wheel"]) {
+  document.addEventListener(t, (e) => {
+    if (!document.body.classList.contains("help-on") || e.target.closest("#helpbtn, dialog")) return;
+    if (t !== "pointerdown") { e.preventDefault(); e.stopPropagation(); return; }
+    // Schuiven en encoders niet laten bewegen in de infostand.
+    if (e.target.closest("input, .enc, svg, .vslot, .xy")) { e.preventDefault(); e.stopPropagation(); }
+  }, { capture: true, passive: false });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.body.classList.contains("help-on")) setHelp(false);
+});
 
 // --- Vraagvenster ----------------------------------------------------------
 /** Toont een venster met velden. `fields`: [{id, label, value, type, options}]. Geeft de waarden of null. */

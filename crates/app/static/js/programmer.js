@@ -112,24 +112,182 @@ function updateTiles() {
   }
 }
 
-// --- Groepen ---------------------------------------------------------------
-function renderGroups() {
-  const box = $("groups"); box.replaceChildren();
-  const groups = S.show ? S.show.groups : [];
-  if (!groups.length) box.append(el("span", { class: "muted small" }, "Nog geen groepen. Selecteer armaturen en sla ze op als groep."));
-  for (const g of groups) {
-    box.append(el("button", {
-      type: "button", title: "Groep " + g.id + ": " + g.fixtures.join(", ") + " (lang drukken of rechts klikken: verwijderen)",
-      onclick: () => cmd("select_group", { id: g.id }),
-      oncontextmenu: async (e) => {
-        e.preventDefault();
-        if (await ask("Groep " + g.id + " (" + g.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_group", { id: g.id });
-      },
-    }, g.name));
+// --- Lijstweergave ----------------------------------------------------------
+// Armaturen als lijst, met een kleur per waarde: geel = in de programmer,
+// blauw = deze cue verandert hem, wit = deze cue zet hem (gelijk aan ervoor),
+// grijs = getrackt uit een eerdere cue.
+let fixView = localStorage.getItem("sterklicht-armaturen-weergave") || "tiles";
+const STATE_RANK = { none: 0, tracked: 1, cue: 2, changed: 3, prog: 4 };
+let cueStateKey = "", cueStateCache = null;
+
+/** Per lamp per attribuut: wat de huidige cue zet, en wat er vóór die cue stond. */
+function cueState() {
+  const cues = S.show ? S.show.cues : [];
+  const cur = S.play ? S.play.current : null;
+  const key = cur + "|" + cues.length + "|" + cues.map((c) => c.changes).join(",");
+  if (key === cueStateKey && cueStateCache) return cueStateCache;
+  const before = {}, own = {};
+  for (const c of cues) {
+    if (c.number === cur) { Object.assign(own, c.values || {}); break; }
+    for (const [n, attrs] of Object.entries(c.values || {})) before[n] = Object.assign(before[n] || {}, attrs);
+  }
+  if (!cues.some((c) => c.number === cur)) for (const k of Object.keys(before)) delete before[k];
+  cueStateKey = key; cueStateCache = { before, own };
+  return cueStateCache;
+}
+
+function attrState(n, attr, st) {
+  if (progValues(n)[attr] !== undefined) return "prog";
+  const own = st.own[n] && st.own[n][attr];
+  const prev = st.before[n] && st.before[n][attr];
+  if (own !== undefined) return prev !== undefined && JSON.stringify(prev) === JSON.stringify(own) ? "cue" : "changed";
+  return prev !== undefined ? "tracked" : "none";
+}
+
+function cellState(n, attrs, st) {
+  let best = "none";
+  for (const a of attrs) { const x = attrState(n, a, st); if (STATE_RANK[x] > STATE_RANK[best]) best = x; }
+  return best;
+}
+
+function setFixView(v) {
+  fixView = v; localStorage.setItem("sterklicht-armaturen-weergave", v);
+  for (const b of document.querySelectorAll("#fixview button")) b.classList.toggle("on", b.dataset.view === v);
+  $("tiles").hidden = v !== "tiles";
+  $("fixlistwrap").hidden = v !== "list" || !fixtures().length;
+  $("fixlegend").replaceChildren(...(v === "list"
+    ? [el("i", { class: "st-prog" }, "programmer"), el("i", { class: "st-changed" }, "gewijzigd in cue"), el("i", { class: "st-cue" }, "uit cue"), el("i", { class: "st-tracked" }, "getrackt")]
+    : ["Tik om te selecteren · geel = in de programmer"]));
+  $("fixlegend").classList.toggle("uitleg", v !== "list");
+  if (v === "list") renderFixList();
+}
+for (const b of document.querySelectorAll("#fixview button")) b.onclick = () => setFixView(b.dataset.view);
+
+const LIST_COLS = [
+  ["int", (c) => c.group === "intensity"],
+  ["color", (c) => c.group === "color"],
+  ["pan", (c) => c.attr === "pan" || c.attr === "pan_fine"],
+  ["tilt", (c) => c.attr === "tilt" || c.attr === "tilt_fine"],
+  ["beam", (c) => c.group === "beam"],
+  ["other", (c) => c.group !== "intensity" && c.group !== "color" && c.group !== "beam" && c.group !== "position"],
+];
+
+function renderFixList() {
+  if (fixView !== "list") return;
+  const body = $("fixrows"); body.replaceChildren();
+  const sel = selection();
+  for (const f of fixtures()) {
+    const tr = el("tr", { dataset: { n: f.number }, class: sel.includes(f.number) ? "sel" : null, onclick: () => cmd("toggle", { fixture: f.number }) },
+      el("td", { class: "num" }, String(f.number)),
+      el("td", { class: "name", title: f.type_name }, f.label || f.type_name));
+    for (const [k, test] of LIST_COLS) {
+      const attrs = f.controls.filter(test).map((c) => c.attr);
+      tr.append(el("td", { class: "v " + k, dataset: { attrs: attrs.join(",") } }));
+    }
+    body.append(tr);
+  }
+  updateFixList();
+}
+
+function updateFixList() {
+  if (fixView !== "list") return;
+  const st = cueState();
+  for (const tr of document.querySelectorAll("#fixrows tr")) {
+    const n = Number(tr.dataset.n);
+    for (const td of tr.querySelectorAll("td.v")) {
+      const attrs = td.dataset.attrs ? td.dataset.attrs.split(",") : [];
+      const state = attrs.length ? cellState(n, attrs, st) : "none";
+      td.className = td.className.replace(/ st-\w+/g, "") + " st-" + state;
+      if (!attrs.length) { td.textContent = ""; continue; }
+      if (td.classList.contains("int")) td.textContent = pctLabel(valueOf(n, attrs.includes("dimmer") ? "dimmer" : attrs[0]));
+      else if (td.classList.contains("color")) {
+        const c = tileColor(n);
+        td.replaceChildren(c ? el("span", { class: "sw", style: "background:" + c }) : "–");
+      } else if (td.classList.contains("pan") || td.classList.contains("tilt")) {
+        const v = valueOf(n, attrs[0]);
+        td.textContent = v === null ? "–" : pct16(v) + "%";
+      } else {
+        const f = fixture(n);
+        const used = attrs.filter((a) => attrState(n, a, st) !== "none");
+        td.textContent = used.map((a) => (f.controls.find((c) => c.attr === a) || {}).label || a).join(", ") || "–";
+      }
+    }
   }
 }
 
-$("grp-store").onclick = async () => {
+// --- Pools: groepen en presets als tegels -----------------------------------
+// Bovenaan Programmeren: één rij tabjes (Groepen, Intensiteit, Kleur, Positie,
+// Beam) met de groepen of presets als tegels. Tik = toepassen, de laatste tegel
+// slaat op. Rechts klikken of lang drukken = verwijderen.
+const POOLS = [["group", "Groepen"], ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"]];
+let poolTab = localStorage.getItem("sterklicht-pool") || "group";
+if (!POOLS.some(([k]) => k === poolTab)) poolTab = "group";
+
+/** Rechts klikken of lang drukken (touch). */
+function onHold(elm, fn) {
+  let timer = 0, held = false;
+  elm.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!held) fn(); held = false; });
+  elm.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;
+    held = false;
+    timer = setTimeout(() => { held = true; fn(); }, 650);
+  });
+  const stop = () => clearTimeout(timer);
+  elm.addEventListener("pointerup", stop);
+  elm.addEventListener("pointerleave", stop);
+  elm.addEventListener("pointercancel", stop);
+  elm.addEventListener("click", (e) => { if (held) { e.stopImmediatePropagation(); e.preventDefault(); held = false; } }, true);
+}
+
+function renderPoolTabs() {
+  const box = $("pooltabs"); box.replaceChildren();
+  for (const [k, label] of POOLS) {
+    const n = k === "group" ? (S.show ? S.show.groups.length : 0) : (S.show ? S.show.presets.filter((p) => p.kind === k).length : 0);
+    box.append(el("button", { type: "button", role: "tab", class: k === poolTab ? "on" : null, "aria-selected": k === poolTab ? "true" : "false",
+      onclick: () => { poolTab = k; localStorage.setItem("sterklicht-pool", k); renderGroups(); } },
+    label, n ? el("span", { class: "cnt" }, String(n)) : null));
+  }
+}
+
+function poolTile(id, name, opts, onclick, onremove) {
+  const t = el("button", { type: "button", class: "ptile" + (opts.on ? " on" : ""), disabled: opts.disabled, title: opts.title, onclick },
+    el("span", { class: "pid" }, String(id)),
+    opts.swatch ? el("span", { class: "sw", style: "background:" + opts.swatch }) : null,
+    el("span", { class: "pname" }, name || "–"),
+    opts.sub ? el("span", { class: "psub" }, opts.sub) : null);
+  if (onremove) onHold(t, onremove);
+  return t;
+}
+
+function renderGroups() {
+  renderPoolTabs();
+  const box = $("pool"); box.replaceChildren();
+  if (!S.show) return;
+  const sel = selection();
+  const same = (a) => a.length === sel.length && a.every((n) => sel.includes(n));
+  if (poolTab === "group") {
+    for (const g of S.show.groups) {
+      box.append(poolTile(g.id, g.name, { on: sel.length && same(g.fixtures), sub: g.fixtures.length + " lampen", title: "Groep " + g.id + ": " + g.fixtures.join(", ") },
+        () => cmd("select_group", { id: g.id }),
+        async () => { if (await ask("Groep " + g.id + " (" + g.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_group", { id: g.id }); }));
+    }
+    box.append(el("button", { type: "button", class: "ptile add", title: "De selectie als groep opslaan", onclick: storeGroup },
+      el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Groep opslaan")));
+    return;
+  }
+  const label = POOLS.find(([k]) => k === poolTab)[1];
+  for (const p of S.show.presets.filter((x) => x.kind === poolTab)) {
+    const usable = p.fixtures.some((f) => sel.includes(f));
+    box.append(poolTile(p.id, p.name, { swatch: p.swatch, disabled: !usable, title: "Preset " + p.id + (usable ? "" : " (geen van de geselecteerde lampen zit erin)") },
+      () => cmd("apply_preset", { id: p.id }),
+      async () => { if (await ask("Preset " + p.id + " (" + p.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_preset", { id: p.id }); }));
+  }
+  box.append(el("button", { type: "button", class: "ptile add", title: "De " + label.toLowerCase() + "-waarden van de selectie als preset opslaan",
+    onclick: () => { if (!selection().length) { message("Selecteer eerst armaturen.", true); return; } storePreset(poolTab, label); } },
+  el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Preset opslaan")));
+}
+
+async function storeGroup() {
   if (!selection().length) { message("Selecteer eerst armaturen.", true); return; }
   const groups = S.show.groups;
   const next = groups.reduce((m, g) => Math.max(m, g.id), 0) + 1;
@@ -138,7 +296,7 @@ $("grp-store").onclick = async () => {
     { id: "name", label: "Naam", value: "" },
   ], "Opslaan");
   if (r) cmd("store_group", { id: Number(r.id), name: r.name });
-};
+}
 
 // --- Commandoregel ---------------------------------------------------------
 function setCmd(t) {
@@ -246,24 +404,6 @@ function selectedControls() {
     for (const c of f.controls) if (!out.has(c.attr)) out.set(c.attr, { ...c, fixture: n });
   }
   return out;
-}
-
-function presetButtons(kind) {
-  const presets = (S.show ? S.show.presets : []).filter((p) => p.kind === kind);
-  const sel = selection();
-  const box = el("div", { class: "presets" });
-  for (const p of presets) {
-    const usable = p.fixtures.some((f) => sel.includes(f));
-    box.append(el("button", {
-      type: "button", disabled: !usable, title: "Preset " + p.id + " (lang drukken of rechts klikken: verwijderen)",
-      onclick: () => cmd("apply_preset", { id: p.id }),
-      oncontextmenu: async (e) => {
-        e.preventDefault();
-        if (await ask("Preset " + p.id + " (" + p.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_preset", { id: p.id });
-      },
-    }, p.swatch ? el("span", { class: "sw", style: "background:" + p.swatch }) : null, p.name));
-  }
-  return presets.length ? box : null;
 }
 
 async function storePreset(kind, label) {
@@ -455,7 +595,6 @@ function renderGroup(box, group, label, controls, onlyChanged, changed) {
   const kind = PRESET_KIND[group];
   box.append(el("h3", null, label, el("span", { class: "spacer" }),
     kind ? el("button", { type: "button", onclick: () => storePreset(kind, label) }, "Preset opslaan") : null));
-  if (kind) { const p = presetButtons(kind); if (p) box.append(p); }
   if (group === "color" && list.some((c) => COLOR_MIX.includes(c.attr))) {
     const sw = el("div", { class: "swatches" });
     for (const [name, css, spec] of QUICK_COLORS) {
@@ -565,16 +704,19 @@ $("sel-all").onclick = () => cmd("select", { fixtures: fixtures().map((f) => f.n
 $("sel-none").onclick = () => cmd("select", { fixtures: [] });
 
 let lastSelection = "";
-on("showdata", () => { renderGroups(); renderTiles(); renderAttrs(); });
+on("showdata", () => { renderGroups(); renderTiles(); renderAttrs(); renderFixList(); setFixView(fixView); });
+on("playback", () => updateFixList());
 on("programmer", () => {
   renderTiles();
+  renderGroups();
+  renderFixList();
   const key = selection().join(",");
   const ck = [...changedAttrs()].sort().join(",");
   if (key !== lastSelection || (ck !== changedKey && !draggingAttr)) { lastSelection = key; renderAttrs(); } else updateAttrs();
   const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
   $("rec-update").disabled = $("rec-record").disabled = n === 0;
 });
-on("output", () => { updateTiles(); updateAttrs(); });
+on("output", () => { updateTiles(); updateAttrs(); updateFixList(); });
 
 // --- Encoderbalk -------------------------------------------------------------
 // Onderaan Programmeren: kies een soort (Intensiteit, Kleur, …) en de

@@ -13,6 +13,11 @@
     <img class="icon" src="/icon.png" alt="">
     <img class="word" src="/logo.png" alt="Sterklicht">
   </div>
+  <div class="modes" id="modes" role="tablist" aria-label="Werkstand">
+    <button type="button" data-mode="build" title="Opbouwen: patch, toneel, kanalen en uitvoer">Opbouwen</button>
+    <button type="button" data-mode="prog" title="Programmeren: lampen zetten, presets, effecten en cues opnemen">Programmeren</button>
+    <button type="button" data-mode="play" title="Spelen: de voorstelling draaien">Spelen</button>
+  </div>
   <nav class="tabs" id="tabs" aria-label="Schermen">
     <button type="button" data-tab="play">Afspelen</button>
     <button type="button" data-tab="prog">Programmeren</button>
@@ -31,6 +36,7 @@
   <span id="smokeon" class="smokeon" hidden></span>
   <button id="smokestop" type="button" class="smokestop" hidden>Rook uit</button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
+  <button id="helpbtn" type="button" class="helpbtn" title="Infostand: tik daarna op een knop voor uitleg (Esc = stoppen)" aria-label="Infostand">?</button>
   <button id="screenbtn" type="button" title="Welk scherm is dit?">Scherm 1</button>
   <button id="fullbtn" type="button" title="Volledig scherm (F11)" aria-label="Volledig scherm">⛶</button>
   <button id="adminbtn" type="button" data-tab="admin">Beheer</button>
@@ -51,13 +57,10 @@
       <p class="empty" id="cueempty">Nog geen cues. Zet op <b>Programmeren</b> iets klaar en druk op <b>Opnemen</b>.</p>
     </div>
     <form class="cueedit" id="cueedit" hidden>
-      <label>Cue <input type="text" id="ce-number" inputmode="decimal" size="6"></label>
-      <label class="grow">Label <input type="text" id="ce-label"></label>
-      <label>In (s) <input type="number" id="ce-in" min="0" max="3600" step="0.1"></label>
-      <label>Uit (s) <input type="number" id="ce-out" min="0" max="3600" step="0.1"></label>
-      <label>Delay (s) <input type="number" id="ce-delay" min="0" max="3600" step="0.1"></label>
+      <span class="cesel" id="ce-title"></span>
+      <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug</span>
+      <span class="spacer"></span>
       <label class="check" title="Stopt de effecten die in eerdere cues zijn begonnen"><span><input type="checkbox" id="ce-fxoff"> Effecten uit</span></label>
-      <button type="button" id="ce-save" class="primary">Opslaan</button>
       <button type="button" id="ce-goto">Ga naar</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
       <button type="button" id="ce-smoke" hidden>Rook…</button>
@@ -98,22 +101,33 @@
 <section class="page" id="page-prog">
  <div class="progrow">
   <div class="progmain">
-    <div class="card">
+    <div class="card pools">
       <div class="cardhead">
-        <h2>Groepen</h2>
-        <button type="button" id="grp-store">Selectie als groep opslaan</button>
+        <div class="pooltabs" id="pooltabs" role="tablist" aria-label="Pools"></div>
+        <span class="spacer"></span>
+        <span class="muted small uitleg">Tik = toepassen · rechts klikken of lang drukken = verwijderen</span>
       </div>
-      <div class="chips" id="groups"></div>
+      <div class="pool" id="pool"></div>
     </div>
     <div class="card grow">
       <div class="cardhead">
         <h2>Armaturen</h2>
-        <span class="muted small">Tik om te selecteren · geel = in de programmer</span>
+        <div class="seg2" id="fixview">
+          <button type="button" data-view="tiles">Tegels</button>
+          <button type="button" data-view="list">Lijst</button>
+        </div>
+        <span class="muted small uitleg" id="fixlegend">Tik om te selecteren · geel = in de programmer</span>
         <span class="spacer"></span>
         <button type="button" id="sel-all">Alles</button>
         <button type="button" id="sel-none">Geen</button>
       </div>
       <div class="tiles" id="tiles"></div>
+      <div class="tablewrap" id="fixlistwrap" hidden>
+        <table class="fixlist">
+          <thead><tr><th>Nr</th><th>Naam</th><th>Int</th><th>Kleur</th><th>Pan</th><th>Tilt</th><th>Beam</th><th>Overig</th></tr></thead>
+          <tbody id="fixrows"></tbody>
+        </table>
+      </div>
       <p class="empty" id="tilesempty">Nog geen armaturen. Patch ze eerst op het tabblad <b>Patch</b>.</p>
     </div>
     <div class="card recbar">
@@ -140,7 +154,7 @@
       <div class="attrbody" id="fx-card" hidden>
         <div class="cardhead">
           <h2>Effecten</h2>
-          <span class="muted small">Kies lampen en tik op een effect</span>
+          <span class="muted small uitleg">Kies lampen en tik op een effect</span>
           <span class="spacer"></span>
           <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
         </div>
@@ -208,7 +222,7 @@
     </form>
     <div class="card form">
       <h2>Profielen</h2>
-      <p class="muted small">Honderden armaturen staan in de ingebouwde bibliotheek (Open Fixture Library). Staat de jouwe er niet in,
+      <p class="muted small uitleg">Honderden armaturen staan in de ingebouwde bibliotheek (Open Fixture Library). Staat de jouwe er niet in,
         lees dan een los OFL-bestand in of maak hem zelf.</p>
       <div class="actions wrap">
         <button type="button" id="lib-open" class="primary">Zoeken in de bibliotheek…</button>
@@ -239,7 +253,7 @@
   <div class="stageside">
     <div class="card form" id="st-rigcard" hidden>
       <h2>Ophangpunten</h2>
-      <p class="muted small">Trekken en zaalbruggen lopen dwars, een zijbrug langs de zijkant, een toren staat in de coulissen. Lampen klikken eraan vast als je ze erop sleept, en schuiven mee als je het ophangpunt verplaatst.</p>
+      <p class="muted small uitleg">Trekken en zaalbruggen lopen dwars, een zijbrug langs de zijkant, een toren staat in de coulissen. Lampen klikken eraan vast als je ze erop sleept, en schuiven mee als je het ophangpunt verplaatst.</p>
       <div class="actions wrap">
         <button type="button" id="st-add-bar">+ Trek</button>
         <button type="button" id="st-add-foh">+ Zaalbrug</button>
@@ -259,7 +273,7 @@
           <label>Eind x (m) <input type="number" id="st-rig-x2" step="0.25"></label>
           <label>Eind y (m) <input type="number" id="st-rig-y2" step="0.25"></label>
         </div>
-        <p class="muted small">x vanaf de linkerkant van het toneel (gezien vanuit de zaal), y vanaf de voorrand; negatief = in de zaal of linker coulisse.</p>
+        <p class="muted small uitleg">x vanaf de linkerkant van het toneel (gezien vanuit de zaal), y vanaf de voorrand; negatief = in de zaal of linker coulisse.</p>
         <p class="muted small" id="st-rig-count"></p>
         <div class="actions"><button type="button" id="st-rig-del" class="danger">Verwijderen</button></div>
       </div>
@@ -275,7 +289,7 @@
     </div>
     <div class="card form" id="st-groups-card" hidden>
       <h2>Groepen</h2>
-      <p class="muted small">Tik een groep aan om hem te selecteren. In de stand Verplaatsen sleep je dan de hele groep.</p>
+      <p class="muted small uitleg">Tik een groep aan om hem te selecteren. In de stand Verplaatsen sleep je dan de hele groep.</p>
       <div class="chips" id="st-groups"></div>
     </div>
     <div class="card form" id="st-one" hidden>
@@ -285,7 +299,7 @@
         <label>Draaiing (°) <input type="number" id="st-rot" min="0" max="359" step="15"></label>
       </div>
       <p class="small" id="st-one-on"></p>
-      <p class="muted small">Draaiing 0° = naar het publiek. Gebruikt voor de richting van moving heads (en later 3D).</p>
+      <p class="muted small uitleg">Draaiing 0° = naar het publiek. Gebruikt voor de richting van moving heads (en later 3D).</p>
       <div class="actions wrap" id="st-align">
         <button type="button" id="st-line">Op één lijn</button>
         <button type="button" id="st-spread">Gelijk verdelen</button>
@@ -312,7 +326,7 @@
   <div class="card grow">
     <div class="cardhead">
       <h2>Submasters</h2>
-      <span class="muted small">Een submaster onthoudt armaturen met hun waarden; met de fader zet je ze erbij.</span>
+      <span class="muted small uitleg">Een submaster onthoudt armaturen met hun waarden; met de fader zet je ze erbij.</span>
       <span class="spacer"></span>
       <button type="button" id="sub-store" class="primary">Programmer opslaan op submaster…</button>
     </div>
@@ -356,7 +370,7 @@
     <span class="bankinfo" id="bankinfo">–</span>
     <button type="button" id="banknext" aria-label="Volgende 8 kanalen">▶</button>
     <button type="button" id="bankhere" title="Paneel naar de kanalen op dit scherm">Hierheen</button>
-    <span class="muted small">Losse kanalen gaan boven op de armaturen (de hoogste waarde wint).</span>
+    <span class="muted small uitleg">Losse kanalen gaan boven op de armaturen (de hoogste waarde wint).</span>
   </div>
   <main id="faders" aria-label="Kanaalfaders"></main>
 </section>
@@ -366,7 +380,7 @@
   <div class="card grow">
     <div class="cardhead">
       <h2>Uitvoer</h2>
-      <span class="muted small">Wat er nu echt naar buiten gaat, per DMX-kanaal: cuelijst, programmer, submasters, losse kanalen, grandmaster en blackout samen.</span>
+      <span class="muted small uitleg">Wat er nu echt naar buiten gaat, per DMX-kanaal: cuelijst, programmer, submasters, losse kanalen, grandmaster en blackout samen.</span>
       <span class="spacer"></span>
       <span class="label muted small">UNIVERSE</span>
       <div class="group" id="out-universes"></div>
@@ -376,7 +390,7 @@
       </div>
     </div>
     <div class="outgrid" id="outgrid"></div>
-    <p class="muted small" id="out-legend">Een gele streep links = begin van een armatuur (met zijn nummer). Tik een kanaal aan voor details.</p>
+    <p class="muted small uitleg" id="out-legend">Een gele streep links = begin van een armatuur (met zijn nummer). Tik een kanaal aan voor details.</p>
   </div>
 </section>
 
@@ -690,5 +704,6 @@
 <script src="/js/library.js"></script>
 <script src="/js/tablet.js"></script>
 <script>connect();</script>
+<div class="helptip" id="helptip" hidden></div>
 </body>
 </html>
