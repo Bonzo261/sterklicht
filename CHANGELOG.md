@@ -26,6 +26,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- In Beheer › Show en back-ups viel op Linux de bovenkant van de kaarten
+  onder de header als er veel back-ups waren. De lijst scrolt nu in zijn
+  eigen kaart en Beheer begint altijd bovenaan.
 - In de handleiding stond een zin over Kopiëren midden in de uitleg over
   delen.
 

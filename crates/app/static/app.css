@@ -336,6 +336,9 @@ body.blackout header { box-shadow: inset 0 -3px 0 var(--bad); }
 .adminbody { flex: 1; min-width: 0; overflow: auto; }
 .admgroup { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-items: start; }
 .admgroup > .card.grow { max-height: 620px; }
+/* De lijst zelf begrenzen: WebKitGTK telt anders de hele lijst mee voor de rijhoogte van het raster,
+   waardoor het Beheer-vlak scrolt en de bovenkant onder de header verdwijnt. */
+.admgroup > .card.grow > .tablewrap { max-height: 500px; }
 table.backups td, table.maps td { height: 48px; cursor: default; }
 td.act { text-align: right; width: 1%; white-space: nowrap; }
 td.act button { min-height: 40px; }
