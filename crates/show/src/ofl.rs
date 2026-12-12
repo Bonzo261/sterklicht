@@ -3,7 +3,8 @@
 //! Op <https://open-fixture-library.org> kies je een armatuur en download je
 //! hem als "Open Fixture Library JSON". Dat bestand lees je hier in. We
 //! ondersteunen de gangbare onderdelen: kanalen, fijn-kanalen, modi, wielen
-//! (kleur en gobo) en benoemde bereiken. Matrix-armaturen (pixels) nog niet.
+//! (kleur en gobo), benoemde bereiken, kanalen die van functie wisselen
+//! (`switchChannels`) en matrix-armaturen (pixels per kanaal uitgeschreven).
 
 use std::collections::HashMap;
 
@@ -17,9 +18,13 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
     let v: Value =
         serde_json::from_str(json).map_err(|e| format!("geen geldig JSON-bestand: {e}"))?;
     let name = v["name"].as_str().ok_or("dit is geen OFL-profiel (naam ontbreekt)")?.to_string();
-    let channels =
-        v["availableChannels"].as_object().ok_or("dit is geen OFL-profiel (kanalen ontbreken)")?;
+    if !v["availableChannels"].is_object() && !v["templateChannels"].is_object() {
+        return Err("dit is geen OFL-profiel (kanalen ontbreken)".into());
+    }
     let modes_json = v["modes"].as_array().ok_or("dit is geen OFL-profiel (modi ontbreken)")?;
+    let matrix = Matrix::of(&v);
+    let all_channels = expand_channels(&v, &matrix);
+    let channels = &all_channels;
 
     let manufacturer = v["manufacturerKey"]
         .as_str()
@@ -33,11 +38,12 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         _ if !fallback_key.is_empty() => fallback_key.to_string(),
         _ => format!("ofl/{}", slug(&name)),
     };
-    let categories = v["categories"]
+    let categories: Vec<String> = v["categories"]
         .as_array()
         .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
     let wheels = v["wheels"].as_object();
+    let smoke = categories.iter().any(|c: &String| c == "Smoke" || c == "Hazer");
 
     // Fijn-kanaal-namen verwijzen naar hun hoofdkanaal.
     let mut fine_of: HashMap<&str, (&str, usize)> = HashMap::new();
@@ -50,20 +56,32 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
             }
         }
     }
+    // Een wisselkanaal kan ook naar een fijn-kanaal wijzen.
+    for ch in channels.values() {
+        for cap in capabilities(ch) {
+            for (alias, target) in cap["switchChannels"].as_object().into_iter().flatten() {
+                let to = target.as_str().and_then(|t| fine_of.get(t).copied());
+                if let (Some(to), false) = (to, channels.contains_key(alias)) {
+                    fine_of.entry(alias.as_str()).or_insert(to);
+                }
+            }
+        }
+    }
 
     let mut modes = Vec::new();
     for m in modes_json {
         let mode_name = m["name"].as_str().unwrap_or("Modus").to_string();
         let mut out: Vec<Channel> = Vec::new();
-        for entry in m["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-            let Some(ch_name) = entry.as_str() else {
-                // `null` = ongebruikt kanaal; objecten (matrix) slaan we als "Overig" over.
+        for entry in matrix.mode_channels(m) {
+            let Some(ch_name) = entry.as_deref() else {
+                // `null` = ongebruikt kanaal.
                 out.push(Channel {
                     name: "Ongebruikt".into(),
                     attribute: Attribute::Other(format!("Ongebruikt {}", out.len() + 1)),
                     fine: false,
                     default: 0,
                     ranges: Vec::new(),
+                    start: 0,
                 });
                 continue;
             };
@@ -72,7 +90,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     .iter()
                     .find(|c| c.name == *parent && !c.fine)
                     .map(|c| c.attribute.clone())
-                    .unwrap_or_else(|| attribute_of(parent, &channels[*parent], wheels));
+                    .unwrap_or_else(|| attribute_of(parent, &channels[*parent], wheels, smoke));
                 let attribute =
                     if *level == 1 { parent_attr } else { Attribute::Other(ch_name.into()) };
                 out.push(Channel {
@@ -81,20 +99,35 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                     fine: *level == 1,
                     default: 0,
                     ranges: Vec::new(),
+                    start: 0,
                 });
                 continue;
             }
             let Some(ch) = channels.get(ch_name) else {
-                return Err(format!("modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\" (matrix-armaturen worden nog niet ondersteund)"));
+                return Err(format!(
+                    "modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\""
+                ));
             };
-            let mut attribute = attribute_of(ch_name, ch, wheels);
-            if out.iter().any(|c| c.attribute == attribute && !c.fine) {
+            let mut attribute = attribute_of(ch_name, ch, wheels, smoke);
+            // Twee rookkanalen (bijv. aan/uit en hoeveelheid) mogen allebei
+            // rook zijn: ze krijgen dezelfde waarde.
+            if attribute != Attribute::Fog
+                && out.iter().any(|c| c.attribute == attribute && !c.fine)
+            {
                 attribute = Attribute::Other(ch_name.into());
             }
             let bits = resolution(ch);
             let default = default_value(ch, &attribute, bits);
             let ranges = ranges(ch, wheels, ch_name, bits);
-            out.push(Channel { name: ch_name.into(), attribute, fine: false, default, ranges });
+            let start = if attribute == Attribute::Fog { fog_start(ch) } else { 0 };
+            out.push(Channel {
+                name: ch_name.into(),
+                attribute,
+                fine: false,
+                default,
+                ranges,
+                start,
+            });
         }
         // Het fijn-kanaal neemt het attribuut van zijn hoofdkanaal over, ook als
         // dat hoofdkanaal later in de lijst staat.
@@ -113,6 +146,146 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         return Err("het profiel heeft geen modi".into());
     }
     Ok(FixtureType { key, manufacturer, name, categories, modes })
+}
+
+/// De pixels van een matrix-armatuur (LED-bar, pixelpar): sleutel en plek (x, y, z).
+#[derive(Default)]
+struct Matrix {
+    pixels: Vec<(String, [usize; 3])>,
+    groups: Vec<String>,
+}
+
+impl Matrix {
+    fn of(v: &Value) -> Self {
+        let m = &v["matrix"];
+        let mut pixels = Vec::new();
+        if let Some(zs) = m["pixelKeys"].as_array() {
+            // pixelKeys is [z][y][x].
+            for (z, ys) in zs.iter().enumerate() {
+                for (y, xs) in ys.as_array().into_iter().flatten().enumerate() {
+                    for (x, k) in xs.as_array().into_iter().flatten().enumerate() {
+                        if let Some(k) = k.as_str() {
+                            pixels.push((k.to_string(), [x, y, z]));
+                        }
+                    }
+                }
+            }
+        } else if let Some(c) = m["pixelCount"].as_array() {
+            let n = |i: usize| c.get(i).and_then(Value::as_u64).unwrap_or(1).max(1) as usize;
+            let (nx, ny, nz) = (n(0), n(1), n(2));
+            let dims = [nx, ny, nz].iter().filter(|&&d| d > 1).count();
+            for z in 0..nz {
+                for y in 0..ny {
+                    for x in 0..nx {
+                        let key = match dims {
+                            0 | 1 => (x.max(y).max(z) + 1).to_string(),
+                            2 if nz == 1 => format!("({}, {})", x + 1, y + 1),
+                            _ => format!("({}, {}, {})", x + 1, y + 1, z + 1),
+                        };
+                        pixels.push((key, [x, y, z]));
+                    }
+                }
+            }
+        }
+        let groups =
+            m["pixelGroups"].as_object().map(|g| g.keys().cloned().collect()).unwrap_or_default();
+        Self { pixels, groups }
+    }
+
+    /// Pixelsleutels in de volgorde van `repeatFor`.
+    fn order(&self, repeat: &Value) -> Vec<String> {
+        if let Some(list) = repeat.as_array() {
+            return list.iter().filter_map(|k| k.as_str().map(str::to_string)).collect();
+        }
+        let r = repeat.as_str().unwrap_or("eachPixelABC");
+        if r == "eachPixelGroup" {
+            return self.groups.clone();
+        }
+        let mut px = self.pixels.clone();
+        if let Some(axes) = r.strip_prefix("eachPixel").filter(|a| a.len() == 3 && *a != "ABC") {
+            // "XYZ": X loopt het snelst, dan Y, dan Z.
+            let idx: Vec<usize> = axes
+                .chars()
+                .map(|c| match c {
+                    'X' => 0,
+                    'Y' => 1,
+                    _ => 2,
+                })
+                .collect();
+            px.sort_by_key(|(_, p)| (p[idx[2]], p[idx[1]], p[idx[0]]));
+        } else {
+            px.sort_by_key(|a| natural(&a.0));
+        }
+        px.into_iter().map(|(k, _)| k).collect()
+    }
+
+    /// De kanalen van een modus, met matrix-blokken uitgeschreven. `None` = ongebruikt.
+    fn mode_channels(&self, mode: &Value) -> Vec<Option<String>> {
+        let mut out = Vec::new();
+        for entry in mode["channels"].as_array().into_iter().flatten() {
+            if entry["insert"] == "matrixChannels" {
+                let keys = self.order(&entry["repeatFor"]);
+                let templates: Vec<Option<&str>> = entry["templateChannels"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(Value::as_str)
+                    .collect();
+                let fill = |t: Option<&str>, k: &str| t.map(|t| t.replace("$pixelKey", k));
+                if entry["channelOrder"] == "perChannel" {
+                    for t in &templates {
+                        out.extend(keys.iter().map(|k| fill(*t, k)));
+                    }
+                } else {
+                    for k in &keys {
+                        out.extend(templates.iter().map(|t| fill(*t, k)));
+                    }
+                }
+            } else {
+                out.push(entry.as_str().map(str::to_string));
+            }
+        }
+        out
+    }
+}
+
+/// "12" → (0, 12, ""), "Master" → (1, 0, "master"): getallen eerst en op volgorde.
+fn natural(k: &str) -> (u8, u64, String) {
+    match k.parse::<u64>() {
+        Ok(n) => (0, n, String::new()),
+        Err(_) => (1, 0, k.to_lowercase()),
+    }
+}
+
+/// Alle kanalen op naam: de gewone, de uitgeschreven matrix-kanalen per pixel
+/// en pixelgroep, en "switchChannels" (een kanaal dat van functie wisselt) als
+/// kopie van het kanaal dat het standaard is.
+fn expand_channels(v: &Value, matrix: &Matrix) -> serde_json::Map<String, Value> {
+    let mut all = v["availableChannels"].as_object().cloned().unwrap_or_default();
+    if let Some(templates) = v["templateChannels"].as_object() {
+        let keys = matrix.pixels.iter().map(|(k, _)| k).chain(matrix.groups.iter());
+        for key in keys {
+            for (t_name, t) in templates {
+                let fill = |s: &str| s.replace("$pixelKey", key);
+                let ch: Value = serde_json::from_str(&fill(&t.to_string())).unwrap_or(Value::Null);
+                all.entry(fill(t_name)).or_insert(ch);
+            }
+        }
+    }
+    let mut switched = Vec::new();
+    for ch in all.values() {
+        for cap in capabilities(ch) {
+            for (alias, target) in cap["switchChannels"].as_object().into_iter().flatten() {
+                if let Some(t) = target.as_str().and_then(|t| all.get(t)) {
+                    switched.push((alias.clone(), t.clone()));
+                }
+            }
+        }
+    }
+    for (alias, ch) in switched {
+        all.entry(alias).or_insert(ch);
+    }
+    all
 }
 
 /// "american-dj" → "American Dj"; een lege of "ofl"-sleutel wordt "Onbekend".
@@ -150,11 +323,32 @@ fn wheel_name<'a>(cap: &'a Value, ch_name: &'a str) -> &'a str {
     cap["wheel"].as_str().unwrap_or(ch_name)
 }
 
+/// Waar de rook begint: na de bereiken die niets doen of "uit" zijn.
+fn fog_start(ch: &Value) -> u8 {
+    let mut start = 0u32;
+    for cap in capabilities(ch) {
+        let off = cap["type"] == "NoFunction"
+            || cap["fogOutput"] == "off"
+            || cap["comment"].as_str().is_some_and(|c| c.to_lowercase().contains("off"));
+        let Some(r) = cap["dmxRange"].as_array() else { break };
+        if !off {
+            break;
+        }
+        start = r.get(1).and_then(Value::as_u64).map_or(start, |e| e as u32 + 1);
+    }
+    start.min(255) as u8
+}
+
 fn attribute_of(
     ch_name: &str,
     ch: &Value,
     wheels: Option<&serde_json::Map<String, Value>>,
+    smoke: bool,
 ) -> Attribute {
+    let lower = ch_name.to_lowercase();
+    if smoke && ["fan", "blower", "lüfter", "ventil"].iter().any(|w| lower.contains(w)) {
+        return Attribute::Fan;
+    }
     let caps = capabilities(ch);
     let main = caps
         .iter()
@@ -198,6 +392,7 @@ fn attribute_of(
         "Iris" => Attribute::Iris,
         "Prism" => Attribute::Prism,
         "PanTiltSpeed" => Attribute::Speed,
+        "Fog" | "FogOutput" => Attribute::Fog,
         _ => other(),
     }
 }
@@ -295,7 +490,8 @@ fn ranges(
             Some(n) => n,
             None => continue,
         };
-        out.push(Range { name, value: to8((a + b) / 2, bits) });
+        let color = range_color(cap, wheels, ch_name);
+        out.push(Range { name, value: to8((a + b) / 2, bits), color });
     }
     // Alleen het eerste "Open" bewaren; andere dubbele namen nummeren: "Strobe", "Strobe 2", ...
     let mut seen_open = false;
@@ -308,6 +504,54 @@ fn ranges(
         }
     }
     out
+}
+
+/// De echte kleur van een stand, als het profiel die kent: een kleurvak van een wiel
+/// ("colors" bij het vak), een open vak (wit) of een kleurpreset met "colors".
+fn range_color(
+    cap: &Value,
+    wheels: Option<&serde_json::Map<String, Value>>,
+    ch_name: &str,
+) -> Option<String> {
+    let first = |v: &Value| {
+        v["colors"].as_array().and_then(|c| c.first()).and_then(|c| c.as_str()).and_then(hex_color)
+    };
+    match cap["type"].as_str().unwrap_or("") {
+        "WheelSlot" => {
+            let wheel = wheel_name(cap, ch_name);
+            if !matches!(wheel_kind(wheel, wheels), WheelKind::Color) {
+                return None;
+            }
+            let n = cap["slotNumber"].as_f64().unwrap_or(0.0);
+            if n < 1.0 || n.fract() != 0.0 {
+                return None;
+            }
+            let slot =
+                wheels.and_then(|w| w.get(wheel))?["slots"].as_array()?.get(n as usize - 1)?;
+            if slot["type"] == "Open" {
+                return Some("#ffffff".into());
+            }
+            first(slot)
+        }
+        "ColorPreset" => first(cap),
+        _ => None,
+    }
+}
+
+/// "#FF8000" of "#f80" → "#ff8000"; iets anders → None.
+fn hex_color(s: &str) -> Option<String> {
+    let h = s.strip_prefix('#')?;
+    if !h.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    match h.len() {
+        6 => Some(format!("#{}", h.to_lowercase())),
+        3 => Some(h.chars().flat_map(|c| [c, c]).fold("#".to_string(), |mut s, c| {
+            s.push(c.to_ascii_lowercase());
+            s
+        })),
+        _ => None,
+    }
 }
 
 fn preset_name(
@@ -441,12 +685,50 @@ mod tests {
     }
 
     #[test]
+    fn kleurenwiel_kent_de_echte_kleuren() {
+        let json = r##"{"name":"Spot","availableChannels":{
+          "Color Wheel":{"capabilities":[
+            {"dmxRange":[0,9],"type":"WheelSlot","slotNumber":1},
+            {"dmxRange":[10,19],"type":"WheelSlot","slotNumber":2},
+            {"dmxRange":[20,29],"type":"WheelSlot","slotNumber":2.5},
+            {"dmxRange":[30,39],"type":"WheelSlot","slotNumber":3},
+            {"dmxRange":[40,255],"type":"WheelRotation","speedStart":"slow CW","speedEnd":"fast CW"}]},
+          "Macro":{"capabilities":[
+            {"dmxRange":[0,127],"type":"ColorPreset","colors":["#F80"],"comment":"Oranje"},
+            {"dmxRange":[128,255],"type":"ColorPreset","comment":"Willekeurig"}]}},
+          "wheels":{"Color Wheel":{"slots":[{"type":"Open"},{"type":"Color","name":"Red","colors":["#FF0000"]},
+            {"type":"Color","name":"Congo"}]}},
+          "modes":[{"name":"2ch","channels":["Color Wheel","Macro"]}]}"##;
+        let t = parse(json, "x/spot").unwrap();
+        let m = &t.modes[0];
+        let wheel: Vec<_> = m
+            .ranges_of(&Attribute::ColorWheel)
+            .iter()
+            .map(|r| (r.name.as_str(), r.color.as_deref()))
+            .collect();
+        assert_eq!(
+            wheel,
+            [
+                ("Open", Some("#ffffff")),
+                ("Red", Some("#ff0000")),
+                ("Congo", None),
+                ("Draaien", None)
+            ]
+        );
+        let mac = m.ranges_of(&Attribute::Other("Macro".into()));
+        assert_eq!(mac[0].color.as_deref(), Some("#ff8800"));
+        assert_eq!(mac[1].color, None);
+        // Zonder kleur komt er ook niets extra in het showbestand.
+        assert!(!serde_json::to_string(&mac[1]).unwrap().contains("color"));
+    }
+
+    #[test]
     fn foute_bestanden_geven_een_nette_melding() {
         assert!(parse("geen json", "a/b").unwrap_err().contains("geen geldig JSON"));
         assert!(parse("{}", "a/b").unwrap_err().contains("geen OFL-profiel"));
-        let matrix =
+        let onbekend =
             r#"{"name":"M","availableChannels":{},"modes":[{"name":"m","channels":["Red 1"]}]}"#;
-        assert!(parse(matrix, "a/b").unwrap_err().contains("matrix"));
+        assert!(parse(onbekend, "a/b").unwrap_err().contains("onbekend kanaal"));
     }
 
     #[test]
@@ -457,5 +739,66 @@ mod tests {
         let t = parse(json, "").unwrap();
         assert_eq!(t.key, "cameo/par-64");
         assert_eq!(t.manufacturer, "Cameo");
+    }
+
+    #[test]
+    fn matrix_en_wisselkanalen() {
+        let json = r#"{"name":"Bar","matrix":{"pixelKeys":[[["1","2","3"]]],"pixelGroups":{"Master":"all"}},
+          "availableChannels":{"Mode":{"capabilities":[
+              {"dmxRange":[0,127],"type":"NoFunction","switchChannels":{"Speed / Strobe":"Strobe"}},
+              {"dmxRange":[128,255],"type":"Effect","effectName":"Auto","switchChannels":{"Speed / Strobe":"Speed"}}]},
+            "Strobe":{"capability":{"type":"ShutterStrobe","shutterEffect":"Strobe"}},
+            "Speed":{"capability":{"type":"EffectSpeed","speed":"slow"}}},
+          "templateChannels":{"Red $pixelKey":{"capability":{"type":"ColorIntensity","color":"Red"}},
+            "Green $pixelKey":{"capability":{"type":"ColorIntensity","color":"Green"}}},
+          "modes":[
+            {"name":"master","channels":["Red Master","Green Master","Mode","Speed / Strobe"]},
+            {"name":"pixels","channels":[{"insert":"matrixChannels","repeatFor":"eachPixelXYZ","channelOrder":"perPixel","templateChannels":["Red $pixelKey","Green $pixelKey"]}]},
+            {"name":"per kanaal","channels":[{"insert":"matrixChannels","repeatFor":["3","1"],"channelOrder":"perChannel","templateChannels":["Red $pixelKey",null]}]}]}"#;
+        let t = parse(json, "x/bar").unwrap();
+        let names =
+            |i: usize| t.modes[i].channels.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(0), ["Red Master", "Green Master", "Mode", "Speed / Strobe"]);
+        assert_eq!(t.modes[0].channels[0].attribute.key(), Attribute::Red.key());
+        assert_eq!(names(1), ["Red 1", "Green 1", "Red 2", "Green 2", "Red 3", "Green 3"]);
+        assert_eq!(names(2), ["Red 3", "Red 1", "Ongebruikt", "Ongebruikt"]);
+    }
+
+    #[test]
+    fn rookmachines_uit_de_bibliotheek() {
+        use crate::fixture::SmokeKind;
+        use crate::render::fixture_dmx;
+        // Zoals de MDG theONE: aan/uit + hoeveelheid + rooksoort + ventilator.
+        let json = r#"{"name":"theONE","categories":["Hazer","Smoke"],"availableChannels":{
+          "Fog on/off":{"capabilities":[{"dmxRange":[0,127],"type":"NoFunction"},{"dmxRange":[128,255],"type":"Fog"}]},
+          "Fog output":{"capability":{"type":"FogOutput","fogOutputStart":"weak","fogOutputEnd":"strong"}},
+          "Haze / Fog":{"capabilities":[{"dmxRange":[0,127],"type":"FogType","fogType":"Haze"},{"dmxRange":[128,255],"type":"FogType","fogType":"Fog"}]},
+          "External Fan":{"capability":{"type":"Rotation","speedStart":"slow CW","speedEnd":"fast CW"}}},
+          "modes":[{"name":"4ch","channels":["Fog on/off","Fog output","Haze / Fog","External Fan"]}]}"#;
+        let t = parse(json, "ofl/theone").unwrap();
+        let m = &t.modes[0];
+        let attrs: Vec<String> = m.channels.iter().map(|c| c.attribute.key()).collect();
+        assert_eq!(attrs, ["fog", "fog", "other:Haze / Fog", "fan"]);
+        assert_eq!(m.channels[0].start, 128);
+        assert_eq!(m.channels[1].start, 0);
+        assert_eq!(t.smoke_kind(m), Some(SmokeKind::Both));
+        let mut a = std::collections::BTreeMap::new();
+        a.insert(Attribute::Fog, 0);
+        assert_eq!(fixture_dmx(m, &a)[..2], [0, 0], "uit is echt uit");
+        a.insert(Attribute::Fog, 257); // 1 DMX-stap
+        assert_eq!(fixture_dmx(m, &a)[..2], [129, 1], "een beetje rook zet hem al aan");
+        a.insert(Attribute::Fog, FULL);
+        assert_eq!(fixture_dmx(m, &a)[..2], [255, 255]);
+
+        // Een hazer met "Fan Speed" (Speed) en een geyser met "Auto Speed": alleen
+        // de ventilator wordt ventilator.
+        let json = r#"{"name":"Geyser","categories":["Smoke","Color Changer"],"availableChannels":{
+          "Fog":{"capabilities":[{"dmxRange":[0,9],"type":"NoFunction"},{"dmxRange":[10,255],"type":"Fog"}]},
+          "Auto Speed":{"capability":{"type":"Speed"}}},
+          "modes":[{"name":"2ch","channels":["Fog","Auto Speed"]}]}"#;
+        let t = parse(json, "ofl/geyser").unwrap();
+        assert_eq!(t.modes[0].channels[0].start, 10);
+        assert_eq!(t.modes[0].channels[1].attribute, Attribute::Other("Auto Speed".into()));
+        assert_eq!(t.smoke_kind(&t.modes[0]), Some(SmokeKind::Smoke));
     }
 }
