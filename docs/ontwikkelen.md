@@ -1,0 +1,33 @@
+# Ontwikkelen
+
+Hoe Sterklicht in elkaar zit, hoe je het bouwt en hoe je een versie uitbrengt.
+Terug naar de [README](../README.md).
+
+## Opbouw
+
+| Map | Inhoud |
+| --- | --- |
+| `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
+| `crates/output` | Art-Net- en sACN-pakketten |
+| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver en andere MIDI-apparaten |
+| `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), patch, groepen, presets, programmer, cuelijst en afspelen |
+| `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
+| `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
+
+## Bouwen
+
+Op Linux zijn `libasound2-dev` en `libwebkit2gtk-4.1-dev` nodig om te bouwen.
+
+- `cargo test` draait alle tests.
+- `cargo run -p sterklicht` start de browserversie, `cargo run -p sterklicht-desktop` het programmavenster.
+- De installer bouw je in `crates/desktop` met `npx @tauri-apps/cli build`.
+- De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
+
+## Een nieuwe versie uitbrengen
+
+Een nieuwe versie maak je op GitHub: **Releases → Draft a new release**, tik
+bij **Choose a tag** een nieuw versienummer in zoals `v0.2.0` (altijd hoger
+dan de vorige, drie getallen), kies `main` en druk op **Publish release**. De
+CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
+versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
+vindt **Zoeken naar updates** in Beheer de nieuwe versie.

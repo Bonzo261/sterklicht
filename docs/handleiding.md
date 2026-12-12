@@ -1,0 +1,579 @@
+# Handleiding
+
+Hoe je Sterklicht installeert, start en gebruikt. Terug naar de [README](../README.md).
+
+## Installeren
+
+De nieuwste versie staat bij [Releases](https://github.com/Bonzo261/sterklicht/releases/latest).
+Kies het bestand voor jouw computer (zie de tabel hieronder). Heb je Sterklicht
+al, dan kan het ook via **Beheer** › **Updates**.
+
+Nog geen release, of wil je de allerlaatste testversie? Bij elke wijziging
+bouwt GitHub automatisch een versie voor Windows en Linux:
+
+1. Open het tabblad **Actions** van deze repository.
+2. Klik op de bovenste groene run.
+3. Download onderaan bij **Artifacts** `sterklicht-windows` of `sterklicht-linux`.
+4. Pak het zip-bestand uit.
+
+Daarin zit:
+
+| Bestand | Wat |
+| --- | --- |
+| `Sterklicht_…_x64-setup.exe` | Windows: installeert Sterklicht als programma (met snelkoppeling in het Startmenu) |
+| `Sterklicht_…_amd64.deb` | Linux (Ubuntu, Debian, Mint): installeren met `sudo apt install ./Sterklicht_…_amd64.deb` |
+| `Sterklicht_…_amd64.AppImage` | Linux, zonder installeren: `chmod +x` en dubbelklikken |
+| `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
+
+Blijft het venster op Linux leeg (wit of grijs)? Na 10 seconden biedt Sterklicht aan om in de browser verder te werken. Op Zorin OS 18.1 ligt het vaak aan de lettertype-cache: `find ~/.cache/fontconfig -type l -delete && fc-cache -f` en daarna opnieuw opstarten. Ook handig: `STERKLICHT_DEVTOOLS=1 Sterklicht` opent de webinspecteur; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
+
+## Starten
+
+**Het programma (aanbevolen).** Start **Sterklicht** vanuit het Startmenu
+(Windows) of het programmamenu (Linux). Sterklicht opent in een eigen venster,
+zonder zwart consolevenster. Windows kan de eerste keer waarschuwen dat de
+installer onbekend is (hij is niet ondertekend): kies **Meer informatie** ›
+**Toch uitvoeren**.
+
+- **Stoppen:** sluit het venster (Sterklicht vraagt het eerst), of **Beheer** ›
+  **Sterklicht afsluiten**. De show wordt bewaard.
+- Start je Sterklicht nog een keer terwijl hij al draait, dan komt het venster
+  dat al open is naar voren.
+- **F11** (of ⛶) zet een venster op volledig scherm.
+- **Weergavegrootte:** de bedienpagina is gemaakt voor 1920×1080. Is het
+  venster kleiner, of staat Windows op 125% of 150% schaal, dan zoomt
+  Sterklicht vanzelf uit tot alles past. Met **Ctrl +** en **Ctrl −** maak je
+  alles groter of kleiner (per scherm onthouden), **Ctrl 0** zet het terug.
+- Meldingen staan in een logboek: `%LOCALAPPDATA%\Sterklicht\logboek.txt`
+  (Windows) of `~/.local/share/Sterklicht/logboek.txt` (Linux).
+
+**De browserversie.** Dubbelklik op `sterklicht.exe` (Windows) of start
+`./sterklicht` in een terminal (Linux; de eerste keer misschien eerst
+`chmod +x sterklicht`). Er opent een zwart venster met meldingen, en de
+bedienpagina opent in je browser. Opent de browser niet vanzelf, ga dan naar
+<http://localhost:8080>. Stoppen: **Beheer** › **Sterklicht afsluiten**, het
+zwarte venster sluiten of daar Ctrl+C. Alleen de browser sluiten stopt
+Sterklicht niet.
+
+Start het programma en de browserversie niet tegelijk: ze gebruiken dezelfde
+poort en dezelfde show.
+
+Een **tablet** gebruikt altijd de browser (zie **Beheer** › **Tablet**), ook
+als je op de computer het programma gebruikt.
+
+### Netwerk kiezen
+
+Klik rechtsboven op **Netwerk**. Daar kies je:
+
+- de **netwerkkaart** die naar de nodes gaat, bijvoorbeeld de kabel naar je node en niet de wifi;
+- **Art-Net**: aan of uit, en broadcast op die kaart of naar één node (IP-adres);
+- **sACN**: aan of uit, en multicast of naar één node.
+
+Je keuze werkt direct, zonder dat het licht uitvalt, en wordt bewaard voor de
+volgende keer in `%APPDATA%\Sterklicht\instellingen.json` (Windows) of
+`~/.config/Sterklicht/instellingen.json` (Linux). Is de gekozen kaart er bij het
+opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
+
+Standaard staat Art-Net aan, als broadcast, met 2 universes.
+
+### Opties
+
+Bij het starten kun je ook opties meegeven, bijvoorbeeld
+`sterklicht.exe --artnet 2.0.0.10 --universes 4` (dat werkt ook bij het
+programma, via een snelkoppeling). Netwerkopties gelden dan
+alleen voor die keer en gaan voor de bewaarde keuze.
+
+| Optie | Wat het doet |
+| --- | --- |
+| `--artnet <IP>` | Art-Net naar dit adres: het IP van je node, of een broadcast-adres zoals `2.255.255.255` |
+| `--no-artnet` | Geen Art-Net versturen |
+| `--sacn` | Ook sACN versturen, via multicast |
+| `--sacn-unicast <IP>` | sACN direct naar één node |
+| `--interface <IP>` | IP-adres van de netwerkkaart die naar de nodes gaat |
+| `--universes <N>` | Aantal universes (standaard 2) |
+| `--port <N>` | Poort van de bedienpagina (standaard 8080) |
+| `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
+| `--no-browser` | Browser niet automatisch openen |
+| `--no-bcf2000` | Niet zoeken naar een BCF2000 |
+
+`sterklicht --help` toont alle opties.
+
+### Nummering
+
+Universes en kanalen tellen vanaf 1, zoals op een lichttafel.
+
+| Sterklicht | Art-Net | sACN |
+| --- | --- | --- |
+| Universe 1 | Net 0, subnet 0, universe 0 | Universe 1 |
+| Universe 2 | Net 0, subnet 0, universe 1 | Universe 2 |
+
+## De indeling van het scherm
+
+![Programmeren](img/programmeren.png)
+
+**Bovenbalk.** Links staan de drie **werkstanden** (alleen op scherm 1):
+
+| Stand | Tabbladen |
+| --- | --- |
+| Opbouwen | Patch, Toneel, Kanalen, Uitvoer |
+| Programmeren | Programmeren, Toneel, Faders, Kanalen, Uitvoer |
+| Spelen | Afspelen, Faders, Toneel |
+
+Een stand toont alleen de tabbladen die je dan nodig hebt (en die bij dit
+scherm horen), en onthoudt het tabblad waar je was. Rechts staan de status van
+het netwerk en de BCF2000, de **programmer-badge** ("Programmer · 4", zolang er
+iets in de programmer staat, met **Clear** ernaast), **Weergaven**, **?**,
+het schermnummer, volledig scherm en **Beheer**.
+
+**Onderbalk** (op elk scherm):
+
+- de **commandoregel**, met daaronder de laatste melding, **Oops** en **↷**
+  (zie hieronder) en **Keypad**. Keypad opent een zwevend toetsenblok dat je
+  aan de kop kunt verslepen (dubbelklik op de kop = terug op zijn plek). Met
+  **Vastzetten** blijft het open als je van tabblad wisselt;
+- de **huidige cue** met voortgang en de volgende cue;
+- de **speelbalk**: 7 submasters en de grandmaster, dezelfde 8 faders als de
+  BCF2000 in de stand Masters. ▲ en ▼ wisselen de pagina;
+- **Blackout**, **Pause**, **Back** en **GO**. Op Afspelen staan Pause, Back
+  en GO al groot in beeld; daar zijn ze in de onderbalk weg.
+
+**Oops (ongedaan maken).** Oops draait de laatste wijziging aan de show of de
+programmer terug, tot 50 stappen terug; **↷** doet hem opnieuw. Met de muis
+erop zie je wat er teruggedraaid wordt. Op het toetsenbord: **Ctrl+Z** en
+**Ctrl+Y** (of Ctrl+Shift+Z). Slepen aan een schuif telt als één stap. GO,
+Back, de masters, Stellen en rook tellen niet mee. Na een herstart begint de
+geschiedenis leeg (de back-ups blijven).
+
+**Infostand (?).** De uitlegteksten zijn verborgen zodat het scherm rustig
+blijft. Tik op **?**: de uitleg verschijnt, en een tik op een knop of vak doet
+dan niets, maar toont wat het is. Nog een keer **?** of **Esc** zet de
+infostand uit.
+
+**Weergaven.** Met **Weergaven** bewaar je hoe een scherm erbij staat:
+werkstand, tabblad, de gekozen tabjes, tegels of lijst, het keypad en de stand
+van Toneel. Tik een weergave aan om terug te gaan, of druk **Alt+1** tot
+**Alt+9**. Rechts klikken of lang drukken = hernoemen, overschrijven of
+verwijderen. Weergaven worden per scherm op deze computer bewaard, niet in het
+showbestand.
+
+## Werken met Sterklicht
+
+Bij het starten vraagt Sterklicht wat je wilt: **verder** met de show van de
+vorige keer (bij de cue waar je was), een **nieuwe show** beginnen, of een
+**show openen** (een showbestand). Heb je meerdere schermen open, dan sluit het
+welkomstscherm op allemaal zodra je op één ervan kiest.
+
+De bedienpagina heeft deze tabbladen.
+
+### Patch
+
+Kies rechts een type, modus, aantal, nummer en adres, en druk op
+**Toevoegen**. Nummer en adres vult Sterklicht zelf in met de eerste vrije.
+Ingebouwd zijn een dimmer, LED RGB, LED RGBW en LED dimmer + RGB.
+
+Voor andere armaturen (zoals moving heads) zit de **armatuurbibliotheek** in
+het programma: een kopie van de [Open Fixture Library](https://open-fixture-library.org)
+met honderden armaturen. Druk op **Zoeken…** naast Type (of **Zoeken in de
+bibliotheek…** bij Profielen) en typ een merk of naam, bijvoorbeeld `robe`,
+`par rgbw` of `b117`. Je kunt ook filteren op soort (Moving Head, Color
+Changer, …) en op aantal kanalen: handig voor een lamp zonder merk, waarvan je
+alleen de kanaaltabel in de handleiding hebt. Met **Toevoegen** komt het
+profiel in je show en staat het klaar bij Armaturen toevoegen. LED-bars met
+pixels en kanalen die van functie wisselen worden ook gelezen.
+
+De bibliotheek bijwerken doe je bij **Beheer** › **Armatuurbibliotheek**:
+**Bijwerken via internet** haalt de nieuwste versie van GitHub. Heeft de
+lichtcomputer geen internet, download dan op een andere computer de zip van
+[github.com/OpenLightingProject/open-fixture-library](https://github.com/OpenLightingProject/open-fixture-library)
+(**Code** › **Download ZIP**) en kies die met **Bijwerken uit zip-bestand…**.
+Profielen die al in je show zitten veranderen daardoor niet.
+
+Een los bestand kan ook: kies op open-fixture-library.org **Download** ›
+**Open Fixture Library JSON** en lees het in met **OFL-profiel inlezen…**.
+
+Staat je armatuur er niet tussen, maak hem dan zelf met **Eigen armatuur
+maken…**: geef fabrikant en naam, en per kanaal een naam en een functie
+(intensiteit, rood, pan, gobo, … of een eigen naam). Een 16-bits functie
+(bijv. Pan met Pan fijn) maak je met een tweede kanaal met dezelfde functie en
+het vinkje **Fijn**. Bij **Begin** zet je de beginwaarde (kleurkanalen staan
+standaard op 255), en bij **Bereiken** kun je vaste standen opgeven, zoals
+`Open=0, Strobe=128`; die verschijnen als knoppen bij het programmeren. Een
+armatuur kan meerdere modi hebben. Met **Bewerken** pas je later een profiel
+aan (ook een ingelezen OFL-profiel), met **Kopie** maak je er een variant van.
+
+Met **Patchlijst afdrukken** maak je een lijst om mee te nemen op de vloer:
+per lamp nummer, naam, type, modus, adres (van t/m) en de stand van de
+DIP-switches (schakelaar 1 = 1, 2 = 2, 3 = 4, … 9 = 256). Kies de volgorde op
+nummer, op adres (per universe) of op plek op het toneel. Staan er lampen op
+het tabblad **Toneel**, dan komt er een tweede blad bij met de plattegrond, met
+bij elke lamp het nummer en het adres. Kies in het afdrukvenster van de browser
+een printer of **Opslaan als PDF**.
+
+### Toneel
+
+Een bovenaanzicht van het toneel, met het publiek onderaan. Stel rechts de
+breedte en diepte in (meters). Zet lampen op hun plek door ze bij **Nog niet op
+het toneel** aan te tikken en daarna op het toneel, of met **Allemaal in een
+rij voorop**.
+
+- **Verplaatsen**: sleep een lamp naar zijn plek (stapjes van 25 cm). Rechts
+  stel je dan de hoogte en de draaiing in (0° = naar het publiek), of haal je
+  hem van het toneel.
+- **Selecteren**: tik lampen aan, of sleep een kader om meerdere tegelijk. De
+  selectie is dezelfde als bij Programmeren, dus je kunt meteen een kleur of
+  intensiteit geven. Bij **Groepen** tik je een hele groep in één keer aan.
+- **Meerdere tegelijk**: selecteer lampen (of een groep) en sleep in de stand
+  Verplaatsen een van de geselecteerde lampen: de hele selectie gaat mee.
+  Rechts zet je dan de hoogte of draaiing van allemaal tegelijk, en met **Op
+  één lijn** en **Gelijk verdelen** lijn je ze netjes uit.
+- **Richting draaien**: in de stand Verplaatsen heeft een geselecteerde lamp
+  een geel hendeltje. Sleep het rond om de lamp te draaien (stapjes van 5°).
+  Hoort de lamp bij een selectie, dan krijgt de hele selectie dezelfde
+  richting. Met Live licht aan draait de bundel meteen mee.
+- **Selectie plaatsen**: staan de geselecteerde lampen nog niet op het toneel,
+  kies dan **Selectie plaatsen** en tik op het toneel. Ze komen naast elkaar,
+  een meter uit elkaar.
+
+**Ophangpunten**: in de stand **Ophangpunten** teken je de zaal na. Rond het
+toneel staan de coulissen (links en rechts) en de zaal (voor de voorrand); hoe
+breed die zijn zet je bij **Toneelmaat**. Voeg toe:
+
+- **Trek**: een stok boven het toneel, dwars.
+- **Zaalbrug**: een brug boven het publiek, dwars.
+- **Zijbrug**: een brug langs de zijkant (in de coulisse of de zaal).
+- **Toren**: een toren in de coulisse; lampen erop houden hun eigen hoogte.
+
+**Standaard indeling toevoegen** zet in één keer een zaalbrug, portaalbrug, twee
+trekken en vier torens neer. Sleep een ophangpunt naar zijn plek; tik erop om de
+naam, hoogte en de begin- en eindpunten precies in te vullen. Een lamp die je
+in de stand Verplaatsen op een ophangpunt sleept (of met Selectie plaatsen erop
+zet), klikt eraan vast en krijgt de hoogte van de trek of brug. Verschuif je
+daarna het ophangpunt, dan gaan de lampen mee. Lampen op een zaalbrug wijzen
+meteen naar het toneel (draaiing 180°). Op de patchlijst staat per lamp aan
+welk ophangpunt hij hangt, en **Op ophangpunt / plek** sorteert de lijst zo.
+
+Met **Live licht** zie je per lamp de bundel: een driehoek vanaf de lamp tot
+waar het licht de vloer raakt, in zijn kleur en zo fel als de intensiteit.
+Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek,
+180° = naar achteren), moving heads volgens pan en tilt. De bundel is 30°
+(moving head 18°, of volgens de zoom als die er is); hoe hoger de lamp hangt,
+hoe langer en breder de driehoek. Het is een benadering om snel te zien wat er
+aan staat, geen lichtberekening.
+
+Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
+kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave
+kan later op dezelfde plekken en hoogtes verder bouwen.
+
+### Programmeren
+
+Tik armaturen aan, of typ op de commandoregel (ook met het toetsenbord):
+
+| Invoer | Betekenis |
+| --- | --- |
+| `1 thru 10 @ 70` | armatuur 1 t/m 10 op 70% |
+| `1 + 3 + 5 @ vol` | 1, 3 en 5 vol |
+| `1 thru 10 - 4 @ 30` | 1 t/m 10 behalve 4 op 30% |
+| `groep 2 @ 50` | groep 2 op 50% |
+| `@ uit` | de selectie uit |
+| `1 thru 4 preset 3` | preset 3 op armatuur 1 t/m 4 |
+| `5 home` | moving head 5 naar de beginstand |
+| `clear` | programmer leeg |
+
+Op het toetsenbord: `t` = thru, `f` = vol, `o` = uit, `g` = groep, `p` =
+preset, `h` = home, Enter = uitvoeren, Esc = regel wissen.
+
+Rechts staan intensiteit, kleur (een **kleurwiel** en snelle kleuren; in het
+wiel bepaal je rondom de kleur en van midden naar rand hoe verzadigd), positie (een vlak voor
+pan/tilt) en beam (gobo, shutter, …) van de selectie. Wat in de programmer staat
+gaat voor de cuelijst; tegels met een gele rand hebben waarden in de programmer.
+
+Rechts kies je met de tabjes (Intensiteit, Kleur, Positie, Beam, Overig,
+Effecten, Alles) wat je ziet. **Alleen gewijzigd** toont alleen wat al in de
+programmer staat, **Compact** zet de schuiven in twee kolommen. Bij Kleur staat
+ook een palet met **Lee-filterkleuren**.
+
+- **Pools**: bovenaan staan de groepen en presets als tegels, met tabjes
+  Groepen, Intensiteit, Kleur, Positie en Beam. Tik op een tegel om hem toe te
+  passen. De laatste tegel (**+**) slaat de selectie op als groep, of de
+  waarden van de selectie als preset. Lang drukken of rechts klikken =
+  verwijderen.
+- **Presets** worden by reference bewaard: cues onthouden welke preset ze
+  gebruiken. Pas je de preset later aan, dan veranderen al die cues mee.
+- **Armaturen** zie je als **tegels** of als **lijst**. De lijst toont per lamp
+  intensiteit, kleur, pan, tilt, beam en overig, met een kleur per waarde:
+  geel = in de programmer, blauw = de huidige cue verandert hem, wit = de
+  huidige cue zet hem (gelijk aan ervoor), grijs = getrackt uit een eerdere cue.
+- **Encoderbalk** onderaan: kies een soort, en de eigenschappen van de selectie
+  staan op 8 encoders. Slepen (omhoog of naar rechts = meer), scrollen of − en
+  +. Bij een kleurenwiel of gobowiel toont de encoder de naam van het vak. Een
+  geel kader = de eigenschap staat in de programmer. Dezelfde 8 liggen op de
+  draaiknoppen van de BCF2000 (stand Kanalen).
+
+**Opnemen** maakt een nieuwe cue (nummer leeg = automatisch, of typ bijv.
+`2.5`). **Bijwerken** voegt de programmer toe aan de huidige (of getypte) cue.
+Na opnemen is de programmer leeg en staat de cuelijst op die cue, dus het
+toneel blijft gelijk. Een cue bewaart alleen wat hij verandert; de rest loopt
+door uit eerdere cues (tracking). Met **Alleen deze cue** geldt een wijziging
+alleen in die ene cue.
+
+### Effecten
+
+Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
+tik op een effect. Het loopt meteen en zwelt in een seconde aan.
+
+- **Intensiteit**: Puls, Looplicht, Knipper, Flikker, Bliksem, Zaagtand.
+- **Kleur**: Regenboog, Kleurwissel (springt tussen 2 tot 4 kleuren) en
+  Kleurgolf (vloeiend). Tik op een kleurvakje om de kleur te kiezen, met **+**
+  en **−** voeg je kleuren toe of haal je ze weg. Werkt op RGB(W)- en
+  CMY-lampen; wit en amber gaan omlaag zodat de kleur verzadigd blijft.
+- **Positie**: Cirkel, Acht, Zwaai pan, Zwaai tilt, om de positie die de lamp
+  nu heeft. Richt dus eerst, en zet daarna het effect erop. Op 100% grootte
+  slaat hij hooguit een kwart van het pan/tilt-bereik uit.
+- **Beam**: Zoom-puls en Iris-puls, voor lampen met zoom of iris.
+- **Stappen-chase**: vaste standen na elkaar, één stap per tel. Zet een stand
+  in de programmer en tik op **+ Stap**, of kies een preset bij **+ Preset…**
+  (pas je die preset later aan, dan verandert de chase mee). Volgorde: Heen,
+  Terug, Heen en terug of Willekeurig; **Eén keer** blijft op de laatste stap
+  staan. **Overvloeien** laat de stappen in elkaar overlopen (0% = hard
+  springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
+  uit.
+
+Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
+een cirkel) slaat het effect gewoon over.
+
+**Effecten in cues en op faders.** Druk op **Opnemen** terwijl er een effect
+loopt: het effect gaat mee de cue in (ook als de programmer verder leeg is) en
+loopt zonder hapering door. Een effect blijft in de volgende cues lopen, tot
+een cue met **Effecten uit** (aanvinken bij het bewerken van de cue). Neem je
+hetzelfde effect later nog eens op, dan past die cue het effect aan in plaats
+van een tweede te starten. In de cuelijst staat "+1 fx" bij een cue met een
+effect; bij het bewerken haal je het er met **×** weer uit.
+Op **Faders → Programmer opslaan op submaster** gaat een lopend effect mee de
+fader op: de fader is dan de sterkte van het effect.
+
+- **Snelheid** in BPM (rondjes per minuut), ook met **Tap**: tik twee of meer
+  keer op de maat.
+- **Grootte**: hoe ver het uitslaat. Een lamp die al aan staat (uit de cue of
+  de programmer) zakt vanaf die waarde; een lamp die uit staat gaat van 0 tot
+  de grootte.
+- **Spreiding**: 0% = alle lampen tegelijk, 100% = netjes na elkaar.
+- **Volgorde**: zoals gekozen, andersom, of op het toneel van links naar
+  rechts, of van buiten naar het midden (lampen zonder plek op het toneel
+  komen achteraan). **Om de 2/3/4**: lampen om en om samen, bijvoorbeeld voor
+  een looplicht in twee groepen.
+- **Stop** laat het effect in een seconde wegzakken. **Clear** en **Effecten
+  stoppen** (op Afspelen) stoppen alles.
+
+Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
+gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
+stap.
+
+### Rook en haze
+
+Patch je rookmachine of hazer zoals een lamp: met een profiel uit de
+bibliotheek (soort Smoke of Hazer) of een van de ingebouwde profielen
+(**Rookmachine**, **Rookmachine met ventilator**, **Hazer**). Sterklicht
+herkent het rookkanaal en de ventilator. Heeft een machine een stuk "uit"
+onderin het kanaal (bijv. 0–31 doet niets), dan zet elke waarde boven 0 hem
+toch aan. Twee rookkanalen (aan/uit en hoeveelheid) krijgen samen één
+schuif.
+
+- **Haze-niveau in een cue**: selecteer de hazer, zet **Rook** (en de
+  **Ventilator**) in de programmer en neem op. Dat trackt door zoals elke
+  waarde.
+- **Afspelen → Rook en haze**: **Stoot** (standaard 80% · 4 s), **Rook**
+  zolang je vasthoudt, en de **Haze-timer** (standaard 5 s aan, elke 60 s, op
+  40%). De standaarden pas je aan met **Instellingen…**. Stoot en vasthouden
+  gaan naar de rookmachines, de timer naar de hazers (heb je alleen één
+  soort, dan naar die).
+- **Rook in een cue**: bewerk de cue en tik op **Rook…**: een stoot en/of de
+  haze-timer starten of stoppen. Dat gebeurt bij GO naar die cue (niet bij
+  Back).
+- **Rook uit** (rechtsboven, ook op de tablet) is de noodstop: alle rook en
+  haze op 0 tot je hem weer loslaat.
+
+Veilig: grandmaster, blackout, Stellen en effecten raken de rook niet. Een
+rookmachine (geen hazer) die langer dan de maximale duur (standaard 30 s)
+rook krijgt uit een cue, gaat vanzelf uit, met een melding. Na het starten
+van Sterklicht doet de rook uit de cuelijst pas mee na de eerste GO.
+
+### Afspelen
+
+**GO** (of de spatiebalk) start de volgende cue, **Back** gaat terug,
+**Pause** zet een fade stil (GO of nog eens Pause gaat verder).
+
+Cues bewerk je **in de lijst zelf**: tik een cue aan, en tik dan op het
+nummer, het label of een tijd om dat te wijzigen. **Enter** bewaart, **Tab**
+gaat naar het volgende vak, **Esc** gaat terug. Onder de lijst staan dan de
+knoppen voor de gekozen cue: **Effecten uit**, **Ga naar**, **Kopiëren…**,
+**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue. De kopie krijgt precies hetzelfde beeld,
+label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
+cues (bijv. `2.5`) kan ook.
+
+### Faders
+
+Submasters, grandmaster en blackout. Zet op **Programmeren** iets klaar en druk
+hier op **Programmer opslaan op submaster**. Met de fader zet je die armaturen
+erbij (de hoogste intensiteit wint; kleur en positie neemt de submaster over
+zodra hij boven 0 staat). De **grandmaster** dimt alles, **Blackout** zet alles
+op zwart (de knop knippert rood zolang blackout aan staat).
+
+De eerste 7 submasters en de grandmaster staan ook in de onderbalk van elk
+scherm (de speelbalk).
+
+### Uitvoer
+
+Wat er nu echt naar buiten gaat, per DMX-kanaal, als percentage of 0–255: alles
+samen (cuelijst, programmer, submasters, losse kanalen, grandmaster en
+blackout). Een gele streep markeert het begin van elk armatuur; tik een kanaal
+aan om te zien bij welk armatuur het hoort.
+
+### Kanalen
+
+De losse DMX-kanalen van fase 1, en de bank van de BCF2000. Losse kanalen gaan
+boven op de armaturen: de hoogste waarde wint.
+
+### De show bewaren
+
+Sterklicht bewaart de show na elke wijziging vanzelf, met de vorige versie als
+back-up, en gaat na een herstart verder bij de cue waar hij was:
+
+- Windows: `%APPDATA%\Sterklicht\show.json`
+- Linux: `~/.config/Sterklicht/show.json`
+
+Onder **Beheer** › **Showbestand** kun je de show downloaden (bijv. voor een
+andere computer), een show openen of een nieuwe beginnen.
+
+Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
+minuten als er iets is veranderd, en vóór een show wordt geopend of
+teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
+Onder **Beheer** › **Back-ups** zet je er een terug.
+
+### Meerdere schermen
+
+Elk browservenster is een **scherm** met zijn eigen tabbladen. Standaard:
+
+| Scherm | Tabbladen |
+| --- | --- |
+| 1 · Afspelen | alles |
+| 2 · Programmeren | Programmeren, Patch, Kanalen, Uitvoer |
+| 3 · Faders | Faders, Kanalen, Uitvoer |
+
+Rechtsboven zie (en wissel) je welk scherm een venster is. Alleen scherm 1
+heeft de werkstanden; de andere schermen tonen al hun tabbladen. Onder **Beheer** ›
+**Schermen** pas je namen en tabbladen aan, en open je een scherm in een eigen
+venster. Sleep dat venster naar het juiste beeldscherm en druk op ⛶ (of F11)
+voor volledig scherm.
+
+In het **programma** onthoudt Sterklicht per scherm op welk beeldscherm het
+stond en of het op volledig scherm stond. Schermen die openstonden toen je
+Sterklicht afsloot, gaan de volgende keer vanzelf weer open. Een scherm dat je
+zelf dichtdoet, blijft de volgende keer dicht.
+
+In de **browserversie** onthoudt een venster zijn nummer; je kunt ook direct
+`http://localhost:8080/?scherm=2` openen.
+
+### Beheer
+
+Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
+**Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
+waar de bestanden staan.
+
+**Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
+apparaat aan, kies bij **MIDI-apparaten** een functie, druk op **Leren** en
+beweeg de knop of fader. De koppeling wordt bewaard. Functies: GO, Back,
+Pause, Blackout, Grandmaster, een submaster, **Effecten stoppen**, **Snelheid
+alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
+= normaal, helemaal links ¼×, rechts 4×), **Rook uit** (noodstop),
+**Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
+**Haze-timer aan/uit**.
+
+**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+(er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
+kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
+installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
+Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
+opent de downloadpagina. Werk niet bij tijdens een voorstelling.
+
+**Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
+**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
+Het makkelijkste is `http://sterklicht.local:8080`: dat blijft hetzelfde, ook
+als de computer een ander IP-adres krijgt (iPad, iPhone, Windows, macOS en de
+meeste Android-toestellen kennen zulke `.local`-namen). Lukt dat niet, gebruik
+dan het IP-adres eronder. Draaien er twee Sterklichten op hetzelfde netwerk,
+gebruik dan ook het IP-adres.
+
+Op een tablet of telefoon krijg je eigen schermen die meeschalen, liggend en
+staand (met **Volledig** rechtsboven kom je bij de gewone bediening):
+
+- **Toetsen**: het toetsenbord van de programmer (`1 Thru 4 @ 70`, Enter; **Vol**
+  en **Uit** voeren meteen uit), een schuif en snelknoppen voor de
+  intensiteit van de selectie, je groepen, **Programmer leeg** en **Opnemen**.
+- **Stellen**: tik op een lamp en hij gaat vol aan in open wit (moving heads
+  naar het midden), met **Andere lampen uit** gaat de rest uit. Met ◀ en ▶
+  loop je de lampen één voor één af. De show en de programmer veranderen niet:
+  met **Stoppen** is alles weer zoals het was. Op de lichttafel staat zolang
+  een gele knop **Stellen** in de kop, waarmee je het daar ook kunt stoppen.
+- **Cues**: de huidige en volgende cue, de cuelijst (twee keer tikken = naar
+  die cue), en grote knoppen **GO**, **Back** en **Pause**. Met **GO
+  vergrendelen** kan een telefoon in je zak niets doordrukken.
+
+Een tablet moet je eerst **koppelen**. Opent hij het adres voor het eerst, dan
+vraagt hij om een naam en toont hij een code van vier cijfers. Op de
+lichttafel verschijnt dan **Tablet wil koppelen** met de naam en dezelfde code.
+Klopt de code, druk dan op **Toestaan**; anders op **Weigeren**. Een
+gekoppelde tablet onthoudt dat en kan daarna meteen bedienen. Onder
+**Gekoppelde tablets** zie je welke tablets er zijn en of ze nu verbonden zijn;
+met **Intrekken** haal je de toegang weer weg (de tablet gaat dan meteen terug
+naar het koppelscherm). Alleen de lichttafel zelf kan tablets goedkeuren,
+Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
+
+## Behringer BCF2000
+
+Sluit de BCF2000 met USB aan (zet hem in de USB-stand, preset 1 zoals af
+fabriek). Sterklicht vindt hem vanzelf, ook als je hem later aansluit of even
+lostrekt. Bovenin de pagina staat dan een groen bolletje bij **BCF2000**.
+
+Het paneel heeft twee standen: **Kanalen** en **Masters**. Wissel door de
+**achtste draaiknop in te drukken**, of op het tabblad **Faders**.
+
+In beide standen:
+
+| Op de BCF2000 | Wat het doet |
+| --- | --- |
+| Onderste knoppenrij 1 | Back |
+| Onderste knoppenrij 2 | GO |
+| Onderste knoppenrij 3 | Pause (lampje brandt als gepauzeerd) |
+
+**Stand Kanalen**: de 8 faders bedienen 8 DMX-kanalen tegelijk, een "bank". Op
+het scherm zijn die kanalen blauw. Met ◀ ▶ op **Kanalen**, of **Hierheen**,
+verplaats je de bank.
+
+| Op de BCF2000 | Wat het doet |
+| --- | --- |
+| Fader 1–8 | Kanaal van de bank |
+| Bovenste knoppenrij 1–8 | Kanaal vol aan, of weer uit. Het lampje brandt als het kanaal aan staat |
+| Onderste knoppenrij 5 en 6 | Vorige / volgende universe |
+| Onderste knoppenrij 7 en 8 | Vorige / volgende 8 kanalen |
+| Draaiknop 1–8 | De 8 encoders van de encoderbalk op Programmeren (de lichtkrans toont de waarde) |
+
+**Stand Masters**:
+
+| Op de BCF2000 | Wat het doet |
+| --- | --- |
+| Fader 1–7 | Submaster 1–7 (of 8–14 enz., zie hieronder) |
+| Fader 8 | Grandmaster |
+| Bovenste knoppenrij 1–7 | Submaster vol, of weer uit |
+| Bovenste knoppenrij 8 | Blackout aan/uit (lampje = blackout) |
+| Onderste knoppenrij 5 en 6 | Vorige / volgende 7 submasters |
+| Draaiknop 1–7 | Snelheid van de effecten op die submaster (midden = normaal) |
+| Draaiknop 8 (draaien) | Snelheid van alle effecten |
+
+De snelheden staan ook op **Faders**: onder een submaster met een effect
+("Snelheid 2×", tik = weer normaal) en bij Masters (**Snelheid alle
+effecten**, dubbeltik = normaal).
+
+Verandert iets op een scherm, dan schuiven de motorfaders mee.
+
+**Linux:** werkt de BCF2000 niet, controleer dan dat je gebruiker in de groep
+`audio` zit.
