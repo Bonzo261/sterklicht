@@ -281,6 +281,22 @@ mod tests {
     }
 
     #[test]
+    fn alle_rookmachines_hebben_rook() {
+        let lib = Library::bundled();
+        let mut n = 0;
+        for e in lib.index().entries.iter().filter(|e| {
+            e.categories.iter().any(|c| c == "Smoke" || c == "Hazer") && e.same_as.is_none()
+        }) {
+            let t = lib.fixture(&e.key).unwrap();
+            for m in &t.modes {
+                assert!(t.smoke_kind(m).is_some(), "{} / {} heeft geen rookkanaal", e.key, m.name);
+            }
+            n += 1;
+        }
+        assert!(n >= 30, "maar {n} rookmachines");
+    }
+
+    #[test]
     fn ingebouwde_bibliotheek_is_bruikbaar() {
         let lib = Library::bundled();
         let idx = lib.index();

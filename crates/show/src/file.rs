@@ -85,6 +85,9 @@ pub struct Show {
     /// daar direct verder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_cue: Option<CueNumber>,
+    /// Rook en haze: maximale duur en standaardwaarden.
+    #[serde(default)]
+    pub smoke: crate::smoke::SmokeSettings,
 }
 
 impl Default for Show {
@@ -101,6 +104,7 @@ impl Default for Show {
             known_tabs: all_tabs(),
             stage: Default::default(),
             active_cue: None,
+            smoke: Default::default(),
         }
     }
 }
@@ -120,6 +124,12 @@ impl Show {
             ));
         }
         show.add_new_tabs();
+        // Nieuwe ingebouwde profielen (zoals de rookmachine) ook in oude shows.
+        for t in builtin_types() {
+            if !show.patch.types.iter().any(|x| x.key == t.key) {
+                show.patch.types.push(t);
+            }
+        }
         Ok(show)
     }
 
@@ -209,6 +219,38 @@ mod tests {
             std::env::temp_dir().join(format!("sterklicht-show-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join("show.json")
+    }
+
+    #[test]
+    fn effecten_blijven_bewaard() {
+        use crate::cue::{Cue, CueNumber};
+        use crate::effect::{Effect, Kind, Preset, Step};
+        use crate::values::{Value, Values};
+        let mut show = Show::default();
+        let mut cue = Cue::new(CueNumber::whole(1));
+        let mut steps = Effect::new(3, vec![1, 2], Preset::Steps);
+        let mut v = Values::new();
+        v.entry(2)
+            .or_default()
+            .insert(crate::fixture::Attribute::Dimmer, Value::Preset { preset: 5 });
+        if let Kind::Steps { steps: list, .. } = &mut steps.kind {
+            list.push(Step { values: v });
+        }
+        cue.effects = vec![steps, Effect::new(4, vec![1], Preset::Rainbow)];
+        cue.effects_off = true;
+        show.cues.cues.push(cue);
+        show.submasters
+            .store(
+                1,
+                "Fx".into(),
+                Values::new(),
+                vec![Effect::new(9, vec![1], Preset::Strobe)],
+                false,
+            )
+            .unwrap();
+        let back = Show::from_json(&show.to_json()).unwrap();
+        assert_eq!(back.cues, show.cues);
+        assert_eq!(back.submasters, show.submasters);
     }
 
     #[test]
