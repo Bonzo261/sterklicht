@@ -256,8 +256,37 @@ alleen in die ene cue.
 ### Effecten
 
 Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
-tik op een effect: **Puls**, **Looplicht**, **Knipper**, **Flikker**,
-**Bliksem** of **Zaagtand**. Het loopt meteen en zwelt in een seconde aan.
+tik op een effect. Het loopt meteen en zwelt in een seconde aan.
+
+- **Intensiteit**: Puls, Looplicht, Knipper, Flikker, Bliksem, Zaagtand.
+- **Kleur**: Regenboog, Kleurwissel (springt tussen 2 tot 4 kleuren) en
+  Kleurgolf (vloeiend). Tik op een kleurvakje om de kleur te kiezen, met **+**
+  en **−** voeg je kleuren toe of haal je ze weg. Werkt op RGB(W)- en
+  CMY-lampen; wit en amber gaan omlaag zodat de kleur verzadigd blijft.
+- **Positie**: Cirkel, Acht, Zwaai pan, Zwaai tilt, om de positie die de lamp
+  nu heeft. Richt dus eerst, en zet daarna het effect erop. Op 100% grootte
+  slaat hij hooguit een kwart van het pan/tilt-bereik uit.
+- **Beam**: Zoom-puls en Iris-puls, voor lampen met zoom of iris.
+- **Stappen-chase**: vaste standen na elkaar, één stap per tel. Zet een stand
+  in de programmer en tik op **+ Stap**, of kies een preset bij **+ Preset…**
+  (pas je die preset later aan, dan verandert de chase mee). Volgorde: Heen,
+  Terug, Heen en terug of Willekeurig; **Eén keer** blijft op de laatste stap
+  staan. **Overvloeien** laat de stappen in elkaar overlopen (0% = hard
+  springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
+  uit.
+
+Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
+een cirkel) slaat het effect gewoon over.
+
+**Effecten in cues en op faders.** Druk op **Opnemen** terwijl er een effect
+loopt: het effect gaat mee de cue in (ook als de programmer verder leeg is) en
+loopt zonder hapering door. Een effect blijft in de volgende cues lopen, tot
+een cue met **Effecten uit** (aanvinken bij het bewerken van de cue). Neem je
+hetzelfde effect later nog eens op, dan past die cue het effect aan in plaats
+van een tweede te starten. In de cuelijst staat "+1 fx" bij een cue met een
+effect; bij het bewerken haal je het er met **×** weer uit.
+Op **Faders → Programmer opslaan op submaster** gaat een lopend effect mee de
+fader op: de fader is dan de sterkte van het effect.
 
 - **Snelheid** in BPM (rondjes per minuut), ook met **Tap**: tik twee of meer
   keer op de maat.
@@ -275,6 +304,35 @@ tik op een effect: **Puls**, **Looplicht**, **Knipper**, **Flikker**,
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
 stap.
+
+### Rook en haze
+
+Patch je rookmachine of hazer zoals een lamp: met een profiel uit de
+bibliotheek (soort Smoke of Hazer) of een van de ingebouwde profielen
+(**Rookmachine**, **Rookmachine met ventilator**, **Hazer**). Sterklicht
+herkent het rookkanaal en de ventilator. Heeft een machine een stuk "uit"
+onderin het kanaal (bijv. 0–31 doet niets), dan zet elke waarde boven 0 hem
+toch aan. Twee rookkanalen (aan/uit en hoeveelheid) krijgen samen één
+schuif.
+
+- **Haze-niveau in een cue**: selecteer de hazer, zet **Rook** (en de
+  **Ventilator**) in de programmer en neem op. Dat trackt door zoals elke
+  waarde.
+- **Afspelen → Rook en haze**: **Stoot** (standaard 80% · 4 s), **Rook**
+  zolang je vasthoudt, en de **Haze-timer** (standaard 5 s aan, elke 60 s, op
+  40%). De standaarden pas je aan met **Instellingen…**. Stoot en vasthouden
+  gaan naar de rookmachines, de timer naar de hazers (heb je alleen één
+  soort, dan naar die).
+- **Rook in een cue**: bewerk de cue en tik op **Rook…**: een stoot en/of de
+  haze-timer starten of stoppen. Dat gebeurt bij GO naar die cue (niet bij
+  Back).
+- **Rook uit** (rechtsboven, ook op de tablet) is de noodstop: alle rook en
+  haze op 0 tot je hem weer loslaat.
+
+Veilig: grandmaster, blackout, Stellen en effecten raken de rook niet. Een
+rookmachine (geen hazer) die langer dan de maximale duur (standaard 30 s)
+rook krijgt uit een cue, gaat vanzelf uit, met een melding. Na het starten
+van Sterklicht doet de rook uit de cuelijst pas mee na de eerste GO.
 
 ### Afspelen
 
@@ -354,9 +412,20 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 waar de bestanden staan.
 
 **Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
-apparaat aan, kies bij **MIDI-apparaten** een functie (GO, Back, Pause,
-Blackout, Grandmaster of een submaster), druk op **Leren** en beweeg de knop of
-fader. De koppeling wordt bewaard.
+apparaat aan, kies bij **MIDI-apparaten** een functie, druk op **Leren** en
+beweeg de knop of fader. De koppeling wordt bewaard. Functies: GO, Back,
+Pause, Blackout, Grandmaster, een submaster, **Effecten stoppen**, **Snelheid
+alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
+= normaal, helemaal links ¼×, rechts 4×), **Rook uit** (noodstop),
+**Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
+**Haze-timer aan/uit**.
+
+**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+(er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
+kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
+installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
+Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
+opent de downloadpagina. Werk niet bij tijdens een voorstelling.
 
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
 **Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
@@ -428,6 +497,12 @@ verplaats je de bank.
 | Bovenste knoppenrij 1–7 | Submaster vol, of weer uit |
 | Bovenste knoppenrij 8 | Blackout aan/uit (lampje = blackout) |
 | Onderste knoppenrij 5 en 6 | Vorige / volgende 7 submasters |
+| Draaiknop 1–7 | Snelheid van de effecten op die submaster (midden = normaal) |
+| Draaiknop 8 (draaien) | Snelheid van alle effecten |
+
+De snelheden staan ook op **Faders**: onder een submaster met een effect
+("Snelheid 2×", tik = weer normaal) en bij Masters (**Snelheid alle
+effecten**, dubbeltik = normaal).
 
 Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
@@ -525,6 +600,92 @@ twee schermen:
 4. Zet de lampen eerst op 60% en start **Puls**: de golf zakt onder 60%.
 5. Druk op **Stop**: het effect zakt in een seconde weg. **Effecten stoppen**
    op Afspelen stopt alles.
+
+## Test voor de effecten (stap 2)
+
+1. Kies de RGBW-pars en tik op **Regenboog**: de kleuren lopen door de rij.
+   Zet **Spreiding** op 0: alle pars dezelfde kleur.
+2. **Kleurwissel**: rood en blauw om en om. Verander een kleur, voeg er een
+   toe met **+**, en zet **Vloeiend** aan.
+3. Richt een moving head (bijv. op het midden van het toneel) en tik op
+   **Cirkel**: hij draait een rondje om dat punt, zonder schokken. Draai
+   **Grootte** omhoog: de cirkel wordt groter, maar blijft binnen een kwart
+   van het bereik. Probeer **Acht** en **Zwaai pan**.
+4. Heeft je moving head zoom of iris: **Zoom-puls**.
+
+## Test voor de effecten (stap 3)
+
+1. Kies drie lampen en tik op **Stappen-chase**.
+2. Zet lamp 1 vol in de programmer en tik op **+ Stap**. Zet lamp 1 uit en
+   lamp 2 vol: **+ Stap**. Zo ook voor lamp 3. De chase loopt nu 1, 2, 3.
+3. Zet **Volgorde** op Heen en terug, en daarna op Willekeurig.
+4. Zet **Overvloeien** op 50%: de lampen lopen zacht in elkaar over.
+5. Maak een kleurpreset en voeg die als stap toe met **+ Preset…**. Pas de
+   preset daarna aan: de chase verandert mee.
+6. Haal een stap weg met **×**.
+
+## Test voor de effecten (stap 4)
+
+1. Kies vier lampen, start **Looplicht** en druk op **Opnemen**: cue 1 krijgt
+   "+1 fx" en het looplicht loopt gewoon door.
+2. Zet iets anders klaar en neem cue 2 op: het looplicht loopt nog.
+3. Neem cue 3 op en vink bij het bewerken **Effecten uit** aan, Opslaan. GO
+   naar cue 3: het looplicht zakt weg. Back naar cue 2: het komt terug.
+4. Start **Knipper** op twee lampen en sla de programmer op een submaster op.
+   Schuif die fader omhoog: het knipperen wordt sterker naarmate de fader
+   hoger staat. Op 0 stopt het.
+5. Sla de show op, open hem opnieuw: de effecten in de cues en op de fader
+   zijn er nog.
+
+## Test voor rook en haze
+
+1. Patch een **Rookmachine met ventilator** en een **Hazer** (of jouw
+   machines uit de bibliotheek). Rechtsboven verschijnt **Rook uit**, op
+   Afspelen de kaart **Rook en haze**.
+2. Tik **Stoot**: de rookmachine geeft 4 s rook (zie Uitvoer), de kop toont
+   de resterende tijd. Druk tijdens de stoot op **Blackout**: de rook gaat
+   gewoon door.
+3. Houd **Rook** vast: rook zolang je vasthoudt, loslaten = uit.
+4. Zet de **Haze-timer** aan: de hazer gaat 5 s aan, elke 60 s.
+5. Tik **Rook uit**: alles op 0, de knoppen gaan uit. Nog eens tikken =
+   loslaten.
+6. Zet de hazer op 30% in de programmer en neem een cue op. Herstart
+   Sterklicht: de hazer blijft uit tot je GO drukt.
+7. Bewerk een cue, **Rook…**, zet een stoot aan. GO naar die cue: de stoot
+   start.
+8. Op de tablet (Cues): **Rookstoot** en de noodstop rechtsboven.
+
+## Test voor MIDI-apparaten (effecten en rook)
+
+1. Leg een looplicht op submaster 1 (zie stap 4 van de effecten) en zet de
+   BCF2000 op **Masters**. Schuif fader 1 omhoog en draai draaiknop 1: het
+   looplicht gaat sneller of langzamer; op het scherm staat "Snelheid …×".
+2. Draai draaiknop 8: alle effecten gaan mee. Midden = normaal.
+3. Beheer → MIDI-apparaten: leer **Rook (vasthouden)** op een knop van een
+   ander MIDI-apparaat (of de BCF2000 in een andere preset). Houd de knop
+   vast: rook (zie Uitvoer); loslaten = uit.
+4. Leer **Rook uit (noodstop)** en **Effecten stoppen** en probeer ze.
+5. Tablet, Toetsen: start een effect op de lichttafel. Op de tablet staat het
+   onder **Effecten**, met **Tap** en **Stop**.
+
+## Een nieuwe versie uitbrengen
+
+Een nieuwe versie maak je op GitHub: **Releases → Draft a new release**, tik
+bij **Choose a tag** een nieuw versienummer in zoals `v0.2.0` (altijd hoger
+dan de vorige, drie getallen), kies `main` en druk op **Publish release**. De
+CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
+versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
+vindt **Zoeken naar updates** in Beheer de nieuwe versie.
+
+## Test voor de updateknop
+
+1. Beheer → **Updates**: je ziet je versie. **Zoeken naar updates** zegt
+   "er is nog geen versie gepubliceerd" zolang er geen release is.
+2. Maak een release `v0.2.0` (zie hierboven) en wacht tot de bestanden erbij
+   staan. Installeer eerst de oude versie (0.1.0) en zoek opnieuw: "Versie
+   0.2.0 is beschikbaar", en een geel bolletje bij Beheer.
+3. **Nu bijwerken**: Windows start de installer; Linux (AppImage) vraagt om
+   opnieuw te starten. Daarna staat in Beheer versie 0.2.0.
 
 ## Test voor fase 2
 
