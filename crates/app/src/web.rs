@@ -54,6 +54,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
+    ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
     ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
     ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
@@ -189,6 +190,11 @@ pub enum ClientMsg {
         mode: PanelMode,
         #[serde(default)]
         sub_page: Option<u32>,
+    },
+    /// Eigenschappen op de draaiknoppen van het paneel (de encoderbalk).
+    #[serde(rename = "panel_encoders")]
+    PanelEncoders {
+        attrs: Vec<sterklicht_show::fixture::Attribute>,
     },
     /// MIDI-functie leren (of stoppen met `null`).
     #[serde(rename = "midi_learn")]
@@ -783,6 +789,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
         ClientMsg::Panel { mode, sub_page } => {
             panel::set_mode(&state.surface, mode, sub_page);
+            surface_msg(state)
+        }
+        ClientMsg::PanelEncoders { attrs } => {
+            panel::set_encoders(&state.surface, attrs);
             surface_msg(state)
         }
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
