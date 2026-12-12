@@ -176,6 +176,14 @@
       <button type="button" id="enc-prev" aria-label="Vorige encoderpagina">◀</button>
       <button type="button" id="enc-next" aria-label="Volgende encoderpagina">▶</button>
       <span class="spacer"></span>
+      <div class="stepbar" role="group" aria-label="Lamp voor lamp">
+        <button type="button" id="hl-btn" class="small" aria-pressed="false" title="Highlight: de lampen waar je aan werkt vol in open wit. Komt niet in een cue.">Highlight</button>
+        <button type="button" id="step-prev" class="small" title="Vorige lamp uit de selectie">◀ Lamp</button>
+        <button type="button" id="step-next" class="small" title="Volgende lamp uit de selectie">Lamp ▶</button>
+        <span class="muted small" id="step-info"></span>
+        <button type="button" id="step-all" class="small" hidden title="Weer met de hele selectie werken">Alle lampen</button>
+        <button type="button" id="fan-btn" class="small" aria-pressed="false" title="Fan: een encoder spreidt de waarde over de lampen (eerste omlaag, laatste omhoog)">Fan</button>
+      </div>
       <span class="muted small" id="enc-hint"></span>
     </div>
     <div class="encs" id="enc-list"></div>

@@ -308,6 +308,17 @@ ook een palet met **Lee-filterkleuren**.
   +. Bij een kleurenwiel of gobowiel toont de encoder de naam van het vak. Een
   geel kader = de eigenschap staat in de programmer. Dezelfde 8 liggen op de
   draaiknoppen van de BCF2000 (stand Kanalen).
+- **Lamp voor lamp** (rechts in de encoderbalk): met **Lamp ▶** en **◀ Lamp**
+  werk je aan één lamp uit de selectie tegelijk, in de volgorde waarin je ze
+  koos. Die lamp krijgt een geel kader, en encoders, schuiven, presets en Home
+  gelden alleen voor hem. **Alle lampen** gaat terug naar de hele selectie.
+  **Highlight** zet de lampen waar je aan werkt vol in open wit, zodat je ziet
+  welke het is. Een kleur of positie uit de programmer blijft wel staan.
+  Highlight komt nooit in een cue.
+- **Fan**: zet Fan aan en draai een encoder. De waarde spreidt zich dan over de
+  lampen: de eerste gaat omlaag, de laatste omhoog en het midden blijft staan.
+  De encoder toont de waarde van de eerste en de laatste lamp, bijv. `25–75%`.
+  Handig voor een waaier van pan of een verloop in intensiteit.
 
 **Opnemen** maakt een nieuwe cue (nummer leeg = automatisch, of typ bijv.
 `2.5`). **Bijwerken** voegt de programmer toe aan de huidige (of getypte) cue.

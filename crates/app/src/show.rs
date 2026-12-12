@@ -128,6 +128,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
         Release { .. } => ("loslaten", None),
+        Step { .. } => ("volgende lamp", Some("select".into())),
+        Fan { attr, .. } => ("fan", Some(format!("fan:{}", attr.key()))),
         Clear => ("clear", None),
         Home => ("home", None),
         StoreGroup { .. } => ("groep opslaan", None),
@@ -446,6 +448,10 @@ impl Core {
         let mut out = combine(&pb, &prog);
         effects.advance(now, &|_| fx_speed);
         effect::apply(show, &mut out, &effects.running());
+        if programmer.highlight {
+            let hl = Check { fixtures: programmer.active(), solo: false };
+            apply_check(&mut out, show, &prog, &hl);
+        }
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
         smoke.apply(show, &mut out, now);
@@ -620,6 +626,21 @@ pub enum ShowCmd {
     },
     Release {
         attr: Option<Attribute>,
+    },
+    /// Volgende (1) of vorige (-1) lamp uit de selectie; 0 = weer allemaal.
+    Step {
+        dir: i32,
+    },
+    /// Highlight aan, uit of (zonder `on`) omzetten.
+    Highlight {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Fan: een attribuut uitgespreid over de lampen, van `from` tot `to`.
+    Fan {
+        attr: Attribute,
+        from: u16,
+        to: u16,
     },
     Clear,
     Home,
@@ -1233,6 +1254,26 @@ impl ShowControl {
                 programmer.release(attr.as_ref());
                 PROG
             }
+            ShowCmd::Step { dir } => {
+                if programmer.selection.is_empty() {
+                    return Err("selecteer eerst armaturen".into());
+                }
+                programmer.step(dir);
+                PROG
+            }
+            ShowCmd::Highlight { on } => {
+                programmer.highlight = on.unwrap_or(!programmer.highlight);
+                PROG
+            }
+            ShowCmd::Fan { attr, from, to } => {
+                if programmer.selection.is_empty() {
+                    return Err("selecteer eerst armaturen".into());
+                }
+                if programmer.fan(show, &attr, from, to) == 0 {
+                    return Err(format!("de selectie heeft geen {}", attr.label().to_lowercase()));
+                }
+                PROG
+            }
             ShowCmd::Clear => {
                 programmer.clear();
                 effects.stop_all();
@@ -1663,6 +1704,8 @@ impl ShowControl {
         ProgrammerData {
             selection: core.programmer.selection.clone(),
             values: core.programmer.values.clone(),
+            single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
+            highlight: core.programmer.highlight,
             message,
             check: core.check.clone(),
             effects: core
@@ -1927,6 +1970,9 @@ pub struct ShowData {
 pub struct ProgrammerData {
     pub selection: Vec<u32>,
     pub values: Values,
+    /// Volgende/vorige: de ene lamp waar je nu aan werkt.
+    pub single: Option<u32>,
+    pub highlight: bool,
     pub message: Option<String>,
     pub check: Check,
     /// Lopende effecten.
@@ -2446,6 +2492,38 @@ mod tests {
         c.apply(cmd(r#"{"op":"check"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(50.0));
         assert!(c.programmer().check.fixtures.is_empty());
+    }
+
+    #[test]
+    fn highlight_volgende_en_fan() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3 @ 20"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"set","attr":"red","value":0}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"step","dir":1}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"step","dir":1}"#)).unwrap();
+        assert_eq!(c.programmer().single, Some(2));
+        c.apply(cmd(r#"{"op":"highlight"}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&2][&Attribute::Dimmer], FULL, "lamp 2 vol");
+        assert_eq!(out[&2][&Attribute::Green], FULL, "open wit");
+        assert_eq!(out[&2][&Attribute::Red], 0, "maar de programmer gaat voor");
+        assert_eq!(out[&1][&Attribute::Dimmer], sterklicht_show::values::from_percent(20.0));
+        // Highlight komt niet in de programmer en dus niet in een cue.
+        assert_eq!(
+            c.programmer().values[&2][&Attribute::Dimmer],
+            Value::Raw(sterklicht_show::values::from_percent(20.0))
+        );
+        c.apply(cmd(r#"{"op":"highlight","on":false}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], sterklicht_show::values::from_percent(20.0));
+        // Terug naar allemaal en een fan.
+        c.apply(cmd(r#"{"op":"step","dir":0}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"fan","attr":"dimmer","from":0,"to":1000}"#)).unwrap();
+        let p = c.programmer();
+        assert_eq!(p.values[&1][&Attribute::Dimmer], Value::Raw(0));
+        assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(500));
+        assert_eq!(p.values[&3][&Attribute::Dimmer], Value::Raw(1000));
+        assert!(c.apply(cmd(r#"{"op":"fan","attr":"pan","from":0,"to":1}"#)).is_err());
     }
 
     #[test]

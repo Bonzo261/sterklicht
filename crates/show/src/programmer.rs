@@ -17,6 +17,12 @@ pub struct Programmer {
     /// Geselecteerde armaturen, in de volgorde van selecteren.
     pub selection: Vec<u32>,
     pub values: Values,
+    /// Volgende/vorige lamp: alleen de lamp op deze plek in de selectie
+    /// doet mee (`None` = de hele selectie).
+    pub single: Option<usize>,
+    /// Highlight: de lampen waar je aan werkt vol in open wit (alleen
+    /// zichtbaar, komt niet in cues).
+    pub highlight: bool,
 }
 
 impl Programmer {
@@ -28,10 +34,59 @@ impl Programmer {
     pub fn clear(&mut self) {
         self.selection.clear();
         self.values.clear();
+        self.single = None;
+        self.highlight = false;
+    }
+
+    /// De lampen waar je nu aan werkt: de hele selectie, of met
+    /// volgende/vorige één lamp daaruit.
+    pub fn active(&self) -> Vec<u32> {
+        match self.single {
+            Some(i) if i < self.selection.len() => vec![self.selection[i]],
+            _ => self.selection.clone(),
+        }
+    }
+
+    /// Volgende (`1`) of vorige (`-1`) lamp uit de selectie; `0` = weer allemaal.
+    /// Na de laatste komt de eerste weer.
+    pub fn step(&mut self, dir: i32) -> Option<u32> {
+        let n = self.selection.len();
+        if dir == 0 || n == 0 {
+            self.single = None;
+            return None;
+        }
+        let i = match self.single.filter(|i| *i < n) {
+            None if dir > 0 => 0,
+            None => n - 1,
+            Some(i) if dir > 0 => (i + 1) % n,
+            Some(i) => (i + n - 1) % n,
+        };
+        self.single = Some(i);
+        Some(self.selection[i])
+    }
+
+    /// Fan: zet een attribuut over de lampen uitgespreid, van `from` bij de
+    /// eerste tot `to` bij de laatste (in de volgorde van selecteren).
+    /// Lampen zonder dat attribuut tellen niet mee. Geeft het aantal lampen.
+    pub fn fan(&mut self, show: &Show, attr: &Attribute, from: u16, to: u16) -> usize {
+        let list: Vec<u32> = self
+            .active()
+            .into_iter()
+            .filter(|f| show.patch.get(*f).is_some_and(|r| r.mode.controls().contains(attr)))
+            .collect();
+        let n = list.len();
+        for (i, f) in list.iter().enumerate() {
+            let t = if n < 2 { 0.5 } else { i as f64 / (n - 1) as f64 };
+            let v = from as f64 + (to as f64 - from as f64) * t;
+            let v = v.round().clamp(0.0, u16::MAX as f64) as u16;
+            self.values.entry(*f).or_default().insert(attr.clone(), Value::Raw(v));
+        }
+        n
     }
 
     /// Selecteer precies deze armaturen (onbekende nummers vallen weg).
     pub fn select(&mut self, show: &Show, fixtures: &[u32]) {
+        self.single = None;
         self.selection.clear();
         for f in fixtures {
             if show.patch.get(*f).is_some() && !self.selection.contains(f) {
@@ -42,6 +97,7 @@ impl Programmer {
 
     /// Eén armatuur aan of uit de selectie.
     pub fn toggle(&mut self, show: &Show, fixture: u32) {
+        self.single = None;
         if let Some(i) = self.selection.iter().position(|f| *f == fixture) {
             self.selection.remove(i);
         } else if show.patch.get(fixture).is_some() {
@@ -53,7 +109,7 @@ impl Programmer {
     /// worden overgeslagen. Geeft het aantal armaturen dat is aangepast.
     pub fn set(&mut self, show: &Show, attr: &Attribute, value: Value) -> usize {
         let mut n = 0;
-        for f in &self.selection {
+        for f in &self.active() {
             let Some(r) = show.patch.get(*f) else { continue };
             if !r.mode.controls().contains(attr) {
                 continue;
@@ -76,7 +132,7 @@ impl Programmer {
 
     /// Haalt een attribuut (of alles, bij `None`) van de selectie uit de programmer.
     pub fn release(&mut self, attr: Option<&Attribute>) {
-        for f in &self.selection {
+        for f in &self.active() {
             if let Some(map) = self.values.get_mut(f) {
                 match attr {
                     Some(a) => {
@@ -93,7 +149,7 @@ impl Programmer {
     pub fn apply_preset(&mut self, show: &Show, id: u32) -> Result<usize, String> {
         let p = show.palettes.preset(id).ok_or_else(|| format!("preset {id} bestaat niet"))?;
         let mut n = 0;
-        for f in &self.selection {
+        for f in &self.active() {
             let Some(attrs) = p.values.get(f) else { continue };
             let entry = self.values.entry(*f).or_default();
             for a in attrs.keys() {
@@ -110,7 +166,7 @@ impl Programmer {
 
     /// Zet kleur, positie en beam van de selectie op de beginwaarden.
     pub fn home(&mut self, show: &Show) {
-        for f in &self.selection {
+        for f in &self.active() {
             let Some(r) = show.patch.get(*f) else { continue };
             let entry = self.values.entry(*f).or_default();
             for a in r.mode.controls() {
@@ -137,11 +193,12 @@ impl Programmer {
                         return Err("geen gepatchte armaturen in deze selectie".into());
                     }
                     self.selection = list;
+                    self.single = None;
                 }
                 if self.selection.is_empty() {
                     return Err("selecteer eerst armaturen".into());
                 }
-                let n = self.selection.len();
+                let n = self.active().len();
                 match action {
                     None => Ok(format!("{n} armatuur/armaturen geselecteerd")),
                     Some(Action::Level(p)) => {
@@ -304,5 +361,33 @@ pub(crate) mod tests {
         p.run(&show, "5 home").unwrap();
         assert_eq!(p.values[&5][&Attribute::Red], Value::Raw(u16::MAX));
         assert!(!p.values[&5].contains_key(&Attribute::Dimmer));
+    }
+
+    #[test]
+    fn volgende_vorige_en_fan() {
+        let show = test_show();
+        let mut p = Programmer::default();
+        p.select(&show, &[1, 2, 3, 5]);
+        assert_eq!(p.step(1), Some(1));
+        assert_eq!(p.step(1), Some(2));
+        p.set(&show, &Attribute::Dimmer, Value::Raw(100));
+        assert_eq!(p.values.keys().copied().collect::<Vec<_>>(), [2]);
+        assert_eq!(p.step(-1), Some(1));
+        assert_eq!(p.step(-1), Some(5));
+        assert_eq!(p.step(1), Some(1));
+        assert_eq!(p.step(0), None);
+        assert_eq!(p.active(), [1, 2, 3, 5]);
+        // Fan over de hele selectie: 0 bij de eerste, vol bij de laatste.
+        assert_eq!(p.fan(&show, &Attribute::Dimmer, 0, u16::MAX), 4);
+        assert_eq!(p.values[&1][&Attribute::Dimmer], Value::Raw(0));
+        assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(21845));
+        assert_eq!(p.values[&5][&Attribute::Dimmer], Value::Raw(u16::MAX));
+        // Rood hebben alleen 5: die krijgt het midden.
+        assert_eq!(p.fan(&show, &Attribute::Red, 0, 1000), 1);
+        assert_eq!(p.values[&5][&Attribute::Red], Value::Raw(500));
+        // Een nieuwe selectie zet volgende/vorige uit.
+        p.step(1);
+        p.toggle(&show, 6);
+        assert_eq!(p.single, None);
     }
 }

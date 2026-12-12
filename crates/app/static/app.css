@@ -701,3 +701,10 @@ dialog .fieldrow { display: flex; gap: 10px; }
 dialog .fieldrow label.field { flex: 1 1 0; min-width: 0; }
 dialog .fieldrow label.field.wide { flex: 2.4 1 0; }
 dialog .fieldrow label.field input { width: 100%; }
+
+/* Lamp voor lamp: highlight, volgende/vorige en fan in de encoderbalk */
+.stepbar { display: flex; align-items: center; gap: 6px; }
+.stepbar button.on { background: var(--yellow); color: #141414; border-color: var(--yellow); }
+.stepbar #step-info { min-width: 110px; text-align: center; white-space: nowrap; }
+.tile.cur { outline: 3px solid var(--yellow); outline-offset: -3px; }
+table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 0 var(--yellow); }
