@@ -40,6 +40,11 @@ const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 /// Overige bestanden van de bedienpagina: pad, type en inhoud.
 const FILES: &[(&str, &str, &str)] = &[
     ("/app.css", "text/css; charset=utf-8", include_str!("../static/app.css")),
+    (
+        "/js/livelight.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/js/livelight.js"),
+    ),
     ("/js/core.js", "text/javascript; charset=utf-8", include_str!("../static/js/core.js")),
     ("/js/channels.js", "text/javascript; charset=utf-8", include_str!("../static/js/channels.js")),
     ("/js/playback.js", "text/javascript; charset=utf-8", include_str!("../static/js/playback.js")),

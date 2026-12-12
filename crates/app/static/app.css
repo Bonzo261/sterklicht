@@ -435,7 +435,11 @@ table.fbch input.other { width: 100%; flex: 1; }
 /* Toneel (bovenaanzicht) */
 .stagecard { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .stageside { width: 360px; flex: none; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-svg.stage { flex: 1; min-height: 0; width: 100%; touch-action: none; user-select: none; background: #0b0c0e; border-radius: 10px; }
+.stagewrap { flex: 1; min-height: 0; position: relative; border-radius: 10px; overflow: hidden; }
+svg.stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; background: #0b0c0e; border-radius: 10px; }
+/* Live licht: canvas onder de SVG; de vlakken van de SVG worden doorzichtig. */
+canvas.stagelight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stagewrap:has(svg.rigmode) canvas.stagelight { opacity: 0.55; }
 svg.stage.moving .fx { cursor: grab; }
 svg.stage .fx { cursor: pointer; }
 svg.stage .floor { fill: #15171b; stroke: #3a3e45; stroke-width: 0.04; }
@@ -528,10 +532,9 @@ header > * { flex: none; }
 }
 #st-unplaced button.sel { border-color: var(--yellow); }
 .stageside > .card { flex: none; }
-svg.stage .spot { mix-blend-mode: screen; pointer-events: none; }
-svg.stage:not(.live) #st-light { display: none; }
-svg.stage.live .floor { fill: #07080a; }
-svg.stage.live .grid line { stroke: #1a1c20; }
+svg.stage.live { background: transparent; }
+svg.stage.live .floor, svg.stage.live .zaal, svg.stage.live .wing { fill: none; }
+svg.stage.live .grid line { stroke: #ffffff; stroke-opacity: 0.05; }
 svg.stage.live .halo, svg.stage.live .beam { display: none; }
 #st-live { min-width: 120px; }
 svg.stage .rot { display: none; }
@@ -550,7 +553,7 @@ svg.stage.rigmode .rigpos { pointer-events: auto; cursor: grab; }
 svg.stage.rigmode .rigpos .rigshape { stroke: #c7ccd3; }
 svg.stage.rigmode .rigpos.sel .rigshape { stroke: var(--yellow); }
 svg.stage.rigmode .rigpos.sel .rigname { fill: var(--yellow); }
-svg.stage.rigmode .fx, svg.stage.rigmode #st-light { pointer-events: none; opacity: 0.55; }
+svg.stage.rigmode .fx { pointer-events: none; opacity: 0.55; }
 #st-rigone { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 #st-rigone[hidden] { display: none; }
 #st-mode button { min-width: 0; padding: 0 12px; }

@@ -22,6 +22,7 @@ Op Linux zijn `libasound2-dev` en `libwebkit2gtk-4.1-dev` nodig om te bouwen.
 - `cargo run -p sterklicht` start de browserversie, `cargo run -p sterklicht-desktop` het programmavenster.
 - De installer bouw je in `crates/desktop` met `npx @tauri-apps/cli build`.
 - De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
+- De meting voor de systeemeisen (meetshows van 2, 4 en 8 universes en `tools/meten.js`): zie [Systeemeisen](systeemeisen.md).
 
 ## Een nieuwe versie uitbrengen
 

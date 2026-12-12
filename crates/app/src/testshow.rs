@@ -250,3 +250,96 @@ mod tests {
         Show::from_json(&show.to_json()).unwrap();
     }
 }
+
+/// Een grote show voor de meting van de systeemeisen: per universe 8 spots,
+/// 8 washes, 40 LED-pars en 100 dimmers (468 kanalen), met in cue 1 alles aan
+/// en op elke lamp een lopend effect. Zie `docs/ontwikkelen.md`.
+#[cfg(test)]
+pub fn build_large(
+    universes: u16,
+    fixture: &dyn Fn(&str) -> Result<FixtureType, String>,
+) -> Result<Show, String> {
+    let c = ShowControl::new(Show::default(), None, universes);
+    let run = |v: Json| -> Result<(), String> {
+        let text = v.to_string();
+        let cmd: ShowCmd =
+            serde_json::from_value(v).map_err(|e| format!("meetshow: {e} in {text}"))?;
+        c.apply(cmd).map(|_| ()).map_err(|e| format!("meetshow: {e} in {text}"))
+    };
+    for key in [SPOT, WASH] {
+        c.apply(ShowCmd::AddLibraryType { fixture_type: fixture(key)? })?;
+    }
+    run(json!({"op": "rename", "name": format!("Meetshow {universes} universes")}))?;
+    let mut spots = vec![];
+    let mut washes = vec![];
+    let mut pars = vec![];
+    let mut dimmers = vec![];
+    for u in 1..=universes as u32 {
+        let base = u * 1000;
+        let patch = |first: u32, count: u32, label: &str, key: &str, mode: &str, address: u16| {
+            run(json!({"op": "patch_add", "count": count, "fixture": {
+                "number": base + first, "label": label, "type_key": key, "mode": mode,
+                "universe": u, "address": address}}))
+        };
+        patch(1, 8, "Spot", SPOT, "11-channel", 1)?;
+        patch(11, 8, "Wash", WASH, "15-channel", 89)?;
+        patch(101, 40, "Par", "sterklicht/rgbw", "4-kanaals", 209)?;
+        patch(201, 100, "Dimmer", "sterklicht/dimmer", "1-kanaals", 369)?;
+        spots.extend((1..=8).map(|i| base + i));
+        washes.extend((11..=18).map(|i| base + i));
+        pars.extend((101..=140).map(|i| base + i));
+        dimmers.extend((201..=300).map(|i| base + i));
+    }
+    // Alles op het toneel (16 x 10 m), in rijen, zodat Live licht iets te tekenen heeft.
+    run(json!({"op": "stage_size", "width": 16, "depth": 10, "audience": 8, "wings": 3}))?;
+    let all: Vec<u32> = spots.iter().chain(&washes).chain(&pars).chain(&dimmers).copied().collect();
+    let cols = 40;
+    for (i, n) in all.iter().enumerate() {
+        let (x, y) = ((i % cols) as f64 * 0.4 + 0.2, (i / cols) as f64 * 10.0 / 32.0);
+        run(json!({"op": "place", "fixture": n,
+            "place": {"x": x, "y": y.min(9.9), "height": 7.0, "rotation": 0.0, "on": null}}))?;
+    }
+    let sel = |list: &[u32]| run(json!({"op": "select", "fixtures": list}));
+    let at = |list: &[u32], pct: u32| -> Result<(), String> {
+        sel(list)?;
+        run(json!({"op": "set", "attr": "dimmer", "value": pct * 65535 / 100}))
+    };
+    at(&spots, 100)?;
+    run(json!({"op": "effect_start", "preset": "circle"}))?;
+    at(&washes, 80)?;
+    run(json!({"op": "effect_start", "preset": "chase"}))?;
+    at(&pars, 100)?;
+    run(json!({"op": "effect_start", "preset": "rainbow"}))?;
+    at(&dimmers, 70)?;
+    run(json!({"op": "effect_start", "preset": "chase"}))?;
+    run(json!({"op": "record", "number": "1", "mode": "track"}))?;
+    run(json!({"op": "edit_cue", "number": "1", "label": "Alles met effecten",
+        "fade_in": 2.0, "fade_out": 2.0}))?;
+    run(json!({"op": "reset"}))?;
+    run(json!({"op": "clear"}))?;
+    let show = c.core.lock().unwrap_or_else(|p| p.into_inner()).show.clone();
+    Ok(show)
+}
+
+#[cfg(test)]
+mod meetshow {
+    use super::*;
+    use sterklicht_show::library::Library;
+
+    /// Schrijft meetshow-2.json, -4 en -8 naar `MEETSHOW_DIR` (standaard target/),
+    /// en ter vergelijking de gewone testshow als meetshow-1.json.
+    #[test]
+    #[ignore]
+    fn meetshows_schrijven() {
+        let lib = Library::bundled();
+        let dir = std::env::var("MEETSHOW_DIR").unwrap_or_else(|_| "../../target".into());
+        let small = build(&|k| lib.fixture(k)).unwrap();
+        std::fs::write(format!("{dir}/meetshow-1.json"), small.to_json()).unwrap();
+        for n in [2u16, 4, 8] {
+            let show = build_large(n, &|k| lib.fixture(k)).unwrap();
+            assert_eq!(show.patch.fixtures.len(), 156 * n as usize);
+            assert!(!show.cues.cues[0].effects.is_empty());
+            std::fs::write(format!("{dir}/meetshow-{n}.json"), show.to_json()).unwrap();
+        }
+    }
+}
