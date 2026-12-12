@@ -18,6 +18,8 @@ function dipCell(address) {
     el("div", { class: "dipon" }, on.length ? "aan: " + on.join(", ") : "alles uit"));
 }
 
+function rigY(id) { const r = (S.show.stage.positions || []).find((q) => q.id === id); return r ? (r.y1 + r.y2) / 2 : 0; }
+
 function sortedFixtures(order) {
   const list = fixtures().slice();
   const places = (S.show.stage && S.show.stage.places) || {};
@@ -25,7 +27,10 @@ function sortedFixtures(order) {
   else if (order === "place") list.sort((a, b) => {
     const pa = places[a.number], pb = places[b.number];
     if (!pa || !pb) return (pa ? -1 : pb ? 1 : 0) || a.number - b.number;
-    return pb.y - pa.y || pa.x - pb.x || a.number - b.number;  // achteraan eerst, dan links → rechts
+    // Per ophangpunt bij elkaar (achteraan eerst), dan links → rechts.
+    const ra = pa.on ?? 1e9, rb = pb.on ?? 1e9;
+    if (ra !== rb) { const ya = ra === 1e9 ? pa.y : rigY(ra), yb = rb === 1e9 ? pb.y : rigY(rb); return yb - ya || ra - rb; }
+    return pb.y - pa.y || pa.x - pb.x || a.number - b.number;
   });
   else list.sort((a, b) => a.number - b.number);
   return list;
@@ -42,12 +47,24 @@ function printPlan(list) {
     return e;
   };
   const sd = S.show.stage, places = sd.places || {};
-  const root = s("svg", { viewBox: [-1, -1.2, sd.width + 2, sd.depth + 3.4].join(" "), class: "printplan" });
+  const wg = sd.wings ?? 3, au = sd.audience ?? 8;
+  // Alleen zaal en coulissen tekenen als daar iets hangt; anders het toneel groot.
+  const all = [...Object.values(places), ...(sd.positions || []).flatMap((r) => [{ x: r.x1, y: r.y1 }, { x: r.x2, y: r.y2 }])];
+  const minX = Math.min(0, ...all.map((q) => q.x)) - 1, maxX = Math.max(sd.width, ...all.map((q) => q.x)) + 1;
+  const minY = Math.min(0, ...all.map((q) => q.y)) - 1.2;
+  const root = s("svg", { viewBox: [Math.max(-wg - 0.6, minX), -1.2, Math.min(sd.width + wg + 0.6, maxX) - Math.max(-wg - 0.6, minX), sd.depth - Math.max(-au, minY) + 2.6].join(" "), class: "printplan" });
   root.append(s("rect", { class: "floor", x: 0, y: 0, width: sd.width, height: sd.depth }));
+  for (const r of sd.positions || []) {
+    const ax = r.x1, ay = sd.depth - r.y1, bx = r.x2, by = sd.depth - r.y2;
+    if (r.kind === "tower") root.append(s("rect", { class: "rig", x: ax - 0.25, y: ay - 0.25, width: 0.5, height: 0.5 }));
+    else root.append(s("line", { class: "rig", x1: ax, y1: ay, x2: bx, y2: by }));
+    root.append(s("text", { class: "rigname", x: Math.min(ax, bx) + (r.kind === "bar" ? 0.05 : 0), y: Math.min(ay, by) - (r.kind === "tower" ? 0.4 : 0.12),
+      "text-anchor": r.kind === "bar" ? "start" : "middle" }, r.name + (r.kind === "tower" ? "" : " · " + r.height + " m")));
+  }
   for (let x = 1; x < sd.width; x++) root.append(s("line", { class: "grid", x1: x, y1: 0, x2: x, y2: sd.depth }));
   for (let y = 1; y < sd.depth; y++) root.append(s("line", { class: "grid", x1: 0, y1: y, x2: sd.width, y2: y }));
   root.append(s("line", { class: "edge", x1: 0, y1: sd.depth, x2: sd.width, y2: sd.depth }));
-  root.append(s("text", { class: "aud", x: sd.width / 2, y: sd.depth + 1.6, "text-anchor": "middle" }, "PUBLIEK"));
+  root.append(s("text", { class: "aud", x: sd.width / 2, y: sd.depth - Math.max(-au, minY) + 1.1, "text-anchor": "middle" }, "PUBLIEK"));
   root.append(s("text", { class: "dim", x: sd.width, y: -0.4, "text-anchor": "end" }, fmtM(sd.width) + " × " + fmtM(sd.depth) + " m · raster 1 m"));
   for (const f of list) {
     const p = places[f.number]; if (!p) continue;
@@ -76,7 +93,7 @@ function buildPrintout() {
       now.toLocaleDateString("nl-NL") + " " + now.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }))));
   const head = ["", "Nr", "Naam", "Type", "Modus", "Adres", "Kan.", "t/m"];
   if (dip) head.push("DIP-switches");
-  if (anyPlaced) head.push("Plek (x · y · hoogte)");
+  if (anyPlaced) head.push("Ophangpunt", "Plek (x · y · hoogte)");
   const body = el("tbody");
   let lastUni = null;
   for (const f of list) {
@@ -95,6 +112,7 @@ function buildPrintout() {
       el("td", null, String(f.footprint)),
       el("td", null, f.universe + "." + (f.address + f.footprint - 1)),
       dip ? dipCell(f.address) : null,
+      anyPlaced ? el("td", null, p && p.on ? ((S.show.stage.positions || []).find((r) => r.id === p.on) || {}).name || "–" : "–") : null,
       anyPlaced ? el("td", null, p ? fmtM(p.x) + " · " + fmtM(p.y) + " · " + fmtM(p.height) + " m" : "–") : null));
   }
   out.append(el("table", null, el("thead", null, el("tr", null, head.map((h) => el("th", null, h)))), body));

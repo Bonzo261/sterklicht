@@ -3,6 +3,17 @@
 
 let admin = null;
 
+// Beheer is verdeeld in onderdelen; links kies je welk onderdeel je ziet.
+function adminGroup(key) {
+  const keys = [...document.querySelectorAll("#adminnav button")].map((b) => b.dataset.group);
+  if (!keys.includes(key)) key = keys[0];
+  localStorage.setItem("sterklicht-beheer", key);
+  for (const b of document.querySelectorAll("#adminnav button")) b.classList.toggle("on", b.dataset.group === key);
+  for (const g of document.querySelectorAll(".admgroup")) g.hidden = g.dataset.group !== key;
+}
+for (const b of document.querySelectorAll("#adminnav button")) b.onclick = () => adminGroup(b.dataset.group);
+adminGroup(localStorage.getItem("sterklicht-beheer"));
+
 on("tab", (tab) => {
   if (tab !== "admin") return;
   send({ type: "get_admin" });
@@ -48,13 +59,16 @@ on("backups", (m) => {
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"]];
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"],
+  ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
+  ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"]];
+const MIDI_WITH_ID = ["sub", "subspeed"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
-const syncSub = () => { $("midi-sub").hidden = $("midi-fn").value !== "sub"; };
+const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
 $("midi-learn").onclick = () => {
   const f = $("midi-fn").value;
-  const action = f === "sub" ? { fn: "sub", id: Math.max(1, Math.min(99, Number($("midi-sub").value) || 1)) } : { fn: f };
+  const action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("midi-sub").value) || 1)) } : { fn: f };
   send({ type: "midi_learn", action });
 };
 $("midi-cancel").onclick = () => send({ type: "midi_learn", action: null });
@@ -80,13 +94,13 @@ on("admin", (m) => {
   admin = m;
   $("remote").checked = m.remote_saved;
   let info;
-  if (m.remote_active) info = "Aan. Open op de tablet (zelfde netwerk) een van deze adressen:";
+  if (m.remote_active) info = "Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen; de eerste (sterklicht.local) blijft altijd hetzelfde. Werkt die niet, neem dan een IP-adres. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.";
   else if (m.remote_saved) info = "Staat aan, maar werkt pas na opnieuw starten van Sterklicht.";
   else info = "Uit: alleen deze computer kan de bedienpagina openen.";
   if (m.remote_active && !m.remote_saved) info = "Nu aan (gestart met --network). Adressen voor de tablet:";
   $("remote-info").textContent = info;
   const ul = $("remote-addr"); ul.replaceChildren();
-  if (m.remote_active) for (const a of m.addresses) ul.append(el("li", null, el("code", null, a + "/?scherm=1")));
+  if (m.remote_active) for (const a of m.addresses) ul.append(el("li", null, el("code", null, a)));
   const dl = $("paths"); dl.replaceChildren();
   for (const [k, v] of [["Show", m.show_file], ["Back-ups", m.backup_dir], ["Instellingen", m.settings_file]]) {
     dl.append(el("dt", null, k), el("dd", null, el("code", null, v || "–")));
@@ -106,7 +120,7 @@ function renderScreens() {
       c.checked = sc.tabs.includes(t);
       tabs.append(el("label", { class: "row" }, c, " " + l));
     }
-    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, "Openen in nieuw venster");
+    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, DESKTOP ? "Openen in eigen venster" : "Openen in nieuw venster");
     const here = el("button", { type: "button", onclick: () => setScreen(sc.id) }, sc.id === screenNo ? "Dit venster" : "Dit venster wordt " + sc.id);
     here.classList.toggle("on", sc.id === screenNo);
     box.append(el("fieldset", { class: "screen", dataset: { id: sc.id } },
@@ -129,8 +143,58 @@ $("scr-save").onclick = () => {
 };
 on("showdata", () => { if (currentTab === "admin") renderScreens(); });
 
+// --- Extra schermen in het programmavenster -------------------------------------
+const OPEN_KEY = "sterklicht-open-schermen";
+const openList = () => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch (e) { return []; } };
+const setOpenList = (l) => localStorage.setItem(OPEN_KEY, JSON.stringify([...new Set(l)]));
+
+/** Opent scherm `id` als eigen venster. Bekend venster: naar voren halen. De
+ *  plek en volledig scherm onthoudt Sterklicht per scherm. */
+async function openDesktopScreen(id, quiet) {
+  const W = DESKTOP.webviewWindow.WebviewWindow, label = "scherm-" + id;
+  const have = await W.getByLabel(label);
+  if (have) { await have.unminimize(); await have.setFocus(); return; }
+  const opts = { url: location.origin + "/?scherm=" + id, title: "Sterklicht · scherm " + id, width: 1600, height: 900 };
+  if (!localStorage.getItem("sterklicht-scherm-geplaatst-" + id)) {
+    // De eerste keer: op een ander beeldscherm zetten, als dat er is.
+    try {
+      const mons = await DESKTOP.window.availableMonitors(), cur = await DESKTOP.window.currentMonitor();
+      const others = mons.filter((m) => !cur || m.name !== cur.name);
+      const m = others[(id - 2 + others.length) % Math.max(1, others.length)];
+      if (m) {
+        const f = m.scaleFactor || 1;
+        Object.assign(opts, { x: m.position.x / f + 40, y: m.position.y / f + 40, width: m.size.width / f - 80, height: m.size.height / f - 80 });
+      }
+    } catch (e) { /* dan maar op dit beeldscherm */ }
+    localStorage.setItem("sterklicht-scherm-geplaatst-" + id, "1");
+  }
+  const w = new W(label, opts);
+  w.once("tauri://error", (e) => message("Kon scherm " + id + " niet openen: " + JSON.stringify(e.payload), true));
+  setOpenList([...openList(), id]);
+  if (!quiet) message("Scherm " + id + " is geopend. Zet het venster op het juiste beeldscherm en druk daar op ⛶ (of F11); dat onthoudt Sterklicht.");
+}
+
+if (DESKTOP) {
+  const me = desktopWindow();
+  if (me.label === "main") {
+    // Schermen die bij het afsluiten openstonden weer openen.
+    if (!sessionStorage.getItem("sterklicht-heropend")) {
+      sessionStorage.setItem("sterklicht-heropend", "1");
+      for (const id of openList()) openDesktopScreen(id, true);
+    }
+  } else {
+    // Dit scherm met de hand dichtgedaan: de volgende keer niet meer openen.
+    // (Bij het afsluiten van Sterklicht krijgen de schermen geen sluitverzoek.)
+    me.onCloseRequested(() => {
+      const id = Number(me.label.replace("scherm-", ""));
+      setOpenList(openList().filter((x) => x !== id));
+    });
+  }
+}
+
 /** Opent een scherm in een nieuw venster, zo mogelijk op een ander beeldscherm. */
 async function openScreen(id) {
+  if (DESKTOP) return openDesktopScreen(id);
   let features = "popup=yes,width=1920,height=1080";
   try {
     if ("getScreenDetails" in window) {
@@ -150,4 +214,43 @@ $("quitbtn").onclick = async () => {
   if (await ask("Sterklicht afsluiten?", [{ text: "De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Afsluiten")) {
     send({ type: "quit" });
   }
+};
+
+// --- Updates ----------------------------------------------------------------------
+let UPD = null;
+function renderUpdate() {
+  const u = UPD; if (!u) return;
+  let text = "Je hebt versie " + u.current + ".";
+  if (u.busy) text += " " + u.busy;
+  else if (u.error) text += " Zoeken mislukt: " + u.error + ".";
+  else if (u.restart) text += " Versie " + u.latest + " staat klaar: start Sterklicht opnieuw om hem te gebruiken.";
+  else if (u.newer) text += " Versie " + u.latest + " is beschikbaar.";
+  else if (u.latest) text += " Dat is de nieuwste versie.";
+  $("up-info").textContent = text;
+  $("up-info").classList.toggle("bad", !!u.error);
+  const notes = $("up-notes");
+  notes.hidden = !(u.newer && u.notes && !u.restart);
+  notes.textContent = u.notes ? u.notes.slice(0, 600) : "";
+  $("up-check").disabled = !!u.busy;
+  const inst = $("up-install");
+  inst.hidden = !u.newer || u.restart;
+  inst.disabled = !!u.busy;
+  inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
+  $("up-restart").hidden = !u.restart;
+  $("adminbtn").classList.toggle("dot", !!u.newer && !u.restart);
+  document.querySelector('#adminnav [data-group="app"]').classList.toggle("dot", !!u.newer || !!u.restart);
+  $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
+}
+on("update", (m) => { UPD = m; renderUpdate(); });
+$("up-check").onclick = () => send({ type: "update_check" });
+$("up-install").onclick = async () => {
+  if (!UPD) return;
+  if (UPD.how === "page") { window.open(UPD.page, "_blank"); return; }
+  const text = UPD.how === "installer"
+    ? "De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
+    : "De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.";
+  if (await ask("Bijwerken naar versie " + UPD.latest + "?", [{ text }], "Bijwerken")) send({ type: "update_install" });
+};
+$("up-restart").onclick = async () => {
+  if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
 };
