@@ -1,0 +1,93 @@
+# Wijzigingen
+
+Alle noemenswaardige wijzigingen in Sterklicht. Nieuwste bovenaan.
+De indeling volgt [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/) en
+de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
+
+## [Nog niet uitgebracht]
+
+### Nieuw
+
+- **Follow en Wait**: een cue kan vanzelf starten, direct na de vorige cue
+  (Volgt) of een aantal seconden na het begin ervan (Na … s). Afspelen en de
+  onderbalk tonen wanneer de volgende cue vanzelf komt. Pause houdt de teller
+  vast. (#23)
+- **Tijden per soort**: met de knop **Tijden…** geef je kleur, positie en beam
+  een eigen fadetijd en delay. Intensiteit volgt de tijden van de cue. (#23)
+- **Part cues**: met de knop **Delen…** geef je binnen één cue tot vier
+  groepen lampen hun eigen In, Uit en Delay. (#23)
+- **Lamp voor lamp**: met **Lamp ▶** en **◀ Lamp** in de encoderbalk werk je
+  aan één lamp uit de selectie tegelijk. **Alle lampen** gaat terug naar de
+  hele selectie. (#23)
+- **Highlight**: zet de lampen waar je aan werkt vol in open wit. Dit komt
+  nooit in een cue. (#23)
+- **Fan**: een encoder spreidt een waarde over de lampen. De eerste lamp gaat
+  omlaag, de laatste omhoog. (#23)
+- **Symbolen op de effectknoppen**: elk effect toont een klein plaatje van
+  zijn vorm. (#23)
+- **Testshow**: een klaar theater met spots, washes, LED-pars, front en een
+  hazer, met groepen, presets, cues en effecten. Je kiest hem op het
+  welkomstscherm of in Beheer › Showbestand. (#24)
+
+### Opgelost
+
+- De knop **Beheer** werd een grijs bolletje als er een nieuwe versie klaar
+  stond. Nu is het weer een gewone knop met een geel stipje. (#23)
+
+## [0.2.0] - 2026-12-12
+
+De eerste uitgave. Alles hieronder zit erin.
+
+### DMX en bediening
+
+- DMX naar buiten via Art-Net en sACN, 1 tot 4 universes. (#1)
+- Behringer BCF2000 met motorfaders: kanalen, submasters, GO, Back en Pause.
+  De draaiknoppen volgen de encoderbalk. (#2, #4, #21)
+- Andere MIDI-apparaten koppelen met MIDI leren, ook voor effecten en rook.
+  (#17)
+
+### Show maken
+
+- Patch met ingebouwde profielen en de doorzoekbare Open Fixture Library,
+  plus een eigen armatuur maken. (#3, #8)
+- Programmer met commandoregel (`1 thru 4 @ 50`), groepen en presets voor
+  intensiteit, kleur, positie en beam. Cues gebruiken presets by reference.
+  (#3)
+- Cuelijst met tracking, GO, Back, Pause en Ga naar. (#3)
+- Programmer met tabjes per soort, "Alleen gewijzigd" en een palet met
+  filterkleuren. (#20)
+- Toneel in bovenaanzicht met ophangpunten (trekken, bruggen, torens),
+  selecteren op het toneel, groepen en Live licht. (#5, #7)
+- Patchlijst afdrukken met adressen, DIP-switches en plattegrond. (#5)
+
+### Effecten en rook
+
+- Effectgenerator: intensiteit, kleur, positie en beam, plus stappen-chases.
+  Effecten werken in cues en op faders. (#12, #13, #14, #15)
+- Rook en haze als aparte laag, met noodstop. Grandmaster, blackout en Stellen
+  raken de rook niet. (#16)
+
+### Schermen en tablet
+
+- Meerdere schermen, elk met een eigen indeling. Submasters, grandmaster,
+  blackout en een uitvoerscherm. (#4)
+- Nieuwe indeling naar voorbeeld van grote tafels: speelbalk onderaan, keypad,
+  encoderbalk, pools als tegels, werkstanden Opbouwen, Programmeren en
+  Spelen, infostand (?), opgeslagen weergaven en cues bewerken in de lijst.
+  (#21)
+- Tablet koppelen met goedkeuring op de lichttafel, met schermen voor
+  Toetsen, Stellen en Cues. Bereikbaar als `sterklicht.local`. (#9, #10, #11)
+- Ongedaan maken (**Oops**) en opnieuw doen, ook met Ctrl+Z en Ctrl+Y. (#22)
+
+### Programma
+
+- Eigen programmavenster met installer voor Windows en een AppImage en .deb
+  voor Linux. (#6)
+- Beheer, ingedeeld in onderdelen: netwerk, showbestand, back-ups, MIDI,
+  tablet, schermen en de updateknop. (#4, #18, #19)
+- Automatische back-ups en het showbestand openen, bewaren en downloaden. (#4)
+- Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
+  (#22)
+
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.2.0...main
+[0.2.0]: https://github.com/Bonzo261/sterklicht/releases/tag/v0.2.0

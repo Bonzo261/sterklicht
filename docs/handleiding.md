@@ -484,6 +484,26 @@ back-up, en gaat na een herstart verder bij de cue waar hij was:
 Onder **Beheer** › **Showbestand** kun je de show downloaden (bijv. voor een
 andere computer), een show openen of een nieuwe beginnen.
 
+### Testshow
+
+Wil je Sterklicht proberen zonder eigen lampen, kies dan **Testshow** op het
+welkomstscherm of **Beheer** › **Showbestand** › **Testshow laden**. De
+huidige show gaat eerst in een back-up. De testshow is een klein theater van
+12 x 8 m met:
+
+- 4 spots met kleurenwiel en gobo (1–4) op Trek 2, 4 LED-washes (11–14) op
+  Trek 1, 8 LED-pars RGBW (21–28) op de vloer achterin, 6 frontlampen (31–36)
+  op de zaalbrug en een hazer (41);
+- groepen Spots, Washes, Pars, Front, Moving heads en Pars even;
+- kleurpresets (Wit, Rood, Amber, Blauw, Groen, Paars), positiepresets
+  (Midden, Publiek, Achterdoek) en een beampreset;
+- zes cues: Vooraf, Opkomst, Dialoog (spots komen 1 s later, een part cue),
+  Rood, Feest (start vanzelf 4 s na Rood, met effecten) en Einde;
+- vier submasters, waarvan één met een kleurgolf over de pars.
+
+Zet op **Toneel** **Live licht** aan en druk GO: je ziet de kleuren en bundels
+meteen op de tekening.
+
 Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
 minuten als er iets is veranderd, en vóór een show wordt geopend of
 teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
