@@ -3823,6 +3823,7 @@ name = "sterklicht-output"
 version = "0.1.0"
 dependencies = [
  "log",
+ "serde",
  "socket2 0.5.10",
  "sterklicht-core",
 ]

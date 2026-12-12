@@ -219,3 +219,11 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Kijk op Uitvoer: de spots 1–4 staan nog op intensiteit 0, maar hun gobo staat al zoals in cue 3.
 4. Druk GO: de spots gaan aan zonder te bewegen.
 5. Zet Move in Black weer uit: lampen blijven staan tot de cue waarin ze aangaan.
+
+## Test voor Art-Net-nodes
+
+1. Sluit een Art-Net-node aan en zet Art-Net aan in Netwerk.
+2. Ga naar Beheer › Netwerk › Art-Net-nodes en druk **Zoeken**: na een paar seconden staat de node in de lijst met naam, IP-adres en de universe per uitgang.
+3. Laat een cue spelen met lampen op die node: achter de uitgang verschijnt een ●.
+4. Kies **Instellen…**, verander de korte naam en zet de uitgangen op bijv. 17, 18, 19 en 20. Na het versturen toont de lijst de nieuwe naam en universes (als de node instellen op afstand toestaat).
+5. Probeer uitgang A op 1 en B op 17: je krijgt de melding dat ze in hetzelfde blok van 16 moeten liggen.

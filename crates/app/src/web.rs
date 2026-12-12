@@ -230,6 +230,17 @@ pub enum ClientMsg {
     /// De ingebouwde testshow laden (de huidige show gaat eerst in een back-up).
     #[serde(rename = "test_show")]
     TestShow,
+    /// Art-Net-nodes in het netwerk zoeken (ArtPoll).
+    #[serde(rename = "artnet_discover")]
+    ArtnetDiscover,
+    /// Een node instellen (ArtAddress): naam en universes.
+    #[serde(rename = "artnet_program")]
+    ArtnetProgram {
+        ip: std::net::Ipv4Addr,
+        #[serde(default)]
+        bind_index: u8,
+        change: sterklicht_output::nodes::NodeChange,
+    },
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
@@ -293,6 +304,14 @@ pub enum ServerMsg {
         interfaces: Vec<Interface>,
         settings: NetworkSettings,
         warnings: Vec<String>,
+    },
+    /// Gevonden Art-Net-nodes.
+    #[serde(rename = "artnet_nodes")]
+    ArtnetNodes {
+        searching: bool,
+        nodes: Vec<sterklicht_output::nodes::Node>,
+        error: Option<String>,
+        message: Option<String>,
     },
     /// Stand van het bedieningspaneel (BCF2000).
     Surface(SurfaceInfo),
@@ -706,6 +725,20 @@ fn network_msg(state: &AppState) -> ServerMsg {
     }
 }
 
+/// Waar een ArtPoll heen gaat: de broadcast van elke netwerkkaart, de
+/// algemene broadcast en (als die is ingesteld) de vaste Art-Net-node.
+fn discover_targets(state: &AppState) -> Vec<std::net::Ipv4Addr> {
+    let mut out: Vec<std::net::Ipv4Addr> =
+        network::list_interfaces().into_iter().filter_map(|i| i.broadcast).collect();
+    out.push(std::net::Ipv4Addr::BROADCAST);
+    if let Some(t) = state.net.settings.lock().ok().and_then(|s| s.network.artnet_target) {
+        out.push(t);
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
 fn admin_msg(state: &AppState) -> ServerMsg {
     let show_path = |p: Option<&PathBuf>| p.map(|p| p.display().to_string());
     ServerMsg::Admin(AdminInfo {
@@ -878,6 +911,63 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             let show = crate::testshow::build(&|k| state.library.fixture(k))?;
             let changed = state.show.apply(ShowCmd::OpenShow { text: show.to_json() })?;
             return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::ArtnetDiscover => {
+            let targets = discover_targets(state);
+            let tx = state.tx.clone();
+            std::thread::spawn(move || {
+                let msg = match sterklicht_output::nodes::discover(
+                    &targets,
+                    std::time::Duration::from_millis(2500),
+                ) {
+                    Ok(nodes) => ServerMsg::ArtnetNodes {
+                        searching: false,
+                        nodes,
+                        error: None,
+                        message: None,
+                    },
+                    Err(e) => ServerMsg::ArtnetNodes {
+                        searching: false,
+                        nodes: Vec::new(),
+                        error: Some(format!("zoeken lukte niet: {e}")),
+                        message: None,
+                    },
+                };
+                let _ = tx.send(to_json(&msg));
+            });
+            ServerMsg::ArtnetNodes {
+                searching: true,
+                nodes: Vec::new(),
+                error: None,
+                message: None,
+            }
+        }
+        ClientMsg::ArtnetProgram { ip, bind_index, change } => {
+            sterklicht_output::nodes::program(ip, bind_index, &change)?;
+            // Daarna opnieuw vragen, zodat de lijst de nieuwe stand toont.
+            let targets = vec![ip];
+            let tx = state.tx.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                let nodes = sterklicht_output::nodes::discover(
+                    &targets,
+                    std::time::Duration::from_millis(1500),
+                )
+                .unwrap_or_default();
+                let msg = ServerMsg::ArtnetNodes {
+                    searching: false,
+                    nodes,
+                    error: None,
+                    message: Some(format!("Instellingen naar {ip} gestuurd.")),
+                };
+                let _ = tx.send(to_json(&msg));
+            });
+            ServerMsg::ArtnetNodes {
+                searching: true,
+                nodes: Vec::new(),
+                error: None,
+                message: None,
+            }
         }
         ClientMsg::LibraryUpdate => {
             if !state.library.start() {

@@ -33,6 +33,72 @@ function renderNetSummary() {
 }
 on("network", renderNetSummary);
 
+// --- Art-Net-nodes ---------------------------------------------------------------
+let nodeList = [];
+function portsLabel(n) {
+  const outs = n.ports.filter((p) => p.output);
+  if (!outs.length) return "geen uitgangen";
+  return outs.map((p) => String.fromCharCode(65 + p.index) + ": " + p.universe + (p.active ? " ●" : "")).join("  ");
+}
+function renderNodes(m) {
+  if (m) {
+    // Na het instellen komt alleen die ene node terug: de rest blijft staan.
+    if (!m.searching) nodeList = m.message ? nodeList.filter((n) => !m.nodes.some((x) => x.ip === n.ip)).concat(m.nodes).sort((a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true })) : m.nodes;
+    $("nodes-find").disabled = m.searching;
+    $("nodes-find").textContent = m.searching ? "Zoeken…" : "Opnieuw zoeken";
+    $("nodes-info").textContent = m.error ? m.error
+      : m.searching ? "Even wachten, de nodes krijgen een paar seconden om te antwoorden…"
+      : (m.message ? m.message + " " : "") + (nodeList.length ? nodeList.length + (nodeList.length === 1 ? " node gevonden." : " nodes gevonden.") + " ● = er gaat nu DMX over die uitgang."
+        : "Geen nodes gevonden. Staan ze aan, zit de kabel goed en zit de computer in hetzelfde netwerk (bijv. 2.x.x.x of 10.x.x.x)?");
+    $("nodes-info").classList.toggle("warn", !!m.error);
+    if (m.searching) return;
+  }
+  const body = $("nodes"); body.replaceChildren();
+  for (const n of nodeList) {
+    body.append(el("tr", null,
+      el("td", null, el("b", null, n.short_name || "(geen naam)"), n.long_name && n.long_name !== n.short_name ? el("div", { class: "muted small" }, n.long_name) : null),
+      el("td", null, n.ip + (n.bind_index > 1 ? " · blok " + n.bind_index : ""), n.mac ? el("div", { class: "muted small" }, n.mac) : null),
+      el("td", null, portsLabel(n)),
+      el("td", { class: "muted small" }, n.report),
+      el("td", null, el("button", { type: "button", class: "small", onclick: () => editNode(n) }, "Instellen…"))));
+  }
+}
+async function editNode(n) {
+  const outs = n.ports.filter((p) => p.output);
+  const fields = [
+    { text: "Dit stuurt een ArtAddress naar " + n.ip + ". Niet elke node laat zich zo instellen; na het versturen wordt de node opnieuw gevraagd, zodat je ziet of het gelukt is. Alle uitgangen van één node liggen in hetzelfde blok van 16 universes (1–16, 17–32, …)." },
+    { id: "short", label: "Korte naam (max. 17 tekens)", value: n.short_name, row: 0 },
+    { id: "long", label: "Lange naam", value: n.long_name, row: 0, wide: true },
+    ...outs.map((p) => ({ id: "u" + p.index, label: "Uitgang " + String.fromCharCode(65 + p.index), value: String(p.universe), inputmode: "numeric", row: 1 })),
+  ];
+  const r = await ask("Node " + (n.short_name || n.ip) + " instellen", fields, "Versturen");
+  if (!r) return;
+  const universes = [0, 1, 2, 3].map((i) => {
+    const v = r["u" + i];
+    if (v === undefined || String(v).trim() === "") return null;
+    const p = n.ports.find((x) => x.index === i);
+    const u = Number(v);
+    return p && u === p.universe ? null : u;
+  });
+  // Bij één gewijzigde uitgang ook de andere meesturen: ze delen het blok.
+  if (universes.some((u) => u !== null)) for (const p of outs) if (universes[p.index] === null) universes[p.index] = Number(r["u" + p.index]) || p.universe;
+  const set = universes.filter((u) => u !== null);
+  if (set.some((u) => !Number.isInteger(u) || u < 1 || u > 32768)) { message("Een universe is een getal van 1 t/m 32768.", true); return; }
+  if (set.length && set.some((u) => Math.floor((u - 1) / 16) !== Math.floor((set[0] - 1) / 16))) {
+    const lo = Math.floor((set[0] - 1) / 16) * 16 + 1;
+    message("Alle uitgangen van één node liggen in hetzelfde blok van 16 universes. Zet ze bijv. allemaal tussen " + lo + " en " + (lo + 15) + ".", true);
+    return;
+  }
+  const change = {
+    short_name: r.short !== n.short_name ? r.short : null,
+    long_name: r.long !== n.long_name ? r.long : null,
+    universes,
+  };
+  send({ type: "artnet_program", ip: n.ip, bind_index: n.bind_index, change });
+}
+$("nodes-find").onclick = () => send({ type: "artnet_discover" });
+on("artnet_nodes", renderNodes);
+
 // --- Back-ups ------------------------------------------------------------------
 function backupLabel(name) {
   // 2026-12-06_20-15-03_automatisch.json → 6-12-2026 20:15 (automatisch); tijd in UTC.
