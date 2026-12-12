@@ -460,6 +460,27 @@
       </div>
     </div>
     <div class="admgroup" data-group="control" hidden>
+      <div class="card form bcfcard">
+        <h2>BCF2000</h2>
+        <p class="muted small" id="bcf-status"></p>
+        <div class="bcfmodes" role="tablist">
+          <button type="button" data-mode="channels">Stand Kanalen</button>
+          <button type="button" data-mode="masters">Stand Masters</button>
+          <span class="muted small">Wisselen op het paneel: draaiknop 8 indrukken.</span>
+        </div>
+        <div class="bcf" id="bcf"></div>
+        <div class="bcfedit" id="bcf-edit" hidden>
+          <div class="bcfedit-head"><b id="bcf-edit-name"></b> <span class="muted small" id="bcf-edit-default"></span></div>
+          <div class="learn">
+            <select id="bcf-fn" aria-label="Functie"></select>
+            <input type="number" id="bcf-sub" min="1" max="99" value="1" aria-label="Submasternummer">
+            <button type="button" id="bcf-apply" class="primary">Toepassen</button>
+            <button type="button" id="bcf-close">Sluiten</button>
+          </div>
+        </div>
+        <p class="muted small uitleg-bcf">Tik op een knop, fader of draaiknop om er een andere functie op te leggen. Geel = eigen keuze. Dat geldt alleen voor de stand die hierboven gekozen is.</p>
+        <div class="actions"><button type="button" id="bcf-reset" class="danger">Alles terug naar standaard</button></div>
+      </div>
       <div class="card form">
         <h2>MIDI-apparaten</h2>
         <p class="muted small" id="midi-ports"></p>
@@ -471,7 +492,7 @@
         <p class="learning" id="midi-learning" hidden>Beweeg nu de knop of fader op het apparaat… <button type="button" id="midi-cancel">Stoppen</button></p>
         <p class="muted small" id="midi-last"></p>
         <div class="tablewrap"><table class="maps"><tbody id="midi-maps"></tbody></table></div>
-        <p class="muted small">De BCF2000 heeft een eigen vaste indeling (zie <b>Faders</b>) en staat hier niet tussen.</p>
+        <p class="muted small">De BCF2000 staat hier niet tussen: die stel je hierboven in.</p>
       </div>
       <div class="card form">
         <h2>Tablet</h2>

@@ -708,3 +708,43 @@ dialog .fieldrow label.field input { width: 100%; }
 .stepbar #step-info { min-width: 110px; text-align: center; white-space: nowrap; }
 .tile.cur { outline: 3px solid var(--yellow); outline-offset: -3px; }
 table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 0 var(--yellow); }
+
+/* BCF2000-tekening in Beheer > Bediening */
+.admgroup > .bcfcard { grid-column: 1 / -1; }
+.bcfmodes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bcf { display: flex; gap: 10px; background: #1d2026; border: 1px solid var(--btn-line); border-radius: 14px;
+  padding: 14px; overflow-x: auto; }
+.bcf-main { display: grid; grid-template-columns: repeat(8, minmax(84px, 1fr)); gap: 8px; flex: 1; }
+.bcf-col { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.bcf-el { min-height: 0; padding: 4px; border-radius: 8px; flex-direction: column; gap: 4px; background: transparent;
+  border: 1px solid transparent; font-size: 12px; }
+.bcf-el:hover { border-color: var(--btn-line); }
+.bcf-el .lbl { line-height: 1.2; text-align: center; color: var(--text); overflow-wrap: anywhere; min-height: 2.4em;
+  display: flex; align-items: center; }
+.bcf-el.fixed .lbl { color: var(--muted); }
+.bcf-el.fixed { opacity: 1; }
+.bcf-el.custom .lbl { color: var(--yellow); font-weight: 600; }
+.bcf-el.sel { border-color: var(--yellow); background: var(--navy); }
+.bcf-el .dial { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4f57, #22252a);
+  border: 3px solid #2f333a; box-shadow: 0 0 0 3px #111 inset; position: relative; }
+.bcf-el .dial::after { content: ""; position: absolute; left: 50%; top: 4px; width: 3px; height: 12px; margin-left: -1.5px;
+  background: #ddd; border-radius: 2px; }
+.bcf-el.custom .dial { border-color: var(--yellow); }
+.bcf-el.push { flex-direction: row; justify-content: center; }
+.bcf-el.push .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--btn-line); border-radius: 6px; padding: 0 4px; }
+.bcf-el.push .lbl { min-height: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 70%; }
+.bcf-el.key::before { content: ""; width: 38px; height: 22px; border-radius: 4px; background: #e9e9e9;
+  box-shadow: 0 2px 0 #888; }
+.bcf-el.custom.key::before { background: var(--yellow); }
+.bcf-el.fader .slot { width: 10px; height: 150px; background: #0b0c0e; border-radius: 5px; position: relative; }
+.bcf-el.fader .cap { position: absolute; left: -15px; top: 60%; width: 40px; height: 22px; border-radius: 4px;
+  background: linear-gradient(#ccc, #888); box-shadow: 0 0 0 1px #000; }
+.bcf-el.custom.fader .cap { background: linear-gradient(#fff6a0, var(--yellow)); }
+.bcf-side { width: 110px; flex: none; display: flex; flex-direction: column; gap: 10px; align-items: center;
+  border-left: 1px solid var(--btn-line); padding-left: 10px; }
+.bcf-side .name { font-weight: 700; letter-spacing: 1px; color: var(--muted); }
+.bcf-side .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bcf-side .grid2 { display: flex; gap: 8px; }
+.bcf-side i { display: block; width: 30px; height: 18px; border-radius: 4px; background: #3a3e45; }
+.bcfedit { background: var(--navy); border: 1px solid var(--yellow); border-radius: 10px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px; }

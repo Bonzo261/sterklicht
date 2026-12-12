@@ -252,7 +252,10 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         None
     };
 
-    let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo::new()));
+    let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo {
+        custom: saved.bcf2000.clone(),
+        ..surface::SurfaceInfo::new()
+    }));
     let app_state = web::AppState::new(
         state.clone(),
         engine.status_handle(),
