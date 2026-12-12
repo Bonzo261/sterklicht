@@ -8,6 +8,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Systeemeisen** in de README: minimum (tot 2 universes), aanbevolen (tot
+  4) en groot (tot 8), gemeten met een meetshow van 156 lampen per universe
+  met effecten. Het meetverslag en hoe je de meting herhaalt staan in
+  `docs/systeemeisen.md`.
 - **USB-DMX-adapters**: DMX rechtstreeks uit de computer, zonder node. Onder
   Beheer > Netwerk > Uitgangen instellen… voeg je een adapter toe en kies je
   welke universe eruit komt. Werkt met uDMX (Anyma en klonen), Enttec DMX USB

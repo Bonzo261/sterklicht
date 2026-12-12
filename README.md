@@ -67,7 +67,7 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
 
 ## Wat je nodig hebt
 
-- Een pc of laptop met Windows 10/11 of Linux (bijv. Ubuntu, Mint of Zorin OS), 64-bit.
+- Een pc of laptop met Windows 10/11 of Linux, 64-bit (zie de systeemeisen hieronder).
 - Een Art-Net- of sACN-node (of lampen met netwerk), via een netwerkkabel, óf
   een USB-DMX-adapter: uDMX (Anyma en klonen), Enttec DMX USB Pro (en
   compatibel, zoals DMXking ultraDMX) of Open DMX / FTDI-kabel. Een uDMX heeft
@@ -75,6 +75,35 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
   het programma.
 - Liefst één of meer Full HD-schermen (1920×1080); kleinere schermen werken ook, Sterklicht schaalt mee.
 - Optioneel: een Behringer BCF2000, andere MIDI-bediening, een tablet.
+
+## Systeemeisen
+
+| | Minimum<br>tot 2 universes | Aanbevolen<br>tot 4 universes | Groot<br>tot 8 universes |
+| --- | --- | --- | --- |
+| **Processor** | 2 kernen, bijv. Intel Core i3 of Pentium Silver/Gold, AMD Ryzen 3 of Athlon | 4 kernen, vanaf ca. 2016, bijv. Intel Core i5 (6e generatie) of AMD Ryzen 5 | 4 kernen of meer, vanaf ca. 2018, bijv. Intel Core i5 (8e generatie) of AMD Ryzen 5 2600 |
+| **Geheugen** | 4 GB | 8 GB | 8 GB, 16 GB bij drie schermen |
+| **Grafisch** | Ingebouwde grafische chip | Ingebouwde grafische chip | Ingebouwde chip volstaat; voor Live licht met honderden lampen liefst een recente (Intel Iris Xe, AMD Radeon) of losse kaart |
+| **Scherm** | 1366×768 | 1920×1080, liefst touch | 1920×1080, liefst twee schermen |
+| **Opslag** | 1 GB vrij | SSD, 1 GB vrij | SSD, 1 GB vrij |
+| **DMX** | Eén USB-DMX-adapter per universe, of een node | Art-Net- of sACN-node(s) via een netwerkkabel | Nodes via een eigen netwerkkaart voor het lichtnet, met een gigabit-switch; Art-Net naar het IP van de node of sACN, niet via broadcast |
+
+Voor alle drie:
+
+- **Windows** 10 of 11, 64-bit. Het programmavenster gebruikt Microsoft
+  Edge WebView2; dat zit in Windows 11 en de installer haalt het op
+  Windows 10 zo nodig zelf op (daarvoor is bij de eerste installatie
+  internet nodig).
+- **Linux** 64-bit (x86-64) met WebKitGTK 4.1: Ubuntu 22.04 of nieuwer,
+  Linux Mint 21 of nieuwer, Debian 12 of nieuwer, Zorin OS 17 of nieuwer.
+- **macOS** wordt (nog) niet ondersteund: er is geen Mac-versie.
+- Een bekabelde netwerkverbinding naar de nodes; wifi is niet betrouwbaar
+  genoeg voor DMX. Een tablet als afstandsbediening mag wel via wifi.
+
+Sterklicht zelf is licht: de berekening van het licht en de DMX-uitvoer
+kosten ook bij 8 volle universes met effecten minder dan een tiende van één
+processorkern. Het scherm (vooral **Toneel** met **Live licht** bij heel
+veel lampen) bepaalt wat je computer moet kunnen. Hoe dit gemeten is staat
+in [Systeemeisen: hoe ze gemeten zijn](docs/systeemeisen.md).
 
 ## Status
 
@@ -90,6 +119,7 @@ Stream Deck en een 3D-weergave. Vind je een fout of mis je iets, maak dan een
 | --- | --- |
 | [Handleiding](docs/handleiding.md) | Installeren, starten, netwerk, alle schermen, BCF2000, tablet |
 | [Testen](docs/testen.md) | Testlijsten per onderdeel, voor op echte apparatuur |
+| [Systeemeisen](docs/systeemeisen.md) | Hoe de systeemeisen gemeten zijn, en hoe je de meting herhaalt |
 | [Ontwikkelen](docs/ontwikkelen.md) | Opbouw van de code, bouwen en een versie uitbrengen |
 | [Wijzigingen](CHANGELOG.md) | Wat er per versie nieuw is |
 
