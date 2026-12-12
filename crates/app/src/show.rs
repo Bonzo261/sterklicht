@@ -52,6 +52,108 @@ pub struct Core {
     pub fx_speed: f64,
     /// Snelheid van de effecten per submaster.
     pub sub_speed: BTreeMap<u32, f64>,
+    /// Ongedaan maken en opnieuw doen.
+    pub history: History,
+}
+
+/// Hoeveel stappen terug er bewaard blijven.
+const UNDO_MAX: usize = 50;
+/// Dezelfde soort wijziging binnen deze tijd telt als één stap (slepen aan een schuif).
+const UNDO_MERGE: Duration = Duration::from_millis(2000);
+
+/// Eén stap terug: de show, de programmer en zijn effecten van vóór een commando.
+#[derive(Clone)]
+pub struct UndoStep {
+    pub label: String,
+    show: Show,
+    programmer: Programmer,
+    effects: Effects,
+}
+
+/// Ongedaan maken (Oops) en opnieuw doen.
+#[derive(Default)]
+pub struct History {
+    undo: Vec<UndoStep>,
+    redo: Vec<UndoStep>,
+    /// De laatste reeks die samengevoegd mag worden, en wanneer.
+    last: Option<(String, Instant)>,
+}
+
+impl History {
+    pub fn undo_label(&self) -> Option<&str> {
+        self.undo.last().map(|s| s.label.as_str())
+    }
+    pub fn redo_label(&self) -> Option<&str> {
+        self.redo.last().map(|s| s.label.as_str())
+    }
+    fn merges(&self, key: &Option<String>, now: Instant) -> bool {
+        match (key, &self.last) {
+            (Some(k), Some((l, t))) => k == l && now.saturating_duration_since(*t) < UNDO_MERGE,
+            _ => false,
+        }
+    }
+    fn push(&mut self, step: UndoStep) {
+        self.undo.push(step);
+        if self.undo.len() > UNDO_MAX {
+            self.undo.remove(0);
+        }
+    }
+}
+
+/// Welke commando's je ongedaan kunt maken: een naam voor de knop, en een
+/// sleutel als opvolgende commando's van dezelfde soort samen één stap zijn.
+/// Afspelen, masters, Stellen en rook horen er niet bij.
+fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
+    use ShowCmd::*;
+    let (label, key): (&str, Option<String>) = match cmd {
+        NewShow => ("nieuwe show", None),
+        OpenShow { .. } => ("show openen", None),
+        RestoreBackup { .. } => ("back-up terugzetten", None),
+        Rename { .. } => ("naam van de show", Some("rename".into())),
+        ImportOfl { .. } | AddLibraryType { .. } => ("profiel toevoegen", None),
+        RemoveType { .. } => ("profiel verwijderen", None),
+        SaveType { .. } => ("profiel bewaren", None),
+        PatchAdd { .. } => ("patchen", None),
+        PatchUpdate { .. } => ("patch wijzigen", None),
+        PatchRemove { .. } => ("uit de patch halen", None),
+        StageSize { .. } => ("toneelmaat", Some("stage".into())),
+        RigAdd { .. } => ("ophangpunt toevoegen", None),
+        RigUpdate { position } => ("ophangpunt verplaatsen", Some(format!("rig:{}", position.id))),
+        RigRemove { .. } => ("ophangpunt verwijderen", None),
+        Place { fixture, .. } => ("lamp verplaatsen", Some(format!("place:{fixture}"))),
+        PlaceMany { .. } => ("lampen verplaatsen", Some("placemany".into())),
+        Unplace { .. } => ("lampen van het toneel halen", None),
+        Select { .. } | Toggle { .. } | SelectGroup { .. } => ("selectie", Some("select".into())),
+        Command { .. } => ("commando", None),
+        Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
+        SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
+        Release { .. } => ("loslaten", None),
+        Clear => ("clear", None),
+        Home => ("home", None),
+        StoreGroup { .. } => ("groep opslaan", None),
+        DeleteGroup { .. } => ("groep verwijderen", None),
+        StorePreset { .. } => ("preset opslaan", None),
+        ApplyPreset { .. } => ("preset toepassen", None),
+        DeletePreset { .. } => ("preset verwijderen", None),
+        Record { .. } => ("cue opnemen", None),
+        Update { .. } => ("cue bijwerken", None),
+        DeleteCue { .. } => ("cue verwijderen", None),
+        CopyCue { .. } => ("cue kopiëren", None),
+        EditCue { .. } => ("cue wijzigen", None),
+        CueRemoveEffect { .. } | SubRemoveEffect { .. } => ("effect weghalen", None),
+        StoreSub { .. } => ("submaster opslaan", None),
+        DeleteSub { .. } => ("submaster verwijderen", None),
+        Screens { .. } => ("schermindeling", None),
+        EffectStart { .. } => ("effect starten", None),
+        EffectEdit { effect } => ("effect wijzigen", Some(format!("fx:{}", effect.id))),
+        EffectStop { .. } | EffectStopAll => ("effect stoppen", None),
+        EffectAddStep { .. } => ("stap toevoegen", None),
+        EffectRemoveStep { .. } => ("stap weghalen", None),
+        SmokeSettings { .. } => ("rookinstellingen", None),
+        CueSmoke { .. } => ("rook in cue", None),
+        _ => return None,
+    };
+    Some((label.to_string(), key))
 }
 
 /// Een lopend effect met zijn eigen klok.
@@ -261,6 +363,7 @@ impl Core {
             smoke: Smoke::default(),
             fx_speed: 1.0,
             sub_speed: BTreeMap::new(),
+            history: History::default(),
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -421,6 +524,10 @@ pub struct FixturePlace {
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ShowCmd {
+    /// Laatste wijziging terugdraaien (Oops).
+    Undo,
+    /// Een ongedaan gemaakte wijziging opnieuw doen.
+    Redo,
     // Show
     NewShow,
     OpenShow {
@@ -834,7 +941,33 @@ impl ShowControl {
         let mut guard = self.lock();
         let core = &mut *guard;
         let now = Instant::now();
-        let changed = self.run(core, cmd, now)?;
+        let changed = match cmd {
+            ShowCmd::Undo => self.step_back(core, now, true)?,
+            ShowCmd::Redo => self.step_back(core, now, false)?,
+            cmd => {
+                let info = undo_info(&cmd);
+                let snap = match &info {
+                    Some((label, key)) if !core.history.merges(key, now) => Some(UndoStep {
+                        label: label.clone(),
+                        show: core.show.clone(),
+                        programmer: core.programmer.clone(),
+                        effects: core.effects.clone(),
+                    }),
+                    _ => None,
+                };
+                let changed = self.run(core, cmd, now)?;
+                if let Some((_, key)) = info {
+                    if changed.show || changed.programmer {
+                        if let Some(s) = snap {
+                            core.history.push(s);
+                        }
+                        core.history.last = key.map(|k| (k, now));
+                        core.history.redo.clear();
+                    }
+                }
+                changed
+            }
+        };
         if changed.show {
             core.rev += 1;
             let current = core.show.active_cue;
@@ -844,6 +977,37 @@ impl ShowControl {
             self.save(core);
         }
         Ok(changed)
+    }
+
+    /// Ongedaan maken (`undo`) of opnieuw doen: wisselt show, programmer en
+    /// effecten met de bewaarde stap. De cuelijst blijft bij dezelfde cue.
+    fn step_back(&self, core: &mut Core, now: Instant, undo: bool) -> Result<Changed, String> {
+        let h = &mut core.history;
+        let step = if undo { h.undo.pop() } else { h.redo.pop() };
+        let step = step.ok_or(if undo {
+            "niets om ongedaan te maken"
+        } else {
+            "niets om opnieuw te doen"
+        })?;
+        let active = core.playback.status(&core.show, now).current;
+        let label = step.label.clone();
+        let back = UndoStep {
+            label: step.label,
+            show: std::mem::replace(&mut core.show, step.show),
+            programmer: std::mem::replace(&mut core.programmer, step.programmer),
+            effects: std::mem::replace(&mut core.effects, step.effects),
+        };
+        let h = &mut core.history;
+        if undo {
+            h.redo.push(back)
+        } else {
+            h.undo.push(back)
+        }
+        h.last = None;
+        core.show.active_cue = active;
+        core.message =
+            Some(if undo { format!("Ongedaan: {label}") } else { format!("Opnieuw: {label}") });
+        Ok(SHOW)
     }
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
@@ -865,10 +1029,13 @@ impl ShowControl {
             smoke,
             fx_speed,
             sub_speed,
+            history: _,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
         Ok(match cmd {
+            // Gaan via `apply` (ze hebben de geschiedenis nodig).
+            ShowCmd::Undo | ShowCmd::Redo => NONE,
             ShowCmd::NewShow => {
                 self.backup(show, "voor-nieuwe-show");
                 *show = Show::default();
@@ -1461,6 +1628,8 @@ impl ShowControl {
                 .filter(|r| !r.stopping)
                 .map(|r| r.effect.clone())
                 .collect(),
+            undo: core.history.undo_label().map(str::to_string),
+            redo: core.history.redo_label().map(str::to_string),
         }
     }
 
@@ -1715,6 +1884,9 @@ pub struct ProgrammerData {
     pub check: Check,
     /// Lopende effecten.
     pub effects: Vec<Effect>,
+    /// Wat Ongedaan maken en Opnieuw zouden terugdraaien (voor de knoppen).
+    pub undo: Option<String>,
+    pub redo: Option<String>,
 }
 
 fn swatch(values: &Levels) -> Option<String> {
@@ -1886,6 +2058,43 @@ mod tests {
             r#"{"name":"Pan fijn","attribute":"pan","fine":true}"#,
         );
         assert!(c.apply(cmd(&fine)).unwrap_err().contains("fijn-kanaal"));
+    }
+
+    #[test]
+    fn ongedaan_maken_en_opnieuw() {
+        let c = control();
+        let dim = r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#;
+        c.apply(cmd(dim)).unwrap();
+        c.apply(cmd(r#"{"op":"select","fixtures":[1,2]}"#)).unwrap();
+        // Slepen aan een schuif: veel waarden, samen één stap.
+        for v in [1000, 20000, 40000] {
+            c.apply(cmd(&format!(r#"{{"op":"set","attr":"dimmer","value":{v}}}"#))).unwrap();
+        }
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        assert_eq!(c.lock().show.cues.cues.len(), 1);
+        assert_eq!(c.programmer().undo.as_deref(), Some("cue opnemen"));
+        // Afspelen telt niet mee.
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert!(c.lock().show.cues.cues.is_empty());
+        assert_eq!(c.programmer().redo.as_deref(), Some("cue opnemen"));
+        // De drie waarden in één keer terug.
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert!(c.lock().programmer.values.is_empty());
+        assert_eq!(c.lock().programmer.selection, vec![1, 2]);
+        // Opnieuw doen.
+        c.apply(cmd(r#"{"op":"redo"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"redo"}"#)).unwrap();
+        assert_eq!(c.lock().show.cues.cues.len(), 1);
+        assert!(c.apply(cmd(r#"{"op":"redo"}"#)).is_err());
+        // Een nieuwe wijziging wist Opnieuw.
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap();
+        assert!(c.programmer().redo.is_none());
+        // Een mislukt commando maakt geen stap.
+        let before = c.programmer().undo;
+        assert!(c.apply(cmd(r#"{"op":"delete_cue","number":"9"}"#)).is_err());
+        assert_eq!(c.programmer().undo, before);
     }
 
     #[test]
