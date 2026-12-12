@@ -245,6 +245,11 @@ pub enum ClientMsg {
         bind_index: u8,
         change: sterklicht_output::nodes::NodeChange,
     },
+    /// De webinterface van een node openen in de browser van deze computer.
+    #[serde(rename = "artnet_web")]
+    ArtnetWeb {
+        ip: std::net::Ipv4Addr,
+    },
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
@@ -955,6 +960,16 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 message: None,
             }
         }
+        ClientMsg::ArtnetWeb { ip } => {
+            let url = format!("http://{ip}/");
+            webbrowser::open(&url).map_err(|e| format!("browser openen lukte niet: {e}"))?;
+            ServerMsg::ArtnetNodes {
+                searching: false,
+                nodes: Vec::new(),
+                error: None,
+                message: Some(format!("Webinterface van {ip} geopend in de browser.")),
+            }
+        }
         ClientMsg::ArtnetProgram { ip, bind_index, change } => {
             sterklicht_output::nodes::program(ip, bind_index, &change)?;
             // Daarna opnieuw vragen, zodat de lijst de nieuwe stand toont.
@@ -1057,6 +1072,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::UpdateRestart
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
+            | ClientMsg::ArtnetWeb { .. }
     )
 }
 
