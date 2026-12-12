@@ -792,3 +792,22 @@ button.previewbadge { background: #8a4df0; color: #fff; border: 0; font-weight: 
 #prog-blind.on { background: #3a6df0; color: #fff; border-color: #3a6df0; }
 body.blind-on header { box-shadow: inset 0 -3px 0 #3a6df0; }
 body.preview-on .tiles, body.preview-on #fixlistwrap, body.preview-on svg.stage { outline: 2px dashed #8a4df0; outline-offset: 4px; }
+
+/* Cuelijst-faders */
+.vfader.list { width: 220px; }
+.vfader.list .vname { max-width: 210px; }
+.vfader.list .vslot { min-height: 140px; }
+.vfader .vgo { display: flex; gap: 6px; width: 100%; }
+.vfader .vgo .flash { flex: 1; }
+.vfader .vgo .flash.go { background: var(--yellow); color: #141414; border-color: var(--yellow); font-weight: 800; }
+ul.subcues { list-style: none; margin: 0; padding: 0; width: 100%; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+ul.subcues li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; font-size: 13px; cursor: pointer; border: 1px solid transparent; }
+ul.subcues li:hover { border-color: var(--btn-line); }
+ul.subcues li b { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+ul.subcues li .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul.subcues li .t { color: var(--muted); font-size: 11px; white-space: nowrap; }
+ul.subcues li button { min-height: 24px; padding: 0 6px; }
+ul.subcues li.cur { background: var(--navy); border-color: var(--yellow); }
+ul.subcues li.next { border-style: dashed; border-color: var(--muted); }
+ul.subcues li.add, ul.subcues li.empty { cursor: default; justify-content: center; }
+#quick .qf.list button.qv { color: var(--yellow); }

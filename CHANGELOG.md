@@ -8,6 +8,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Cuelijst-faders**: een fader kan een eigen cuelijst spelen, los van de
+  hoofdcuelijst, met eigen GO en Back. Fader omhoog start cue 1, fader dicht
+  laat de lijst los. Opnemen met **Op fader…** op Programmeren; ook op de
+  speelbalk, de BCF2000 (stand Masters) en de Stream Deck.
 - **Elgato Stream Deck**: Sterklicht bedient de Stream Deck zelf via USB,
   zonder de Elgato-software, op Windows en Linux. Pagina's met GO, Back,
   Pause, blackout, submasters (flash), groepen, presets, effecten en rook.

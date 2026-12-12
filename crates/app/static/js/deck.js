@@ -17,7 +17,7 @@ let deckLastPressed;      // undefined = nog geen bericht gehad
 
 function deckDefaultColor(f) {
   switch (f.fn) {
-    case "go": return "groen";
+    case "go": case "subgo": return "groen";
     case "pause": return "oranje";
     case "blackout": case "smokestop": return "rood";
     case "grandmaster": case "sub": case "subspeed": return "navy";
@@ -40,6 +40,10 @@ function deckTitle(k, info, page) {
     case "sub": {
       const s = ((S.show && S.show.submasters) || []).find((x) => x.id === f.id);
       title = s && s.name ? s.name : `Sub ${f.id}`; if (s && s.name) sub = `Sub ${f.id}`; break;
+    }
+    case "subgo": {
+      const s = ((S.show && S.show.submasters) || []).find((x) => x.id === f.id);
+      title = "GO " + (s && s.name ? s.name : f.id); sub = "Cuelijst-fader " + f.id; break;
     }
     case "group": title = groupName(f.id); if (title !== `Groep ${f.id}`) sub = `Groep ${f.id}`; break;
     case "preset": title = presetName(f.id); if (title !== `Preset ${f.id}`) sub = `Preset ${f.id}`; break;

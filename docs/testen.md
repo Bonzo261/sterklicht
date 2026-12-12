@@ -250,3 +250,14 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 4. Kies **Preview…** en cue 3: bovenin staat Preview cue 3, de tegels en Live licht tonen cue 3, de lampen zelf veranderen niet.
 5. Tik op ✕: het scherm toont weer wat er echt speelt. Zet Blind uit.
 6. Open een tweede scherm (`?scherm=2`) tijdens een preview: dat scherm toont gewoon de live uitvoer.
+
+## Test voor cuelijst-faders
+
+1. Laad de testshow. Zet op Programmeren `21 thru 28 @ vol` en kies **Op fader…** met "Nieuwe cuelijst-fader" en label `Rood`.
+2. Zet `21 thru 24 @ 30` en neem weer op met **Op fader…** (dezelfde fader): op Faders staan cue 1 en 2 onder de nieuwe fader.
+3. Schuif de fader omhoog: cue 1 speelt (blauw), de pars gaan aan, ook als de hoofdcuelijst niets doet.
+4. Druk **GO** onder de fader: cue 2 fadet in; Back gaat terug naar cue 1.
+5. Schuif de fader dicht: de pars gaan uit. Weer omhoog begint bij cue 1.
+6. BCF2000 in stand Masters: de bovenste knop boven deze fader is zijn GO.
+7. Herstart Sterklicht: de fader en zijn cues zijn bewaard.
+
