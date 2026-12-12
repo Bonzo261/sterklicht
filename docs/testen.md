@@ -227,6 +227,7 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Laat een cue spelen met lampen op die node: achter de uitgang verschijnt een ●.
 4. Kies **Instellen…**, verander de korte naam en zet de uitgangen op bijv. 17, 18, 19 en 20. Na het versturen toont de lijst de nieuwe naam en universes (als de node instellen op afstand toestaat).
 5. Probeer uitgang A op 1 en B op 17: je krijgt de melding dat ze in hetzelfde blok van 16 moeten liggen.
+6. Kies **Webinterface openen**: de browser opent de pagina van de node op zijn IP-adres, ook vanuit het Sterklicht-venster.
 
 ## Test voor Blind en Preview
 

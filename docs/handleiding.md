@@ -93,6 +93,11 @@ het gelukt is. Niet elke node laat zich op afstand instellen; dan blijft de
 oude stand staan en stel je hem in met de eigen software of knoppen van de
 node.
 
+Andere instellingen, zoals failsafe, merge of het netwerkadres, kun je via
+Art-Net niet doorgeven. Daarvoor opent **Webinterface openen** de eigen
+webpagina van de node (`http://<IP-adres>`) in de browser van deze computer.
+Niet elke node heeft een webinterface.
+
 Vindt Sterklicht niets, controleer dan of de node aan staat, of de kabel goed
 zit en of de computer in hetzelfde netwerk zit als de node (bijv. allebei een
 adres in 2.x.x.x of 10.x.x.x). Gebruikt een ander programma op de computer al

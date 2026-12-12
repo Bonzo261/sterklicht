@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Webinterface van een node openen**: bij elke Art-Net-node staat een knop
+  die de eigen webpagina van de node opent in de browser, voor instellingen
+  die via Art-Net niet kunnen (failsafe, merge, netwerk).
 - **Move in Black**: lampen die uit staan en in de volgende cue aangaan,
   krijgen in het donker alvast hun kleur, positie en beam. Aan te zetten met
   de knop boven de cuelijst.
