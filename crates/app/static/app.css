@@ -260,6 +260,8 @@ button.bo.active { background: var(--bad); color: #fff; border-color: #fff; anim
 #quick .qcmdrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #quick .qcmdrow .cmdmsg { flex: 1; min-height: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #quick .qcmdrow button { min-height: 36px; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; }
+#quick .qcmdrow button.undo { padding: 0 10px; }
+#quick .qcmdrow #undo:not(:disabled) { border-color: var(--yellow); color: var(--yellow); }
 #quick .qsep { width: 1px; background: var(--line); flex: none; }
 #quick .qcuebox { width: 210px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
 #quick .qcuerow { display: flex; align-items: baseline; gap: 8px; min-width: 0; }

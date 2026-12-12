@@ -230,3 +230,29 @@ on("surface", renderPanelMode);
 on("surface", renderQFaders);
 on("playback", renderQuick);
 on("programmer", renderProgBadge);
+
+// --- Ongedaan maken ------------------------------------------------------------
+// Oops draait de laatste wijziging aan show of programmer terug (tot 50 stappen).
+// Afspelen, masters, Stellen en rook tellen niet mee. Ctrl+Z / Ctrl+Y (of Ctrl+Shift+Z).
+function renderUndo() {
+  const p = S.prog || {};
+  $("undo").disabled = !p.undo;
+  $("redo").disabled = !p.redo;
+  $("undo").title = p.undo ? "Ongedaan maken: " + p.undo + " (Ctrl+Z)" : "Niets om ongedaan te maken";
+  $("redo").title = p.redo ? "Opnieuw doen: " + p.redo + " (Ctrl+Y)" : "Niets om opnieuw te doen";
+}
+on("programmer", (m) => {
+  renderUndo();
+  if (m.message && /^(Ongedaan|Opnieuw):/.test(m.message)) message(m.message);
+});
+$("undo").onclick = () => cmd("undo");
+$("redo").onclick = () => cmd("redo");
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (document.querySelector("dialog[open]")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); cmd("undo"); }
+  else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); cmd("redo"); }
+});

@@ -1,0 +1,188 @@
+# Testen
+
+Testlijsten per onderdeel, om een nieuwe versie op echte apparatuur na te lopen.
+Terug naar de [README](../README.md).
+
+## Test voor fase 1
+
+Fase 1 is klaar als een lamp of DMX-tester reageert via een Art-Net- of sACN-node:
+
+1. Sluit de node aan op het netwerk van de computer en zet hem op Art-Net, universe 0 (of sACN, universe 1).
+2. Start Sterklicht en kies onder **Netwerk** de netwerkkaart naar de node. Werkt broadcast niet, kies dan "Naar één node" met het IP van de node.
+3. Controleer bovenin de pagina dat de uitgang een groen bolletje heeft.
+4. Schuif de fader van het DMX-adres van een lamp omhoog. De lamp moet meegaan, zonder haperen.
+5. Open de pagina in een tweede browservenster: de faders bewegen in beide vensters mee.
+6. Druk op **Alles uit**: alles moet uitgaan.
+
+## Test voor fase 3
+
+Fase 3 is klaar als een testshow van 20 cues met dimmers en een moving head
+foutloos doorloopt, ook na herstarten:
+
+1. Lees onder **Patch** het OFL-profiel van je moving head in en patch hem, plus een paar dimmers (of LED-pars), op de adressen van je lampen.
+2. Maak op **Programmeren** een groep van de dimmers en een kleur- en positiepreset voor de moving head.
+3. Maak 20 cues: wissel intensiteit, kleur (ook via de preset), positie en gobo. Geef een paar cues andere fade-tijden.
+4. Speel de show af met **GO** op **Afspelen**: alle cues kloppen, fades lopen soepel en Back werkt.
+5. Pas de kleurpreset aan (*Preset opslaan* › bijwerken): de cues die hem gebruiken, veranderen mee.
+6. Sluit Sterklicht midden in de show af en start opnieuw: hij gaat verder bij dezelfde cue en de show is compleet.
+
+## Test voor fase 4
+
+Fase 4 is klaar als een echte (kleine) voorstelling of generale ermee draait op
+twee schermen:
+
+1. Sluit twee schermen aan. Open in het eerste venster **Beheer** › **Schermen** en klik bij scherm 2 op **Openen in nieuw venster**. Zet dat venster op het tweede scherm en druk op ⛶.
+2. Maak twee submasters (bijv. "Front" en "Zaal") en test ze op **Faders**, ook samen met een lopende cue.
+3. Druk op de BCF2000 de achtste draaiknop in: het paneel gaat naar Masters en de motorfaders springen naar de submasters en de grandmaster (fader 8). Schuif ze en kijk of het scherm meegaat.
+4. Druk op de BCF2000 onderste knop 2 (GO) en 1 (Back); de cuelijst gaat mee op beide schermen.
+5. Blackout (bovenste knop 8 in Masters, of de knop op het scherm): alles zwart, ook de losse kanalen. Nog eens: alles terug.
+6. Optioneel: koppel bij **Beheer** › **MIDI-apparaten** een GO-knop op een ander MIDI-apparaat.
+7. Optioneel: zet **Tablet** aan, start opnieuw en open het adres op een tablet.
+8. **Duurtest**: laat de show 4 uur aan staan (met af en toe een cue). Het licht mag in die tijd nergens haperen. Kijk daarna bij **Back-ups** of er elke 10 minuten (na een wijziging) een back-up bij is gekomen.
+9. Draai een generale of kleine voorstelling.
+
+## Test voor het programmavenster
+
+1. Installeer `Sterklicht_…_x64-setup.exe` (Windows) of het `.deb`-bestand (Linux) en start **Sterklicht** vanuit het menu. Er hoort geen zwart venster te verschijnen.
+2. Open bij **Beheer** › **Schermen** scherm 2 in een eigen venster, sleep het naar het tweede beeldscherm en druk op ⛶.
+3. Sluit Sterklicht via **Beheer** › **Sterklicht afsluiten** en start opnieuw: scherm 2 moet weer op het tweede beeldscherm openen, op volledig scherm.
+4. Start Sterklicht nog een keer terwijl hij al draait: het bestaande venster komt naar voren, er start geen tweede.
+5. Sluit het hoofdvenster met het kruisje: Sterklicht vraagt of je wilt afsluiten. Kies **Annuleren**: alles blijft draaien en het licht blijft aan.
+6. Zet **Tablet** aan, start opnieuw en open de bedienpagina op een tablet: die werkt nog gewoon via de browser.
+
+## Test voor de tabletschermen
+
+1. Koppel een telefoon en een tablet (zie hieronder) en open het adres: je komt op **Toetsen**.
+2. Draai het apparaat: liggend en staand moet alles passen zonder scrollen.
+3. **Toetsen**: typ `1 Thru 4 @ 70` en Enter; kijk op de lichttafel of 1 t/m 4 op 70% staan. Probeer de schuif en een groep.
+4. **Stellen**: tik op een lamp, loop met ▶ door de lampen, zet **Andere lampen uit** aan en uit, en druk op **Stoppen**. Controleer dat de cue daarna weer precies zo staat als ervoor.
+5. **Cues**: druk op GO en Back, en zet **GO vergrendelen** aan.
+
+## Test voor tablet koppelen
+
+1. Zet in **Beheer** › **Tablet** het vinkje aan en start Sterklicht opnieuw.
+2. Open op de tablet `http://sterklicht.local:8080` (of een van de andere adressen). De tablet toont **Tablet koppelen**; geef een naam en druk op **Koppelen**.
+3. Op de lichttafel verschijnt de vraag met dezelfde code. Druk op **Toestaan**: de tablet opent de bedienpagina en werkt.
+4. Herstart Sterklicht en de tablet: de tablet hoeft niet opnieuw te koppelen.
+5. Kies in **Beheer** › **Gekoppelde tablets** **Intrekken**: de tablet gaat terug naar het koppelscherm.
+6. Probeer opnieuw en druk nu op **Weigeren**: de tablet meldt dat hij is geweigerd.
+
+## Test voor de armatuurbibliotheek
+
+1. Ga naar **Patch**, druk op **Zoeken…** en zoek je eigen lampen op merk en naam. Voor de naamloze RGBW-par (9 LEDs, 4/8 kanalen) kies je **U`King B117 Par Can 4in1 RGBW**: die heeft precies dezelfde kanaaltabel.
+2. Druk op **Toevoegen**, patch er een paar op het adres van je lampen en kijk op **Programmeren** of dimmer, kleur en strobe kloppen.
+3. Doe hetzelfde met een moving head en controleer pan, tilt, kleurwiel en gobo.
+4. Ga naar **Beheer** › **Armatuurbibliotheek** en druk op **Bijwerken via internet**. Na een minuut staat er "bijgewerkt" met de datum van vandaag.
+
+## Test voor het toneel en de patchlijst
+
+1. Patch een paar lampen, ook een moving head als je die hebt.
+2. Open **Toneel**, kies **Allemaal in een rij voorop**, en sleep ze in de stand **Verplaatsen** naar waar ze in je zaal hangen. Zet bij een paar de hoogte.
+3. Kies **Selecteren**, sleep een kader over een paar lampen en geef ze op **Programmeren** een kleur: op het toneel zie je de kleur meteen.
+4. Beweeg een moving head (pan/tilt) en kijk of de streep de goede kant op wijst. Klopt hij niet, zet dan de draaiing van die lamp goed.
+5. Kies **Ophangpunten** › **Standaard indeling toevoegen**, schuif de trekken en bruggen naar waar ze in je zaal zitten en sleep een paar lampen erop. Verschuif daarna een trek: de lampen moeten meegaan.
+6. Ga naar **Patch** › **Patchlijst afdrukken**, kies **Op adres** en druk af (of sla op als PDF). Controleer bij een paar lampen of de DIP-switches kloppen met het adres.
+
+## Test voor de effecten (stap 1)
+
+1. Patch een rij pars en kies ze op **Programmeren**.
+2. Tik op **Puls**: de lampen golven zacht op en neer, na elkaar. Zet
+   **Spreiding** op 0: ze gaan samen. Draai **Snelheid** en **Grootte**: het
+   effect loopt vloeiend door, zonder sprong.
+3. Stop het effect en kies **Looplicht**: precies één lamp tegelijk aan. Kies
+   **Om de 2**: twee groepen om en om. Tik een paar keer op **Tap**.
+4. Zet de lampen eerst op 60% en start **Puls**: de golf zakt onder 60%.
+5. Druk op **Stop**: het effect zakt in een seconde weg. **Effecten stoppen**
+   op Afspelen stopt alles.
+
+## Test voor de effecten (stap 2)
+
+1. Kies de RGBW-pars en tik op **Regenboog**: de kleuren lopen door de rij.
+   Zet **Spreiding** op 0: alle pars dezelfde kleur.
+2. **Kleurwissel**: rood en blauw om en om. Verander een kleur, voeg er een
+   toe met **+**, en zet **Vloeiend** aan.
+3. Richt een moving head (bijv. op het midden van het toneel) en tik op
+   **Cirkel**: hij draait een rondje om dat punt, zonder schokken. Draai
+   **Grootte** omhoog: de cirkel wordt groter, maar blijft binnen een kwart
+   van het bereik. Probeer **Acht** en **Zwaai pan**.
+4. Heeft je moving head zoom of iris: **Zoom-puls**.
+
+## Test voor de effecten (stap 3)
+
+1. Kies drie lampen en tik op **Stappen-chase**.
+2. Zet lamp 1 vol in de programmer en tik op **+ Stap**. Zet lamp 1 uit en
+   lamp 2 vol: **+ Stap**. Zo ook voor lamp 3. De chase loopt nu 1, 2, 3.
+3. Zet **Volgorde** op Heen en terug, en daarna op Willekeurig.
+4. Zet **Overvloeien** op 50%: de lampen lopen zacht in elkaar over.
+5. Maak een kleurpreset en voeg die als stap toe met **+ Preset…**. Pas de
+   preset daarna aan: de chase verandert mee.
+6. Haal een stap weg met **×**.
+
+## Test voor de effecten (stap 4)
+
+1. Kies vier lampen, start **Looplicht** en druk op **Opnemen**: cue 1 krijgt
+   "+1 fx" en het looplicht loopt gewoon door.
+2. Zet iets anders klaar en neem cue 2 op: het looplicht loopt nog.
+3. Neem cue 3 op en vink bij het bewerken **Effecten uit** aan, Opslaan. GO
+   naar cue 3: het looplicht zakt weg. Back naar cue 2: het komt terug.
+4. Start **Knipper** op twee lampen en sla de programmer op een submaster op.
+   Schuif die fader omhoog: het knipperen wordt sterker naarmate de fader
+   hoger staat. Op 0 stopt het.
+5. Sla de show op, open hem opnieuw: de effecten in de cues en op de fader
+   zijn er nog.
+
+## Test voor rook en haze
+
+1. Patch een **Rookmachine met ventilator** en een **Hazer** (of jouw
+   machines uit de bibliotheek). Rechtsboven verschijnt **Rook uit**, op
+   Afspelen de kaart **Rook en haze**.
+2. Tik **Stoot**: de rookmachine geeft 4 s rook (zie Uitvoer), de kop toont
+   de resterende tijd. Druk tijdens de stoot op **Blackout**: de rook gaat
+   gewoon door.
+3. Houd **Rook** vast: rook zolang je vasthoudt, loslaten = uit.
+4. Zet de **Haze-timer** aan: de hazer gaat 5 s aan, elke 60 s.
+5. Tik **Rook uit**: alles op 0, de knoppen gaan uit. Nog eens tikken =
+   loslaten.
+6. Zet de hazer op 30% in de programmer en neem een cue op. Herstart
+   Sterklicht: de hazer blijft uit tot je GO drukt.
+7. Bewerk een cue, **Rook…**, zet een stoot aan. GO naar die cue: de stoot
+   start.
+8. Op de tablet (Cues): **Rookstoot** en de noodstop rechtsboven.
+
+## Test voor MIDI-apparaten (effecten en rook)
+
+1. Leg een looplicht op submaster 1 (zie stap 4 van de effecten) en zet de
+   BCF2000 op **Masters**. Schuif fader 1 omhoog en draai draaiknop 1: het
+   looplicht gaat sneller of langzamer; op het scherm staat "Snelheid …×".
+2. Draai draaiknop 8: alle effecten gaan mee. Midden = normaal.
+3. Beheer → MIDI-apparaten: leer **Rook (vasthouden)** op een knop van een
+   ander MIDI-apparaat (of de BCF2000 in een andere preset). Houd de knop
+   vast: rook (zie Uitvoer); loslaten = uit.
+4. Leer **Rook uit (noodstop)** en **Effecten stoppen** en probeer ze.
+5. Tablet, Toetsen: start een effect op de lichttafel. Op de tablet staat het
+   onder **Effecten**, met **Tap** en **Stop**.
+
+## Test voor de updateknop
+
+1. Beheer → **Updates**: je ziet je versie. **Zoeken naar updates** zegt
+   "er is nog geen versie gepubliceerd" zolang er geen release is.
+2. Maak een release `v0.2.0` (zie hierboven) en wacht tot de bestanden erbij
+   staan. Installeer eerst de oude versie (0.1.0) en zoek opnieuw: "Versie
+   0.2.0 is beschikbaar", en een geel bolletje bij Beheer.
+3. **Nu bijwerken**: Windows start de installer; Linux (AppImage) vraagt om
+   opnieuw te starten. Daarna staat in Beheer versie 0.2.0.
+
+## Test voor fase 2
+
+Fase 2 is klaar als de BCF2000 en het scherm elkaar volgen:
+
+1. Start Sterklicht met de BCF2000 aangesloten. Bij **BCF2000** staat een groen bolletje; kanalen 1–8 zijn blauw.
+2. Schuif fader 1 van de BCF2000: fader 1 op het scherm (en de lamp) gaat mee.
+3. Schuif fader 2 op het scherm: de motorfader 2 van de BCF2000 beweegt mee.
+4. Druk op **Alles uit**: alle motorfaders gaan naar beneden.
+5. Druk op de bovenste knop 3: kanaal 3 gaat vol aan en het lampje brandt. Nog eens drukken: uit.
+6. Druk op de onderste knop 8: de bank gaat naar 9–16 en de motorfaders springen naar die kanalen.
+7. Trek de USB-kabel los en sluit hem weer aan: binnen een paar seconden is het bolletje weer groen.
+
+Werkt een knop maar om de keer, dan staat die knop op de BCF2000 als
+schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
