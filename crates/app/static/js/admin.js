@@ -3,6 +3,17 @@
 
 let admin = null;
 
+// Beheer is verdeeld in onderdelen; links kies je welk onderdeel je ziet.
+function adminGroup(key) {
+  const keys = [...document.querySelectorAll("#adminnav button")].map((b) => b.dataset.group);
+  if (!keys.includes(key)) key = keys[0];
+  localStorage.setItem("sterklicht-beheer", key);
+  for (const b of document.querySelectorAll("#adminnav button")) b.classList.toggle("on", b.dataset.group === key);
+  for (const g of document.querySelectorAll(".admgroup")) g.hidden = g.dataset.group !== key;
+}
+for (const b of document.querySelectorAll("#adminnav button")) b.onclick = () => adminGroup(b.dataset.group);
+adminGroup(localStorage.getItem("sterklicht-beheer"));
+
 on("tab", (tab) => {
   if (tab !== "admin") return;
   send({ type: "get_admin" });
@@ -203,4 +214,43 @@ $("quitbtn").onclick = async () => {
   if (await ask("Sterklicht afsluiten?", [{ text: "De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Afsluiten")) {
     send({ type: "quit" });
   }
+};
+
+// --- Updates ----------------------------------------------------------------------
+let UPD = null;
+function renderUpdate() {
+  const u = UPD; if (!u) return;
+  let text = "Je hebt versie " + u.current + ".";
+  if (u.busy) text += " " + u.busy;
+  else if (u.error) text += " Zoeken mislukt: " + u.error + ".";
+  else if (u.restart) text += " Versie " + u.latest + " staat klaar: start Sterklicht opnieuw om hem te gebruiken.";
+  else if (u.newer) text += " Versie " + u.latest + " is beschikbaar.";
+  else if (u.latest) text += " Dat is de nieuwste versie.";
+  $("up-info").textContent = text;
+  $("up-info").classList.toggle("bad", !!u.error);
+  const notes = $("up-notes");
+  notes.hidden = !(u.newer && u.notes && !u.restart);
+  notes.textContent = u.notes ? u.notes.slice(0, 600) : "";
+  $("up-check").disabled = !!u.busy;
+  const inst = $("up-install");
+  inst.hidden = !u.newer || u.restart;
+  inst.disabled = !!u.busy;
+  inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
+  $("up-restart").hidden = !u.restart;
+  $("adminbtn").classList.toggle("dot", !!u.newer && !u.restart);
+  document.querySelector('#adminnav [data-group="app"]').classList.toggle("dot", !!u.newer || !!u.restart);
+  $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
+}
+on("update", (m) => { UPD = m; renderUpdate(); });
+$("up-check").onclick = () => send({ type: "update_check" });
+$("up-install").onclick = async () => {
+  if (!UPD) return;
+  if (UPD.how === "page") { window.open(UPD.page, "_blank"); return; }
+  const text = UPD.how === "installer"
+    ? "De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
+    : "De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.";
+  if (await ask("Bijwerken naar versie " + UPD.latest + "?", [{ text }], "Bijwerken")) send({ type: "update_install" });
+};
+$("up-restart").onclick = async () => {
+  if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
 };

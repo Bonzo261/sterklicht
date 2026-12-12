@@ -420,6 +420,13 @@ alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
 **Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
 **Haze-timer aan/uit**.
 
+**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+(er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
+kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
+installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
+Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
+opent de downloadpagina. Werk niet bij tijdens een voorstelling.
+
 **Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
 **Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
 Het makkelijkste is `http://sterklicht.local:8080`: dat blijft hetzelfde, ook
@@ -660,6 +667,25 @@ twee schermen:
 4. Leer **Rook uit (noodstop)** en **Effecten stoppen** en probeer ze.
 5. Tablet, Toetsen: start een effect op de lichttafel. Op de tablet staat het
    onder **Effecten**, met **Tap** en **Stop**.
+
+## Een nieuwe versie uitbrengen
+
+Een nieuwe versie maak je op GitHub: **Releases → Draft a new release**, tik
+bij **Choose a tag** een nieuw versienummer in zoals `v0.2.0` (altijd hoger
+dan de vorige, drie getallen), kies `main` en druk op **Publish release**. De
+CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
+versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
+vindt **Zoeken naar updates** in Beheer de nieuwe versie.
+
+## Test voor de updateknop
+
+1. Beheer → **Updates**: je ziet je versie. **Zoeken naar updates** zegt
+   "er is nog geen versie gepubliceerd" zolang er geen release is.
+2. Maak een release `v0.2.0` (zie hierboven) en wacht tot de bestanden erbij
+   staan. Installeer eerst de oude versie (0.1.0) en zoek opnieuw: "Versie
+   0.2.0 is beschikbaar", en een geel bolletje bij Beheer.
+3. **Nu bijwerken**: Windows start de installer; Linux (AppImage) vraagt om
+   opnieuw te starten. Daarna staat in Beheer versie 0.2.0.
 
 ## Test voor fase 2
 

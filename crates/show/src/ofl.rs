@@ -490,7 +490,8 @@ fn ranges(
             Some(n) => n,
             None => continue,
         };
-        out.push(Range { name, value: to8((a + b) / 2, bits) });
+        let color = range_color(cap, wheels, ch_name);
+        out.push(Range { name, value: to8((a + b) / 2, bits), color });
     }
     // Alleen het eerste "Open" bewaren; andere dubbele namen nummeren: "Strobe", "Strobe 2", ...
     let mut seen_open = false;
@@ -503,6 +504,54 @@ fn ranges(
         }
     }
     out
+}
+
+/// De echte kleur van een stand, als het profiel die kent: een kleurvak van een wiel
+/// ("colors" bij het vak), een open vak (wit) of een kleurpreset met "colors".
+fn range_color(
+    cap: &Value,
+    wheels: Option<&serde_json::Map<String, Value>>,
+    ch_name: &str,
+) -> Option<String> {
+    let first = |v: &Value| {
+        v["colors"].as_array().and_then(|c| c.first()).and_then(|c| c.as_str()).and_then(hex_color)
+    };
+    match cap["type"].as_str().unwrap_or("") {
+        "WheelSlot" => {
+            let wheel = wheel_name(cap, ch_name);
+            if !matches!(wheel_kind(wheel, wheels), WheelKind::Color) {
+                return None;
+            }
+            let n = cap["slotNumber"].as_f64().unwrap_or(0.0);
+            if n < 1.0 || n.fract() != 0.0 {
+                return None;
+            }
+            let slot =
+                wheels.and_then(|w| w.get(wheel))?["slots"].as_array()?.get(n as usize - 1)?;
+            if slot["type"] == "Open" {
+                return Some("#ffffff".into());
+            }
+            first(slot)
+        }
+        "ColorPreset" => first(cap),
+        _ => None,
+    }
+}
+
+/// "#FF8000" of "#f80" → "#ff8000"; iets anders → None.
+fn hex_color(s: &str) -> Option<String> {
+    let h = s.strip_prefix('#')?;
+    if !h.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    match h.len() {
+        6 => Some(format!("#{}", h.to_lowercase())),
+        3 => Some(h.chars().flat_map(|c| [c, c]).fold("#".to_string(), |mut s, c| {
+            s.push(c.to_ascii_lowercase());
+            s
+        })),
+        _ => None,
+    }
 }
 
 fn preset_name(
@@ -633,6 +682,44 @@ mod tests {
         assert_eq!(shutter, [("Dicht", 5), ("Strobe", 110), ("Open", 228)]);
         let macro_ = m.ranges_of(&Attribute::Other("Macro".into()));
         assert_eq!(macro_[1].name, "Auto");
+    }
+
+    #[test]
+    fn kleurenwiel_kent_de_echte_kleuren() {
+        let json = r##"{"name":"Spot","availableChannels":{
+          "Color Wheel":{"capabilities":[
+            {"dmxRange":[0,9],"type":"WheelSlot","slotNumber":1},
+            {"dmxRange":[10,19],"type":"WheelSlot","slotNumber":2},
+            {"dmxRange":[20,29],"type":"WheelSlot","slotNumber":2.5},
+            {"dmxRange":[30,39],"type":"WheelSlot","slotNumber":3},
+            {"dmxRange":[40,255],"type":"WheelRotation","speedStart":"slow CW","speedEnd":"fast CW"}]},
+          "Macro":{"capabilities":[
+            {"dmxRange":[0,127],"type":"ColorPreset","colors":["#F80"],"comment":"Oranje"},
+            {"dmxRange":[128,255],"type":"ColorPreset","comment":"Willekeurig"}]}},
+          "wheels":{"Color Wheel":{"slots":[{"type":"Open"},{"type":"Color","name":"Red","colors":["#FF0000"]},
+            {"type":"Color","name":"Congo"}]}},
+          "modes":[{"name":"2ch","channels":["Color Wheel","Macro"]}]}"##;
+        let t = parse(json, "x/spot").unwrap();
+        let m = &t.modes[0];
+        let wheel: Vec<_> = m
+            .ranges_of(&Attribute::ColorWheel)
+            .iter()
+            .map(|r| (r.name.as_str(), r.color.as_deref()))
+            .collect();
+        assert_eq!(
+            wheel,
+            [
+                ("Open", Some("#ffffff")),
+                ("Red", Some("#ff0000")),
+                ("Congo", None),
+                ("Draaien", None)
+            ]
+        );
+        let mac = m.ranges_of(&Attribute::Other("Macro".into()));
+        assert_eq!(mac[0].color.as_deref(), Some("#ff8800"));
+        assert_eq!(mac[1].color, None);
+        // Zonder kleur komt er ook niets extra in het showbestand.
+        assert!(!serde_json::to_string(&mac[1]).unwrap().contains("color"));
     }
 
     #[test]

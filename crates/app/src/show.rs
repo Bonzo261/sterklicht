@@ -1664,6 +1664,9 @@ pub struct CueInfo {
     pub fade_out: f64,
     pub delay: f64,
     pub changes: usize,
+    /// Wat deze cue zelf zet (per lamp per attribuut), voor de kleuren in de
+    /// lijstweergave: gewijzigd in deze cue of getrackt uit een eerdere.
+    pub values: Values,
     /// Effecten die in deze cue beginnen.
     pub effects: Vec<EffectTag>,
     pub effects_off: bool,
@@ -1801,6 +1804,7 @@ pub fn show_data(show: &Show) -> ShowData {
             fade_out: c.fade_out,
             delay: c.delay,
             changes: sterklicht_show::values::count(&c.values),
+            values: c.values.clone(),
             effects: effect_tags(&c.effects),
             effects_off: c.effects_off,
             smoke: c.smoke,
