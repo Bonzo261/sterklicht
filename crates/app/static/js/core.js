@@ -418,9 +418,63 @@ function fillNetwork() {
   $("sacn").checked = s.sacn;
   document.querySelector('[name=sacnmode][value=' + (s.sacn_target ? "node" : "multicast") + ']').checked = true;
   $("sacntarget").value = s.sacn_target || "";
+  usbRows = (s.usb || []).map((u) => ({ ...u }));
+  renderUsb();
   $("neterr").textContent = "";
   netDirty = false;
 }
+
+// --- USB-DMX-adapters ------------------------------------------------------------
+const USB_KINDS = [["udmx", "uDMX"], ["pro", "DMX USB Pro"], ["open", "Open DMX / FTDI"]];
+let usbRows = [];
+
+function usbPorts() { return netInfo ? netInfo.usb_ports || [] : []; }
+
+function renderUsb() {
+  const box = $("usblist"), ports = usbPorts();
+  box.replaceChildren();
+  usbRows.forEach((r, i) => {
+    const port = el("select", { "aria-label": "Adapter" });
+    for (const p of ports) port.append(new Option(p.description + " (" + p.port + ")", p.port));
+    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port) + " (niet aangesloten)", r.port));
+    port.value = r.port;
+    const kind = el("select", { "aria-label": "Soort adapter" });
+    for (const [k, label] of USB_KINDS) kind.append(new Option(label, k));
+    kind.value = r.kind;
+    const uni = el("input", { type: "number", min: 1, max: 999, value: r.universe, "aria-label": "Universe", title: "Universe die uit deze adapter komt" });
+    port.onchange = () => {
+      r.port = port.value;
+      const found = ports.find((p) => p.port === r.port);
+      if (found && found.guess) { r.kind = found.guess; kind.value = r.kind; }
+      renderUsb();
+    };
+    kind.onchange = () => { r.kind = kind.value; };
+    uni.oninput = () => { r.universe = parseInt(uni.value, 10) || 0; };
+    const row = el("div", { class: "usbrow" }, port, kind,
+      el("label", { class: "row small" }, "U ", uni),
+      el("button", { type: "button", class: "small", title: "Adapter weghalen", onclick: () => { usbRows.splice(i, 1); netDirty = true; renderUsb(); } }, "Weg"));
+    const found = ports.find((p) => p.port === r.port);
+    if (found && found.problem) row.append(el("p", { class: "warn" }, found.problem));
+    box.append(row);
+  });
+  const free = ports.filter((p) => !usbRows.some((r) => r.port === p.port));
+  $("usbnone").textContent = ports.length === 0
+    ? "Geen USB-DMX-adapter gevonden. Sluit hem aan en klik op Opnieuw zoeken."
+    : usbRows.length === 0 ? "Gevonden: " + ports.map((p) => p.description).join(", ") + ". Klik op Adapter toevoegen." : "";
+  $("usbadd").disabled = ports.length > 0 && free.length === 0;
+}
+
+$("usbadd").onclick = () => {
+  const p = usbPorts().find((p) => !usbRows.some((r) => r.port === p.port));
+  const used = usbRows.map((r) => r.universe);
+  let universe = 1;
+  while (used.includes(universe)) universe++;
+  usbRows.push({ port: p ? p.port : "udmx", kind: (p && p.guess) || "udmx", universe });
+  netDirty = true;
+  renderUsb();
+};
+$("usbfind").onclick = () => { usbFinding = true; send({ type: "getnetwork" }); };
+let usbFinding = false;
 
 function readNetwork() {
   const node = (mode, input, label) => {
@@ -435,10 +489,20 @@ function readNetwork() {
     artnet_target: $("artnet").checked ? node("artmode", "arttarget", "Art-Net") : null,
     sacn: $("sacn").checked,
     sacn_target: $("sacn").checked ? node("sacnmode", "sacntarget", "sACN") : null,
+    usb: usbRows.map((r) => {
+      if (!(r.universe >= 1 && r.universe <= 999)) throw new Error("Vul bij elke USB-DMX-adapter een universe in (1 of hoger).");
+      return { port: r.port, kind: r.kind, universe: r.universe };
+    }),
   };
 }
 
-on("network", (m) => { netInfo = m; showWarnings(); if ($("netdlg").open && !netDirty) fillNetwork(); });
+on("network", (m) => {
+  netInfo = m; showWarnings();
+  if (!$("netdlg").open) return;
+  if (!netDirty) fillNetwork();
+  else if (usbFinding) renderUsb();
+  usbFinding = false;
+});
 $("netform").addEventListener("input", () => { netDirty = true; });
 $("arttarget").addEventListener("focus", () => { document.querySelector("[name=artmode][value=node]").checked = true; });
 $("sacntarget").addEventListener("focus", () => { document.querySelector("[name=sacnmode][value=node]").checked = true; });

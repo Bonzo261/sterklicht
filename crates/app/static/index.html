@@ -419,7 +419,7 @@
   <nav class="adminnav" id="adminnav" aria-label="Onderdelen van Beheer">
     <button type="button" data-group="show"><b>Show en back-ups</b><span>Showbestand openen, bewaren en terugzetten</span></button>
     <button type="button" data-group="screens"><b>Schermen</b><span>Welke tabbladen op welk scherm</span></button>
-    <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar de nodes (Art-Net / sACN)</span></button>
+    <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar buiten (Art-Net / sACN / USB)</span></button>
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI-apparaten en tablets</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
@@ -462,9 +462,10 @@
     </div>
     <div class="admgroup" data-group="net" hidden>
       <div class="card form">
-        <h2>Netwerk (DMX naar de nodes)</h2>
+        <h2>DMX-uitgangen</h2>
         <p class="muted small" id="adm-net"></p>
-        <div class="actions"><button type="button" id="netbtn">Netwerk instellen…</button></div>
+        <p class="muted small" id="adm-usb"></p>
+        <div class="actions"><button type="button" id="netbtn">Uitgangen instellen…</button></div>
       </div>
       <div class="card form grow nodescard">
         <div class="cardhead">
@@ -599,7 +600,7 @@
 
 <dialog id="netdlg" aria-labelledby="nettitle">
   <form method="dialog" id="netform">
-    <h2 id="nettitle">Netwerk</h2>
+    <h2 id="nettitle">DMX-uitgangen</h2>
     <div id="netwarn"></div>
     <fieldset>
       <legend>Netwerkkaart naar de nodes</legend>
@@ -616,6 +617,24 @@
       <label class="row"><input type="radio" name="sacnmode" value="multicast" checked> Multicast</label>
       <label class="row"><input type="radio" name="sacnmode" value="node"> Naar één node:
         <input type="text" id="sacntarget" inputmode="decimal" placeholder="2.0.0.10" aria-label="IP-adres sACN-node"></label>
+    </fieldset>
+    <fieldset class="usbset">
+      <legend>USB-DMX-adapters (zonder node)</legend>
+      <div id="usblist"></div>
+      <p class="muted small" id="usbnone"></p>
+      <div class="actions wrap">
+        <button type="button" id="usbadd">Adapter toevoegen</button>
+        <button type="button" id="usbfind">Opnieuw zoeken</button>
+      </div>
+      <details class="usbhelp">
+        <summary>Adapter wordt niet gevonden?</summary>
+        <p><b>uDMX op Windows:</b> Windows heeft geen driver voor de uDMX. Download Zadig (zadig.akeo.ie), kies in de lijst "uDMX" (eventueel eerst Options &gt; List All Devices), kies als driver <b>WinUSB</b> en klik op Install Driver. Dat hoeft maar één keer per computer. Gebruikte je de uDMX eerder met QLC+ (driver libusb-win32), zet er dan ook WinUSB op.</p>
+        <p><b>uDMX op Linux:</b> met het .deb-pakket is dit al geregeld. Met de AppImage geef je jezelf eenmalig toegang met deze opdracht in een terminal, en steek de adapter daarna opnieuw in:</p>
+        <pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="16c0", ATTR{idProduct}=="05dc", MODE="0666"' | sudo tee /etc/udev/rules.d/50-udmx.rules
+sudo udevadm control --reload-rules</pre>
+        <p><b>Enttec DMX USB Pro / Open DMX op Linux:</b> zet jezelf in de groep dialout (<code>sudo usermod -aG dialout $USER</code>) en log opnieuw in.</p>
+        <p><b>Enttec op Windows:</b> zie je geen COM-poort, zet dan in Apparaatbeheer bij de adapter onder Geavanceerd "Load VCP" aan.</p>
+      </details>
     </fieldset>
     <p id="neterr" class="warn" role="alert"></p>
     <div class="actions">

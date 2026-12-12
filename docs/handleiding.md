@@ -63,7 +63,7 @@ als je op de computer het programma gebruikt.
 
 ### Netwerk kiezen
 
-Klik rechtsboven op **Netwerk**. Daar kies je:
+Ga naar **Beheer** › **Netwerk** en klik op **Uitgangen instellen…**. Daar kies je:
 
 - de **netwerkkaart** die naar de nodes gaat, bijvoorbeeld de kabel naar je node en niet de wifi;
 - **Art-Net**: aan of uit, en broadcast op die kaart of naar één node (IP-adres);
@@ -75,6 +75,28 @@ volgende keer in `%APPDATA%\Sterklicht\instellingen.json` (Windows) of
 opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
+
+### USB-DMX-adapter (zonder node)
+
+Heb je geen node, dan kan DMX ook rechtstreeks uit de computer via een
+USB-DMX-adapter. Onder **Beheer** › **Netwerk** › **Uitgangen instellen…**
+staat **USB-DMX-adapters**. Sluit de adapter aan, klik op **Opnieuw zoeken**
+en daarna op **Adapter toevoegen**. Kies per adapter de soort en welke
+universe eruit komt. Dit kan naast Art-Net en sACN (bijv. universe 1 via USB
+en universe 2 via een node), of in plaats daarvan (zet Art-Net dan uit).
+
+| Soort | Voorbeelden | Let op |
+|---|---|---|
+| **uDMX** | Anyma uDMX en de vele klonen | Windows: eenmalig de **WinUSB**-driver erop zetten met [Zadig](https://zadig.akeo.ie) (kies "uDMX", driver WinUSB, Install Driver). Linux: met het .deb-pakket geregeld; met de AppImage eenmalig een udev-regel (staat in het programma). |
+| **DMX USB Pro** | Enttec DMX USB Pro, DMXking ultraDMX Pro/Micro, Eurolite USB-DMX512 Pro | Verschijnt als COM-poort (Windows) of `/dev/ttyUSB…` (Linux). Geen COM-poort? Zet in Apparaatbeheer onder Geavanceerd "Load VCP" aan. |
+| **Open DMX / FTDI** | Enttec Open DMX USB, goedkope "USB naar DMX"-kabels | Sterklicht maakt het DMX-signaal zelf, zo'n 40 keer per seconde. |
+
+Op Linux heb je voor Pro en Open DMX toegang tot de seriële poort nodig:
+`sudo usermod -aG dialout $USER` en opnieuw inloggen.
+
+Wordt de adapter losgetrokken, dan zie je dat onderaan bij de uitgangen; zodra
+hij terug is, gaat het licht vanzelf verder. Een adapter kan maar door één
+programma tegelijk gebruikt worden: sluit QLC+ of ander lichtprogramma af.
 
 ### Art-Net-nodes vinden en instellen
 

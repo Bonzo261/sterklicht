@@ -1,6 +1,6 @@
 [package]
 name = "sterklicht-output"
-description = "Art-Net- en sACN-uitvoer voor Sterklicht"
+description = "Art-Net-, sACN- en USB-DMX-uitvoer voor Sterklicht"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,3 +12,5 @@ sterklicht-core.workspace = true
 socket2 = "0.5"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
+serialport = { version = "4.10.1", default-features = false }
+nusb = "0.2.9"
