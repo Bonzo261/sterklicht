@@ -671,7 +671,7 @@ table.fixlist .sw { display: inline-block; width: 18px; height: 18px; border-rad
 /* --- Cues in de lijst bewerken --- */
 table.cues tr.sel td[data-field] { cursor: text; }
 table.cues tr.sel td[data-field]:hover { box-shadow: inset 0 -2px 0 var(--yellow); }
-table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
+table.cues input.cellin, table.cues select.cellin { width: 100%; min-width: 60px; min-height: 36px; font: inherit; font-size: 16px; color: var(--text);
   background: #0b0c0e; border: 2px solid var(--yellow); border-radius: 6px; padding: 0 8px; }
 .cueedit { align-items: center; }
 .cueedit .cesel { font-weight: 700; font-size: 16px; }
@@ -680,3 +680,11 @@ table.cues input.cellin { width: 100%; min-width: 60px; min-height: 36px; font: 
 header .viewbtn { font-size: 14px; white-space: nowrap; }
 .viewpop { position: fixed; z-index: 45; top: 84px; right: 16px; width: 520px; max-width: calc(100vw - 32px); box-shadow: 0 12px 40px #000c; }
 .viewpop .pool { max-height: 340px; }
+
+/* --- Cues die vanzelf starten --- */
+table.cues td.trig { width: 90px; }
+table.cues td.trig.auto { color: var(--yellow); font-weight: 600; }
+table.cues .trigedit { display: flex; gap: 6px; }
+table.cues .trigedit select.cellin { min-width: 100px; }
+table.cues .trigedit input.secs { width: 64px; min-width: 0; }
+.now .autonote { margin-top: 6px; color: var(--yellow); font-weight: 600; font-size: 15px; }

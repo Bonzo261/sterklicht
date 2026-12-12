@@ -396,6 +396,10 @@ impl Core {
             ..
         } = self;
         let fx_speed = *fx_speed;
+        // Cues op Follow of Wait starten vanzelf.
+        if playback.auto(show, *rev, now) {
+            cue_smoke(show, playback, smoke, now);
+        }
         let mut pb = playback.levels(show, *rev, now);
         if !smoke.armed {
             smoke::disarm(show, &mut pb);
@@ -670,6 +674,12 @@ pub enum ShowCmd {
         /// Stopt deze cue de effecten van eerdere cues?
         #[serde(default)]
         effects_off: Option<bool>,
+        /// Met GO, of vanzelf na de vorige cue.
+        #[serde(default)]
+        trigger: Option<sterklicht_show::Trigger>,
+        /// Eigen tijden voor kleur, positie en beam.
+        #[serde(default)]
+        times: Option<sterklicht_show::GroupTimes>,
     },
     /// Haalt een effect uit een cue.
     CueRemoveEffect {
@@ -1364,13 +1374,30 @@ impl ShowControl {
                 fade_out,
                 delay,
                 effects_off,
+                trigger,
+                times,
             } => {
                 let n = self::number(&number)?;
                 let new = new_number.as_deref().map(self::number).transpose()?;
+                if let Some(sterklicht_show::Trigger::Wait { seconds }) = trigger {
+                    if !(0.0..=3600.0).contains(&seconds) || seconds.is_nan() {
+                        return Err("wachttijd gaat van 0 tot 3600 seconden".into());
+                    }
+                }
+                if let Some(t) = &times {
+                    t.check()?;
+                }
                 show.cues.edit(n, new, label, (fade_in, fade_out, delay))?;
+                let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
+                let cue = &mut show.cues.cues[i];
                 if let Some(off) = effects_off {
-                    let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
-                    show.cues.cues[i].effects_off = off;
+                    cue.effects_off = off;
+                }
+                if let Some(t) = trigger {
+                    cue.trigger = t;
+                }
+                if let Some(t) = times {
+                    cue.times = t;
                 }
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
@@ -1840,6 +1867,8 @@ pub struct CueInfo {
     pub effects: Vec<EffectTag>,
     pub effects_off: bool,
     pub smoke: Option<CueSmoke>,
+    pub trigger: sterklicht_show::Trigger,
+    pub times: sterklicht_show::GroupTimes,
 }
 
 /// Een effect in een cue of op een submaster, voor de lijst op het scherm.
@@ -1980,6 +2009,8 @@ pub fn show_data(show: &Show) -> ShowData {
             effects: effect_tags(&c.effects),
             effects_off: c.effects_off,
             smoke: c.smoke,
+            trigger: c.trigger,
+            times: c.times,
         })
         .collect();
     ShowData {
@@ -2095,6 +2126,38 @@ mod tests {
         let before = c.programmer().undo;
         assert!(c.apply(cmd(r#"{"op":"delete_cue","number":"9"}"#)).is_err());
         assert_eq!(c.programmer().undo, before);
+    }
+
+    #[test]
+    fn cue_volgt_vanzelf() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        for (n, v) in [("1", "50"), ("2", "vol")] {
+            c.apply(cmd(&format!(r#"{{"op":"command","text":"1 @ {v}"}}"#))).unwrap();
+            c.apply(cmd(&format!(r#"{{"op":"record","number":"{n}","mode":"track"}}"#))).unwrap();
+        }
+        c.apply(cmd(r#"{"op":"edit_cue","number":"1","fade_in":0}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"edit_cue","number":"2","fade_in":0,"trigger":{"kind":"wait","seconds":0.2},
+            "times":{"color":{"fade":2,"delay":1}}}"#,
+        ))
+        .unwrap();
+        let cue2 = c.data().cues[1].clone();
+        assert_eq!(cue2.trigger, sterklicht_show::Trigger::Wait { seconds: 0.2 });
+        assert_eq!(cue2.times.color.unwrap().fade, 2.0);
+        assert!(c
+            .apply(cmd(r#"{"op":"edit_cue","number":"2","trigger":{"kind":"wait","seconds":-1}}"#))
+            .is_err());
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"reset"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"go"}"#)).unwrap();
+        let t = Instant::now();
+        let mut frames = vec![(1u16, [0u8; CHANNELS])];
+        c.renderer().render(t, &mut frames);
+        assert_eq!(c.playback().current, Some("1".parse().unwrap()));
+        assert_eq!(c.playback().auto, Some(sterklicht_show::Trigger::Wait { seconds: 0.2 }));
+        c.renderer().render(t + Duration::from_millis(300), &mut frames);
+        assert_eq!(c.playback().current, Some("2".parse().unwrap()));
     }
 
     #[test]

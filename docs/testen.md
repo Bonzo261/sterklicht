@@ -186,3 +186,12 @@ Fase 2 is klaar als de BCF2000 en het scherm elkaar volgen:
 
 Werkt een knop maar om de keer, dan staat die knop op de BCF2000 als
 schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
+
+## Test voor Follow, Wait en tijden per soort
+
+1. Maak drie cues. Tik op Afspelen cue 2 aan en zet bij **Start** "Volgt". Zet bij cue 3 "Na … s" met 2 seconden.
+2. Ga naar de beginstand en druk GO: cue 1 fadet, cue 2 start vanzelf als cue 1 klaar is, en 2 seconden na het begin van cue 2 start cue 3.
+3. Bij **Volgende** staat "volgt vanzelf" of "vanzelf over … s".
+4. Druk tijdens het wachten op Pause: de teller staat stil. Nog eens Pause of GO: hij loopt verder.
+5. Druk Back: er start niets vanzelf.
+6. Geef cue 2 met **Tijden…** een kleurtijd van 6 s met 1 s delay. GO naar cue 2: de intensiteit volgt In, de kleur begint na 1 s en is na 7 s klaar.

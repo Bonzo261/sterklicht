@@ -3,6 +3,26 @@
 
 let selectedCue = null;
 
+/** Hoe een cue start, kort voor de lijst. */
+function triggerLabel(t) {
+  if (!t || t.kind === "go") return "GO";
+  if (t.kind === "follow") return "Volgt";
+  return "Na " + secs(t.seconds);
+}
+
+/** Uitleg bij eigen tijden per soort. */
+function timesLabel(times) {
+  const names = { color: "kleur", position: "positie", beam: "beam" };
+  return Object.entries(times || {}).map(([k, t]) => names[k] + " " + secs(t.fade) + (t.delay ? " na " + secs(t.delay) : "")).join(", ");
+}
+
+/** Wat de volgende cue gaat doen, voor Afspelen en de onderbalk. */
+function autoLabel(p) {
+  if (!p || !p.auto) return "";
+  if (p.auto.kind === "follow") return "volgt vanzelf";
+  return "vanzelf over " + secs(p.auto_in ?? p.auto.seconds);
+}
+
 function secs(t) { return (Math.round(t * 10) / 10).toString().replace(".", ",") + " s"; }
 
 function renderCues() {
@@ -22,7 +42,9 @@ function renderCues() {
       cell("fade_in", secs(c.fade_in), { class: "num" }),
       cell("fade_out", secs(c.fade_out), { class: "num" }),
       cell("delay", c.delay ? secs(c.delay) : "–", { class: "num" }),
+      cell("trigger", triggerLabel(c.trigger), { class: "num trig" + (c.trigger && c.trigger.kind !== "go" ? " auto" : "") }),
       el("td", { class: "num" }, c.changes + " wijz.",
+        c.times && Object.keys(c.times).length ? el("span", { class: "fxtag", title: "Eigen tijden: " + timesLabel(c.times) }, "tijden") : null,
         c.effects.length ? el("span", { class: "fxtag", title: c.effects.map((e) => e.name).join(", ") }, "+" + c.effects.length + " fx") : null,
         c.effects_off ? el("span", { class: "fxtag off", title: "Stopt de effecten van eerdere cues" }, "fx uit") : null,
         c.smoke ? el("span", { class: "fxtag smoke", title: "Rook bij GO: " + cueSmokeLabel(c.smoke) }, "rook") : null)));
@@ -49,6 +71,7 @@ function cueRowClick(c, e) {
 
 function editCell(c, td) {
   const field = td.dataset.field;
+  if (field === "trigger") { editTrigger(c, td); return; }
   const isNum = field !== "label" && field !== "number";
   const val = field === "number" ? c.number : field === "label" ? c.label : String(c[field]).replace(".", ",");
   const input = el("input", { type: "text", class: "cellin", value: val, inputmode: field === "label" ? null : "decimal", "aria-label": field });
@@ -92,6 +115,69 @@ function editCell(c, td) {
   input.addEventListener("blur", () => finish(true));
 }
 
+/** Start van een cue kiezen: GO, Volgt of Na … s. */
+function editTrigger(c, td) {
+  const t = c.trigger || { kind: "go" };
+  const sel = el("select", { class: "cellin", "aria-label": "Start" },
+    new Option("GO", "go"), new Option("Volgt", "follow"), new Option("Na … s", "wait"));
+  sel.value = t.kind;
+  const sec = el("input", { type: "text", class: "cellin secs", inputmode: "decimal", value: t.kind === "wait" ? String(t.seconds).replace(".", ",") : "2", "aria-label": "Seconden" });
+  sec.hidden = t.kind !== "wait";
+  td.replaceChildren(el("span", { class: "trigedit" }, sel, sec));
+  editingCell = { td, number: c.number };
+  sel.focus();
+  let done = false;
+  const finish = (save) => {
+    if (done) return; done = true;
+    editingCell = null;
+    if (save) {
+      let trigger = { kind: sel.value };
+      if (sel.value === "wait") {
+        const x = Number(sec.value.trim().replace(",", ".").replace(/\s*s$/, ""));
+        if (!Number.isFinite(x) || x < 0) { message("Geen geldige tijd: " + sec.value, true); renderCues(); return; }
+        trigger = { kind: "wait", seconds: x };
+      }
+      if (JSON.stringify(trigger) !== JSON.stringify(t)) cmd("edit_cue", { number: c.number, trigger });
+    }
+    renderCues();
+  };
+  sel.addEventListener("change", () => {
+    sec.hidden = sel.value !== "wait";
+    if (sel.value === "wait") { sec.focus(); sec.select(); } else finish(true);
+  });
+  const keys = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  };
+  sel.addEventListener("keydown", keys);
+  sec.addEventListener("keydown", keys);
+  // Dicht als de focus het vak uit gaat (niet bij wisselen tussen keuze en seconden).
+  td.addEventListener("focusout", () => setTimeout(() => { if (!td.contains(document.activeElement)) finish(true); }, 0));
+}
+
+/** Eigen tijden per soort voor de gekozen cue. */
+async function editCueTimes(c) {
+  const t = c.times || {};
+  const val = (k, f) => t[k] ? String(t[k][f]).replace(".", ",") : "";
+  const fields = [{ text: "Leeg = zoals de fade in van de cue. Intensiteit volgt altijd In, Uit en Delay van de cue." }];
+  for (const [k, name] of [["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"]]) {
+    fields.push({ id: k + "_fade", label: name + ": fade (s)", value: val(k, "fade"), inputmode: "decimal" });
+    fields.push({ id: k + "_delay", label: name + ": delay (s)", value: val(k, "delay"), inputmode: "decimal" });
+  }
+  const r = await ask("Tijden per soort · cue " + c.number, fields, "Bewaren");
+  if (!r) return;
+  const times = {};
+  const num = (v) => { const x = Number(v.trim().replace(",", ".")); return Number.isFinite(x) && x >= 0 ? x : null; };
+  for (const k of ["color", "position", "beam"]) {
+    const f = r[k + "_fade"].trim(), d = r[k + "_delay"].trim();
+    if (!f && !d) continue;
+    const fade = f ? num(f) : c.fade_in, delay = d ? num(d) : 0;
+    if (fade === null || delay === null) { message("Geen geldige tijd bij " + k, true); return; }
+    times[k] = { fade, delay };
+  }
+  cmd("edit_cue", { number: c.number, times });
+}
+
 function selectCue(n) {
   selectedCue = selectedCue === n ? null : n;
   const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
@@ -128,6 +214,8 @@ function renderPlayback() {
   $("pl-current").textContent = p.current || "–";
   $("pl-current-label").textContent = p.current ? cueLabel(p.current) : "Nog geen cue";
   $("pl-next").textContent = p.next ? p.next + (cueLabel(p.next) ? " · " + cueLabel(p.next) : "") : "Einde van de lijst";
+  $("pl-auto").textContent = autoLabel(p);
+  $("pl-auto").hidden = !p.auto;
   $("pl-progress").style.width = Math.round(p.progress * 100) + "%";
   $("pl-pause").classList.toggle("paused", p.paused);
   $("pl-pause").textContent = p.paused ? "Verder" : "Pause";
@@ -153,6 +241,10 @@ $("pl-reset").onclick = async () => {
   if (await ask("Alles naar de beginstand?", [{ text: "Alle armaturen gaan in 2 seconden naar hun beginstand (uit). De cuelijst begint daarna weer bij de eerste cue." }], "Naar beginstand")) cmd("reset");
 };
 $("ce-fxoff").onchange = () => { if (selectedCue) cmd("edit_cue", { number: selectedCue, effects_off: $("ce-fxoff").checked }); };
+$("ce-times").onclick = () => {
+  const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
+  if (c) editCueTimes(c);
+};
 $("ce-copy").onclick = async () => {
   if (!selectedCue || !S.show) return;
   const cues = S.show.cues;

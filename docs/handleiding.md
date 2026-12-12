@@ -406,7 +406,27 @@ Cues bewerk je **in de lijst zelf**: tik een cue aan, en tik dan op het
 nummer, het label of een tijd om dat te wijzigen. **Enter** bewaart, **Tab**
 gaat naar het volgende vak, **Esc** gaat terug. Onder de lijst staan dan de
 knoppen voor de gekozen cue: **Effecten uit**, **Ga naar**, **Kopiëren…**,
-**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue. De kopie krijgt precies hetzelfde beeld,
+**Rook…** en **Verwijderen**. Met **Kopiëren** maak je een nieuwe cue.
+
+**Cues die vanzelf starten.** In de kolom **Start** staat hoe een cue begint:
+
+| Start | Wat er gebeurt |
+| --- | --- |
+| GO | Gewoon: de cue wacht op GO |
+| Volgt | Start vanzelf zodra de vorige cue helemaal klaar is (fade en delay) |
+| Na … s | Start vanzelf dat aantal seconden nadat de vorige cue begon |
+
+Tik op het vakje Start van de gekozen cue om het te wijzigen. Zo maak je een
+reeks die met één GO loopt, bijvoorbeeld een bliksem of een zonsopkomst in
+stappen. Een reeks loopt alleen vanzelf na GO, niet na Back of Ga naar. Pause
+houdt hem ook vast. Bij **Volgende** (op Afspelen en in de onderbalk) zie je
+"volgt vanzelf" of "vanzelf over 2,5 s".
+
+**Tijden per soort.** Met **Tijden…** geef je kleur, positie en beam een eigen
+fadetijd en delay. Intensiteit volgt altijd In, Uit en Delay van de cue. Zo
+kan een kleur in 6 seconden verlopen terwijl het licht in 2 seconden aangaat,
+of een moving head pas na 1 seconde gaan bewegen. Een cue met eigen tijden
+krijgt het labeltje **tijden** in de lijst. De kopie krijgt precies hetzelfde beeld,
 label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
 cues (bijv. `2.5`) kan ook.
 

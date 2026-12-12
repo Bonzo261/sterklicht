@@ -52,16 +52,17 @@
     </div>
     <div class="tablewrap">
       <table class="cues">
-        <thead><tr><th>Cue</th><th>Label</th><th>In</th><th>Uit</th><th>Delay</th><th></th></tr></thead>
+        <thead><tr><th>Cue</th><th>Label</th><th>In</th><th>Uit</th><th>Delay</th><th title="Hoe de cue start: met GO, of vanzelf na de vorige cue">Start</th><th></th></tr></thead>
         <tbody id="cuerows"></tbody>
       </table>
       <p class="empty" id="cueempty">Nog geen cues. Zet op <b>Programmeren</b> iets klaar en druk op <b>Opnemen</b>.</p>
     </div>
     <form class="cueedit" id="cueedit" hidden>
       <span class="cesel" id="ce-title"></span>
-      <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug</span>
+      <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug · Start: GO, Volgt (zodra de vorige klaar is) of Na … s (na het begin van de vorige)</span>
       <span class="spacer"></span>
       <label class="check" title="Stopt de effecten die in eerdere cues zijn begonnen"><span><input type="checkbox" id="ce-fxoff"> Effecten uit</span></label>
+      <button type="button" id="ce-times" title="Eigen fadetijd en delay voor kleur, positie en beam">Tijden…</button>
       <button type="button" id="ce-goto">Ga naar</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
       <button type="button" id="ce-smoke" hidden>Rook…</button>
@@ -77,6 +78,7 @@
       <div class="progress"><div id="pl-progress"></div></div>
       <div class="label">VOLGENDE</div>
       <div class="mid" id="pl-next">–</div>
+      <div class="autonote" id="pl-auto" hidden></div>
     </div>
     <button type="button" class="go" id="pl-go">GO</button>
     <div class="row2">
