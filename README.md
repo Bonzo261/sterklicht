@@ -96,4 +96,7 @@ Rust ([axum](https://github.com/tokio-rs/axum), [midir](https://github.com/Boddl
 
 ## Licentie
 
-De licentie wordt nog gekozen.
+Sterklicht is vrije software onder de [GNU General Public License versie 3](LICENSE)
+(of later). Je mag het gebruiken, delen en aanpassen; wie een aangepaste versie
+verspreidt, moet die ook onder de GPL en met broncode delen. De armatuurprofielen
+uit de Open Fixture Library vallen onder hun eigen MIT-licentie.
