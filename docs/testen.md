@@ -261,3 +261,11 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 6. BCF2000 in stand Masters: de bovenste knop boven deze fader is zijn GO.
 7. Herstart Sterklicht: de fader en zijn cues zijn bewaard.
 
+## Test voor het trackingoverzicht
+
+1. Laad de testshow en ga naar Afspelen. Kies **Tracking** boven de cuelijst.
+2. Bij Intensiteit: in cue 2 staan de washes 11–14 licht (70%), in cue 3 zijn ze grijs-getrackt of veranderd naar 40%; cue 6 is rood (alles uit).
+3. Kies **Kleur**: cue 4 Rood staat licht bij alle lampen, cue 5 en 6 grijs (getrackt).
+4. Druk GO: de gele rand schuift mee naar de volgende cue.
+5. Kies weer **Lijst**: de gewone cuelijst staat terug. Na een herstart onthoudt het scherm welke weergave je had.
+
