@@ -21,6 +21,9 @@ Ter vergelijking is ook de gewone testshow gemeten (23 lampen, 1 universe).
 cargo build --release -p sterklicht
 MEETSHOW_DIR=/tmp/meet cargo test --release -p sterklicht meetshows -- --ignored
 node tools/meten.js 8 prog 20   # universes, tabblad (play, prog, stage of -), seconden
+KWALITEIT=laag node tools/meten.js 8 stage 20   # Live licht op Laag
+LIVELICHT_GL=1 node tools/meten.js 8 stage 20   # Live licht altijd via WebGL
+LIVE=0 node tools/meten.js 8 stage 20           # Toneel zonder Live licht
 ```
 
 Het script start Sterklicht met de meetshow (Art-Net naar 127.0.0.1, 44
@@ -51,11 +54,35 @@ Wat dit zegt:
 - **Het scherm bepaalt de eisen.** Het programmavenster (WebView2 op Windows,
   WebKitGTK op Linux) gebruikt ongeveer een halve GB geheugen; elk extra
   scherm is een extra venster en kost meer.
-- **Live licht met honderden lampen is zwaar** zonder grafische
-  versnelling: bij 2 universes al een volle kern, bij 8 universes haalde het
-  scherm maar zo'n 8 beelden per seconde. Met een gewone ingebouwde grafische
-  chip gaat het beter, maar Live licht met heel veel lampen blijft het
-  zwaarste scherm. Met een kleine rig (zoals de testshow) merk je er niets
-  van.
+- **Live licht met honderden lampen was zwaar** (de kolom hierboven is de
+  oude versie, met een SVG-driehoek per lamp). Zie hieronder hoe het nu is.
 - **Netwerk:** 8 universes met 44 verversingen per seconde is ongeveer
   1,5 Mbit/s. Elk bekabeld netwerk kan dat; wifi raden we niet aan voor DMX.
+
+## Live licht, na de verbetering
+
+Live licht staat nu op een canvas onder het toneel: via de grafische chip
+(WebGL) als die er is, anders gewoon met de processor. Het wordt alleen
+opnieuw getekend als er iets verandert, en hooguit zo vaak als de kwaliteit
+toestaat (Laag 6, Normaal 30, Hoog 60 keer per seconde). De uitvoer komt 10
+keer per seconde binnen, dus met lopende effecten wordt er in de praktijk 10
+keer per seconde getekend (op Laag 6). De lampen zelf (de SVG erboven)
+worden alleen nog bijgewerkt als hun kleur, stand of selectie verandert.
+
+Dezelfde machine en meetshow, scherm Toneel:
+
+| | Zonder Live licht | Live licht, oud | Live licht Normaal | Live licht Laag |
+| --- | ---: | ---: | ---: | ---: |
+| 2 universes | 22% | 100% | 26% | 22% |
+| 4 universes | – | 175–195% | 35% | 32% |
+| 8 universes | 58% | 245% | 62% | 55% |
+
+Op deze machine is er geen grafische chip: Chromium heeft dan alleen
+WebGL in software (SwiftShader), en dat is trager dan het gewone canvas
+(8 universes: 90% tegen 62%). Sterklicht herkent zo'n software-WebGL en
+gebruikt dan het canvas. Met een echte grafische chip doet die het tekenen
+en kost Live licht de processor bijna niets.
+
+Wat overblijft is vooral het bijwerken van de lampen zelf op het toneel
+(1248 lampen bij 8 universes). Live licht kost er nu weinig bovenop; op
+Laag zelfs niets meetbaars.

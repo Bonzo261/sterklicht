@@ -8,6 +8,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Live licht is veel lichter**: het wordt via de grafische chip getekend
+  (WebGL; zonder chip op een gewoon canvas), alleen als er iets verandert en
+  hooguit 30 keer per seconde. Nieuwe **kwaliteitskeuze** naast de knop:
+  Laag (vlekken, 6 keer per seconde), Normaal en Hoog. Bij 8 universes met
+  effecten kost Toneel met Live licht nu ongeveer een kwart van wat het was.
+  Ook de lampen op Toneel worden alleen nog bijgewerkt als ze veranderen.
 - **Systeemeisen** in de README: minimum (tot 2 universes), aanbevolen (tot
   4) en groot (tot 8), gemeten met een meetshow van 156 lampen per universe
   met effecten. Het meetverslag en hoe je de meting herhaalt staan in

@@ -46,6 +46,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     if (ui) {
       browser = await chromium.launch({ headless: true });
       page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+      // Live licht: KWALITEIT=laag|normaal|hoog, LIVELICHT_GL=0 om zonder WebGL te tekenen.
+      await page.addInitScript(([q, gl]) => {
+        if (q) localStorage.setItem('sterklicht-livelicht-kwaliteit', q);
+        if (gl) localStorage.setItem('sterklicht-livelicht-gl', gl);
+      }, [process.env.KWALITEIT || '', process.env.LIVELICHT_GL || '']);
       await page.goto(`http://127.0.0.1:${port}/`);
       await wait(2000);
       await page.keyboard.press('Escape');
@@ -55,7 +60,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(500);
       if (tab === 'prog') await page.click('[data-mode="prog"]', { timeout: 5000 });
       if (tab !== 'play') await page.click(`[data-tab="${tab}"]`, { timeout: 5000 });
-      if (tab === 'stage') await page.click('#st-live', { timeout: 5000 });
+      if (tab === 'stage' && process.env.LIVE !== '0') await page.click('#st-live', { timeout: 5000 });
+      if (process.env.SCREENSHOT) { await wait(1500); await page.screenshot({ path: process.env.SCREENSHOT }); }
     } else {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
       await new Promise((r) => (ws.onopen = r));
@@ -72,6 +78,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       browser_cpu: ui ? +((sum(browserPids(), cpu) - b0) / dt * 100).toFixed(1) : 0,
       browser_mb: ui ? Math.round(sum(browserPids(), (p) => kb(p, 'VmRSS')) / 1024) : 0,
     };
+    if (tab === 'stage') {
+      out.tekent = await page.evaluate(() => liveLight.engine());
+      out.beelden_per_s = +(await page.evaluate(async () => { const f = liveLight.frames; await new Promise((r) => setTimeout(r, 3000)); return (liveLight.frames - f) / 3; })).toFixed(1);
+    }
     if (ui) {
       out.fps = await page.evaluate(() => new Promise((r) => {
         let n = 0; const t = performance.now();

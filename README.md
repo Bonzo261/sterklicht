@@ -82,7 +82,7 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
 | --- | --- | --- | --- |
 | **Processor** | 2 kernen, bijv. Intel Core i3 of Pentium Silver/Gold, AMD Ryzen 3 of Athlon | 4 kernen, vanaf ca. 2016, bijv. Intel Core i5 (6e generatie) of AMD Ryzen 5 | 4 kernen of meer, vanaf ca. 2018, bijv. Intel Core i5 (8e generatie) of AMD Ryzen 5 2600 |
 | **Geheugen** | 4 GB | 8 GB | 8 GB, 16 GB bij drie schermen |
-| **Grafisch** | Ingebouwde grafische chip | Ingebouwde grafische chip | Ingebouwde chip volstaat; voor Live licht met honderden lampen liefst een recente (Intel Iris Xe, AMD Radeon) of losse kaart |
+| **Grafisch** | Ingebouwde grafische chip | Ingebouwde grafische chip | Ingebouwde grafische chip; Live licht tekent daarmee |
 | **Scherm** | 1366×768 | 1920×1080, liefst touch | 1920×1080, liefst twee schermen |
 | **Opslag** | 1 GB vrij | SSD, 1 GB vrij | SSD, 1 GB vrij |
 | **DMX** | Eén USB-DMX-adapter per universe, of een node | Art-Net- of sACN-node(s) via een netwerkkabel | Nodes via een eigen netwerkkaart voor het lichtnet, met een gigabit-switch; Art-Net naar het IP van de node of sACN, niet via broadcast |
@@ -101,8 +101,9 @@ Voor alle drie:
 
 Sterklicht zelf is licht: de berekening van het licht en de DMX-uitvoer
 kosten ook bij 8 volle universes met effecten minder dan een tiende van één
-processorkern. Het scherm (vooral **Toneel** met **Live licht** bij heel
-veel lampen) bepaalt wat je computer moet kunnen. Hoe dit gemeten is staat
+processorkern. Het scherm bepaalt wat je computer moet kunnen; het zwaarste
+is **Toneel** met heel veel lampen. Zet **Live licht** op een eenvoudige
+laptop op kwaliteit **Laag**. Hoe dit gemeten is staat
 in [Systeemeisen: hoe ze gemeten zijn](docs/systeemeisen.md).
 
 ## Status

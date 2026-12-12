@@ -310,6 +310,14 @@ Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek
 hoe langer en breder de driehoek. Het is een benadering om snel te zien wat er
 aan staat, geen lichtberekening.
 
+Naast de knop **Live licht** kies je de **kwaliteit**. **Normaal** tekent de
+bundels hooguit 30 keer per seconde; zonder grafische chip worden het bij meer
+dan 120 brandende lampen vanzelf vlekken. **Laag** tekent altijd vlekken en
+ververst 6 keer per seconde: kies dat op een eenvoudige laptop met veel
+lampen. **Hoog** tekent altijd bundels, zo vaak als het scherm kan. Sterklicht
+tekent Live licht via de grafische chip als die er is, en alleen als er iets
+verandert. De keuze geldt per scherm.
+
 Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
 kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave
 kan later op dezelfde plekken en hoogtes verder bouwen.

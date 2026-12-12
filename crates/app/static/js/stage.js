@@ -69,11 +69,10 @@ function buildStage() {
     rig.append(g);
     st.rigNodes.set(r.id, g);
   }
-  // Live licht: per lamp een lichtvlek op de vloer (onder de lampen).
-  const defs = svg("defs");
-  const light = svg("g", { id: "st-light" });
+  // Live licht staat op een canvas onder deze SVG (livelight.js).
   const layer = svg("g", { id: "st-fixtures" });
-  root.append(defs, light, layer);
+  root.append(layer);
+  liveLight.setStage(sd);
   for (const f of fixtures()) {
     const p = placeOf(f.number); if (!p) continue;
     const [x, y] = toSvg(p.x, p.y);
@@ -89,18 +88,19 @@ function buildStage() {
     g.append(rot);
     g.addEventListener("pointerdown", (e) => fixtureDown(e, f.number, g));
     layer.append(g);
-    // Bundel: een driehoek vanaf de lamp, in een eigen assenstelsel (naar +y),
-    // met een verloop van fel bij de lamp naar zwak aan het eind.
-    const grad = svg("linearGradient", { id: "stg-" + f.number, x1: 0, y1: 0, x2: 0, y2: 1 },
-      svg("stop", { offset: "0", "stop-opacity": "0.95" }), svg("stop", { offset: "1", "stop-opacity": "0.2" }));
-    defs.append(grad);
-    const cone = svg("polygon", { class: "cone", fill: "url(#stg-" + f.number + ")", points: "0,0 0,0 0,0" });
-    const spot = svg("g", { class: "spot" }, cone);
-    light.append(spot);
-    st.nodes.set(f.number, { g, halo, beam, body, f, spot, cone, rot, stops: [...grad.children] });
+    st.nodes.set(f.number, { g, halo, beam, body, f, rot, c: {} });
   }
   updateStage();
   renderStageSide();
+}
+
+/** Attribuut alleen zetten als het anders is dan vorige keer (scheelt veel
+ *  werk voor de browser bij honderden lampen). */
+function setA(o, el, name, v) {
+  const key = name + (el === o.body ? "b" : el === o.halo ? "h" : el === o.beam ? "m" : el === o.rot ? "r" : "g");
+  if (o.c[key] === v) return;
+  o.c[key] = v;
+  el.setAttribute(name, v);
 }
 
 function updateStage() {
@@ -109,21 +109,24 @@ function updateStage() {
     const out = S.output[n] || {};
     const dim = (out.dimmer ?? 0) / FULL;
     const col = tileColor(n) || "#fff1c9";
-    o.body.setAttribute("fill", dim > 0.01 ? col : "#2a2d33");
-    o.halo.setAttribute("fill", col);
-    o.halo.setAttribute("opacity", (dim * 0.45).toFixed(2));
-    o.g.classList.toggle("sel", sel.has(n));
-    o.g.classList.toggle("prog", !!(S.prog && S.prog.values[n]));
-    o.rot.setAttribute("transform", "rotate(" + (-rotOf(n)).toFixed(1) + ")");
-    if (o.beam) {
+    setA(o, o.body, "fill", dim > 0.01 ? col : "#2a2d33");
+    if (!st.live) {
+      setA(o, o.halo, "fill", col);
+      setA(o, o.halo, "opacity", (dim * 0.45).toFixed(2));
+    }
+    const isSel = sel.has(n), isProg = !!(S.prog && S.prog.values[n]);
+    if (o.c.sel !== isSel) { o.c.sel = isSel; o.g.classList.toggle("sel", isSel); }
+    if (o.c.prog !== isProg) { o.c.prog = isProg; o.g.classList.toggle("prog", isProg); }
+    setA(o, o.rot, "transform", "rotate(" + (-rotOf(n)).toFixed(1) + ")");
+    if (o.beam && !st.live) {
       // Richting (bij benadering): pan 540°, tilt 270°, midden = recht naar beneden.
       const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
       const ang = (rotOf(n) + (pan - 0.5) * 540) * Math.PI / 180;
       let len = (tilt - 0.5) * 2 * 3;
-      o.beam.setAttribute("x2", (Math.sin(ang) * len).toFixed(2));
-      o.beam.setAttribute("y2", (Math.cos(ang) * len).toFixed(2));
-      o.beam.setAttribute("stroke", col);
-      o.beam.setAttribute("opacity", Math.max(0.25, dim).toFixed(2));
+      setA(o, o.beam, "x2", (Math.sin(ang) * len).toFixed(2));
+      setA(o, o.beam, "y2", (Math.cos(ang) * len).toFixed(2));
+      setA(o, o.beam, "stroke", col);
+      setA(o, o.beam, "opacity", Math.max(0.25, dim).toFixed(2));
     }
   }
   if (st.live) updateLight();
@@ -134,12 +137,14 @@ function updateStage() {
  *  raakt, in zijn kleur en zo fel als de intensiteit. Bij benadering: gewone
  *  lampen schijnen schuin (40°) in hun draairichting, moving heads volgens
  *  pan/tilt (pan 540°, tilt 270°); bundel 30° (moving head 18°, of volgens zoom). */
+let lightBuf = new Float32Array(0);
 function updateLight() {
   const deg = Math.PI / 180;
+  if (lightBuf.length < st.nodes.size * LIGHT_STRIDE) lightBuf = new Float32Array(st.nodes.size * LIGHT_STRIDE);
+  let i = 0;
   for (const [n, o] of st.nodes) {
     const out = S.output[n] || {}, p = placeOf(n); if (!p) continue;
     const dim = Math.min(1, (out.dimmer ?? 0) / FULL);
-    const col = tileColor(n) || "#fff1c9";
     const beamDeg = out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : o.f.moving_head ? 18 : 30;
     const h = Math.max(0.5, p.height);
     let tilt = 40, ang = rotOf(n) * deg;
@@ -153,21 +158,45 @@ function updateLight() {
     // Lengte op de vloer en breedte aan het eind (schuine afstand × bundel).
     const len = Math.max(0.6, h * Math.tan(t));
     const half = Math.max(0.15, (h / Math.cos(t)) * Math.tan(beamDeg / 2 * deg));
-    o.cone.setAttribute("points", "0,0 " + (-half).toFixed(2) + "," + len.toFixed(2) + " " + half.toFixed(2) + "," + len.toFixed(2));
     const [sx, sy] = toSvg(p.x, p.y);
-    o.spot.setAttribute("transform", "translate(" + sx + " " + sy + ") rotate(" + (-ang / deg).toFixed(1) + ")");
-    o.spot.setAttribute("opacity", dim > 0.01 && tilt < 85 ? (0.2 + 0.8 * dim).toFixed(2) : "0");
-    for (const stop of o.stops) stop.setAttribute("stop-color", col);
+    const [r, g, b] = hexRgb(tileColor(n) || "#fff1c9");
+    const k = i * LIGHT_STRIDE;
+    lightBuf[k] = sx; lightBuf[k + 1] = sy; lightBuf[k + 2] = -ang / deg; lightBuf[k + 3] = len; lightBuf[k + 4] = half;
+    lightBuf[k + 5] = r; lightBuf[k + 6] = g; lightBuf[k + 7] = b;
+    lightBuf[k + 8] = dim > 0.01 && tilt < 85 ? 0.2 + 0.8 * dim : 0;
+    i++;
   }
+  liveLight.set(lightBuf, i);
+}
+
+/** "#rrggbb" (of "#rgb", "rgb(…)") naar r, g, b van 0 tot 1. */
+const rgbCache = new Map();
+function hexRgb(c) {
+  let v = rgbCache.get(c);
+  if (v) return v;
+  let m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (m) v = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
+  else if ((m = /^#([0-9a-f]{3})$/i.exec(c))) v = [0, 1, 2].map((i) => parseInt(m[1][i] + m[1][i], 16) / 255);
+  else if ((m = /rgba?\(([^)]+)\)/.exec(c))) v = m[1].split(",").slice(0, 3).map((x) => parseFloat(x) / 255);
+  else v = [1, 0.95, 0.79];
+  if (rgbCache.size > 500) rgbCache.clear();
+  rgbCache.set(c, v);
+  return v;
 }
 
 function setLive(on) {
   st.live = on; localStorage.setItem("sterklicht-stage-live", on ? "1" : "0");
   $("st-live").classList.toggle("on", on);
   $("stage").classList.toggle("live", on);
-  if (on) updateLight();
+  $("st-quality").hidden = !on;
+  liveLight.setOn(on);
+  for (const o of st.nodes.values()) o.c = {};  // halo en bundellijn weer bijwerken
+  if (st.nodes.size) updateStage();
 }
+liveLight.init($("stage"));
 $("st-live").onclick = () => setLive(!st.live);
+$("st-quality").value = liveLight.quality;
+$("st-quality").onchange = (e) => liveLight.setQuality(e.target.value);
 setLive(st.live);
 
 // --- Bediening ---------------------------------------------------------------
