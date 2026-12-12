@@ -1042,6 +1042,8 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::UpdateCheck
             | ClientMsg::UpdateInstall
             | ClientMsg::UpdateRestart
+            | ClientMsg::ArtnetDiscover
+            | ClientMsg::ArtnetProgram { .. }
     )
 }
 
