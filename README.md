@@ -87,6 +87,7 @@ Stream Deck en een 3D-weergave. Vind je een fout of mis je iets, maak dan een
 | [Handleiding](docs/handleiding.md) | Installeren, starten, netwerk, alle schermen, BCF2000, tablet |
 | [Testen](docs/testen.md) | Testlijsten per onderdeel, voor op echte apparatuur |
 | [Ontwikkelen](docs/ontwikkelen.md) | Opbouw van de code, bouwen en een versie uitbrengen |
+| [Wijzigingen](CHANGELOG.md) | Wat er per versie nieuw is |
 
 ## Gemaakt met
 

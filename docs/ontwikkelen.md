@@ -31,3 +31,8 @@ dan de vorige, drie getallen), kies `main` en druk op **Publish release**. De
 CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
 versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
 vindt **Zoeken naar updates** in Beheer de nieuwe versie.
+
+Zet vóór het uitbrengen in [CHANGELOG.md](../CHANGELOG.md) de kop
+"Nog niet uitgebracht" om naar het nieuwe versienummer met de datum, en begin
+een nieuwe lege kop "Nog niet uitgebracht". De tekst van die versie kun je ook
+in de beschrijving van de release plakken.
