@@ -22,6 +22,11 @@
 //! - draaiknop 1–7: snelheid van de effecten op die submaster (midden =
 //!   normaal, links ¼×, rechts 4×); draaiknop 8: snelheid van alle effecten.
 //!
+//! **Eigen indeling**: in Beheer > Bediening staat een tekening van het
+//! paneel. Daar kun je per stand elke knop, fader of draaiknop een andere
+//! functie geven (zie [`PanelAssign`]); die gaat dan voor de standaard. Het
+//! indrukken van draaiknop 8 (stand wisselen) ligt vast.
+//!
 //! Verandert iets ergens anders (op een scherm, een cue), dan bewegen de
 //! motorfaders mee. Een fader die net is aangeraakt, krijgt even geen
 //! terugkoppeling, zodat de motor niet tegen je hand in duwt.
@@ -76,6 +81,44 @@ pub enum PanelMode {
     Masters,
 }
 
+/// Eén bedieningselement van het paneel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "index", rename_all = "lowercase")]
+pub enum Element {
+    /// Fader 0–7.
+    Fader(u8),
+    /// Draaiknop 0–7.
+    Encoder(u8),
+    /// Knop: 0–7 bovenste rij, 8–15 onderste rij, 16–23 draaiknop indrukken.
+    Button(u8),
+}
+
+impl Element {
+    fn of(ev: ControlEvent) -> Self {
+        match ev {
+            ControlEvent::Fader { index, .. } => Element::Fader(index),
+            ControlEvent::Encoder { index, .. } => Element::Encoder(index),
+            ControlEvent::Button { index, .. } => Element::Button(index),
+        }
+    }
+
+    fn valid(self) -> bool {
+        match self {
+            Element::Fader(i) | Element::Encoder(i) => i < 8,
+            Element::Button(i) => i < 24 && i != BTN_MODE,
+        }
+    }
+}
+
+/// Een eigen functie op een element van het paneel, in één stand.
+/// `action: None` = het element doet in die stand niets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PanelAssign {
+    pub mode: PanelMode,
+    pub element: Element,
+    pub action: Option<Action>,
+}
+
 /// Wat de schermen over het paneel weten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SurfaceInfo {
@@ -90,6 +133,8 @@ pub struct SurfaceInfo {
     /// Eigenschappen op de draaiknoppen 1–8 in de stand Kanalen (de
     /// encoderbalk op het scherm). Leeg = de draaiknoppen doen niets.
     pub encoders: Vec<Attribute>,
+    /// Eigen functies (in Beheer gekozen); de rest is de standaardindeling.
+    pub custom: Vec<PanelAssign>,
 }
 
 impl SurfaceInfo {
@@ -102,6 +147,7 @@ impl SurfaceInfo {
             size: BANK,
             sub_page: 0,
             encoders: Vec::new(),
+            custom: Vec::new(),
         }
     }
 }
@@ -211,6 +257,10 @@ impl Link {
 
     fn event(&mut self, ev: ControlEvent, now: Instant) -> Vec<ServerMsg> {
         let info = self.info();
+        let element = Element::of(ev);
+        if let Some(c) = info.custom.iter().find(|c| c.mode == info.mode && c.element == element) {
+            return self.custom_event(ev, c.action, now);
+        }
         if let ControlEvent::Button { index, pressed: true } = ev {
             if MOMENTARY.contains(&index) {
                 // Lampje weer uit: dan werkt de knop ook als hij als schakelaar staat ingesteld.
@@ -237,6 +287,44 @@ impl Link {
         match info.mode {
             PanelMode::Channels => self.channels_event(ev, now, info.universe, info.first_channel),
             PanelMode::Masters => self.masters_event(ev, now, info.sub_page),
+        }
+    }
+
+    /// Een element met een eigen functie.
+    fn custom_event(
+        &mut self,
+        ev: ControlEvent,
+        action: Option<Action>,
+        now: Instant,
+    ) -> Vec<ServerMsg> {
+        let level = match ev {
+            ControlEvent::Fader { index, level } if index < 8 => {
+                self.touched[index as usize] = Some(now);
+                self.last_fader[index as usize] = Some(level);
+                Some(level)
+            }
+            ControlEvent::Encoder { index, level } if index < 8 => {
+                self.last_enc[index as usize] = Some(level);
+                Some(level)
+            }
+            ControlEvent::Button { index, pressed } if index < 24 => {
+                // Lampje opnieuw zetten naar wat de functie zegt (ook als de
+                // knop op het paneel als schakelaar staat).
+                self.last_led[index as usize] = None;
+                let Some(a) = action else { return Vec::new() };
+                return if a.is_level() {
+                    actions::run(&self.show, a, Some(if pressed { 255 } else { 0 }))
+                } else if pressed {
+                    actions::run(&self.show, a, None)
+                } else {
+                    Vec::new()
+                };
+            }
+            _ => None,
+        };
+        match action {
+            Some(a) if a.is_level() => actions::run(&self.show, a, level),
+            _ => Vec::new(),
         }
     }
 
@@ -395,6 +483,33 @@ impl Link {
                 core.playback.paused()
             }
         };
+        // Eigen functies: motorfader, lichtkrans en lampje volgen die functie.
+        let mut extra_leds = Vec::new();
+        let mut pause_custom = false;
+        if info.custom.iter().any(|c| c.mode == info.mode) {
+            let core = self.show.lock();
+            let smoke = core.smoke.status(&core.show, now);
+            for c in info.custom.iter().filter(|c| c.mode == info.mode) {
+                let level = c.action.and_then(|a| action_level(&core, a)).unwrap_or(0);
+                let lit = c.action.is_some_and(|a| action_lit(&core, &smoke, a));
+                match c.element {
+                    Element::Fader(i) if i < 8 => faders[i as usize] = level,
+                    Element::Encoder(i) if i < 8 => rings[i as usize] = level,
+                    Element::Button(i) if i < 8 => leds[i as usize] = lit,
+                    Element::Button(i) if i < 24 => {
+                        pause_custom |= i == BTN_PAUSE;
+                        extra_leds.push((i, lit));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for (i, lit) in extra_leds {
+            if self.last_led[i as usize] != Some(lit) {
+                self.last_led[i as usize] = Some(lit);
+                out.push(Feedback::Button { index: i, lit });
+            }
+        }
         for i in 0..8u8 {
             let k = i as usize;
             let v = faders[k];
@@ -413,12 +528,62 @@ impl Link {
             }
         }
         let p = BTN_PAUSE as usize;
-        if self.last_led[p] != Some(paused) {
+        if !pause_custom && self.last_led[p] != Some(paused) {
             self.last_led[p] = Some(paused);
             out.push(Feedback::Button { index: BTN_PAUSE, lit: paused });
         }
         out
     }
+}
+
+/// Stand van een functie voor een motorfader of lichtkrans.
+fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
+    Some(match action {
+        Action::Grandmaster => level8(core.grandmaster),
+        Action::Sub(id) => level8(core.sub_levels.get(&id).copied().unwrap_or(0)),
+        Action::FxSpeed => actions::level_of(core.fx_speed),
+        Action::SubSpeed(id) => actions::level_of(core.sub_speed.get(&id).copied().unwrap_or(1.0)),
+        _ => return None,
+    })
+}
+
+/// Moet het lampje van een knop met deze functie aan?
+fn action_lit(core: &crate::show::Core, smoke: &crate::smoke::SmokeStatus, action: Action) -> bool {
+    match action {
+        Action::Blackout => core.blackout,
+        Action::Pause => core.playback.paused(),
+        Action::Sub(id) => core.sub_levels.get(&id).copied().unwrap_or(0) > 0,
+        Action::SmokeStop => smoke.stop,
+        Action::HazeTimer => smoke.timer.is_some(),
+        _ => false,
+    }
+}
+
+/// Geeft een element een eigen functie (`Some`), of zet het terug naar de
+/// standaard (`None`). Geeft de nieuwe lijst met eigen functies (om te bewaren).
+pub fn assign(
+    info: &SharedInfo,
+    mode: PanelMode,
+    element: Element,
+    action: Option<Option<Action>>,
+) -> Result<Vec<PanelAssign>, String> {
+    if !element.valid() {
+        return Err("die knop ligt vast".into());
+    }
+    let mut i = info.lock().map_err(|_| "interne fout".to_string())?;
+    i.custom.retain(|c| !(c.mode == mode && c.element == element));
+    if let Some(action) = action {
+        i.custom.push(PanelAssign { mode, element, action });
+    }
+    Ok(i.custom.clone())
+}
+
+/// Zet alle eigen functies terug naar de standaard. Geeft de nieuwe (lege) lijst.
+pub fn reset_custom(info: &SharedInfo) -> Vec<PanelAssign> {
+    if let Ok(mut i) = info.lock() {
+        i.custom.clear();
+    }
+    Vec::new()
 }
 
 /// Lichtkransen van de draaiknoppen in de stand Kanalen: de waarde van elke
@@ -741,6 +906,49 @@ mod tests {
         assert!(!l.show.playback().paused);
         l.handle(button(BTN_GO), now);
         assert!(l.show.playback().current.is_some());
+    }
+
+    #[test]
+    fn eigen_functies_gaan_voor_de_standaard() {
+        let mut l = link_with_sub();
+        let now = Instant::now();
+        connect(&mut l, now);
+        // Bovenste knop 1 in stand Kanalen = blackout i.p.v. kanaal 1 vol.
+        let custom =
+            assign(&l.info, PanelMode::Channels, Element::Button(0), Some(Some(Action::Blackout)))
+                .unwrap();
+        assert_eq!(custom.len(), 1);
+        l.handle(button(0), now);
+        assert!(l.show.lock().blackout);
+        assert_eq!(l.value(1, 1), 0, "kanaal 1 niet aangeraakt");
+        assert!(l.feedback(now).contains(&Feedback::Button { index: 0, lit: true }));
+        // Fader 1 = submaster 1; de motorfader volgt de submaster.
+        assert!(assign(
+            &l.info,
+            PanelMode::Channels,
+            Element::Fader(0),
+            Some(Some(Action::Sub(1)))
+        )
+        .is_ok());
+        l.handle(fader(0, 255), now);
+        assert_eq!(l.show.lock().sub_levels.get(&1), Some(&65535));
+        assert_eq!(l.value(1, 1), 0);
+        l.show.apply(ShowCmd::SubLevel { id: 1, level: 0 }).unwrap();
+        let fb = l.feedback(now + Duration::from_secs(1));
+        assert!(fb.contains(&Feedback::Fader { index: 0, level: 0 }));
+        // GO-knop doet niets meer.
+        assign(&l.info, PanelMode::Channels, Element::Button(BTN_GO), Some(None)).unwrap();
+        assert!(l.handle(button(BTN_GO), now).is_empty());
+        // In de stand Masters geldt nog de standaard.
+        l.handle(button(BTN_MODE), now);
+        l.handle(button(0), now);
+        assert_eq!(l.show.lock().sub_levels.get(&1), Some(&65535));
+        // Standwissel ligt vast; terugzetten werkt.
+        assert!(assign(&l.info, PanelMode::Masters, Element::Button(BTN_MODE), Some(None)).is_err());
+        assign(&l.info, PanelMode::Channels, Element::Button(0), None).unwrap();
+        assert_eq!(l.info().custom.len(), 2);
+        assert!(reset_custom(&l.info).is_empty());
+        assert!(l.info().custom.is_empty());
     }
 
     #[test]
