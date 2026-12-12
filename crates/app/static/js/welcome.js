@@ -14,7 +14,7 @@ on("welcome", (m) => {
 $("welcome").addEventListener("cancel", (e) => e.preventDefault());
 $("wl-continue").onclick = () => send({ type: "welcome", choice: "continue" });
 $("wl-new").onclick = () => send({ type: "welcome", choice: "new" });
-$("wl-backup").onclick = () => { send({ type: "welcome", choice: "continue" }); showTab("admin"); };
+$("wl-backup").onclick = () => { send({ type: "welcome", choice: "continue" }); showTab("admin"); adminGroup("show"); };
 $("wl-file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   cmd("open_show", { text: await f.text() });
