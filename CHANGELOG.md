@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Omkeren en grenzen**: op Patch zet je per lamp pan of tilt omgekeerd,
+  pan en tilt gewisseld of een hoogste intensiteit. Dat geldt alleen voor de
+  DMX-uitvoer, dus cues en presets blijven kloppen.
 - **Trackingoverzicht**: op Afspelen toont **Tracking** alle cues tegen alle
   lampen, per soort (intensiteit, kleur, positie, beam). Je ziet in één
   oogopslag waar een waarde verandert, gelijk blijft (blok) of doorloopt.

@@ -260,6 +260,20 @@ het tabblad **Toneel**, dan komt er een tweede blad bij met de plattegrond, met
 bij elke lamp het nummer en het adres. Kies in het afdrukvenster van de browser
 een printer of **Opslaan als PDF**.
 
+**Omkeren en grenzen.** Kies een of meer armaturen in de lijst en druk op
+**Omkeren en grenzen…**. Daar zet je per lamp:
+
+- **Pan omkeren** of **Tilt omkeren**, voor een moving head die andersom
+  hangt;
+- **Pan en tilt wisselen**, voor een lamp die een kwartslag gedraaid hangt;
+- **Hoogste intensiteit**, bijvoorbeeld 80% voor een lamp die te fel is of
+  die je wilt sparen. Vol is dan 80%.
+
+Dit geldt pas bij de DMX-uitvoer: cues, presets, Live licht en de tegels
+blijven gewoon kloppen, dus een omgekeerde lamp beweegt in een positiepreset
+dezelfde kant op als de rest. Eerst wordt gewisseld, dan omgekeerd. In de
+kolom **Opties** zie je wat er per lamp is ingesteld.
+
 ### Toneel
 
 Een bovenaanzicht van het toneel, met het publiek onderaan. Stel rechts de

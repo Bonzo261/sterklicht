@@ -292,6 +292,7 @@ mod tests {
         show.patch
             .add(
                 PatchedFixture {
+                    options: Default::default(),
                     number: 1,
                     label: "Front".into(),
                     type_key: "sterklicht/dimmer".into(),

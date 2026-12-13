@@ -120,6 +120,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         PatchAdd { .. } => ("patchen", None),
         PatchUpdate { .. } => ("patch wijzigen", None),
         PatchRemove { .. } => ("uit de patch halen", None),
+        PatchOptions { .. } => ("omkeren en grenzen", None),
         StageSize { .. } => ("toneelmaat", Some("stage".into())),
         RigAdd { .. } => ("ophangpunt toevoegen", None),
         RigUpdate { position } => ("ophangpunt verplaatsen", Some(format!("rig:{}", position.id))),
@@ -606,6 +607,11 @@ pub enum ShowCmd {
     },
     PatchRemove {
         numbers: Vec<u32>,
+    },
+    /// Omkeren, wisselen en grenzen voor één of meer lampen.
+    PatchOptions {
+        fixtures: Vec<u32>,
+        options: sterklicht_show::FixtureOptions,
     },
     // Toneel (bovenaanzicht)
     StageSize {
@@ -1249,6 +1255,21 @@ impl ShowControl {
                     return Err("maximaal 512 armaturen tegelijk".into());
                 }
                 show.patch.add_many(fixture, count, universes)?;
+                SHOW
+            }
+            ShowCmd::PatchOptions { fixtures, options } => {
+                options.check()?;
+                if fixtures.is_empty() {
+                    return Err("kies eerst een of meer armaturen".into());
+                }
+                for n in &fixtures {
+                    if show.patch.get(*n).is_none() {
+                        return Err(format!("armatuur {n} bestaat niet"));
+                    }
+                }
+                for f in show.patch.fixtures.iter_mut().filter(|f| fixtures.contains(&f.number)) {
+                    f.options = options;
+                }
                 SHOW
             }
             ShowCmd::PatchUpdate { number, fixture } => {

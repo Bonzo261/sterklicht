@@ -878,6 +878,7 @@ mod tests {
         show.patch
             .add(
                 crate::PatchedFixture {
+                    options: Default::default(),
                     number: 10,
                     label: String::new(),
                     type_key: "test/mh".into(),
