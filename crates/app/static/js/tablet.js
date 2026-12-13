@@ -18,6 +18,17 @@ function fmtAdded(t) {
   return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const ACCESS = [["full", "Alles"], ["play", "Alleen afspelen"], ["view", "Meekijken"]];
+
+/** Keuzelijst met de rechten van een tablet. */
+function accessSelect(d) {
+  const sel = el("select", { "aria-label": "Rechten van " + d.name, title: "Wat deze tablet mag" });
+  for (const [v, l] of ACCESS) sel.append(new Option(l, v));
+  sel.value = d.access || "full";
+  sel.onchange = () => send({ type: "pair_access", id: d.id, access: sel.value });
+  return sel;
+}
+
 on("pairing", (m) => {
   // Beheer: gekoppelde tablets.
   const ul = $("devices"); ul.replaceChildren();
@@ -26,6 +37,7 @@ on("pairing", (m) => {
       el("div", { class: "grow" }, el("div", null, d.name),
         el("div", { class: "muted small" }, el("span", { class: d.online ? "on" : null }, d.online ? "verbonden" : "niet verbonden"),
           " · gekoppeld " + fmtAdded(d.added))),
+      S.tablet ? null : accessSelect(d),
       S.tablet ? null : el("button", { type: "button", class: "danger", onclick: async () => {
         if (await ask("Koppeling met \"" + d.name + "\" intrekken?", [{ text: "Deze tablet kan dan niet meer bedienen. Wil je hem later weer gebruiken, dan koppel je hem opnieuw." }], "Intrekken"))
           send({ type: "pair_revoke", id: d.id });

@@ -317,6 +317,12 @@ pub enum ClientMsg {
     PairRevoke {
         id: String,
     },
+    /// Rechten van een gekoppelde tablet: alles, alleen afspelen of meekijken.
+    #[serde(rename = "pair_access")]
+    PairAccess {
+        id: String,
+        access: pairing::Access,
+    },
     /// Tablet: bedienpagina ook via het netwerk (na opnieuw starten).
     Remote {
         on: bool,
@@ -408,6 +414,9 @@ pub enum ServerMsg {
     /// Alleen naar dit scherm: ben je de lichttafel zelf of een tablet?
     You {
         tablet: Option<String>,
+        /// Rechten van deze tablet (alleen bij een tablet).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        access: Option<pairing::Access>,
     },
     /// Stand van de armatuurbibliotheek (na bijwerken: zoeklijst opnieuw ophalen).
     Library(LibraryInfo),
@@ -516,6 +525,10 @@ async fn gate(
     match peer {
         // Een tablet die gewoon het adres opent, krijgt de tabletschermen.
         Some(Peer { device: Some(_) }) if path == "/" && req.uri().query().is_none() => {
+            axum::response::Redirect::to("/tablet").into_response()
+        }
+        // Met beperkte rechten alleen de tabletschermen, niet de volledige tafel.
+        Some(Peer { device: Some(d) }) if !d.access.is_full() && path == "/" => {
             axum::response::Redirect::to("/tablet").into_response()
         }
         Some(p) => {
@@ -1004,6 +1017,25 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             let _ = state.revoked.send(id);
             pairing_msg(state)
         }
+        ClientMsg::PairAccess { id, access } => {
+            let known = state
+                .net
+                .settings
+                .lock()
+                .map(|s| s.devices.iter().any(|d| d.id == id))
+                .unwrap_or(false);
+            if !known {
+                return Err("deze tablet is niet (meer) gekoppeld".into());
+            }
+            save_settings(state, |s| {
+                for d in s.devices.iter_mut().filter(|d| d.id == id) {
+                    d.access = access;
+                }
+            })?;
+            // Verbinding opnieuw: de tablet krijgt meteen de nieuwe rechten.
+            let _ = state.revoked.send(id);
+            pairing_msg(state)
+        }
         ClientMsg::LibraryAdd { key } => {
             let fixture_type = state.library.fixture(&key)?;
             let changed = state.show.apply(ShowCmd::AddLibraryType { fixture_type })?;
@@ -1152,6 +1184,7 @@ fn console_only(msg: &ClientMsg) -> bool {
         ClientMsg::PairApprove { .. }
             | ClientMsg::PairDeny { .. }
             | ClientMsg::PairRevoke { .. }
+            | ClientMsg::PairAccess { .. }
             | ClientMsg::Remote { .. }
             | ClientMsg::Quit
             | ClientMsg::LibraryUpdate
@@ -1162,6 +1195,34 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
     )
+}
+
+/// Mag een tablet met deze rechten dit doen? (Wat alleen op de lichttafel
+/// mag, staat in `console_only`.)
+fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
+    use pairing::Access;
+    match access {
+        Access::Full => true,
+        Access::View => false,
+        Access::Play => match msg {
+            ClientMsg::Show { cmd } => matches!(
+                **cmd,
+                ShowCmd::Go
+                    | ShowCmd::Back
+                    | ShowCmd::Pause
+                    | ShowCmd::Goto { .. }
+                    | ShowCmd::SubLevel { .. }
+                    | ShowCmd::SubGo { .. }
+                    | ShowCmd::SubBack { .. }
+                    | ShowCmd::SubGoto { .. }
+                    | ShowCmd::Grandmaster { .. }
+                    | ShowCmd::Blackout { .. }
+                    | ShowCmd::SmokeStop { .. }
+                    | ShowCmd::SmokeBurst { .. }
+            ),
+            _ => false,
+        },
+    }
 }
 
 async fn handle_socket(socket: WebSocket, state: AppState, device: Option<pairing::Device>) {
@@ -1204,7 +1265,10 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::Library(state.library.info())),
             to_json(&ServerMsg::Update(state.update.info())),
             to_json(&pairing_msg(&state)),
-            to_json(&ServerMsg::You { tablet: device.as_ref().map(|d| d.name.clone()) }),
+            to_json(&ServerMsg::You {
+                tablet: device.as_ref().map(|d| d.name.clone()),
+                access: device.as_ref().map(|d| d.access),
+            }),
         ];
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
@@ -1239,6 +1303,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
 
     let recv_state = state.clone();
     let tablet = device.is_some();
+    let access = device.as_ref().map_or(pairing::Access::Full, |d| d.access);
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = receiver.next().await {
             let Message::Text(text) = msg else { continue };
@@ -1246,6 +1311,10 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
                 Ok(m) if tablet && console_only(&m) => {
                     Err("Dit kan alleen op de lichttafel zelf.".to_string())
                 }
+                Ok(m) if !tablet_allows(access, &m) => Err(match access {
+                    pairing::Access::View => "Deze tablet mag alleen meekijken.".to_string(),
+                    _ => "Deze tablet mag alleen afspelen.".to_string(),
+                }),
                 Ok(m) => apply(&recv_state, m),
                 Err(e) => Err(format!("onbekend bericht: {e}")),
             };
@@ -1278,6 +1347,28 @@ mod tests {
     use super::*;
     use std::sync::RwLock;
     use sterklicht_core::DmxState;
+
+    #[test]
+    fn tabletrechten() {
+        use pairing::Access;
+        let m = |t: &str| serde_json::from_str::<ClientMsg>(t).unwrap();
+        let go = m(r#"{"type":"show","cmd":{"op":"go"}}"#);
+        let fader = m(r#"{"type":"show","cmd":{"op":"sub_level","id":1,"level":100}}"#);
+        let prog = m(r#"{"type":"show","cmd":{"op":"command","text":"1 @ vol"}}"#);
+        let rec = m(r#"{"type":"show","cmd":{"op":"record","number":null,"mode":"track"}}"#);
+        for x in [&go, &fader, &prog, &rec] {
+            assert!(tablet_allows(Access::Full, x));
+            assert!(!tablet_allows(Access::View, x));
+        }
+        assert!(tablet_allows(Access::Play, &go) && tablet_allows(Access::Play, &fader));
+        assert!(!tablet_allows(Access::Play, &prog) && !tablet_allows(Access::Play, &rec));
+        assert!(!tablet_allows(Access::Play, &m(r#"{"type":"clear"}"#)));
+        // Oude instellingen zonder rechten: alles.
+        let d: pairing::Device =
+            serde_json::from_str(r#"{"id":"a","name":"T","token":"x","added":""}"#).unwrap();
+        assert_eq!(d.access, Access::Full);
+        assert!(!serde_json::to_string(&d).unwrap().contains("access"));
+    }
 
     fn state_with_path(path: Option<PathBuf>) -> AppState {
         let net = NetworkControl {
