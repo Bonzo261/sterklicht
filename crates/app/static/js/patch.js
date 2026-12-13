@@ -111,8 +111,11 @@ function renderPatch() {
       el("td", { class: "muted" }, f.mode),
       el("td", null, f.universe + "." + f.address),
       el("td", { class: "muted" }, String(f.footprint)),
-      el("td", { class: "opts" }, optsLabel(f.options))));
+      el("td", { class: "opts" }, optsLabel(f.options)),
+      el("td", { class: "rdmcol" }, typeof rdmCellForFixture === "function" ? rdmCellForFixture(f) : "")));
   }
+  // RDM-kolom alleen als er RDM-lampen zijn gezocht.
+  document.querySelector("#page-patch table.patch").classList.toggle("withrdm", typeof rdm !== "undefined" && rdm.devices.length > 0);
   $("patch-edit").disabled = patchSel.size !== 1;
   $("patch-opts").disabled = patchSel.size === 0;
   $("patch-swap").disabled = patchSel.size === 0;

@@ -310,3 +310,26 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. GO, Back, Pause en naar een cue springen werken. Open op de tablet het gewone adres met `/?scherm=1`: je komt weer op de tabletschermen uit.
 4. Zet de rechten op **Meekijken**: de knoppen op Cues zijn grijs en doen niets; je ziet wel welke cue loopt.
 5. Zet de rechten terug op **Alles**: Toetsen en Stellen zijn er meteen weer.
+
+## Test voor RDM
+
+Zonder RDM-lampen (proefopstelling, alleen Linux, voor wie de broncode heeft):
+start `cargo run -p sterklicht-output --example nep_rdm_node`, zet in Netwerk
+Art-Net aan met bestemming `127.0.0.2` en laad de testshow. Er zijn dan vier
+nep-lampen op universe 1 en een hazer op universe 2.
+
+1. Ga naar Beheer › RDM-lampen en druk **Zoeken**. Je ziet "Lampen zoeken…", daarna "Lamp 1 van 5 uitlezen…" enzovoort, en dan de lijst.
+2. Per lamp staan naam, fabrikant, type, UID, via welke node, adres en modus. Onder Zoeken staat per uitgang hoeveel lampen er zijn.
+3. Spot links (1.1) en de NanoSpot op 1.12 krijgen ✓ met hun armatuurnummer. De NanoSpot op 1.30 krijgt ⚠ botst met … (hij overlapt met spot 3). De hazer op 2.200 is niet gepatcht.
+4. Druk **Identify** bij een lamp: de rij wordt geel en de knop heet Identify uit. Bij een echte lamp knippert of beweegt die. **Identify alles uit** zet hem weer uit.
+5. Kies **Instellen…** bij de lamp op 1.30 en kies bij **of: adres van armatuur uit de patch** armatuur 3. Na Versturen staat hij op 1.23 met ✓ 3.
+6. Kies **Instellen…**, zet als naam `Achter links` en kies de andere modus: de naam en het aantal kanalen veranderen in de lijst; in de patch-kolom staat nu ⚠ kanalen verschillen.
+7. Vul als adres `600` in: je krijgt een melding dat het adres van 1 tot 512 gaat.
+8. Ga naar Patch: de kolom **RDM** toont per armatuur de gevonden lamp.
+9. Druk bij een lamp die niet gepatcht is op **Patchen…**: Patch opent met universe en adres ingevuld.
+
+Met de eigen hardware:
+
+10. Met alleen de **uDMX** aan: Zoeken meldt "uDMX (universe 1): kan alleen DMX zenden, geen RDM." Het licht gaat ondertussen gewoon door.
+11. Met Art-Net naar de **Pi-node**: kan die node RDM, dan verschijnen de RDM-lampen die eraan hangen. Kan hij het niet, dan staat er "Art-Net: geen node gaf een lampenlijst".
+12. Met een **Enttec DMX USB Pro met RDM** (ingesteld als DMX USB Pro): Zoeken vindt de RDM-lampen aan die adapter. Een cue die speelt, blijft tijdens het zoeken gewoon aan.

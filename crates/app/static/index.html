@@ -227,7 +227,7 @@
     </div>
     <div class="tablewrap">
       <table class="patch">
-        <thead><tr><th></th><th>Nr</th><th>Naam</th><th>Type</th><th>Modus</th><th>Adres</th><th>Kanalen</th><th title="Omkeren, wisselen en grenzen">Opties</th></tr></thead>
+        <thead><tr><th></th><th>Nr</th><th>Naam</th><th>Type</th><th>Modus</th><th>Adres</th><th>Kanalen</th><th title="Omkeren, wisselen en grenzen">Opties</th><th class="rdmcol" title="RDM-lamp die op dit adres is gevonden (Beheer › RDM-lampen)">RDM</th></tr></thead>
         <tbody id="patchrows"></tbody>
       </table>
       <p class="empty" id="patchempty">Nog niets gepatcht. Voeg rechts armaturen toe.</p>
@@ -443,6 +443,7 @@
     <button type="button" data-group="show"><b>Show en back-ups</b><span>Showbestand openen, bewaren en terugzetten</span></button>
     <button type="button" data-group="screens"><b>Schermen</b><span>Welke tabbladen op welk scherm</span></button>
     <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar buiten (Art-Net / sACN / USB)</span></button>
+    <button type="button" data-group="rdm"><b>RDM-lampen</b><span>Lampen op afstand vinden en instellen</span></button>
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
@@ -498,6 +499,20 @@
         </div>
         <p class="muted small" id="nodes-info">Zoek de Art-Net-nodes in het netwerk. Je ziet per node de naam, het IP-adres en welke universe op elke uitgang zit. Waar de node het toestaat, stel je naam en universes hier in.</p>
         <div class="tablewrap"><table class="nodes"><thead><tr><th>Naam</th><th>IP-adres</th><th>Uitgangen (universe)</th><th>Melding</th><th></th></tr></thead><tbody id="nodes"></tbody></table></div>
+      </div>
+    </div>
+    <div class="admgroup" data-group="rdm" hidden>
+      <div class="card form grow rdmcard">
+        <div class="cardhead">
+          <h2>RDM-lampen</h2>
+          <span class="spacer"></span>
+          <button type="button" id="rdm-offall" title="Zet identify op alle lampen uit">Identify alles uit</button>
+          <button type="button" id="rdm-find" class="primary">Zoeken</button>
+        </div>
+        <p class="muted small" id="rdm-info"></p>
+        <ul class="muted small rdmlines" id="rdm-lines"></ul>
+        <div class="tablewrap"><table class="nodes rdm" id="rdm-table" hidden><thead><tr><th>Lamp</th><th>UID</th><th>Via</th><th>Adres</th><th>Modus</th><th>In de patch</th><th></th></tr></thead><tbody id="rdm-rows"></tbody></table></div>
+        <p class="muted small">RDM werkt via een Art-Net-node die RDM kan, of via een Enttec DMX USB Pro (of compatibel) met RDM. Een uDMX, Open DMX en sACN kunnen geen RDM. Zoeken stuurt alleen vragen; er verandert pas iets aan een lamp als je op <b>Versturen</b> drukt.</p>
       </div>
     </div>
     <div class="admgroup" data-group="control" hidden>
@@ -837,6 +852,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>
 <script src="/js/output.js"></script>
 <script src="/js/views.js"></script>

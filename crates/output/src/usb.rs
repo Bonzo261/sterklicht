@@ -18,9 +18,10 @@
 //! de uitvoerlus (en dus Art-Net en sACN) nooit ophoudt. Valt de adapter weg,
 //! dan probeert die thread hem elke twee seconden opnieuw te openen.
 
+use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -237,21 +238,149 @@ pub const UDMX_SET_CHANNEL_RANGE: u8 = 2;
 /// Een geopende adapter.
 trait Link: Send {
     fn write_frame(&mut self, data: &[u8; CHANNELS]) -> Result<(), String>;
+
+    /// Een RDM-vraag over deze adapter. Alleen de Enttec RDM USB Pro (en
+    /// adapters die hetzelfde protocol spreken) kunnen dat.
+    fn rdm(&mut self, _job: &RdmJob) -> Result<Option<Vec<u8>>, String> {
+        Err(NO_RDM.into())
+    }
+
+    /// Serienummer van de adapter, als hij dat vertelt.
+    fn serial(&mut self) -> Option<u32> {
+        None
+    }
 }
 
-struct ProLink(Box<dyn SerialPort>);
+const NO_RDM: &str = "deze adapter kan alleen DMX zenden, geen RDM";
+
+// Labels van het Enttec-Pro-protocol voor RDM.
+const PRO_RECEIVED: u8 = 5;
+const PRO_SEND_RDM: u8 = 7;
+const PRO_SERIAL: u8 = 10;
+const PRO_SEND_DISCOVERY: u8 = 11;
+const PRO_RDM_TIMEOUT: u8 = 12;
+
+/// Een los bericht in het Enttec-Pro-protocol: 0x7E, label, lengte, data, 0xE7.
+pub fn build_pro_message(label: u8, data: &[u8]) -> Vec<u8> {
+    let mut p = Vec::with_capacity(data.len() + 5);
+    p.push(PRO_START);
+    p.push(label);
+    p.extend_from_slice(&(data.len() as u16).to_le_bytes());
+    p.extend_from_slice(data);
+    p.push(PRO_END);
+    p
+}
+
+/// Haalt het eerste volledige bericht uit `buf` (en gooit rommel ervoor weg).
+pub fn take_pro_message(buf: &mut Vec<u8>) -> Option<(u8, Vec<u8>)> {
+    loop {
+        let start = buf.iter().position(|b| *b == PRO_START)?;
+        buf.drain(..start);
+        if buf.len() < 4 {
+            return None;
+        }
+        let len = u16::from_le_bytes([buf[2], buf[3]]) as usize;
+        if len > 600 {
+            // Geen echt begin van een bericht: verder zoeken.
+            buf.drain(..1);
+            continue;
+        }
+        if buf.len() < len + 5 {
+            return None;
+        }
+        if buf[4 + len] != PRO_END {
+            buf.drain(..1);
+            continue;
+        }
+        let label = buf[1];
+        let data = buf[4..4 + len].to_vec();
+        buf.drain(..len + 5);
+        return Some((label, data));
+    }
+}
+
+struct ProLink {
+    port: Box<dyn SerialPort>,
+    buf: Vec<u8>,
+}
+
+impl ProLink {
+    /// Leest het volgende bericht, hoogstens tot `deadline`.
+    fn read_message(&mut self, deadline: Instant) -> Result<Option<(u8, Vec<u8>)>, String> {
+        loop {
+            if let Some(m) = take_pro_message(&mut self.buf) {
+                return Ok(Some(m));
+            }
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+            let n = self.port.bytes_to_read().map_err(|e| e.to_string())? as usize;
+            if n == 0 {
+                thread::sleep(Duration::from_millis(2));
+                continue;
+            }
+            let mut chunk = vec![0u8; n];
+            let got = self.port.read(&mut chunk).map_err(|e| e.to_string())?;
+            self.buf.extend_from_slice(&chunk[..got]);
+        }
+    }
+}
 
 impl Link for ProLink {
     fn write_frame(&mut self, data: &[u8; CHANNELS]) -> Result<(), String> {
-        self.0.write_all(&build_pro_packet(data)).map_err(|e| e.to_string())?;
+        self.port.write_all(&build_pro_packet(data)).map_err(|e| e.to_string())?;
         // De Pro stuurt soms berichten terug (bijv. bij een DMX-ingang); weggooien.
-        if let Ok(n) = self.0.bytes_to_read() {
+        if let Ok(n) = self.port.bytes_to_read() {
             if n > 0 {
                 let mut buf = vec![0u8; n as usize];
-                let _ = self.0.read(&mut buf);
+                let _ = self.port.read(&mut buf);
             }
         }
+        self.buf.clear();
         Ok(())
+    }
+
+    fn rdm(&mut self, job: &RdmJob) -> Result<Option<Vec<u8>>, String> {
+        self.buf.clear();
+        let label = if job.discovery { PRO_SEND_DISCOVERY } else { PRO_SEND_RDM };
+        self.port.write_all(&build_pro_message(label, &job.packet)).map_err(|e| e.to_string())?;
+        let deadline =
+            Instant::now() + Duration::from_millis(if job.broadcast { 250 } else { 800 });
+        let mut answer = None;
+        while let Some((label, data)) = self.read_message(deadline)? {
+            match label {
+                // Eerste byte = status (0 = goed), dan wat er terugkwam.
+                PRO_RECEIVED if data.first() == Some(&0) && data.len() > 1 => {
+                    let body = data[1..].to_vec();
+                    let is_rdm = body.first() == Some(&crate::rdm::START_CODE);
+                    if job.discovery || is_rdm {
+                        answer = Some(body);
+                        if !job.discovery {
+                            break;
+                        }
+                        // Na een zoekantwoord komt (bij oudere firmware) nog een
+                        // time-out-bericht; heel even daarop wachten.
+                        let short = Instant::now() + Duration::from_millis(40);
+                        let _ = self.read_message(short)?;
+                        break;
+                    }
+                }
+                PRO_RDM_TIMEOUT => break,
+                _ => {}
+            }
+        }
+        Ok(answer)
+    }
+
+    fn serial(&mut self) -> Option<u32> {
+        self.port.write_all(&build_pro_message(PRO_SERIAL, &[])).ok()?;
+        let deadline = Instant::now() + Duration::from_millis(300);
+        while let Ok(Some((label, data))) = self.read_message(deadline) {
+            if label == PRO_SERIAL && data.len() >= 4 {
+                return Some(u32::from_le_bytes([data[0], data[1], data[2], data[3]]));
+            }
+        }
+        None
     }
 }
 
@@ -339,7 +468,7 @@ fn open_serial(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
     let _ = p.write_data_terminal_ready(false);
     Ok(match kind {
         UsbKind::Open => Box::new(OpenLink(p)),
-        _ => Box::new(ProLink(p)),
+        _ => Box::new(ProLink { port: p, buf: Vec::new() }),
     })
 }
 
@@ -391,6 +520,117 @@ struct Shared {
     wake: Condvar,
     running: AtomicBool,
     error: Mutex<Option<String>>,
+    /// Wachtende RDM-vragen; de thread van de adapter voert ze uit tussen
+    /// de DMX-frames door.
+    jobs: Mutex<VecDeque<RdmJob>>,
+    /// Serienummer van de adapter (Enttec), voor de RDM-UID.
+    serial: Mutex<Option<u32>>,
+}
+
+/// Een RDM-vraag voor de thread van een adapter.
+pub struct RdmJob {
+    /// RDM-pakket met startcode.
+    packet: Vec<u8>,
+    /// DISC_UNIQUE_BRANCH (ander soort antwoord).
+    discovery: bool,
+    /// Broadcast: er komt geen antwoord.
+    broadcast: bool,
+    reply: mpsc::Sender<Result<Option<Vec<u8>>, String>>,
+}
+
+/// Alle draaiende USB-uitgangen, zodat RDM ze kan vinden.
+type Registered = (String, UsbKind, u16, Weak<Shared>);
+static REGISTRY: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+
+fn alive(w: &Weak<Shared>) -> bool {
+    w.upgrade().is_some_and(|s| s.running.load(Ordering::SeqCst))
+}
+
+/// Een USB-uitgang waarover RDM kan (of misschien kan).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UsbRdmLine {
+    pub port: String,
+    pub kind: UsbKind,
+    pub universe: u16,
+}
+
+/// De draaiende USB-uitgangen.
+pub fn rdm_lines() -> Vec<UsbRdmLine> {
+    let Ok(mut reg) = REGISTRY.lock() else { return Vec::new() };
+    reg.retain(|(_, _, _, w)| alive(w));
+    reg.iter()
+        .map(|(port, kind, universe, _)| UsbRdmLine {
+            port: port.clone(),
+            kind: *kind,
+            universe: *universe,
+        })
+        .collect()
+}
+
+/// RDM via de draaiende uitgang op `port`, als [`crate::rdm::Transport`].
+pub fn rdm_link(port: &str) -> Result<UsbRdmLink, String> {
+    let reg = REGISTRY.lock().map_err(|_| "intern probleem".to_string())?;
+    let (_, kind, _, w) = reg
+        .iter()
+        .find(|(p, _, _, w)| p == port && alive(w))
+        .ok_or_else(|| format!("USB-uitgang {port} staat niet aan"))?;
+    if *kind != UsbKind::Pro {
+        return Err(format!("{}: {NO_RDM}", kind.label()));
+    }
+    let shared = w.upgrade().ok_or_else(|| format!("USB-uitgang {port} staat niet aan"))?;
+    Ok(UsbRdmLink { shared })
+}
+
+/// RDM via een USB-adapter. De vraag gaat naar de thread van de adapter, die
+/// hem tussen de DMX-frames door verstuurt.
+pub struct UsbRdmLink {
+    shared: Arc<Shared>,
+}
+
+impl UsbRdmLink {
+    fn run(
+        &self,
+        packet: &[u8],
+        discovery: bool,
+        broadcast: bool,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let (tx, rx) = mpsc::channel();
+        let job = RdmJob { packet: packet.to_vec(), discovery, broadcast, reply: tx };
+        self.shared.jobs.lock().map_err(|_| "intern probleem".to_string())?.push_back(job);
+        // Onder het slot van het frame waarschuwen, anders kan de thread het missen.
+        drop(self.shared.frame.lock());
+        self.shared.wake.notify_all();
+        rx.recv_timeout(Duration::from_secs(5))
+            .map_err(|_| "de USB-adapter reageert niet".to_string())?
+    }
+
+    /// UID waarmee Sterklicht zich via deze adapter meldt: de Enttec-code met
+    /// het serienummer van de adapter, zoals andere lichtsoftware ook doet.
+    pub fn controller_uid(&self) -> crate::rdm::Uid {
+        match self.shared.serial.lock().ok().and_then(|s| *s) {
+            Some(serial) => crate::rdm::Uid::new(0x454e, serial),
+            None => crate::rdm::controller_uid(),
+        }
+    }
+}
+
+impl crate::rdm::Transport for UsbRdmLink {
+    fn request(
+        &mut self,
+        packet: &[u8],
+        accept: &dyn Fn(&[u8]) -> bool,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let broadcast = crate::rdm::parse_request(packet).is_some_and(|r| !r.wants_response());
+        Ok(self.run(packet, false, broadcast)?.filter(|r| accept(r)))
+    }
+
+    fn discovery(&mut self, packet: &[u8]) -> Result<Vec<u8>, String> {
+        Ok(self.run(packet, true, false)?.unwrap_or_default())
+    }
+
+    fn broadcast(&mut self, packet: &[u8]) -> Result<(), String> {
+        self.run(packet, false, true).map(|_| ())
+    }
 }
 
 struct Frame {
@@ -416,7 +656,13 @@ impl UsbDmxOutput {
             wake: Condvar::new(),
             running: AtomicBool::new(true),
             error: Mutex::new(None),
+            jobs: Mutex::new(VecDeque::new()),
+            serial: Mutex::new(None),
         });
+        if let Ok(mut reg) = REGISTRY.lock() {
+            reg.retain(|(_, _, _, w)| w.strong_count() > 0);
+            reg.push((port.to_string(), kind, universe, Arc::downgrade(&shared)));
+        }
         let handle = {
             let shared = shared.clone();
             let name = port.to_string();
@@ -502,6 +748,7 @@ fn worker(port: &str, kind: UsbKind, shared: &Shared) {
     let started = Instant::now();
 
     while shared.running.load(Ordering::SeqCst) {
+        run_jobs(shared, link.as_deref_mut());
         let Some(l) = link.as_mut() else {
             let starting = started.elapsed() < STARTUP;
             let retry = match last_try {
@@ -514,7 +761,10 @@ fn worker(port: &str, kind: UsbKind, shared: &Shared) {
             }
             last_try = Some(Instant::now());
             match open(port, kind) {
-                Ok(l) => {
+                Ok(mut l) => {
+                    if let Ok(mut s) = shared.serial.lock() {
+                        *s = l.serial();
+                    }
                     link = Some(l);
                     set_error(shared, port, kind, None);
                     if let Ok(mut f) = shared.frame.lock() {
@@ -540,6 +790,10 @@ fn worker(port: &str, kind: UsbKind, shared: &Shared) {
         } else {
             // Alleen bij een wijziging (en eens per seconde ter verversing).
             let Ok(mut f) = shared.frame.lock() else { break };
+            let jobs_waiting = shared.jobs.lock().is_ok_and(|j| !j.is_empty());
+            if jobs_waiting {
+                continue;
+            }
             if !f.fresh && last_sent.elapsed() < REFRESH {
                 let rest = REFRESH - last_sent.elapsed();
                 drop(shared.wake.wait_timeout(f, rest));
@@ -554,6 +808,18 @@ fn worker(port: &str, kind: UsbKind, shared: &Shared) {
             link = None;
             last_try = Some(Instant::now());
         }
+    }
+}
+
+/// Voert wachtende RDM-vragen uit. Zonder verbinding krijgen ze een melding.
+fn run_jobs(shared: &Shared, mut link: Option<&mut (dyn Link + 'static)>) {
+    loop {
+        let Some(job) = shared.jobs.lock().ok().and_then(|mut j| j.pop_front()) else { return };
+        let result = match link.as_deref_mut() {
+            Some(l) => l.rdm(&job),
+            None => Err("de USB-adapter is niet verbonden".into()),
+        };
+        let _ = job.reply.send(result);
     }
 }
 
@@ -645,6 +911,36 @@ mod tests {
         let err = first_error(&mut out);
         assert!(err.to_string().contains("uDMX"), "{err}");
         assert_eq!(out.name(), "uDMX op udmx:bestaat-niet, universe 1");
+    }
+
+    #[test]
+    fn pro_berichten_lezen() {
+        let mut buf = vec![0x00, 0x13];
+        buf.extend(build_pro_message(PRO_RDM_TIMEOUT, &[]));
+        buf.extend(build_pro_message(PRO_RECEIVED, &[0, 0xcc, 1, 2]));
+        let half = build_pro_message(PRO_SERIAL, &[1, 2, 3, 4]);
+        buf.extend_from_slice(&half[..5]);
+        assert_eq!(take_pro_message(&mut buf), Some((PRO_RDM_TIMEOUT, vec![])));
+        assert_eq!(take_pro_message(&mut buf), Some((PRO_RECEIVED, vec![0, 0xcc, 1, 2])));
+        assert_eq!(take_pro_message(&mut buf), None, "nog niet compleet");
+        buf.extend_from_slice(&half[5..]);
+        assert_eq!(take_pro_message(&mut buf), Some((PRO_SERIAL, vec![1, 2, 3, 4])));
+        assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn rdm_via_usb_zonder_adapter() {
+        let out = UsbDmxOutput::new("/dev/bestaat-niet-rdm", UsbKind::Pro, 3).unwrap();
+        assert!(rdm_lines().iter().any(|l| l.port == "/dev/bestaat-niet-rdm" && l.universe == 3));
+        let mut link = rdm_link("/dev/bestaat-niet-rdm").unwrap();
+        use crate::rdm::Transport;
+        let err = link.discovery(&[0xcc]).unwrap_err();
+        assert!(err.contains("niet verbonden"), "{err}");
+        drop(out);
+        drop(link);
+        assert!(rdm_link("/dev/bestaat-niet-rdm").is_err(), "uitgang is weg");
+        let _udmx = UsbDmxOutput::new("udmx:rdm-test", UsbKind::Udmx, 1).unwrap();
+        assert!(rdm_link("udmx:rdm-test").err().unwrap().contains("alleen DMX"));
     }
 
     #[test]

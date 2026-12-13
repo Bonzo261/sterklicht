@@ -59,6 +59,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
     ("/js/deck.js", "text/javascript; charset=utf-8", include_str!("../static/js/deck.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
     ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
@@ -94,6 +95,7 @@ pub struct AppState {
     midi: MidiCtx,
     library: LibraryCtl,
     update: crate::update::UpdateCtl,
+    rdm: crate::rdm::RdmCtl,
     pairing: Pairing,
     /// Ingetrokken tablets: hun open verbindingen gaan dicht.
     revoked: broadcast::Sender<String>,
@@ -129,6 +131,7 @@ impl AppState {
             midi,
             library,
             update: Default::default(),
+            rdm: Default::default(),
             pairing: Pairing::default(),
             revoked: broadcast::channel(16).0,
             port: 8080,
@@ -287,6 +290,32 @@ pub enum ClientMsg {
         bind_index: u8,
         change: sterklicht_output::nodes::NodeChange,
     },
+    /// RDM: lampen zoeken op alle uitgangen die het kunnen.
+    #[serde(rename = "rdm_discover")]
+    RdmDiscover,
+    /// RDM: huidige lijst opvragen.
+    #[serde(rename = "get_rdm")]
+    GetRdm,
+    /// RDM: een lamp laten knipperen (identify) of daarmee stoppen.
+    #[serde(rename = "rdm_identify")]
+    RdmIdentify {
+        uid: sterklicht_output::rdm::Uid,
+        on: bool,
+    },
+    /// RDM: identify op alle lampen uit.
+    #[serde(rename = "rdm_identify_off")]
+    RdmIdentifyOff,
+    /// RDM: adres, modus en/of naam van een lamp instellen.
+    #[serde(rename = "rdm_set")]
+    RdmSet {
+        uid: sterklicht_output::rdm::Uid,
+        change: crate::rdm::RdmChange,
+    },
+    /// RDM: een lamp opnieuw uitlezen.
+    #[serde(rename = "rdm_refresh")]
+    RdmRefresh {
+        uid: sterklicht_output::rdm::Uid,
+    },
     /// De webinterface van een node openen in de browser van deze computer.
     #[serde(rename = "artnet_web")]
     ArtnetWeb {
@@ -377,6 +406,8 @@ pub enum ServerMsg {
         error: Option<String>,
         message: Option<String>,
     },
+    /// RDM-lampen: gevonden, uitgelezen, bezig.
+    Rdm(crate::rdm::RdmInfo),
     /// Stand van het bedieningspaneel (BCF2000).
     Surface(SurfaceInfo),
     /// Stream Deck: model, pagina's en indeling.
@@ -813,6 +844,32 @@ fn discover_targets(state: &AppState) -> Vec<std::net::Ipv4Addr> {
     out
 }
 
+/// Waar RDM zoekt: Art-Net als dat aan staat, over alle universes van de show.
+fn rdm_plan(state: &AppState) -> crate::rdm::SearchPlan {
+    let (artnet, sacn) = state
+        .net
+        .settings
+        .lock()
+        .map(|s| (s.network.artnet, s.network.sacn))
+        .unwrap_or((false, false));
+    crate::rdm::SearchPlan {
+        artnet_targets: if artnet { discover_targets(state) } else { Vec::new() },
+        universes: (1..=state.universes.max(1)).collect(),
+        sacn,
+    }
+}
+
+fn rdm_act(
+    state: &AppState,
+    uid: sterklicht_output::rdm::Uid,
+    what: crate::rdm::Action,
+) -> Result<ServerMsg, String> {
+    let tx = state.tx.clone();
+    Ok(ServerMsg::Rdm(state.rdm.act(uid, what, move |i| {
+        let _ = tx.send(to_json(&ServerMsg::Rdm(i)));
+    })?))
+}
+
 fn admin_msg(state: &AppState) -> ServerMsg {
     let show_path = |p: Option<&PathBuf>| p.map(|p| p.display().to_string());
     ServerMsg::Admin(AdminInfo {
@@ -1080,6 +1137,33 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 message: None,
             }
         }
+        ClientMsg::RdmDiscover => {
+            let tx = state.tx.clone();
+            let plan = rdm_plan(state);
+            ServerMsg::Rdm(state.rdm.discover(plan, move |i| {
+                let _ = tx.send(to_json(&ServerMsg::Rdm(i)));
+            })?)
+        }
+        ClientMsg::GetRdm => ServerMsg::Rdm(state.rdm.info()),
+        ClientMsg::RdmIdentify { uid, on } => {
+            rdm_act(state, uid, crate::rdm::Action::Identify(on))?
+        }
+        ClientMsg::RdmIdentifyOff => {
+            let tx = state.tx.clone();
+            state.rdm.identify_off_all(move |i| {
+                let _ = tx.send(to_json(&ServerMsg::Rdm(i)));
+            });
+            ServerMsg::Rdm(state.rdm.info())
+        }
+        ClientMsg::RdmRefresh { uid } => rdm_act(state, uid, crate::rdm::Action::Refresh)?,
+        ClientMsg::RdmSet { uid, change } => {
+            if let Some(a) = change.address {
+                if !(1..=512).contains(&a) {
+                    return Err("een DMX-adres gaat van 1 tot 512".into());
+                }
+            }
+            rdm_act(state, uid, crate::rdm::Action::Change(change))?
+        }
         ClientMsg::ArtnetWeb { ip } => {
             let url = format!("http://{ip}/");
             webbrowser::open(&url).map_err(|e| format!("browser openen lukte niet: {e}"))?;
@@ -1194,6 +1278,11 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
+            | ClientMsg::RdmDiscover
+            | ClientMsg::RdmIdentify { .. }
+            | ClientMsg::RdmIdentifyOff
+            | ClientMsg::RdmSet { .. }
+            | ClientMsg::RdmRefresh { .. }
     )
 }
 
@@ -1264,6 +1353,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&welcome_msg(&state)),
             to_json(&ServerMsg::Library(state.library.info())),
             to_json(&ServerMsg::Update(state.update.info())),
+            to_json(&ServerMsg::Rdm(state.rdm.info())),
             to_json(&pairing_msg(&state)),
             to_json(&ServerMsg::You {
                 tablet: device.as_ref().map(|d| d.name.clone()),

@@ -177,7 +177,7 @@ pub fn build_artaddress(bind_index: u8, change: &NodeChange) -> Result<[u8; ADDR
     Ok(p)
 }
 
-fn reusable(ip: Ipv4Addr, port: u16) -> io::Result<UdpSocket> {
+pub(crate) fn reusable(ip: Ipv4Addr, port: u16) -> io::Result<UdpSocket> {
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
     s.set_reuse_address(true)?;
     s.set_broadcast(true)?;
@@ -188,7 +188,7 @@ fn reusable(ip: Ipv4Addr, port: u16) -> io::Result<UdpSocket> {
 /// Luistert op poort 6454 (op alle kaarten: antwoorden kunnen overal
 /// binnenkomen). Houdt een ander programma die poort vast, dan een vrije
 /// poort: veel nodes antwoorden ook naar de poort van de afzender.
-fn listen_socket() -> io::Result<UdpSocket> {
+pub(crate) fn listen_socket() -> io::Result<UdpSocket> {
     reusable(Ipv4Addr::UNSPECIFIED, ARTNET_PORT).or_else(|_| reusable(Ipv4Addr::UNSPECIFIED, 0))
 }
 
@@ -246,6 +246,10 @@ pub fn program(ip: Ipv4Addr, bind_index: u8, change: &NodeChange) -> Result<(), 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    /// Tests die op poort 6454 luisteren, één tegelijk: met twee luisteraars
+    /// op dezelfde poort krijgt maar één van beide het antwoord.
+    pub(crate) static PORT_6454: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     /// Een ArtPollReply zoals een node met 2 uitgangen hem stuurt.
     pub(crate) fn reply(ip: [u8; 4], net: u8, sub: u8, sw_out: [u8; 2], name: &str) -> Vec<u8> {
@@ -329,6 +333,7 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn zoeken_vindt_een_node() {
+        let _lock = PORT_6454.lock().unwrap_or_else(|e| e.into_inner());
         // Nep-node op 127.0.0.2 die op een ArtPoll antwoordt naar poort 6454.
         let node = match reusable(Ipv4Addr::new(127, 0, 0, 2), ARTNET_PORT) {
             Ok(s) => s,

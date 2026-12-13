@@ -8,6 +8,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **RDM**: in Beheer › RDM-lampen zoek je de lampen op afstand. Je ziet per
+  lamp het type, het DMX-adres, de modus en of hij klopt met de patch. Met
+  **Identify** laat je een lamp zich zien; met **Instellen…** geef je hem een
+  andere naam, een ander adres (ook: het adres uit de patch) of een andere
+  modus. Werkt via Art-Net-nodes die RDM kunnen en via een Enttec DMX USB Pro
+  met RDM. Op Patch toont een kolom RDM welke lamp er op elk adres zit.
 - **Tabletrechten**: in Beheer › Tablet kies je per tablet **Alles**,
   **Alleen afspelen** of **Meekijken**. De lichttafel controleert dat zelf.
 - **Armatuur wisselen**: met **Wisselen…** op Patch krijgt een lamp een ander

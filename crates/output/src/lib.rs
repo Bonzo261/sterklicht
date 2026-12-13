@@ -6,7 +6,9 @@
 //! kunnen verouderen. Elk formaat heeft tests die de bytes controleren.
 
 pub mod artnet;
+pub mod artrdm;
 pub mod nodes;
+pub mod rdm;
 pub mod sacn;
 pub mod usb;
 
