@@ -293,3 +293,12 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Ga naar cue 2: bij Volgende staat "Volgende: GO als de deur dichtgaat". Druk GO: de notitie staat groot bij Huidige cue.
 4. Maak beide velden leeg en bewaar: kop en notitie zijn weg.
 
+## Test voor armatuur wisselen
+
+1. Laad de testshow en ga naar cue 2 (de pars staan in kleur). Noteer de kleur van par 21 op Live licht.
+2. Kies op Patch par 21 t/m 28 en druk **Wisselen…**. Kies **LED dimmer + RGB**, modus 4-kanaals, en druk **Wisselen**.
+3. Je ziet een melding met hoeveel waarden zijn omgezet. Het type in de lijst is nu LED dimmer + RGB en de adressen zijn gelijk gebleven.
+4. Ga naar cue 2: de pars hebben dezelfde kleur (wit is opgeteld bij rood, groen en blauw).
+5. Druk Oops: de pars zijn weer RGBW.
+6. Wissel spot 1 naar **Dimmer** (1 kanaal). De melding zegt dat een aantal waarden niets meer doet. Wissel hem terug naar de spot (11-channel): pan, tilt en gobo in de cues werken weer.
+7. Wissel spot 1 t/m 4 naar 5-channel met **Adressen opnieuw**: ze liggen dan op 1.1, 1.6, 1.11 en 1.16. Wissel ze terug naar 11-channel zonder **Adressen opnieuw**: je krijgt een melding dat het adres overlapt, en er verandert niets. Met **Adressen opnieuw** lukt het wel.

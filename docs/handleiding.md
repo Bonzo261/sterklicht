@@ -274,6 +274,27 @@ blijven gewoon kloppen, dus een omgekeerde lamp beweegt in een positiepreset
 dezelfde kant op als de rest. Eerst wordt gewisseld, dan omgekeerd. In de
 kolom **Opties** zie je wat er per lamp is ingesteld.
 
+**Armatuur wisselen.** Hangt er een ander type lamp dan waarmee je de show
+hebt gemaakt, kies dan de armaturen in de lijst en druk op **Wisselen…**. Kies
+het nieuwe type en de modus. Nummers, namen, plek op het toneel en groepen
+blijven. Cues, presets, submasters en de programmer gaan mee:
+
+- een kleur in RGB wordt omgerekend naar CMY als de nieuwe lamp alleen CMY
+  heeft, en andersom;
+- wit dat de nieuwe lamp niet heeft, gaat op in rood, groen en blauw;
+- een gobo, kleurvak of prisma gaat naar het vak met dezelfde naam (of
+  dezelfde kleur) op de nieuwe lamp. Is er geen vak met die naam, dan blijft
+  de waarde staan en meldt Sterklicht hoeveel dat er zijn;
+- waarden voor iets wat de nieuwe lamp niet heeft (bijvoorbeeld pan bij een
+  par) blijven bewaard maar doen niets. Wissel je terug, dan werken ze weer.
+
+Heeft de nieuwe modus meer kanalen, vink dan **Adressen opnieuw achter
+elkaar** aan: de lampen komen dan na elkaar te liggen, vanaf het adres van de
+eerste. Past het niet, dan verandert er niets en zie je waarom. Een profiel
+dat nog niet in de show zit, lees je eerst in of haal je uit de bibliotheek.
+Ook **Wijzigen** zet de waarden om als je daar het type of de modus verandert.
+Wisselen kun je ongedaan maken.
+
 ### Toneel
 
 Een bovenaanzicht van het toneel, met het publiek onderaan. Stel rechts de

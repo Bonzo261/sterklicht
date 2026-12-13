@@ -123,6 +123,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         PatchUpdate { .. } => ("patch wijzigen", None),
         PatchRemove { .. } => ("uit de patch halen", None),
         PatchOptions { .. } => ("omkeren en grenzen", None),
+        PatchSwap { .. } => ("armatuur wisselen", None),
         StageSize { .. } => ("toneelmaat", Some("stage".into())),
         RigAdd { .. } => ("ophangpunt toevoegen", None),
         RigUpdate { position } => ("ophangpunt verplaatsen", Some(format!("rig:{}", position.id))),
@@ -630,6 +631,15 @@ pub enum ShowCmd {
     },
     PatchRemove {
         numbers: Vec<u32>,
+    },
+    /// Armatuur wisselen: ander type of andere modus; waarden gaan mee.
+    /// Met `readdress` komen de lampen achter elkaar, vanaf het adres van de eerste.
+    PatchSwap {
+        fixtures: Vec<u32>,
+        type_key: String,
+        mode: String,
+        #[serde(default)]
+        readdress: bool,
     },
     /// Omkeren, wisselen en grenzen voor één of meer lampen.
     PatchOptions {
@@ -1310,10 +1320,69 @@ impl ShowControl {
             }
             ShowCmd::PatchUpdate { number, fixture } => {
                 let renumber = fixture.number != number;
+                let old = show.patch.get(number).map(|r| r.mode.clone());
                 show.patch.update(number, fixture.clone(), universes)?;
                 if renumber {
                     rename_fixture(show, programmer, number, fixture.number);
                 }
+                let new = show.patch.get(fixture.number).map(|r| r.mode.clone());
+                if let (Some(old), Some(new)) = (old, new) {
+                    if old != new {
+                        let st = convert_fixture(show, programmer, fixture.number, &old, &new);
+                        *message = Some(swap_message(1, st));
+                    }
+                }
+                SHOW
+            }
+            ShowCmd::PatchSwap { fixtures, type_key, mode, readdress } => {
+                let mut nums = fixtures;
+                nums.sort_unstable();
+                nums.dedup();
+                if nums.is_empty() {
+                    return Err("kies eerst een of meer armaturen".into());
+                }
+                let kind = show
+                    .patch
+                    .kind(&type_key)
+                    .ok_or_else(|| format!("onbekend type \"{type_key}\""))?;
+                let new = kind
+                    .mode(&mode)
+                    .ok_or_else(|| format!("{} heeft geen modus \"{mode}\"", kind.name))?
+                    .clone();
+                let mut olds = Vec::new();
+                for n in &nums {
+                    let r =
+                        show.patch.get(*n).ok_or_else(|| format!("armatuur {n} bestaat niet"))?;
+                    olds.push((*n, r.mode.clone()));
+                }
+                let mut trial = show.patch.clone();
+                let (mut universe, mut address) = (0, 0);
+                for (i, n) in nums.iter().enumerate() {
+                    let f = trial.fixtures.iter_mut().find(|f| f.number == *n).expect("bestaat");
+                    f.type_key = type_key.clone();
+                    f.mode = mode.clone();
+                    if readdress {
+                        if i == 0 {
+                            (universe, address) = (f.universe, f.address);
+                        }
+                        f.universe = universe;
+                        f.address = address;
+                        let next = address as u32 + new.footprint().max(1) as u32;
+                        address = next.min(u16::MAX as u32) as u16;
+                    }
+                }
+                for n in &nums {
+                    let f = trial.fixtures.iter().find(|f| f.number == *n).expect("bestaat");
+                    trial
+                        .check(f, universes, Some(*n))
+                        .map_err(|e| format!("armatuur {n}: {e}"))?;
+                }
+                show.patch = trial;
+                let mut st = sterklicht_show::SwapStats::default();
+                for (n, old) in olds {
+                    st.add(convert_fixture(show, programmer, n, &old, &new));
+                }
+                *message = Some(swap_message(nums.len(), st));
                 SHOW
             }
             ShowCmd::StageSize { width, depth, audience, wings } => {
@@ -2095,6 +2164,39 @@ fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u
             *f = to;
         }
     }
+}
+
+/// Zet de waarden van lamp `n` om naar een nieuwe modus, ook in de programmer.
+fn convert_fixture(
+    show: &mut Show,
+    programmer: &mut Programmer,
+    n: u32,
+    old: &sterklicht_show::Mode,
+    new: &sterklicht_show::Mode,
+) -> sterklicht_show::SwapStats {
+    let mut st = sterklicht_show::swap::convert_show(show, n, old, new);
+    if let Some(m) = programmer.values.get_mut(&n) {
+        st.add(sterklicht_show::swap::convert(m, old, new));
+    }
+    st
+}
+
+fn swap_message(count: usize, st: sterklicht_show::SwapStats) -> String {
+    let mut s = if count == 1 {
+        "Armatuur gewisseld".to_string()
+    } else {
+        format!("{count} armaturen gewisseld")
+    };
+    if st.converted > 0 {
+        s += &format!("; {} waarden omgezet", st.converted);
+    }
+    if st.unmatched > 0 {
+        s += &format!("; {} vakken zonder gelijke naam (ongewijzigd)", st.unmatched);
+    }
+    if st.unused > 0 {
+        s += &format!("; {} waarden doen niets meer op deze lamp", st.unused);
+    }
+    s
 }
 
 /// Voeg een profiel toe (of vervang het). Gepatchte armaturen van dit type
@@ -2960,6 +3062,32 @@ mod tests {
         assert_eq!(c.masters().subs[&5], 0);
         // Waarden opslaan op een groepsmaster mag niet.
         assert!(c.apply(cmd(r#"{"op":"store_sub","id":5,"name":"","merge":false}"#)).is_err());
+    }
+
+    #[test]
+    fn armatuur_wisselen() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"sterklicht/rgbw","mode":"4-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"select","fixtures":[1,2]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"set","attr":"red","value":30000}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"set","attr":"white","value":1000}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        // Dimmer + RGB heeft 4 kanalen: zelfde adressen passen.
+        let swap = r#"{"op":"patch_swap","fixtures":[1,2],"type_key":"sterklicht/drgb","mode":"4-kanaals"}"#;
+        c.apply(cmd(swap)).unwrap();
+        {
+            let g = c.lock();
+            let v = &g.show.cues.cues[0].values[&2];
+            assert_eq!(v[&Attribute::Red], Value::Raw(31000), "wit opgeteld bij rood");
+            assert!(!v.contains_key(&Attribute::White));
+            assert_eq!(g.show.patch.fixtures[1].type_key, "sterklicht/drgb");
+        }
+        // Naar 5 kanalen per lamp: overlapt, tenzij opnieuw geadresseerd.
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":3,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":20}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"patch_swap","fixtures":[1,2],"type_key":"sterklicht/rgbw","mode":"4-kanaals","readdress":true}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"patch_swap","fixtures":[1,2],"type_key":"sterklicht/dimmer","mode":"9-kanaals"}"#)).is_err());
+        let g = c.lock();
+        assert_eq!(g.show.patch.fixtures[1].address, 5);
     }
 
     #[test]

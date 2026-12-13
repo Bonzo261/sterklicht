@@ -28,6 +28,7 @@ pub mod programmer;
 pub mod render;
 pub mod smoke;
 pub mod stage;
+pub mod swap;
 pub mod values;
 
 pub use cue::{Cue, CueList, CueNumber, GroupTimes, Part, RecordMode, Timing, Trigger};
@@ -42,4 +43,5 @@ pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved};
 pub use playback::{ListPlayback, ListStatus, MoveInBlack, Playback, PlaybackStatus};
 pub use programmer::Programmer;
 pub use stage::{Place, RigKind, RigPosition, Stage};
+pub use swap::SwapStats;
 pub use values::{Levels, Value, Values};
