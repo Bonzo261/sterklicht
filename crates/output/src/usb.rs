@@ -1,6 +1,6 @@
 //! DMX rechtstreeks uit de computer via een USB-DMX-adapter, zonder node.
 //!
-//! Drie soorten adapters:
+//! Vier soorten adapters:
 //!
 //! - **uDMX** (Anyma en de vele klonen, USB 16c0:05dc): de adapter krijgt de
 //!   waarden via een USB-"control transfer" en maakt zelf het DMX-signaal.
@@ -13,6 +13,14 @@
 //!   met een FTDI-chip): seriële poort, kale RS-485-omzetter. Sterklicht maakt
 //!   het signaal zelf: break, mark-after-break en 513 bytes op 250 000 baud,
 //!   8N2, zo'n 40 keer per seconde.
+//!
+//! - **Obsidian NX-DMX en Martin M-DMX** (USB 11be:e1aa en 11be:f0aa): twee
+//!   DMX-aansluitingen in één kastje, via WinUSB (de driver uit de Onyx-
+//!   installatie werkt). Na een opstartreeks van vendor requests krijgt elke
+//!   aansluiting doorlopend blokken van 576 bytes via een bulk-endpoint: negen
+//!   pakketjes van 64 bytes, elk met het eerste kanaal (2 bytes, LSB eerst) en
+//!   62 kanalen. Aansluiting 1 is endpoint 0x04, aansluiting 2 is 0x02. In
+//!   Sterklicht heet een aansluiting `mdmx:1` of `mdmx:2`.
 //!
 //! Elke adapter heeft een eigen thread, zodat een trage of losgetrokken adapter
 //! de uitvoerlus (en dus Art-Net en sACN) nooit ophoudt. Valt de adapter weg,
@@ -40,6 +48,8 @@ pub enum UsbKind {
     Pro,
     /// Enttec Open DMX USB en kale FTDI-kabels.
     Open,
+    /// Obsidian NX-DMX en Martin M-DMX: twee aansluitingen per kastje.
+    Mdmx,
 }
 
 impl UsbKind {
@@ -48,7 +58,13 @@ impl UsbKind {
             UsbKind::Udmx => "uDMX",
             UsbKind::Pro => "DMX USB Pro",
             UsbKind::Open => "Open DMX",
+            UsbKind::Mdmx => "NX-DMX",
         }
+    }
+
+    /// Moet elk frame opnieuw krijgen, ook zonder wijziging.
+    fn continuous(self) -> bool {
+        matches!(self, UsbKind::Open | UsbKind::Mdmx)
     }
 }
 
@@ -56,7 +72,9 @@ impl UsbKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct UsbPort {
     /// Waarmee de adapter wordt geopend: `COM3` of `/dev/ttyUSB0` voor een
-    /// seriële adapter; voor een uDMX `udmx` of `udmx:<serienummer>`.
+    /// seriële adapter; voor een uDMX `udmx` of `udmx:<serienummer>`; voor
+    /// een aansluiting van een NX-DMX `mdmx:1` of `mdmx:2` (bij meer kastjes
+    /// `mdmx#2:1` enz.).
     pub port: String,
     /// Wat de adapter over zichzelf zegt, bijv. "ENTTEC · DMX USB PRO".
     pub description: String,
@@ -74,6 +92,9 @@ const FTDI_VID: u16 = 0x0403;
 /// uDMX gebruikt het gedeelde V-USB-nummer van Objective Development.
 pub const UDMX_VID: u16 = 0x16c0;
 pub const UDMX_PID: u16 = 0x05dc;
+/// Martin/Obsidian: M-DMX (f0aa) en NX-DMX (e1aa, "NX DMX2").
+pub const MDMX_VID: u16 = 0x11be;
+pub const MDMX_PIDS: [u16; 2] = [0xf0aa, 0xe1aa];
 
 /// Raadt de soort van een seriële adapter aan zijn naam. Bij twijfel `None`:
 /// dan kiest de gebruiker zelf.
@@ -94,6 +115,7 @@ pub fn guess_kind(vid: u16, manufacturer: &str, product: &str) -> Option<UsbKind
 /// Alle uDMX'en en seriële USB-poorten, uDMX eerst, daarna op poortnaam.
 pub fn list_ports() -> Vec<UsbPort> {
     let mut list = list_udmx();
+    list.extend(list_mdmx());
     list.extend(list_serial());
     list
 }
@@ -174,6 +196,61 @@ fn list_udmx() -> Vec<UsbPort> {
         .collect()
 }
 
+fn is_mdmx(vid: u16, pid: u16) -> bool {
+    vid == MDMX_VID && MDMX_PIDS.contains(&pid)
+}
+
+/// Elk NX-DMX-kastje geeft twee regels: aansluiting 1 en 2.
+fn list_mdmx() -> Vec<UsbPort> {
+    let Ok(devices) = nusb::list_devices().wait() else { return Vec::new() };
+    let found: Vec<nusb::DeviceInfo> =
+        devices.filter(|d| is_mdmx(d.vendor_id(), d.product_id())).collect();
+    let mut list = Vec::new();
+    for (i, d) in found.iter().enumerate() {
+        let product = d.product_string().unwrap_or("NX-DMX");
+        for connector in 1..=2 {
+            list.push(UsbPort {
+                port: mdmx_port_name(i, connector),
+                description: format!("{} · DMX {connector}", describe(d.manufacturer_string().unwrap_or(""), product, d.vendor_id(), d.product_id())),
+                vid: d.vendor_id(),
+                pid: d.product_id(),
+                serial: d.serial_number().map(str::to_string),
+                guess: Some(UsbKind::Mdmx),
+                problem: driver_problem(d).map(|_| {
+                    "Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.".to_string()
+                }),
+            });
+        }
+    }
+    list
+}
+
+/// `mdmx:1` voor het eerste kastje, `mdmx#2:1` voor het tweede.
+fn mdmx_port_name(index: usize, connector: u8) -> String {
+    if index == 0 {
+        format!("mdmx:{connector}")
+    } else {
+        format!("mdmx#{}:{connector}", index + 1)
+    }
+}
+
+/// Uit `mdmx:2` of `mdmx#3:1`: (kastje vanaf 0, aansluiting 1 of 2).
+fn parse_mdmx_port(port: &str) -> Option<(usize, u8)> {
+    let rest = port.strip_prefix("mdmx")?;
+    let (index, connector) = match rest.strip_prefix('#') {
+        Some(r) => {
+            let (n, c) = r.split_once(':')?;
+            (n.parse::<usize>().ok()?.checked_sub(1)?, c)
+        }
+        None => (0, rest.strip_prefix(':').unwrap_or("1")),
+    };
+    match connector {
+        "1" => Some((index, 1)),
+        "2" => Some((index, 2)),
+        _ => None,
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn driver_problem(d: &nusb::DeviceInfo) -> Option<String> {
     match d.driver() {
@@ -220,6 +297,25 @@ pub fn build_pro_packet(data: &[u8; CHANNELS]) -> [u8; PRO_PACKET_LEN] {
     p[5..5 + CHANNELS].copy_from_slice(data);
     p[PRO_PACKET_LEN - 1] = PRO_END;
     p
+}
+
+const MDMX_PACKET: usize = 64;
+const MDMX_PER_PACKET: usize = 62;
+pub const MDMX_FRAME_LEN: usize = 9 * MDMX_PACKET;
+
+/// Een NX-DMX-blok: negen pakketjes van 64 bytes, elk met het eerste kanaal
+/// (vanaf 0, LSB eerst) en 62 kanalen.
+pub fn build_mdmx_frame(data: &[u8; CHANNELS]) -> [u8; MDMX_FRAME_LEN] {
+    let mut f = [0u8; MDMX_FRAME_LEN];
+    for (i, packet) in f.chunks_mut(MDMX_PACKET).enumerate() {
+        let first = i * MDMX_PER_PACKET;
+        packet[..2].copy_from_slice(&(first as u16).to_le_bytes());
+        let end = (first + MDMX_PER_PACKET).min(CHANNELS);
+        if first < end {
+            packet[2..2 + end - first].copy_from_slice(&data[first..end]);
+        }
+    }
+    f
 }
 
 /// Een Open-DMX-frame: startcode 0 en 512 kanalen.
@@ -424,6 +520,128 @@ impl Link for UdmxLink {
     }
 }
 
+struct MdmxLink {
+    _iface: Arc<nusb::Interface>,
+    ep: nusb::Endpoint<nusb::transfer::Bulk, nusb::transfer::Out>,
+}
+
+impl Link for MdmxLink {
+    fn write_frame(&mut self, data: &[u8; CHANNELS]) -> Result<(), String> {
+        let done = self
+            .ep
+            .transfer_blocking(build_mdmx_frame(data).to_vec().into(), Duration::from_secs(1));
+        done.status.map_err(|e| {
+            let _ = self.ep.clear_halt().wait();
+            match e {
+                nusb::transfer::TransferError::Disconnected => "adapter losgekoppeld".to_string(),
+                e => e.to_string(),
+            }
+        })
+    }
+}
+
+/// Geopende NX-DMX-kastjes: de twee aansluitingen delen één interface.
+static MDMX_OPEN: Mutex<Vec<(String, Weak<nusb::Interface>)>> = Mutex::new(Vec::new());
+
+/// Opstartreeks zoals Onyx die stuurt; zonder deze reeks geeft een vers
+/// aangesloten NX-DMX geen DMX. Fouten zijn niet erg.
+fn mdmx_init(i: &nusb::Interface) {
+    use nusb::transfer::{ControlIn, ControlOut, ControlType, Recipient};
+    let t = Duration::from_millis(500);
+    let read = |request: u8, index: u16, length: u16| {
+        let _ = i
+            .control_in(
+                ControlIn {
+                    control_type: ControlType::Vendor,
+                    recipient: Recipient::Device,
+                    request,
+                    value: 0,
+                    index,
+                    length,
+                },
+                t,
+            )
+            .wait();
+    };
+    let write = |request: u8, value: u16, index: u16| {
+        let _ = i
+            .control_out(
+                ControlOut {
+                    control_type: ControlType::Vendor,
+                    recipient: Recipient::Device,
+                    request,
+                    value,
+                    index,
+                    data: &[],
+                },
+                t,
+            )
+            .wait();
+        thread::sleep(Duration::from_millis(15));
+    };
+    let enable = || {
+        write(28, 1, 0);
+        write(28, 1, 1);
+        write(28, 0, 0);
+        write(28, 0, 1);
+    };
+    read(1, 0, 16);
+    read(0, 0, 16);
+    read(19, 0, 1);
+    read(19, 1, 1);
+    enable();
+    write(23, 0, 0x2000);
+    write(23, 0, 0x2001);
+    enable();
+}
+
+fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
+    let (index, connector) =
+        parse_mdmx_port(port).ok_or_else(|| format!("onbekende NX-DMX-aansluiting \"{port}\""))?;
+    let devices =
+        nusb::list_devices().wait().map_err(|e| format!("USB-apparaten niet te lezen ({e})"))?;
+    let found: Vec<nusb::DeviceInfo> =
+        devices.filter(|d| is_mdmx(d.vendor_id(), d.product_id())).collect();
+    let info = found
+        .get(index)
+        .ok_or_else(|| "geen NX-DMX gevonden. Is het kastje aangesloten?".to_string())?;
+    if driver_problem(info).is_some() {
+        return Err("Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.".into());
+    }
+    let key = format!("{}-{:?}", info.bus_id(), info.port_chain());
+    let iface = {
+        let mut open = MDMX_OPEN.lock().map_err(|_| "intern probleem".to_string())?;
+        open.retain(|(_, w)| w.strong_count() > 0);
+        match open.iter().find(|(k, _)| *k == key).and_then(|(_, w)| w.upgrade()) {
+            Some(i) => i,
+            None => {
+                let explain = |e: nusb::Error| {
+                    let hint = match e.kind() {
+                        nusb::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
+                            " Geen toegang: zet de udev-regel voor de NX-DMX erop en steek het kastje opnieuw in."
+                        }
+                        nusb::ErrorKind::Busy => " Is het in gebruik door een ander programma (bijv. Onyx)?",
+                        _ => "",
+                    };
+                    format!("{e}.{hint}")
+                };
+                let dev = info.open().wait().map_err(explain)?;
+                let iface = dev.detach_and_claim_interface(0).wait().map_err(explain)?;
+                let _ = iface.set_alt_setting(0).wait();
+                mdmx_init(&iface);
+                let iface = Arc::new(iface);
+                open.push((key, Arc::downgrade(&iface)));
+                iface
+            }
+        }
+    };
+    let address = if connector == 1 { 0x04 } else { 0x02 };
+    let ep = iface
+        .endpoint::<nusb::transfer::Bulk, nusb::transfer::Out>(address)
+        .map_err(|e| format!("aansluiting {connector} niet te openen ({e})"))?;
+    Ok(Box::new(MdmxLink { _iface: iface, ep }))
+}
+
 /// Korte, nauwkeurige pauze (thread::sleep is op Windows vaak 1-15 ms).
 fn spin(d: Duration) {
     let end = Instant::now() + d;
@@ -509,6 +727,7 @@ fn open_udmx(port: &str) -> Result<Box<dyn Link>, String> {
 fn open(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
     match kind {
         UsbKind::Udmx => open_udmx(port),
+        UsbKind::Mdmx => open_mdmx(port),
         _ => open_serial(port, kind),
     }
 }
@@ -777,7 +996,7 @@ fn worker(port: &str, kind: UsbKind, shared: &Shared) {
             continue;
         };
 
-        let data = if kind == UsbKind::Open {
+        let data = if kind.continuous() {
             // Vast ritme: elk frame opnieuw, ook als er niets verandert.
             let now = Instant::now();
             if now < next_frame {
@@ -874,6 +1093,43 @@ mod tests {
         assert!(is_udmx(0x16c0, 0x05dc, None), "zonder naam (Windows zonder driver) toch tonen");
         assert!(!is_udmx(0x16c0, 0x05dc, Some("USBasp")), "ander V-USB-apparaat");
         assert!(!is_udmx(0x0403, 0x6001, Some("uDMX")));
+    }
+
+    #[test]
+    fn nx_dmx_blok() {
+        let mut data = [0u8; CHANNELS];
+        data[0] = 255;
+        data[62] = 9;
+        data[511] = 7;
+        let f = build_mdmx_frame(&data);
+        assert_eq!(f.len(), 576);
+        assert_eq!(&f[..3], &[0, 0, 255]);
+        assert_eq!(&f[64..67], &[62, 0, 9], "tweede pakket begint bij kanaal 63");
+        assert_eq!(&f[512..514], &[0xf0, 0x01], "laatste pakket: 496");
+        assert_eq!(f[512 + 2 + 15], 7);
+        assert!(f[512 + 2 + 16..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn nx_dmx_aansluitingen() {
+        assert_eq!(parse_mdmx_port("mdmx:1"), Some((0, 1)));
+        assert_eq!(parse_mdmx_port("mdmx:2"), Some((0, 2)));
+        assert_eq!(parse_mdmx_port("mdmx"), Some((0, 1)));
+        assert_eq!(parse_mdmx_port("mdmx#2:2"), Some((1, 2)));
+        assert_eq!(parse_mdmx_port("mdmx:3"), None);
+        assert_eq!(parse_mdmx_port("udmx"), None);
+        assert_eq!(mdmx_port_name(0, 2), "mdmx:2");
+        assert_eq!(mdmx_port_name(1, 1), "mdmx#2:1");
+        assert!(is_mdmx(0x11be, 0xe1aa));
+        assert!(is_mdmx(0x11be, 0xf0aa));
+        assert!(!is_mdmx(0x11be, 0x0001));
+    }
+
+    #[test]
+    fn ontbrekende_nx_dmx_geeft_melding() {
+        let mut out = UsbDmxOutput::new("mdmx#9:1", UsbKind::Mdmx, 1).unwrap();
+        let err = first_error(&mut out);
+        assert!(err.to_string().contains("NX-DMX"), "{err}");
     }
 
     #[test]

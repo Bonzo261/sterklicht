@@ -703,6 +703,9 @@ sudo udevadm control --reload-rules</pre>
         <p><b>uDMX op Linux:</b> met het .deb-pakket is dit al geregeld. Met de AppImage geef je jezelf eenmalig toegang met deze opdracht in een terminal, en steek de adapter daarna opnieuw in:</p>
         <pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="16c0", ATTR{idProduct}=="05dc", MODE="0666"' | sudo tee /etc/udev/rules.d/50-udmx.rules
 sudo udevadm control --reload-rules</pre>
+        <p><b>Obsidian NX-DMX / Martin M-DMX:</b> het kastje heeft twee DMX-aansluitingen; elke aansluiting is een eigen regel (DMX 1 en DMX 2), dus twee universes uit één kastje. Op Windows werkt de driver die met Onyx wordt geïnstalleerd (of WinUSB via Zadig). Onyx moet dicht zijn: maar één programma tegelijk kan het kastje gebruiken. Op Linux met de AppImage geef je jezelf toegang met:</p>
+        <pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="11be", MODE="0666"' | sudo tee /etc/udev/rules.d/50-nxdmx.rules
+sudo udevadm control --reload-rules</pre>
         <p><b>Enttec DMX USB Pro / Open DMX op Linux:</b> zet jezelf in de groep dialout (<code>sudo usermod -aG dialout $USER</code>) en log opnieuw in.</p>
         <p><b>Enttec op Windows:</b> zie je geen COM-poort, zet dan in Apparaatbeheer bij de adapter onder Geavanceerd "Load VCP" aan.</p>
       </details>
