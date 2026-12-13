@@ -574,6 +574,13 @@ op zwart (de knop knippert rood zolang blackout aan staat).
 De eerste 7 submasters en de grandmaster staan ook in de onderbalk van elk
 scherm (de speelbalk).
 
+**Groepsmasters.** Met **Nieuwe groepsmaster…** maak je een fader die alle
+lampen van een groep dimt, bovenop de cues, submasters en de programmer. Een
+groepsmaster staat vol als je hem maakt (en na het openen van een show); schuif
+hem omlaag om de groep zachter te zetten, of dicht om hem uit te zetten. Zo
+houd je bijvoorbeeld het front tijdens een scène iets lager zonder cues aan te
+passen. Kleur en positie raakt hij niet, en Stellen en Highlight ook niet.
+
 **Cuelijst-faders.** Een fader kan ook een eigen cuelijst spelen, los van de
 hoofdcuelijst: bijvoorbeeld een kleurenreeks voor een band, of een scène die je
 er tijdens de voorstelling bij haalt. Maak er een met **Nieuwe cuelijst-fader…**

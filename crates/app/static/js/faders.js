@@ -13,7 +13,7 @@ function renderSubs() {
   $("subsempty").hidden = list.length > 0;
   const box = $("subs");
   const ids = list.map((x) => x.id).join(",");
-  const fxKey = list.map((x) => x.effects.map((e) => e.id).join("+") + (x.cues ? "|" + JSON.stringify(x.cues) : "")).join(",");
+  const fxKey = list.map((x) => x.effects.map((e) => e.id).join("+") + (x.cues ? "|" + JSON.stringify(x.cues) : "") + (x.group ? "g" + x.group : "")).join(",");
   if (box.dataset.ids !== ids || box.dataset.fx !== fxKey || list.some((x) => box.querySelector('[data-id="' + x.id + '"] .vname').textContent !== x.name)) {
     box.dataset.ids = ids;
     box.dataset.fx = fxKey;
@@ -40,9 +40,10 @@ function renderSubs() {
         onclick: async () => {
           if (await ask("Submaster " + sub.id + " verwijderen?", [{ text: "“" + sub.name + "” wordt verwijderd. Cues blijven zoals ze zijn." }], "Verwijderen")) cmd("delete_sub", { id: sub.id });
         } }, "×");
-      box.append(el("div", { class: "vfader" + (sub.cues ? " list" : ""), dataset: { id: sub.id } },
+      box.append(el("div", { class: "vfader" + (sub.cues ? " list" : "") + (sub.group ? " grp" : ""), dataset: { id: sub.id } },
         el("div", { class: "vnum" }, String(sub.id), del),
         el("div", { class: "vname", title: sub.fixtures.length + " armaturen" }, sub.name),
+        sub.group ? el("div", { class: "vkind", title: "Groepsmaster: dimt " + groupName(sub.group) + ", bovenop cues en programmer" }, "Groepsmaster") : null,
         sub.cues ? subCueList(sub) : null,
         sub.effects.length ? el("div", { class: "vfx", title: "Effecten op deze fader: de fader is de sterkte" },
           sub.effects.map((e) => el("span", null, e.name,
@@ -110,6 +111,19 @@ async function recordOnFader(id) {
   }
   cmd("sub_record", { id: target, number: r.number.trim() || null, label: r.label.trim() });
 }
+$("sub-group").onclick = async () => {
+  const groups = (S.show && S.show.groups) || [];
+  if (!groups.length) { message("Er zijn nog geen groepen. Maak er een op Programmeren (Pools › Groepen).", true); return; }
+  const all = (S.show && S.show.submasters) || [];
+  const free = all.reduce((a, x) => Math.max(a, x.id), 0) + 1;
+  const r = await ask("Nieuwe groepsmaster", [
+    { text: "Een groepsmaster dimt alle lampen van een groep, bovenop de cues, submasters en de programmer. Hij staat vol als je hem maakt; schuif hem omlaag om de groep zachter te zetten." },
+    { id: "group", label: "Groep", value: String(groups[0].id), options: groups.map((g) => [String(g.id), g.id + " · " + g.name]) },
+    { id: "id", label: "Fader (1–99)", value: String(free), inputmode: "numeric", row: 1 },
+    { id: "name", label: "Naam (leeg = naam van de groep)", value: "", row: 1, wide: true },
+  ], "Maken");
+  if (r) cmd("sub_group", { id: Number(r.id), group: Number(r.group), name: r.name.trim() });
+};
 $("sub-list").onclick = async () => {
   const all = (S.show && S.show.submasters) || [];
   const free = all.reduce((a, x) => Math.max(a, x.id), 0) + 1;

@@ -392,7 +392,7 @@ impl Link {
                 let (on, list) = {
                     let core = self.show.lock();
                     let list = core.show.submasters.get(id).is_some_and(|s| s.cues.is_some());
-                    (core.sub_levels.get(&id).copied().unwrap_or(0) > 0, list)
+                    (core.sub_level(id) > 0, list)
                 };
                 if list {
                     return actions::run(&self.show, Action::SubGo(id), None);
@@ -477,7 +477,7 @@ impl Link {
             PanelMode::Masters => {
                 let core = self.show.lock();
                 for i in 0..7u8 {
-                    let v = core.sub_levels.get(&sub_id(info.sub_page, i)).copied().unwrap_or(0);
+                    let v = core.sub_level(sub_id(info.sub_page, i));
                     faders[i as usize] = level8(v);
                     leds[i as usize] = v > 0;
                 }
@@ -548,7 +548,7 @@ impl Link {
 fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
     Some(match action {
         Action::Grandmaster => level8(core.grandmaster),
-        Action::Sub(id) => level8(core.sub_levels.get(&id).copied().unwrap_or(0)),
+        Action::Sub(id) => level8(core.sub_level(id)),
         Action::FxSpeed => actions::level_of(core.fx_speed),
         Action::SubSpeed(id) => actions::level_of(core.sub_speed.get(&id).copied().unwrap_or(1.0)),
         _ => return None,
@@ -564,7 +564,7 @@ pub(crate) fn action_lit(
     match action {
         Action::Blackout => core.blackout,
         Action::Pause => core.playback.paused(),
-        Action::Sub(id) => core.sub_levels.get(&id).copied().unwrap_or(0) > 0,
+        Action::Sub(id) => core.sub_level(id) > 0,
         Action::SubGo(id) => core.sub_play.get(&id).is_some_and(|lp| lp.current().is_some()),
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),

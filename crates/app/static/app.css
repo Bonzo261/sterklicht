@@ -841,3 +841,6 @@ table.tracking tr.sel th.cue { background: var(--navy); }
 .trackwrap .legend i.st-tracked { color: #8c93a3; background: #1d2026; }
 
 td.opts { color: var(--yellow); font-size: 12px; white-space: nowrap; }
+
+.vfader .vkind { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.vfader.grp { border-style: dashed; }

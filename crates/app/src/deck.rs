@@ -372,7 +372,7 @@ fn describe(
         Action::Blackout => ("Black-out".into(), String::new(), lit),
         Action::Grandmaster => ("GM".into(), pct(core.grandmaster), false),
         Action::Sub(id) => {
-            let level = core.sub_levels.get(&id).copied().unwrap_or(0);
+            let level = core.sub_level(id);
             let name = core.show.submasters.get(id).map(|s| s.name.trim()).unwrap_or("");
             let title = if name.is_empty() { format!("Sub {id}") } else { name.to_string() };
             let sub = match (name.is_empty(), level > 0) {

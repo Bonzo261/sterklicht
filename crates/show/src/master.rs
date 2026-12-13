@@ -29,6 +29,10 @@ pub struct Submaster {
     /// Back) in plaats van vaste waarden. De fader is dan de sterkte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cues: Option<crate::cue::CueList>,
+    /// Groepsmaster: deze fader dimt de lampen van een groep, bovenop alles.
+    /// Staat standaard op vol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<u32>,
 }
 
 /// Alle submasters van een show.
@@ -64,6 +68,9 @@ impl Submasters {
                     "submaster {id} is een cuelijst-fader; neem daar een cue op in plaats van waarden"
                 ));
             }
+            if s.group.is_some() {
+                return Err(format!("submaster {id} is een groepsmaster; kies een ander nummer"));
+            }
             if !name.trim().is_empty() {
                 s.name = name;
             }
@@ -77,7 +84,7 @@ impl Submasters {
             return Ok(());
         }
         let name = if name.trim().is_empty() { format!("Sub {id}") } else { name };
-        self.list.push(Submaster { id, name, values, effects, cues: None });
+        self.list.push(Submaster { id, name, values, effects, cues: None, group: None });
         self.list.sort_by_key(|s| s.id);
         Ok(())
     }
@@ -97,6 +104,28 @@ impl Submasters {
             values: Values::new(),
             effects: Vec::new(),
             cues: Some(crate::cue::CueList::default()),
+            group: None,
+        });
+        self.list.sort_by_key(|s| s.id);
+        Ok(())
+    }
+
+    /// Maakt een groepsmaster voor groep `group`.
+    pub fn add_group_master(&mut self, id: u32, group: u32, name: String) -> Result<(), String> {
+        if id == 0 || id > 99 {
+            return Err("submasters gaan van 1 tot 99".into());
+        }
+        if self.get(id).is_some() {
+            return Err(format!("submaster {id} bestaat al; kies een ander nummer"));
+        }
+        let name = if name.trim().is_empty() { format!("Groep {group}") } else { name };
+        self.list.push(Submaster {
+            id,
+            name,
+            values: Values::new(),
+            effects: Vec::new(),
+            cues: None,
+            group: Some(group),
         });
         self.list.sort_by_key(|s| s.id);
         Ok(())
@@ -177,6 +206,28 @@ pub fn apply_fader(base: &mut Levels, content: Levels, level: u16) {
                 entry.insert(a, cur.max(scaled));
             } else {
                 entry.insert(a, v);
+            }
+        }
+    }
+}
+
+/// Groepsmasters: elke fader schaalt de intensiteit van de lampen in zijn
+/// groep. Staan er meer op dezelfde lamp, dan tellen ze allemaal mee.
+pub fn apply_group_masters(
+    levels: &mut Levels,
+    subs: &Submasters,
+    faders: &dyn Fn(u32) -> u16,
+    palettes: &Palettes,
+) {
+    for s in &subs.list {
+        let Some(g) = s.group.and_then(|g| palettes.group(g)) else { continue };
+        let level = faders(s.id);
+        if level == FULL {
+            continue;
+        }
+        for f in &g.fixtures {
+            if let Some(d) = levels.get_mut(f).and_then(|a| a.get_mut(&Attribute::Dimmer)) {
+                *d = (*d as u32 * level as u32 / FULL as u32) as u16;
             }
         }
     }
