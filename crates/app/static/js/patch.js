@@ -115,6 +115,7 @@ function renderPatch() {
   }
   $("patch-edit").disabled = patchSel.size !== 1;
   $("patch-opts").disabled = patchSel.size === 0;
+  $("patch-swap").disabled = patchSel.size === 0;
   $("patch-remove").disabled = patchSel.size === 0;
 }
 
@@ -144,6 +145,41 @@ $("patch-opts").onclick = async () => {
   const max = Math.round(Number(String(r.max_level).replace(",", ".")));
   if (!(max >= 1 && max <= 100)) { message("De hoogste intensiteit gaat van 1 tot 100%.", true); return; }
   cmd("patch_options", { fixtures: nums, options: { invert_pan: r.invert_pan, invert_tilt: r.invert_tilt, swap_pan_tilt: r.swap_pan_tilt, max_level: max } });
+};
+
+$("patch-swap").onclick = async () => {
+  const nums = [...patchSel].sort((a, b) => a - b);
+  if (!nums.length) return;
+  const first = fixtures().find((x) => x.number === nums[0]);
+  if (!first) return;
+  const opts = types().map((t) => [t.key, (t.builtin ? "" : (t.manufacturer || "Overig") + " · ") + t.name]);
+  const modesOf = (k) => { const t = typeByKey(k); return t ? t.modes : []; };
+  const pending = ask(nums.length === 1 ? "Armatuur " + nums[0] + " wisselen" : nums.length + " armaturen wisselen", [
+    { text: "Kies het nieuwe type. Nummers, namen, plek op het toneel en groepen blijven. Cues, presets en submasters gaan mee: RGB en CMY worden omgerekend, wit gaat op in de kleur, en gobo's en kleurvakken gaan naar het vak met dezelfde naam. Een ander profiel staat hier pas als je het eerst in Patch hebt ingelezen of uit de bibliotheek hebt gehaald." },
+    { id: "type", label: "Nieuw type", options: opts, value: first.type_key, wide: true },
+    { id: "mode", label: "Modus", options: [], wide: true },
+    { id: "readdress", label: "Adressen opnieuw achter elkaar, vanaf " + first.universe + "." + first.address, type: "checkbox", value: false },
+    { text: "" },
+  ], "Wisselen");
+  const tsel = $("ask-type"), msel = $("ask-mode"), info = $("askbody").lastElementChild;
+  const fill = () => {
+    const keep = msel.value;
+    msel.replaceChildren();
+    for (const m of modesOf(tsel.value)) msel.append(new Option(m.name + " (" + m.footprint + " kan.)", m.name));
+    if (modesOf(tsel.value).some((m) => m.name === keep)) msel.value = keep;
+    note();
+  };
+  const note = () => {
+    const m = modesOf(tsel.value).find((x) => x.name === msel.value);
+    const grow = m && nums.some((n) => { const f = fixtures().find((x) => x.number === n); return f && m.footprint > f.footprint; });
+    info.textContent = grow && !$("ask-readdress").checked ? "Let op: de nieuwe modus heeft meer kanalen. Past het niet, kies dan Adressen opnieuw." : "";
+  };
+  tsel.onchange = fill; msel.onchange = note; $("ask-readdress").onchange = note;
+  fill();
+  if (modesOf(first.type_key).some((m) => m.name === first.mode)) { msel.value = first.mode; note(); }
+  const r = await pending;
+  if (!r || !r.mode) return;
+  cmd("patch_swap", { fixtures: nums, type_key: r.type, mode: r.mode, readdress: r.readdress });
 };
 
 function renderTypes() {
@@ -249,4 +285,4 @@ $("show-test").onclick = async () => {
   if (await ask("Testshow laden?", [{ text: "De huidige show wordt vervangen door de testshow. Er wordt eerst een back-up van gemaakt." }], "Testshow laden")) send({ type: "test_show" });
 };
 
-on("programmer", (m) => { if (m.message && /Profiel/.test(m.message)) message(m.message); });
+on("programmer", (m) => { if (m.message && /Profiel|gewisseld/.test(m.message)) message(m.message); });

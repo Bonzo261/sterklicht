@@ -8,6 +8,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Armatuur wisselen**: met **Wisselen…** op Patch krijgt een lamp een ander
+  type of een andere modus. Cues, presets en submasters gaan mee: RGB en CMY
+  worden omgerekend, wit gaat op in de kleur en gobo's en kleurvakken gaan
+  naar het vak met dezelfde naam.
 - **Scènekoppen en cuenotities**: met **Notitie…** zet je een scènekop boven
   een cue en een notitie voor de operator, die je ziet bij Huidige cue en
   Volgende.
