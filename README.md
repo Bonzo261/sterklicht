@@ -25,6 +25,7 @@ wat een knop doet.
 - Patch met de ingebouwde [Open Fixture Library](https://open-fixture-library.org): honderden armaturen, ook moving heads, doorzoekbaar op merk, naam, soort en aantal kanalen. Eigen armaturen maak je zelf.
 - Toneel in bovenaanzicht met trekken, bruggen en torens, en **Live licht**: zie waar het licht valt, in kleur.
 - Patchlijst afdrukken met adressen, DIP-switches en plattegrond.
+- **RDM**: lampen op afstand vinden, laten knipperen (identify) en hun adres, modus en naam instellen, via een Art-Net-node of Enttec DMX USB Pro met RDM.
 
 **Programmeren**
 - Commandoregel (`1 thru 4 @ 70`), keypad, tegels of lijst met kleurcode, en een encoderbalk.

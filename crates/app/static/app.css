@@ -786,6 +786,22 @@ table.nodes td:nth-child(3) { white-space: pre; font-variant-numeric: tabular-nu
 #nodes-info.warn { color: var(--bad); }
 .admgroup > .nodescard { grid-column: 1 / -1; }
 
+/* RDM-lampen */
+.admgroup > .rdmcard { grid-column: 1 / -1; }
+#rdm-info.warn { color: var(--bad); }
+.rdmlines { margin: 0 0 8px; padding-left: 18px; }
+.rdmlines:empty { display: none; }
+table.rdm td:nth-child(3) { white-space: normal; }
+table.rdm td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.rdm td.act { white-space: nowrap; }
+table.rdm tr.identify td { background: rgba(255, 237, 0, .08); }
+table.rdm button.on { background: var(--yellow); color: #000; border-color: var(--yellow); }
+.mono { font-family: ui-monospace, monospace; }
+.rdmok { color: var(--ok); }
+.rdmwarn { color: #ffb347; }
+table.patch .rdmcol { display: none; }
+table.patch.withrdm .rdmcol { display: table-cell; }
+
 /* Blind en Preview */
 button.blindbadge { background: #3a6df0; color: #fff; border: 0; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
 button.previewbadge { background: #8a4df0; color: #fff; border: 0; font-weight: 700; white-space: nowrap; }

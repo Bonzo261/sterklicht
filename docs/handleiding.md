@@ -126,6 +126,61 @@ adres in 2.x.x.x of 10.x.x.x). Gebruikt een ander programma op de computer al
 Art-Net, dan werkt zoeken meestal gewoon; sommige nodes antwoorden dan alleen
 niet.
 
+### RDM: lampen op afstand vinden en instellen
+
+Met RDM praat Sterklicht over dezelfde DMX-kabel terug met de lampen. Onder
+**Beheer** › **RDM-lampen** druk je op **Zoeken**. Na een paar seconden zie je
+per lamp:
+
+- de naam, de fabrikant en het type (zoals de lamp het zelf vertelt);
+- het UID (het unieke nummer van de lamp) en de soort (armatuur, dimmer, rook…);
+- via welke node of adapter hij bereikbaar is, en de universe;
+- het DMX-adres en de modus (met het aantal kanalen);
+- **In de patch**: ✓ met het armatuurnummer als er in de patch een armatuur op
+  precies dat adres staat. ⚠ betekent dat het aantal kanalen niet klopt met de
+  patch, of dat de lamp kanalen gebruikt die in de patch bij een ander armatuur
+  horen. "niet gepatcht" = er staat niets op dat adres.
+
+Per lamp:
+
+- **Identify** laat de lamp zich zien (knipperen, bewegen of een lampje; dat
+  verschilt per lamp). Druk nog eens (**Identify uit**) om te stoppen, of
+  **Identify alles uit** bovenaan.
+- **Instellen…** stuurt een nieuwe naam, een nieuw DMX-adres en/of een andere
+  modus naar de lamp zelf. Bij **of: adres van armatuur uit de patch** kies je
+  een armatuur uit de patch: de lamp krijgt dan dat adres, en zo nodig de modus
+  met hetzelfde aantal kanalen. Zo zet je de lampen in één keer goed volgens de
+  patch, zonder de ladder op. Het adres kan alleen binnen de universe waar de
+  lamp aan hangt.
+- **Patchen…** opent Patch met universe, adres en naam al ingevuld (en het
+  type, als Sterklicht een profiel met dezelfde naam heeft). Je kiest zelf nog
+  het type en drukt **Toevoegen**.
+- **↻** leest de lamp opnieuw uit.
+
+Zodra je hebt gezocht, staat op **Patch** ook een kolom **RDM**: per armatuur
+welke lamp er op dat adres is gevonden.
+
+Zoeken verandert niets aan de lampen; er gaat pas iets naar een lamp als je op
+**Versturen** of **Identify** drukt.
+
+**Wat kan RDM?** Niet elke uitgang kan terugpraten met de lampen:
+
+| Uitgang | RDM |
+|---|---|
+| Art-Net-node met RDM | Ja. De node zoekt zelf de lampen; Sterklicht vraagt zijn lijst op (ArtTodRequest) en stuurt de vragen via de node (ArtRdm). Niet elke node kan RDM, en bij sommige moet je het in de node zelf aanzetten. |
+| Enttec DMX USB Pro (met RDM) en compatibel | Ja, rechtstreeks via USB. Sterklicht zoekt zelf de lampen, tussen de DMX door. Oudere Pro's en sommige klonen kunnen geen RDM: dan worden er geen lampen gevonden. |
+| uDMX | Nee: een uDMX kan alleen zenden. |
+| Open DMX / FTDI-kabel | Nee. |
+| sACN | Nee: sACN kent geen RDM (zet Art-Net aan voor RDM, sACN mag daarnaast blijven). |
+
+Onder de knop **Zoeken** staat na het zoeken per uitgang wat er gevonden is,
+of waarom daar niet gezocht kon worden. Ook de lampen moeten RDM kunnen; oudere
+en goedkope lampen kunnen het vaak niet en zie je dan niet in de lijst (ze
+blijven gewoon werken).
+
+Een RDM-lamp moet aan een RDM-geschikte splitter hangen, of direct aan de node.
+Een gewone DMX-splitter laat alleen signaal de lijn op, niet terug.
+
 ### Opties
 
 Bij het starten kun je ook opties meegeven, bijvoorbeeld
@@ -706,6 +761,7 @@ In de **browserversie** onthoudt een venster zijn nummer; je kunt ook direct
 ### Beheer
 
 Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
+**RDM-lampen** (lampen op afstand instellen),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
 

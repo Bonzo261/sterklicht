@@ -14,6 +14,7 @@ mod mdns;
 mod midi;
 mod network;
 mod pairing;
+mod rdm;
 mod settings;
 mod show;
 mod smoke;
