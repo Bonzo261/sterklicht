@@ -167,3 +167,7 @@ button.go:disabled { background: #4a4620; color: #222; opacity: 1; }
 .smokestop.active { background: #e5484d; color: #fff; }
 .fxlist { display: flex; flex-direction: column; gap: 6px; }
 .fxlist .fxrow { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
+
+/* Tabletrechten: alleen afspelen of meekijken. */
+.accessbadge { border: 1px solid var(--muted); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+body.access-view .cues-ctl button, body.access-view .cues-ctl .toggle { opacity: .35; pointer-events: none; }

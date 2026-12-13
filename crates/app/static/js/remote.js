@@ -49,6 +49,7 @@ function connect() {
 }
 
 const HANDLERS = {
+  you: (m) => applyAccess(m.access || "full"),
   showdata: (m) => { R.show = m; renderGroups(); renderFixtures(); renderCues(); },
   programmer: (m) => {
     R.prog = m;
@@ -113,8 +114,27 @@ function renderSmoke(s) {
 $("smokestop").onclick = () => cmd("smoke_stop", { on: !(smokeState && smokeState.stop) });
 $("q-burst").onclick = () => cmd("smoke_burst", {});
 
+// ---------------- Rechten ----------------
+// Een tablet kan op de lichttafel beperkt zijn tot afspelen of meekijken.
+// De lichttafel controleert dat zelf ook; hier verbergen we wat niet mag.
+R.access = "full";
+function applyAccess(a) {
+  R.access = a;
+  const full = a === "full";
+  document.body.classList.toggle("access-play", a === "play");
+  document.body.classList.toggle("access-view", a === "view");
+  for (const b of $("tabs").children) b.hidden = !full && b.dataset.p !== "cues";
+  $("tabs").hidden = !full;
+  $("fulllink").hidden = !full;
+  const badge = $("accessbadge");
+  badge.hidden = full;
+  badge.textContent = a === "play" ? "Alleen afspelen" : a === "view" ? "Meekijken" : "";
+  if (!full) showPage("cues");
+}
+
 // ---------------- Tabbladen ----------------
 function showPage(p) {
+  if (R.access && R.access !== "full") p = "cues";
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.p === p);
   for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== "p-" + p;
   localStorage.setItem("sterklicht-tabletpagina", p);
@@ -282,6 +302,7 @@ function renderCues() {
       el("span", null, c.label || ""),
       el("span", { class: "t" }, c.fade_in + "s"));
     li.onclick = () => {
+      if (R.access === "view") return;
       if ($("q-lock").checked) { toast("GO is vergrendeld"); return; }
       if (confirmGoto === c.number) { cmd("goto", { number: c.number }); confirmGoto = null; toast("Naar cue " + c.number); }
       else { confirmGoto = c.number; toast("Tik nog een keer om naar cue " + c.number + " te gaan"); setTimeout(() => { if (confirmGoto === c.number) confirmGoto = null; }, 2500); }

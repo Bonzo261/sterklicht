@@ -36,6 +36,29 @@ pub struct Device {
     pub token: String,
     /// Wanneer gekoppeld, bijv. "2026-12-07_18-05-09".
     pub added: String,
+    /// Wat deze tablet mag.
+    #[serde(default, skip_serializing_if = "Access::is_full")]
+    pub access: Access,
+}
+
+/// Rechten van een tablet.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    /// Alles wat de tabletschermen kunnen: toetsen, stellen, cues.
+    #[default]
+    Full,
+    /// Alleen afspelen: GO, Back, Pause, naar een cue, faders, grandmaster,
+    /// blackout en de rook-noodstop.
+    Play,
+    /// Alleen meekijken.
+    View,
+}
+
+impl Access {
+    pub fn is_full(&self) -> bool {
+        *self == Access::Full
+    }
 }
 
 /// Voor de schermen: zonder de geheime sleutel.
@@ -46,6 +69,7 @@ pub struct DeviceInfo {
     pub added: String,
     /// Nu verbonden?
     pub online: bool,
+    pub access: Access,
 }
 
 /// Een tablet die wacht op goedkeuring.
@@ -174,6 +198,7 @@ impl Pairing {
             name: p.req.name.clone(),
             token: random_hex(24),
             added: crate::show::timestamp(std::time::SystemTime::now()),
+            access: Access::Full,
         };
         p.state = State::Approved(dev.token.clone());
         Ok(dev)
@@ -208,6 +233,7 @@ impl Pairing {
                 name: d.name.clone(),
                 added: d.added.clone(),
                 online: online.get(&d.id).copied().unwrap_or(0) > 0,
+                access: d.access,
             })
             .collect()
     }
@@ -282,6 +308,7 @@ mod tests {
             name: "T".into(),
             token: "abc".into(),
             added: String::new(),
+            access: Access::Full,
         }];
         assert!(find(&devs, "abc").is_some());
         assert!(find(&devs, "abd").is_none() && find(&devs, "ab").is_none());
@@ -300,6 +327,7 @@ mod tests {
             name: "T".into(),
             token: "t".into(),
             added: String::new(),
+            access: Access::Full,
         }];
         p.connected("d", true);
         p.connected("d", true);

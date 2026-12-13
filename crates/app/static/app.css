@@ -851,3 +851,4 @@ table.cues tr.scene td { background: transparent; color: var(--yellow); font-wei
 .cuenote { color: #9fc3ff; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
 .card.now .cuenote { white-space: normal; max-width: none; margin: 4px 0; }
 .card.now .cuenote.big { font-size: 16px; color: #cfe0ff; background: #1b2747; border-radius: 6px; padding: 6px 8px; }
+#devices select { width: auto; flex: none; }

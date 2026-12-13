@@ -302,3 +302,11 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 5. Druk Oops: de pars zijn weer RGBW.
 6. Wissel spot 1 naar **Dimmer** (1 kanaal). De melding zegt dat een aantal waarden niets meer doet. Wissel hem terug naar de spot (11-channel): pan, tilt en gobo in de cues werken weer.
 7. Wissel spot 1 t/m 4 naar 5-channel met **Adressen opnieuw**: ze liggen dan op 1.1, 1.6, 1.11 en 1.16. Wissel ze terug naar 11-channel zonder **Adressen opnieuw**: je krijgt een melding dat het adres overlapt, en er verandert niets. Met **Adressen opnieuw** lukt het wel.
+
+## Test voor tabletrechten
+
+1. Koppel een tablet (of telefoon). Zet in Beheer › Tablet bij die tablet **Alleen afspelen**.
+2. De tablet springt naar Cues; de tabbladen Toetsen en Stellen en de knop Volledig zijn weg. Rechtsboven staat "Alleen afspelen".
+3. GO, Back, Pause en naar een cue springen werken. Open op de tablet het gewone adres met `/?scherm=1`: je komt weer op de tabletschermen uit.
+4. Zet de rechten op **Meekijken**: de knoppen op Cues zijn grijs en doen niets; je ziet wel welke cue loopt.
+5. Zet de rechten terug op **Alles**: Toetsen en Stellen zijn er meteen weer.

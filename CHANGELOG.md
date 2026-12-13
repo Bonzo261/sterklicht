@@ -8,6 +8,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Tabletrechten**: in Beheer › Tablet kies je per tablet **Alles**,
+  **Alleen afspelen** of **Meekijken**. De lichttafel controleert dat zelf.
 - **Armatuur wisselen**: met **Wisselen…** op Patch krijgt een lamp een ander
   type of een andere modus. Cues, presets en submasters gaan mee: RGB en CMY
   worden omgerekend, wit gaat op in de kleur en gobo's en kleurvakken gaan

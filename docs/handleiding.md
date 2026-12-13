@@ -758,6 +758,19 @@ met **Intrekken** haal je de toegang weer weg (de tablet gaat dan meteen terug
 naar het koppelscherm). Alleen de lichttafel zelf kan tablets goedkeuren,
 Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
 
+**Tabletrechten.** Naast elke gekoppelde tablet kies je wat hij mag:
+
+- **Alles**: Toetsen, Stellen en Cues (zoals hierboven);
+- **Alleen afspelen**: alleen het scherm Cues, met GO, Back, Pause, naar een
+  cue springen, de rookstoot en de rook-noodstop. Handig voor een
+  inspeciënt of een tweede operator;
+- **Meekijken**: alleen zien welke cue loopt en wat de volgende is.
+
+Een beperkte tablet krijgt ook de volledige bediening niet (het adres van de
+lichttafel stuurt hem naar de tabletschermen), en de lichttafel controleert
+zelf wat er binnenkomt. Verander je de rechten, dan krijgt de tablet ze
+meteen; hij hoeft niet opnieuw te koppelen.
+
 ## Behringer BCF2000
 
 Sluit de BCF2000 met USB aan (zet hem in de USB-stand, preset 1 zoals af
