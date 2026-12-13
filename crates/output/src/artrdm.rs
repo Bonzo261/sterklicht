@@ -106,7 +106,13 @@ pub fn parse_tod_data(b: &[u8]) -> Option<TodData> {
     }
     let pa = (b[21] as u16 & 0x7f) << 8 | b[23] as u16;
     let count = b[27] as usize;
-    let uids = b[28..].chunks_exact(6).take(count).map(Uid::from_bytes).collect::<Vec<_>>();
+    let uids = b[28..]
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .take(count)
+        .map(|c| Uid::from_bytes(c))
+        .collect::<Vec<_>>();
     Some(TodData {
         universe: pa + 1,
         total: u16::from_be_bytes([b[24], b[25]]),
