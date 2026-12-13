@@ -78,6 +78,7 @@
       <label class="check" title="Stopt de effecten die in eerdere cues zijn begonnen"><span><input type="checkbox" id="ce-fxoff"> Effecten uit</span></label>
       <button type="button" id="ce-times" title="Eigen fadetijd en delay voor kleur, positie en beam">Tijden…</button>
       <button type="button" id="ce-parts" title="Part cues: lampen met eigen fade en delay binnen deze cue">Delen…</button>
+      <button type="button" id="ce-note" title="Scènekop en notitie voor de operator">Notitie…</button>
       <button type="button" id="ce-goto">Ga naar</button>
       <button type="button" id="ce-preview" title="Deze cue op dit scherm bekijken zonder hem af te spelen">Preview</button>
       <button type="button" id="ce-copy">Kopiëren…</button>
@@ -91,9 +92,11 @@
       <div class="label">HUIDIGE CUE</div>
       <div class="big" id="pl-current">–</div>
       <div class="sub" id="pl-current-label"></div>
+      <div class="cuenote big" id="pl-note" hidden></div>
       <div class="progress"><div id="pl-progress"></div></div>
       <div class="label">VOLGENDE</div>
       <div class="mid" id="pl-next">–</div>
+      <div class="cuenote" id="pl-nextnote" hidden></div>
       <div class="autonote" id="pl-auto" hidden></div>
       <div class="autonote" id="pl-mibnote" hidden></div>
     </div>
