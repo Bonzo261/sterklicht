@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
 use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
-use sterklicht_show::master::{apply_fader, apply_master, apply_submasters, scale_direct};
+use sterklicht_show::master::{
+    apply_fader, apply_group_masters, apply_master, apply_submasters, scale_direct,
+};
 use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
@@ -152,6 +154,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         StoreSub { .. } => ("submaster opslaan", None),
         DeleteSub { .. } => ("submaster verwijderen", None),
         SubList { .. } => ("cuelijst-fader maken", None),
+        SubGroup { .. } => ("groepsmaster maken", None),
         SubRecord { .. } => ("cue opnemen op fader", None),
         SubCueDelete { .. } => ("cue van fader verwijderen", None),
         SubCueEdit { .. } => ("cue van fader wijzigen", None),
@@ -481,6 +484,13 @@ impl Core {
         if !*blind {
             effect::apply(show, &mut out, &effects.running());
         }
+        // Groepsmasters dimmen hun groep, ook wat uit de programmer komt.
+        apply_group_masters(
+            &mut out,
+            &show.submasters,
+            &|id| group_level(sub_levels, id),
+            &show.palettes,
+        );
         if programmer.highlight && !*blind {
             let hl = Check { fixtures: programmer.active(), solo: false };
             apply_check(&mut out, show, &prog, &hl);
@@ -491,11 +501,24 @@ impl Core {
         out
     }
 
+    /// Stand van een fader. Een groepsmaster staat vol tot je hem verschuift.
+    pub fn sub_level(&self, id: u32) -> u16 {
+        match self.show.submasters.get(id) {
+            Some(s) if s.group.is_some() => group_level(&self.sub_levels, id),
+            _ => self.sub_levels.get(&id).copied().unwrap_or(0),
+        }
+    }
+
     pub fn masters(&self) -> Masters {
+        let mut subs: BTreeMap<u32, u16> =
+            self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect();
+        for s in self.show.submasters.list.iter().filter(|s| s.group.is_some()) {
+            subs.insert(s.id, self.sub_level(s.id));
+        }
         Masters {
             grandmaster: self.grandmaster,
             blackout: self.blackout,
-            subs: self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect(),
+            subs,
             fx_speed: self.fx_speed,
             sub_speed: self.sub_speed.clone(),
         }
@@ -766,6 +789,13 @@ pub enum ShowCmd {
     },
     DeleteSub {
         id: u32,
+    },
+    /// Maakt een groepsmaster.
+    SubGroup {
+        id: Option<u32>,
+        group: u32,
+        #[serde(default)]
+        name: String,
     },
     /// Maakt een lege cuelijst-fader.
     SubList {
@@ -1676,6 +1706,20 @@ impl ShowControl {
                 sub_play.remove(&id);
                 SHOW
             }
+            ShowCmd::SubGroup { id, group, name } => {
+                let g = show
+                    .palettes
+                    .group(group)
+                    .ok_or_else(|| format!("groep {group} bestaat niet"))?;
+                let name = if name.trim().is_empty() { g.name.clone() } else { name };
+                let id = id.unwrap_or_else(|| {
+                    show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
+                });
+                show.submasters.add_group_master(id, group, name)?;
+                sub_levels.remove(&id);
+                *message = Some(format!("Groepsmaster {id} gemaakt"));
+                SHOW
+            }
             ShowCmd::SubList { id, name } => {
                 let id = id.unwrap_or_else(|| {
                     show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
@@ -2125,6 +2169,9 @@ pub struct SubInfo {
     /// Alleen bij een cuelijst-fader: zijn cues.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cues: Option<Vec<SubCueInfo>>,
+    /// Alleen bij een groepsmaster: de groep.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2135,6 +2182,11 @@ pub struct SubCueInfo {
     pub fade_out: f64,
     pub delay: f64,
     pub trigger: sterklicht_show::Trigger,
+}
+
+/// Stand van een groepsmaster: vol zolang hij niet is verschoven.
+fn group_level(levels: &BTreeMap<u32, u16>, id: u32) -> u16 {
+    levels.get(&id).copied().unwrap_or(FULL)
 }
 
 /// De cuelijst van een cuelijst-fader.
@@ -2369,6 +2421,7 @@ pub fn show_data(show: &Show) -> ShowData {
             .map(|s| SubInfo {
                 id: s.id,
                 name: s.name.clone(),
+                group: s.group,
                 fixtures: match &s.cues {
                     Some(l) => l
                         .cues
@@ -2377,7 +2430,10 @@ pub fn show_data(show: &Show) -> ShowData {
                         .collect::<std::collections::BTreeSet<_>>()
                         .into_iter()
                         .collect(),
-                    None => s.values.keys().copied().collect(),
+                    None => match s.group.and_then(|g| show.palettes.group(g)) {
+                        Some(g) => g.fixtures.clone(),
+                        None => s.values.keys().copied().collect(),
+                    },
                 },
                 effects: effect_tags(&s.effects),
                 cues: s.cues.as_ref().map(|l| {
@@ -2848,6 +2904,33 @@ mod tests {
         c.apply(cmd(r#"{"op":"blind","on":false}"#)).unwrap();
         c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], FULL, "zonder blind weer op het toneel");
+    }
+
+    #[test]
+    fn groepsmaster() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"select","fixtures":[1,2]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_group","id":1,"name":"Front"}"#)).unwrap();
+        assert!(
+            c.apply(cmd(r#"{"op":"sub_group","id":5,"group":9}"#)).is_err(),
+            "groep bestaat niet"
+        );
+        c.apply(cmd(r#"{"op":"sub_group","id":5,"group":1}"#)).unwrap();
+        assert_eq!(c.lock().show.submasters.get(5).unwrap().name, "Front");
+        assert_eq!(c.masters().subs[&5], FULL, "staat vol na maken");
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 3 @ vol"}"#)).unwrap();
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], FULL);
+        c.apply(cmd(r#"{"op":"sub_level","id":5,"level":32768}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&1][&Attribute::Dimmer], 32768);
+        assert_eq!(out[&2][&Attribute::Dimmer], 32768);
+        assert_eq!(out[&3][&Attribute::Dimmer], FULL, "niet in de groep");
+        c.apply(cmd(r#"{"op":"sub_level","id":5,"level":0}"#)).unwrap();
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], 0);
+        assert_eq!(c.masters().subs[&5], 0);
+        // Waarden opslaan op een groepsmaster mag niet.
+        assert!(c.apply(cmd(r#"{"op":"store_sub","id":5,"name":"","merge":false}"#)).is_err());
     }
 
     #[test]

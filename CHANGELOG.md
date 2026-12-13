@@ -8,6 +8,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Groepsmasters**: een fader die een groep dimt, bovenop cues, submasters en
+  programmer. Hij staat vol tot je hem verschuift.
 - **Omkeren en grenzen**: op Patch zet je per lamp pan of tilt omgekeerd,
   pan en tilt gewisseld of een hoogste intensiteit. Dat geldt alleen voor de
   DMX-uitvoer, dus cues en presets blijven kloppen.

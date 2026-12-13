@@ -278,3 +278,11 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 5. Kies **Pan en tilt wisselen** bij één spot: pan op de encoder beweegt nu het tilt-kanaal.
 6. Wijzig daarna het adres van spot 1 met **Wijzigen**: de opties blijven staan.
 
+## Test voor groepsmasters
+
+1. Laad de testshow en ga naar Faders. Kies **Nieuwe groepsmaster…** met groep 4 (Front).
+2. De nieuwe fader staat op Vol en heeft het opschrift Groepsmaster.
+3. Ga naar cue 3 (het front staat aan). Schuif de groepsmaster naar de helft: alleen het front gaat naar de helft, de rest blijft.
+4. Zet op Programmeren `31 @ vol`: ook dat wordt door de groepsmaster gedimd.
+5. Herstart Sterklicht: de groepsmaster staat weer op Vol.
+
