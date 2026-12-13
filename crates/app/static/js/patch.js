@@ -110,11 +110,41 @@ function renderPatch() {
       el("td", null, f.type_name),
       el("td", { class: "muted" }, f.mode),
       el("td", null, f.universe + "." + f.address),
-      el("td", { class: "muted" }, String(f.footprint))));
+      el("td", { class: "muted" }, String(f.footprint)),
+      el("td", { class: "opts" }, optsLabel(f.options))));
   }
   $("patch-edit").disabled = patchSel.size !== 1;
+  $("patch-opts").disabled = patchSel.size === 0;
   $("patch-remove").disabled = patchSel.size === 0;
 }
+
+/** Korte tekst voor omkeren, wisselen en grenzen. */
+function optsLabel(o) {
+  if (!o) return "";
+  const p = [];
+  if (o.swap_pan_tilt) p.push("P⇄T");
+  if (o.invert_pan) p.push("P omgekeerd");
+  if (o.invert_tilt) p.push("T omgekeerd");
+  if (o.max_level !== undefined && o.max_level < 100) p.push("max " + o.max_level + "%");
+  return p.join(" · ");
+}
+
+$("patch-opts").onclick = async () => {
+  const nums = [...patchSel].sort((a, b) => a - b);
+  if (!nums.length) return;
+  const first = (fixtures().find((x) => x.number === nums[0]) || {}).options || {};
+  const r = await ask(nums.length === 1 ? "Armatuur " + nums[0] + ": omkeren en grenzen" : nums.length + " armaturen: omkeren en grenzen", [
+    { text: "Dit geldt pas bij de DMX-uitvoer. Cues, presets en de schermen blijven zoals ze zijn, dus een lamp die andersom hangt beweegt gewoon dezelfde kant op als de rest." },
+    { id: "invert_pan", label: "Pan omkeren", type: "checkbox", value: !!first.invert_pan },
+    { id: "invert_tilt", label: "Tilt omkeren", type: "checkbox", value: !!first.invert_tilt },
+    { id: "swap_pan_tilt", label: "Pan en tilt wisselen", type: "checkbox", value: !!first.swap_pan_tilt },
+    { id: "max_level", label: "Hoogste intensiteit (%)", value: String(first.max_level ?? 100), inputmode: "numeric" },
+  ], "Toepassen");
+  if (!r) return;
+  const max = Math.round(Number(String(r.max_level).replace(",", ".")));
+  if (!(max >= 1 && max <= 100)) { message("De hoogste intensiteit gaat van 1 tot 100%.", true); return; }
+  cmd("patch_options", { fixtures: nums, options: { invert_pan: r.invert_pan, invert_tilt: r.invert_tilt, swap_pan_tilt: r.swap_pan_tilt, max_level: max } });
+};
 
 function renderTypes() {
   const ul = $("types"); ul.replaceChildren();
@@ -153,6 +183,9 @@ $("pf-submit").onclick = () => {
     universe: Number($("pf-universe").value),
     address: Number($("pf-address").value),
   };
+  // Bij wijzigen blijven omkeren en grenzen staan.
+  const old = editing && fixtures().find((x) => x.number === editing);
+  if (old && old.options) fixture.options = old.options;
   if (!fixture.number || !fixture.address) { message("Vul een nummer en adres in.", true); return; }
   if (editing) cmd("patch_update", { number: editing, fixture });
   else cmd("patch_add", { fixture, count: Math.max(1, Number($("pf-count").value) || 1) });

@@ -279,6 +279,7 @@ pub(crate) mod tests {
             show.patch
                 .add(
                     PatchedFixture {
+                        options: Default::default(),
                         number: n,
                         label: String::new(),
                         type_key: "sterklicht/dimmer".into(),
@@ -294,6 +295,7 @@ pub(crate) mod tests {
             show.patch
                 .add(
                     PatchedFixture {
+                        options: Default::default(),
                         number: n,
                         label: String::new(),
                         type_key: "sterklicht/rgb".into(),

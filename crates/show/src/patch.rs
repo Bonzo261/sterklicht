@@ -19,6 +19,88 @@ pub struct PatchedFixture {
     pub universe: u16,
     /// Startadres (1 t/m 512).
     pub address: u16,
+    /// Omkeren, wisselen en grenzen voor deze lamp.
+    #[serde(default, skip_serializing_if = "FixtureOptions::is_default")]
+    pub options: FixtureOptions,
+}
+
+/// Instellingen per lamp die pas bij de DMX-uitvoer gelden: zo blijven cues en
+/// presets gewoon kloppen, ook als een moving head andersom hangt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureOptions {
+    #[serde(default)]
+    pub invert_pan: bool,
+    #[serde(default)]
+    pub invert_tilt: bool,
+    /// Pan en tilt wisselen (lamp ligt een kwartslag gedraaid).
+    #[serde(default)]
+    pub swap_pan_tilt: bool,
+    /// Hoogste intensiteit in procent (100 = geen grens).
+    #[serde(default = "full_percent")]
+    pub max_level: u8,
+}
+
+fn full_percent() -> u8 {
+    100
+}
+
+impl Default for FixtureOptions {
+    fn default() -> Self {
+        FixtureOptions {
+            invert_pan: false,
+            invert_tilt: false,
+            swap_pan_tilt: false,
+            max_level: 100,
+        }
+    }
+}
+
+impl FixtureOptions {
+    pub fn is_default(&self) -> bool {
+        *self == FixtureOptions::default()
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        if !(1..=100).contains(&self.max_level) {
+            return Err("de grens voor intensiteit gaat van 1 tot 100%".into());
+        }
+        Ok(())
+    }
+
+    /// Past de instellingen toe op de waarden van één lamp, vlak voor DMX:
+    /// eerst wisselen, dan omkeren, dan de grens.
+    pub fn apply(
+        &self,
+        attrs: &std::collections::BTreeMap<crate::fixture::Attribute, u16>,
+    ) -> std::collections::BTreeMap<crate::fixture::Attribute, u16> {
+        use crate::fixture::{Attribute, FULL};
+        let mut out = attrs.clone();
+        if self.swap_pan_tilt {
+            let pan = attrs.get(&Attribute::Pan).copied();
+            let tilt = attrs.get(&Attribute::Tilt).copied();
+            match tilt {
+                Some(v) => out.insert(Attribute::Pan, v),
+                None => out.remove(&Attribute::Pan),
+            };
+            match pan {
+                Some(v) => out.insert(Attribute::Tilt, v),
+                None => out.remove(&Attribute::Tilt),
+            };
+        }
+        for (on, a) in [(self.invert_pan, Attribute::Pan), (self.invert_tilt, Attribute::Tilt)] {
+            if on {
+                if let Some(v) = out.get_mut(&a) {
+                    *v = FULL - *v;
+                }
+            }
+        }
+        if self.max_level < 100 {
+            if let Some(d) = out.get_mut(&Attribute::Dimmer) {
+                *d = (*d as u32 * self.max_level as u32 / 100) as u16;
+            }
+        }
+        out
+    }
 }
 
 /// Het armatuurtype en de modus van een gepatchte armatuur.
@@ -238,6 +320,7 @@ mod tests {
 
     fn rgb(number: u32, address: u16) -> PatchedFixture {
         PatchedFixture {
+            options: FixtureOptions::default(),
             number,
             label: String::new(),
             type_key: "sterklicht/rgb".into(),

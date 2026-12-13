@@ -269,3 +269,12 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 4. Druk GO: de gele rand schuift mee naar de volgende cue.
 5. Kies weer **Lijst**: de gewone cuelijst staat terug. Na een herstart onthoudt het scherm welke weergave je had.
 
+## Test voor omkeren en grenzen
+
+1. Laad de testshow. Kies op Patch armatuur 1 en 2 (spots) en druk **Omkeren en grenzen…**. Vink **Pan omkeren** aan en zet de hoogste intensiteit op 80%.
+2. In de kolom Opties staat "P omgekeerd · max 80%".
+3. Zet `1 thru 4 @ vol` en draai pan naar links: spot 3 en 4 draaien links, spot 1 en 2 in het echt rechts (op Uitvoer is hun pan-kanaal gespiegeld).
+4. Op Uitvoer staat de dimmer van spot 1 en 2 op 80% (204), die van 3 en 4 op 100%.
+5. Kies **Pan en tilt wisselen** bij één spot: pan op de encoder beweegt nu het tilt-kanaal.
+6. Wijzig daarna het adres van spot 1 met **Wijzigen**: de opties blijven staan.
+

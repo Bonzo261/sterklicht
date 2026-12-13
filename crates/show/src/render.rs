@@ -53,6 +53,14 @@ pub fn render(show: &Show, levels: &Levels, frames: &mut [(u16, [u8; CHANNELS])]
         };
         let empty = BTreeMap::new();
         let attrs = levels.get(&r.fixture.number).unwrap_or(&empty);
+        let opts = r.fixture.options;
+        let changed;
+        let attrs = if opts.is_default() {
+            attrs
+        } else {
+            changed = opts.apply(attrs);
+            &changed
+        };
         for (i, byte) in fixture_dmx(r.mode, attrs).into_iter().enumerate() {
             let ch = r.fixture.address as usize - 1 + i;
             if ch < CHANNELS {
@@ -104,6 +112,39 @@ mod tests {
         assert_eq!(frames[0].1[1], 77, "hogere losse waarde blijft");
         // RGB 5 op adres 10 zonder dimmer: uit.
         assert_eq!(&frames[0].1[9..12], &[0, 0, 0]);
+    }
+
+    #[test]
+    fn omkeren_wisselen_en_grens() {
+        use crate::patch::FixtureOptions;
+        let mut a = BTreeMap::new();
+        a.insert(Attribute::Pan, 1000);
+        a.insert(Attribute::Tilt, 3000);
+        a.insert(Attribute::Dimmer, FULL);
+        let o = FixtureOptions { invert_pan: true, ..Default::default() };
+        assert_eq!(o.apply(&a)[&Attribute::Pan], FULL - 1000);
+        assert_eq!(o.apply(&a)[&Attribute::Tilt], 3000);
+        let o = FixtureOptions { swap_pan_tilt: true, invert_tilt: true, ..Default::default() };
+        let b = o.apply(&a);
+        assert_eq!(b[&Attribute::Pan], 3000);
+        assert_eq!(b[&Attribute::Tilt], FULL - 1000, "eerst wisselen, dan omkeren");
+        let o = FixtureOptions { max_level: 50, ..Default::default() };
+        assert_eq!(o.apply(&a)[&Attribute::Dimmer], FULL / 2);
+        assert!(FixtureOptions { max_level: 0, ..Default::default() }.check().is_err());
+        // In het showbestand alleen als er iets is ingesteld.
+        let show = crate::programmer::tests::test_show();
+        assert!(!show.to_json().contains("options"));
+        let mut show = show;
+        show.patch.fixtures[0].options.max_level = 80;
+        let back = Show::from_json(&show.to_json()).unwrap();
+        assert_eq!(back.patch.fixtures[0].options.max_level, 80);
+        // En de DMX-uitvoer houdt zich eraan.
+        let mut levels = Levels::new();
+        levels.entry(show.patch.fixtures[0].number).or_default().insert(Attribute::Dimmer, FULL);
+        let mut frames = vec![(show.patch.fixtures[0].universe, [0u8; CHANNELS])];
+        render(&show, &levels, &mut frames);
+        let ch = show.patch.fixtures[0].address as usize - 1;
+        assert_eq!(frames[0].1[ch], 204);
     }
 
     #[test]
