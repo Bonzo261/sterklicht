@@ -523,6 +523,24 @@ seconden. Eigen tijden voor kleur, positie en beam gelden ook voor de delen.
 Een cue met delen krijgt het labeltje **2 delen** (met de muis erop zie je
 welke).
 
+**Trackingoverzicht.** Met **Tracking** (naast Lijst, boven de cuelijst) zie
+je alle cues onder elkaar en alle lampen naast elkaar. Kies erboven de soort:
+Intensiteit, Kleur, Positie, Beam of Overig. Per vakje zie je wat de cue met
+die lamp doet:
+
+| Vakje | Betekenis |
+| --- | --- |
+| licht, vet | de cue verandert de waarde |
+| met een rand | blok: de cue zet dezelfde waarde nog eens (de lamp verandert niet, maar latere wijzigingen in eerdere cues lopen hier niet meer door) |
+| grijs | getrackt: de waarde loopt door uit een eerdere cue |
+| rood | de lamp gaat uit in deze cue |
+| leeg | de lamp is nog niet gebruikt |
+
+Bij intensiteit en positie staat de waarde in het vakje, bij kleur en beam de
+naam van de preset (of een stip). Met de muis op een vakje zie je alle
+waarden. De cue die speelt heeft een gele rand; tik op een cue om hem te
+kiezen, net als in de lijst.
+
 **Move in Black.** Met de knop **Move in Black** boven de cuelijst zet je dit
 aan. Lampen die uit staan en in de volgende cue aangaan, krijgen dan in het
 donker alvast hun kleur, positie en beam uit die cue. Bij GO gaan ze direct

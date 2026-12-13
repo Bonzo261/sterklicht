@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Trackingoverzicht**: op Afspelen toont **Tracking** alle cues tegen alle
+  lampen, per soort (intensiteit, kleur, positie, beam). Je ziet in één
+  oogopslag waar een waarde verandert, gelijk blijft (blok) of doorloopt.
 - **Cuelijst-faders**: een fader kan een eigen cuelijst spelen, los van de
   hoofdcuelijst, met eigen GO en Back. Fader omhoog start cue 1, fader dicht
   laat de lijst los. Opnemen met **Op fader…** op Programmeren; ook op de

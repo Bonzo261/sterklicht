@@ -811,3 +811,31 @@ ul.subcues li.cur { background: var(--navy); border-color: var(--yellow); }
 ul.subcues li.next { border-style: dashed; border-color: var(--muted); }
 ul.subcues li.add, ul.subcues li.empty { cursor: default; justify-content: center; }
 #quick .qf.list button.qv { color: var(--yellow); }
+
+/* Trackingoverzicht */
+#cueview { display: flex; gap: 0; }
+#cueview button { border-radius: 0; }
+#cueview button:first-child { border-radius: 8px 0 0 8px; }
+#cueview button:last-child { border-radius: 0 8px 8px 0; }
+#cueview button.on, .trackkinds button.on { background: var(--navy); border-color: var(--yellow); }
+.trackkinds { display: flex; gap: 4px; flex-wrap: wrap; }
+table.tracking { border-collapse: separate; border-spacing: 2px; width: auto; font-variant-numeric: tabular-nums; }
+table.tracking th { position: sticky; top: 0; background: var(--panel); z-index: 1; text-align: center; padding: 4px 6px; font-size: 12px; }
+table.tracking th.cue { position: sticky; left: 0; z-index: 2; text-align: left; min-width: 90px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.tracking th.cue span { color: var(--muted); font-weight: 400; margin-left: 6px; }
+table.tracking tbody th.cue { z-index: 1; }
+table.tracking td { min-width: 44px; height: 30px; text-align: center; font-size: 12px; border-radius: 4px; padding: 0 4px; white-space: nowrap; cursor: pointer; }
+table.tracking td.st-changed { background: #e9e9e9; color: #141414; font-weight: 700; }
+table.tracking td.st-changed.off { background: #5a1f1f; color: #ffb4b4; }
+table.tracking td.st-block { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px #e9e9e9; }
+table.tracking td.st-tracked { color: #8c93a3; background: #1d2026; }
+table.tracking tr.current th.cue { color: var(--yellow); }
+table.tracking tr.current td, table.tracking tr.current th { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 0 var(--yellow); }
+table.tracking tr.next th.cue { text-decoration: underline dashed; }
+table.tracking tr.sel th.cue { background: var(--navy); }
+.trackwrap .legend { display: flex; gap: 12px; padding: 8px 2px; position: sticky; left: 0; }
+.trackwrap .legend i { font-style: normal; padding: 2px 8px; border-radius: 4px; }
+.trackwrap .legend i.st-changed { background: #e9e9e9; color: #141414; font-weight: 700; }
+.trackwrap .legend i.st-changed.off { background: #5a1f1f; color: #ffb4b4; }
+.trackwrap .legend i.st-block { box-shadow: inset 0 0 0 1px #e9e9e9; }
+.trackwrap .legend i.st-tracked { color: #8c93a3; background: #1d2026; }
