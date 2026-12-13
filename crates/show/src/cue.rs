@@ -118,6 +118,12 @@ pub struct Cue {
     /// Part cues: lampen met eigen fade in, fade uit en delay binnen deze cue.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Part>,
+    /// Scènekop: begint hier een nieuwe scène, dan staat die naam boven de cue.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub scene: String,
+    /// Notitie voor de operator, bijv. "wacht op de deur".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// Een deel van een cue: deze lampen krijgen eigen tijden (in plaats van die
@@ -247,6 +253,8 @@ impl Cue {
             trigger: Trigger::Go,
             times: GroupTimes::default(),
             parts: Vec::new(),
+            scene: String::new(),
+            note: String::new(),
         }
     }
 }

@@ -770,6 +770,12 @@ pub enum ShowCmd {
         /// Part cues: lampen met eigen tijden.
         #[serde(default)]
         parts: Option<Vec<sterklicht_show::Part>>,
+        /// Scènekop boven deze cue (leeg = geen).
+        #[serde(default)]
+        scene: Option<String>,
+        /// Notitie voor de operator.
+        #[serde(default)]
+        note: Option<String>,
     },
     /// Haalt een effect uit een cue.
     CueRemoveEffect {
@@ -1585,6 +1591,8 @@ impl ShowControl {
                 trigger,
                 times,
                 parts,
+                scene,
+                note,
             } => {
                 let n = self::number(&number)?;
                 let new = new_number.as_deref().map(self::number).transpose()?;
@@ -1620,6 +1628,12 @@ impl ShowControl {
                 }
                 if let Some(p) = parts {
                     cue.parts = p;
+                }
+                if let Some(s) = scene {
+                    cue.scene = s.trim().chars().take(80).collect();
+                }
+                if let Some(t) = note {
+                    cue.note = t.trim().chars().take(500).collect();
                 }
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
@@ -2256,6 +2270,8 @@ pub struct CueInfo {
     pub trigger: sterklicht_show::Trigger,
     pub times: sterklicht_show::GroupTimes,
     pub parts: Vec<sterklicht_show::Part>,
+    pub scene: String,
+    pub note: String,
 }
 
 /// Een effect in een cue of op een submaster, voor de lijst op het scherm.
@@ -2405,6 +2421,8 @@ pub fn show_data(show: &Show) -> ShowData {
             trigger: c.trigger,
             times: c.times,
             parts: c.parts.clone(),
+            scene: c.scene.clone(),
+            note: c.note.clone(),
         })
         .collect();
     ShowData {
@@ -2901,6 +2919,17 @@ mod tests {
         assert_eq!(c.output()[&2][&Attribute::Dimmer], 0, "cue 2 is opgenomen, niet gespeeld");
         assert_eq!(c.preview("2").unwrap()[&2][&Attribute::Dimmer], FULL);
         assert!(c.preview("9").is_err());
+        // Scènekop en notitie.
+        c.apply(cmd(
+            r#"{"op":"edit_cue","number":"2","scene":" Akte 2 ","note":"wacht op de deur"}"#,
+        ))
+        .unwrap();
+        {
+            let core = c.lock();
+            assert_eq!(core.show.cues.cues[1].scene, "Akte 2");
+            assert_eq!(core.show.cues.cues[1].note, "wacht op de deur");
+            assert!(!core.show.to_json().contains("\"note\": \"\""), "lege notitie niet bewaren");
+        }
         c.apply(cmd(r#"{"op":"blind","on":false}"#)).unwrap();
         c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], FULL, "zonder blind weer op het toneel");

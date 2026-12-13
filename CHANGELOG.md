@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Scènekoppen en cuenotities**: met **Notitie…** zet je een scènekop boven
+  een cue en een notitie voor de operator, die je ziet bij Huidige cue en
+  Volgende.
 - **Groepsmasters**: een fader die een groep dimt, bovenop cues, submasters en
   programmer. Hij staat vol tot je hem verschuift.
 - **Omkeren en grenzen**: op Patch zet je per lamp pan of tilt omgekeerd,

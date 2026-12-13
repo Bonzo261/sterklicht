@@ -286,3 +286,10 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 4. Zet op Programmeren `31 @ vol`: ook dat wordt door de groepsmaster gedimd.
 5. Herstart Sterklicht: de groepsmaster staat weer op Vol.
 
+## Test voor scènekoppen en cuenotities
+
+1. Laad de testshow. Kies op Afspelen cue 3 en druk **Notitie…**. Vul als scènekop `Scène 2` in en als notitie `GO als de deur dichtgaat`.
+2. Boven cue 3 staat een geel tussenkopje SCÈNE 2; onder het label de notitie.
+3. Ga naar cue 2: bij Volgende staat "Volgende: GO als de deur dichtgaat". Druk GO: de notitie staat groot bij Huidige cue.
+4. Maak beide velden leeg en bewaar: kop en notitie zijn weg.
+

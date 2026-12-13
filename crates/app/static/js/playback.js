@@ -36,9 +36,10 @@ function renderCues() {
   for (const c of cues) {
     const cls = [c.number === cur ? "current" : "", c.number === next ? "next" : "", c.number === selectedCue ? "sel" : ""].join(" ");
     const cell = (field, content, extra) => el("td", Object.assign({ dataset: { field } }, extra || {}), content);
+    if (c.scene) body.append(el("tr", { class: "scene" }, el("td", { colspan: 7 }, c.scene)));
     body.append(el("tr", { class: cls, dataset: { cue: c.number }, onclick: (e) => cueRowClick(c, e) },
       cell("number", c.number),
-      cell("label", c.label || el("span", { class: "muted" }, "–")),
+      cell("label", [c.label || el("span", { class: "muted" }, "–"), c.note ? el("div", { class: "cuenote", title: c.note }, "✎ " + c.note) : null]),
       cell("fade_in", secs(c.fade_in), { class: "num" }),
       cell("fade_out", secs(c.fade_out), { class: "num" }),
       cell("delay", c.delay ? secs(c.delay) : "–", { class: "num" }),
@@ -275,6 +276,12 @@ function renderPlayback() {
   const p = S.play; if (!p) return;
   $("pl-current").textContent = p.current || "–";
   $("pl-current-label").textContent = p.current ? cueLabel(p.current) : "Nog geen cue";
+  const cueOf = (n) => n && S.show ? S.show.cues.find((c) => c.number === n) : null;
+  const cn = cueOf(p.current), nn = cueOf(p.next);
+  $("pl-note").textContent = cn && cn.note ? cn.note : "";
+  $("pl-note").hidden = !(cn && cn.note);
+  $("pl-nextnote").textContent = nn && nn.note ? "Volgende: " + nn.note : "";
+  $("pl-nextnote").hidden = !(nn && nn.note);
   $("pl-next").textContent = p.next ? p.next + (cueLabel(p.next) ? " · " + cueLabel(p.next) : "") : "Einde van de lijst";
   $("pl-auto").textContent = autoLabel(p);
   $("pl-auto").hidden = !p.auto;
@@ -327,6 +334,16 @@ $("ce-copy").onclick = async () => {
 $("ce-smoke").onclick = () => {
   const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
   if (c) editCueSmoke(c);
+};
+$("ce-note").onclick = async () => {
+  const c = S.show && S.show.cues.find((x) => x.number === selectedCue);
+  if (!c) return;
+  const r = await ask("Cue " + c.number + ": scène en notitie", [
+    { text: "Een scènekop staat als tussenkopje boven de cue in de lijst. De notitie zie je bij Huidige cue en Volgende, bijv. \"wacht op de deur\" of \"GO op het woord 'licht'\"." },
+    { id: "scene", label: "Scènekop (leeg = geen)", value: c.scene || "", wide: true },
+    { id: "note", label: "Notitie", value: c.note || "", wide: true },
+  ], "Bewaren");
+  if (r) cmd("edit_cue", { number: c.number, scene: r.scene, note: r.note });
 };
 $("ce-goto").onclick = () => selectedCue && cmd("goto", { number: selectedCue });
 $("ce-preview").onclick = () => selectedCue && startPreview(selectedCue);

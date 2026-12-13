@@ -508,6 +508,13 @@ knoppen voor de gekozen cue: **Effecten uit**, **Ga naar**, **Kopiëren…**,
 label en tijden; de cues erna blijven zoals ze waren. Een nummer tussen twee
 cues (bijv. `2.5`) kan ook.
 
+**Scènes en notities.** Met **Notitie…** onder de lijst geef je de gekozen
+cue een **scènekop** en een **notitie**. De scènekop staat als geel
+tussenkopje boven de cue, zodat je de lijst per scène ziet. De notitie staat
+klein onder het label, en groot bij **Huidige cue** zolang die cue speelt. Bij
+**Volgende** zie je de notitie van de volgende cue, bijvoorbeeld "GO als de
+deur dichtgaat".
+
 **Cues die vanzelf starten.** In de kolom **Start** staat hoe een cue begint:
 
 | Start | Wat er gebeurt |
