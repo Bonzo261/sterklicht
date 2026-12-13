@@ -341,7 +341,6 @@ impl FakeNode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rdm::{Controller, FakeDevice, FakeLine};
 
     #[test]
     fn tod_request_bytes() {
@@ -387,6 +386,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn via_een_nep_node() {
+        use crate::rdm::{Controller, FakeDevice, FakeLine};
         use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::Arc;
         let _lock = crate::nodes::tests::PORT_6454.lock().unwrap_or_else(|e| e.into_inner());

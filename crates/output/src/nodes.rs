@@ -249,6 +249,7 @@ pub(crate) mod tests {
 
     /// Tests die op poort 6454 luisteren, één tegelijk: met twee luisteraars
     /// op dezelfde poort krijgt maar één van beide het antwoord.
+    #[cfg(target_os = "linux")]
     pub(crate) static PORT_6454: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     /// Een ArtPollReply zoals een node met 2 uitgangen hem stuurt.
