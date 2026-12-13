@@ -25,6 +25,10 @@ pub struct Submaster {
     /// Effecten op deze fader: de fader bepaalt hoe sterk ze meedoen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
+    /// Cuelijst-fader: deze fader speelt een eigen cuelijst (met eigen GO en
+    /// Back) in plaats van vaste waarden. De fader is dan de sterkte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cues: Option<crate::cue::CueList>,
 }
 
 /// Alle submasters van een show.
@@ -55,6 +59,11 @@ impl Submasters {
             return Err("de programmer is leeg; zet eerst iets klaar".into());
         }
         if let Some(s) = self.list.iter_mut().find(|s| s.id == id) {
+            if s.cues.is_some() {
+                return Err(format!(
+                    "submaster {id} is een cuelijst-fader; neem daar een cue op in plaats van waarden"
+                ));
+            }
             if !name.trim().is_empty() {
                 s.name = name;
             }
@@ -68,14 +77,51 @@ impl Submasters {
             return Ok(());
         }
         let name = if name.trim().is_empty() { format!("Sub {id}") } else { name };
-        self.list.push(Submaster { id, name, values, effects });
+        self.list.push(Submaster { id, name, values, effects, cues: None });
         self.list.sort_by_key(|s| s.id);
         Ok(())
     }
 
+    /// Maakt een lege cuelijst-fader.
+    pub fn add_list(&mut self, id: u32, name: String) -> Result<(), String> {
+        if id == 0 || id > 99 {
+            return Err("submasters gaan van 1 tot 99".into());
+        }
+        if self.get(id).is_some() {
+            return Err(format!("submaster {id} bestaat al; kies een ander nummer"));
+        }
+        let name = if name.trim().is_empty() { format!("Cuelijst {id}") } else { name };
+        self.list.push(Submaster {
+            id,
+            name,
+            values: Values::new(),
+            effects: Vec::new(),
+            cues: Some(crate::cue::CueList::default()),
+        });
+        self.list.sort_by_key(|s| s.id);
+        Ok(())
+    }
+
+    /// De cuelijst van fader `id` (als het een cuelijst-fader is).
+    pub fn list_mut(&mut self, id: u32) -> Result<&mut crate::cue::CueList, String> {
+        self.list
+            .iter_mut()
+            .find(|s| s.id == id)
+            .ok_or_else(|| format!("submaster {id} bestaat niet"))?
+            .cues
+            .as_mut()
+            .ok_or_else(|| format!("submaster {id} is geen cuelijst-fader"))
+    }
+
     /// Hoogste effect-id op de submasters.
     pub fn max_effect_id(&self) -> u32 {
-        self.list.iter().flat_map(|s| s.effects.iter().map(|e| e.id)).max().unwrap_or(0)
+        self.list
+            .iter()
+            .flat_map(|s| {
+                s.effects.iter().map(|e| e.id).chain(s.cues.as_ref().map(|c| c.max_effect_id()))
+            })
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn remove(&mut self, id: u32) -> bool {
@@ -91,6 +137,7 @@ impl Submasters {
                 s.values
                     .values()
                     .any(|m| m.values().any(|v| *v == crate::values::Value::Preset { preset: id }))
+                    || s.cues.as_ref().is_some_and(|c| c.uses_preset(id).is_some())
             })
             .map(|s| s.id)
     }
@@ -108,20 +155,28 @@ pub fn apply_submasters(
         if level == 0 {
             continue;
         }
-        let resolved = palettes.resolve_all(&s.values);
-        for (f, attrs) in resolved {
-            let Some(entry) = base.get_mut(&f) else { continue };
-            for (a, v) in attrs {
-                if !entry.contains_key(&a) {
-                    continue;
-                }
-                if a == Attribute::Dimmer {
-                    let scaled = (v as u32 * level as u32 / FULL as u32) as u16;
-                    let cur = entry.get(&a).copied().unwrap_or(0);
-                    entry.insert(a, cur.max(scaled));
-                } else {
-                    entry.insert(a, v);
-                }
+        apply_fader(base, palettes.resolve_all(&s.values), level);
+    }
+}
+
+/// Zet uitgerekende waarden van één fader over de stand heen: intensiteit HTP
+/// en geschaald met de fader, de rest LTP.
+pub fn apply_fader(base: &mut Levels, content: Levels, level: u16) {
+    if level == 0 {
+        return;
+    }
+    for (f, attrs) in content {
+        let Some(entry) = base.get_mut(&f) else { continue };
+        for (a, v) in attrs {
+            if !entry.contains_key(&a) {
+                continue;
+            }
+            if a == Attribute::Dimmer {
+                let scaled = (v as u32 * level as u32 / FULL as u32) as u16;
+                let cur = entry.get(&a).copied().unwrap_or(0);
+                entry.insert(a, cur.max(scaled));
+            } else {
+                entry.insert(a, v);
             }
         }
     }

@@ -388,7 +388,15 @@ impl Link {
             }
             ControlEvent::Button { index, pressed: true } if index < 7 => {
                 let id = sub_id(page, index);
-                let on = self.show.lock().sub_levels.get(&id).copied().unwrap_or(0) > 0;
+                // Cuelijst-fader: de knop is zijn GO.
+                let (on, list) = {
+                    let core = self.show.lock();
+                    let list = core.show.submasters.get(id).is_some_and(|s| s.cues.is_some());
+                    (core.sub_levels.get(&id).copied().unwrap_or(0) > 0, list)
+                };
+                if list {
+                    return actions::run(&self.show, Action::SubGo(id), None);
+                }
                 actions::run(&self.show, Action::Sub(id), Some(if on { 0 } else { 255 }))
             }
             ControlEvent::Button { index: 7, pressed: true } => {
@@ -557,6 +565,7 @@ pub(crate) fn action_lit(
         Action::Blackout => core.blackout,
         Action::Pause => core.playback.paused(),
         Action::Sub(id) => core.sub_levels.get(&id).copied().unwrap_or(0) > 0,
+        Action::SubGo(id) => core.sub_play.get(&id).is_some_and(|lp| lp.current().is_some()),
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),
         Action::Group(id) => core.show.palettes.group(id).is_some_and(|g| {

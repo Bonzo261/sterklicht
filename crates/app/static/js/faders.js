@@ -13,7 +13,7 @@ function renderSubs() {
   $("subsempty").hidden = list.length > 0;
   const box = $("subs");
   const ids = list.map((x) => x.id).join(",");
-  const fxKey = list.map((x) => x.effects.map((e) => e.id).join("+")).join(",");
+  const fxKey = list.map((x) => x.effects.map((e) => e.id).join("+") + (x.cues ? "|" + JSON.stringify(x.cues) : "")).join(",");
   if (box.dataset.ids !== ids || box.dataset.fx !== fxKey || list.some((x) => box.querySelector('[data-id="' + x.id + '"] .vname').textContent !== x.name)) {
     box.dataset.ids = ids;
     box.dataset.fx = fxKey;
@@ -30,15 +30,20 @@ function renderSubs() {
         input.closest(".vfader").querySelector(".v").textContent = pctLabel(Number(input.value));
       };
       subInputs.set(sub.id, input);
-      const flash = el("button", { type: "button", class: "flash",
-        onclick: () => cmd("sub_level", { id: sub.id, level: subLevel(sub.id) > 0 ? 0 : FULL }) }, "Vol / uit");
+      const flash = sub.cues
+        ? el("div", { class: "vgo" },
+            el("button", { type: "button", class: "flash", title: "Vorige cue van deze fader", onclick: () => cmd("sub_back", { id: sub.id }) }, "Back"),
+            el("button", { type: "button", class: "flash go", title: "Volgende cue van deze fader", onclick: () => cmd("sub_go", { id: sub.id }) }, "GO"))
+        : el("button", { type: "button", class: "flash",
+            onclick: () => cmd("sub_level", { id: sub.id, level: subLevel(sub.id) > 0 ? 0 : FULL }) }, "Vol / uit");
       const del = el("button", { type: "button", class: "x", title: "Verwijderen", "aria-label": "Submaster " + sub.id + " verwijderen",
         onclick: async () => {
           if (await ask("Submaster " + sub.id + " verwijderen?", [{ text: "“" + sub.name + "” wordt verwijderd. Cues blijven zoals ze zijn." }], "Verwijderen")) cmd("delete_sub", { id: sub.id });
         } }, "×");
-      box.append(el("div", { class: "vfader", dataset: { id: sub.id } },
+      box.append(el("div", { class: "vfader" + (sub.cues ? " list" : ""), dataset: { id: sub.id } },
         el("div", { class: "vnum" }, String(sub.id), del),
         el("div", { class: "vname", title: sub.fixtures.length + " armaturen" }, sub.name),
+        sub.cues ? subCueList(sub) : null,
         sub.effects.length ? el("div", { class: "vfx", title: "Effecten op deze fader: de fader is de sterkte" },
           sub.effects.map((e) => el("span", null, e.name,
             el("button", { type: "button", title: "Effect van de fader halen", "aria-label": e.name + " van de fader halen",
@@ -53,6 +58,88 @@ function renderSubs() {
   renderMasters();
   renderFxSpeed();
 }
+
+// Cuelijst-fader: zijn cues onder elkaar. Tik = naar die cue, ✎ = wijzigen.
+function subCueList(sub) {
+  const rows = sub.cues.map((c) => el("li", { dataset: { n: c.number }, title: "Naar cue " + c.number,
+      onclick: () => cmd("sub_goto", { id: sub.id, number: c.number }) },
+    el("b", null, c.number), el("span", { class: "lbl" }, c.label || ""),
+    el("span", { class: "t" }, (c.trigger && c.trigger.kind !== "go" ? "↪ " : "") + fmtSec(c.fade_in)),
+    el("button", { type: "button", class: "small", title: "Cue " + c.number + " wijzigen", "aria-label": "Cue " + c.number + " wijzigen",
+      onclick: (e) => { e.stopPropagation(); editSubCue(sub, c); } }, "✎")));
+  return el("ul", { class: "subcues" }, rows.length ? rows : el("li", { class: "muted small empty" }, "Nog geen cues. Zet iets klaar op Programmeren en kies Op fader…"),
+    el("li", { class: "add" }, el("button", { type: "button", class: "small", title: "Programmer opnemen als nieuwe cue op deze fader",
+      onclick: () => recordOnFader(sub.id) }, "+ Cue opnemen")));
+}
+const fmtSec = (t) => String(Math.round(t * 10) / 10).replace(".", ",") + " s";
+async function editSubCue(sub, c) {
+  const r = await ask("Cue " + c.number + " van " + sub.name, [
+    { id: "label", label: "Label", value: c.label || "", wide: true },
+    { id: "fade_in", label: "In (s)", value: String(c.fade_in), inputmode: "decimal", row: 1 },
+    { id: "fade_out", label: "Uit (s)", value: String(c.fade_out), inputmode: "decimal", row: 1 },
+    { id: "delay", label: "Delay (s)", value: String(c.delay), inputmode: "decimal", row: 1 },
+    { id: "del", label: "Deze cue verwijderen", type: "checkbox", value: false },
+  ], "Bewaren");
+  if (!r) return;
+  if (r.del) { cmd("sub_cue_delete", { id: sub.id, number: c.number }); return; }
+  const num = (v) => Number(String(v).replace(",", "."));
+  cmd("sub_cue_edit", { id: sub.id, number: c.number, label: r.label.trim(), fade_in: num(r.fade_in), fade_out: num(r.fade_out), delay: num(r.delay) });
+}
+// Programmer opnemen op een cuelijst-fader (ook vanuit Programmeren).
+async function recordOnFader(id) {
+  if (!S.prog || !(Object.keys(S.prog.values).length + (S.prog.effects || []).length)) {
+    message("De programmer is leeg. Zet eerst iets klaar op Programmeren.", true);
+    return;
+  }
+  const lists = ((S.show && S.show.submasters) || []).filter((x) => x.cues);
+  const all = (S.show && S.show.submasters) || [];
+  const free = all.reduce((a, x) => Math.max(a, x.id), 0) + 1;
+  const fields = [];
+  if (id === undefined) {
+    fields.push({ id: "fader", label: "Fader", value: lists.length ? String(lists[0].id) : "new",
+      options: [...lists.map((x) => [String(x.id), x.id + " · " + x.name]), ["new", "Nieuwe cuelijst-fader (" + free + ")"]] });
+  }
+  fields.push({ id: "number", label: "Cuenummer (leeg = volgende)", value: "", inputmode: "decimal", row: 1 },
+    { id: "label", label: "Label", value: "", row: 1, wide: true });
+  const name = id === undefined ? "" : (all.find((x) => x.id === id) || {}).name;
+  const r = await ask(id === undefined ? "Opnemen op een fader" : "Cue opnemen op " + name, fields, "Opnemen");
+  if (!r) return;
+  let target = id;
+  if (target === undefined) {
+    if (r.fader === "new") { target = free; cmd("sub_list", { id: free, name: "" }); } else target = Number(r.fader);
+  }
+  cmd("sub_record", { id: target, number: r.number.trim() || null, label: r.label.trim() });
+}
+$("sub-list").onclick = async () => {
+  const all = (S.show && S.show.submasters) || [];
+  const free = all.reduce((a, x) => Math.max(a, x.id), 0) + 1;
+  const r = await ask("Nieuwe cuelijst-fader", [
+    { text: "Een cuelijst-fader speelt een eigen reeks cues, los van de hoofdcuelijst: bijv. een kleurenreeks voor de band of een losse scène. De fader is de sterkte; omhoog = eerste cue, GO = volgende, dicht = los." },
+    { id: "id", label: "Fader (1–99)", value: String(free), inputmode: "numeric", row: 1 },
+    { id: "name", label: "Naam", value: "", row: 1, wide: true },
+  ], "Maken");
+  if (r) cmd("sub_list", { id: Number(r.id), name: r.name.trim() });
+};
+
+// Welke cue speelt op elke cuelijst-fader?
+function renderSubLists() {
+  const lists = (S.play && S.play.lists) || {};
+  for (const ul of document.querySelectorAll("#subs .vfader.list")) {
+    const st = lists[ul.dataset.id];
+    for (const li of ul.querySelectorAll(".subcues li[data-n]")) {
+      li.classList.toggle("cur", !!st && st.current === li.dataset.n);
+      li.classList.toggle("next", !!st && st.next === li.dataset.n);
+    }
+  }
+  for (const [k, input] of qInputs) {
+    if (k === "gm") continue;
+    const f = input.closest(".qf");
+    if (!f.classList.contains("list")) continue;
+    const st = lists[k];
+    f.querySelector(".qv").textContent = st && st.current ? "GO · " + st.current : "GO";
+  }
+}
+on("playback", renderSubLists);
 
 function renderMasters() {
   const m = S.masters; if (!m) return;
@@ -159,17 +246,17 @@ const SUBS_PER_PAGE = 7;
 const qInputs = new Map();     // "gm" of submasternummer -> input
 function subPage() { return (S.panel && S.panel.sub_page) || 0; }
 
-function qFader(key, name, title, enabled, oninput, onflash) {
+function qFader(key, name, title, enabled, oninput, onflash, isList) {
   const input = el("input", { type: "range", min: 0, max: FULL, step: 257, "aria-label": title, disabled: !enabled });
   input.addEventListener("pointerdown", () => dragging.add(input));
   input.addEventListener("pointerup", () => dragging.delete(input));
   input.addEventListener("pointercancel", () => dragging.delete(input));
   input.oninput = () => { oninput(Number(input.value)); input.closest(".qf").querySelector(".qv").textContent = pctLabel(Number(input.value)); };
   qInputs.set(key, input);
-  return el("div", { class: "qf" + (enabled ? "" : " off"), dataset: { key: String(key) }, title },
+  return el("div", { class: "qf" + (enabled ? "" : " off") + (isList ? " list" : ""), dataset: { key: String(key) }, title },
     el("span", { class: "qn" }, name),
     el("div", { class: "vslot" }, input),
-    el("button", { type: "button", class: "qv", disabled: !enabled, title: enabled ? "Vol of uit" : "", onclick: onflash }, "–"));
+    el("button", { type: "button", class: "qv", disabled: !enabled, title: isList ? "Volgende cue van deze fader" : enabled ? "Vol of uit" : "", onclick: onflash }, isList ? "GO" : "–"));
 }
 
 function renderQFaders() {
@@ -177,15 +264,17 @@ function renderQFaders() {
   const page = subPage(), first = page * SUBS_PER_PAGE + 1;
   const list = S.show.submasters || [];
   const box = $("qfaders");
-  const key = page + ":" + list.map((x) => x.id + "=" + x.name).join(",");
+  const key = page + ":" + list.map((x) => x.id + "=" + x.name + (x.cues ? "*" : "")).join(",");
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.replaceChildren(); qInputs.clear();
     for (let id = first; id < first + SUBS_PER_PAGE; id++) {
       const sub = list.find((x) => x.id === id);
-      box.append(qFader(id, sub ? sub.name : String(id), sub ? "Submaster " + id + ": " + sub.name : "Submaster " + id + " (leeg)", !!sub,
+      const isList = !!(sub && sub.cues);
+      box.append(qFader(id, sub ? sub.name : String(id),
+        !sub ? "Submaster " + id + " (leeg)" : isList ? "Cuelijst-fader " + id + ": " + sub.name : "Submaster " + id + ": " + sub.name, !!sub,
         (v) => cmdThrottled("sub" + id, "sub_level", { id, level: v }),
-        () => cmd("sub_level", { id, level: subLevel(id) > 0 ? 0 : FULL })));
+        isList ? () => cmd("sub_go", { id }) : () => cmd("sub_level", { id, level: subLevel(id) > 0 ? 0 : FULL }), isList));
     }
     box.append(qFader("gm", "GM", "Grandmaster", true,
       (v) => cmdThrottled("gm", "grandmaster", { level: v }),
@@ -201,7 +290,7 @@ function updateQFaders() {
     const v = k === "gm" ? m.grandmaster : subLevel(k);
     if (!dragging.has(input)) input.value = v;
     const f = input.closest(".qf");
-    f.querySelector(".qv").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
+    if (!f.classList.contains("list")) f.querySelector(".qv").textContent = pctLabel(dragging.has(input) ? Number(input.value) : v);
     f.classList.toggle("up", v > 0);
   }
 }
@@ -223,7 +312,8 @@ function renderProgBadge() {
 $("progbadge").onclick = () => showTab("prog");
 $("progclear").onclick = () => cmd("clear");
 
-on("showdata", () => { renderSubs(); renderQuick(); renderQFaders(); });
+on("showdata", () => { renderSubs(); renderQuick(); renderQFaders(); renderSubLists(); });
+on("surface", renderSubLists);
 on("masters", renderMasters);
 on("masters", updateQFaders);
 on("surface", renderPanelMode);

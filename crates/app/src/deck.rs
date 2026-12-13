@@ -293,7 +293,7 @@ fn default_color(f: DeckFn) -> DeckColor {
     match f {
         DeckFn::Page(_) => DeckColor::Grijs,
         DeckFn::Action(a) => match a {
-            Action::Go => DeckColor::Groen,
+            Action::Go | Action::SubGo(_) => DeckColor::Groen,
             Action::Back | Action::Clear | Action::FxStop | Action::FxSpeed => DeckColor::Grijs,
             Action::Pause => DeckColor::Oranje,
             Action::Blackout | Action::SmokeStop => DeckColor::Rood,
@@ -350,6 +350,22 @@ fn describe(
                 None => "Einde".into(),
             };
             ("GO".into(), sub, false)
+        }
+        Action::SubGo(id) => {
+            let sub = core.show.submasters.get(id);
+            let name = sub.map(|s| s.name.trim()).filter(|n| !n.is_empty());
+            let title = name.map_or_else(|| format!("GO {id}"), |n| format!("GO {n}"));
+            let line = match (sub.and_then(|s| s.cues.as_ref()), core.sub_play.get(&id)) {
+                (Some(list), Some(lp)) => match lp.status(list, now).next {
+                    Some(n) => format!("Cue {n}"),
+                    None => "Einde".into(),
+                },
+                (Some(list), None) => {
+                    list.cues.first().map_or("Leeg".into(), |c| format!("Cue {}", c.number))
+                }
+                (None, _) => "Geen cuelijst".into(),
+            };
+            (title, line, lit)
         }
         Action::Back => ("BACK".into(), String::new(), false),
         Action::Pause => ("PAUSE".into(), String::new(), lit),

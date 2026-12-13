@@ -15,13 +15,13 @@ use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
 use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
-use sterklicht_show::master::{apply_master, apply_submasters, scale_direct};
+use sterklicht_show::master::{apply_fader, apply_master, apply_submasters, scale_direct};
 use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    ofl, Attribute, CueNumber, Group, Levels, PatchedFixture, Playback, PlaybackStatus, PresetKind,
-    Programmer, Range, RecordMode, Show, Value, Values, FULL,
+    ofl, Attribute, CueNumber, Group, Levels, ListPlayback, PatchedFixture, Playback,
+    PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -54,6 +54,8 @@ pub struct Core {
     pub fx_speed: f64,
     /// Snelheid van de effecten per submaster.
     pub sub_speed: BTreeMap<u32, f64>,
+    /// Afspelen van de cuelijst-faders.
+    pub sub_play: BTreeMap<u32, ListPlayback>,
     /// Ongedaan maken en opnieuw doen.
     pub history: History,
 }
@@ -148,6 +150,10 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         CueRemoveEffect { .. } | SubRemoveEffect { .. } => ("effect weghalen", None),
         StoreSub { .. } => ("submaster opslaan", None),
         DeleteSub { .. } => ("submaster verwijderen", None),
+        SubList { .. } => ("cuelijst-fader maken", None),
+        SubRecord { .. } => ("cue opnemen op fader", None),
+        SubCueDelete { .. } => ("cue van fader verwijderen", None),
+        SubCueEdit { .. } => ("cue van fader wijzigen", None),
         Screens { .. } => ("schermindeling", None),
         EffectStart { .. } => ("effect starten", None),
         EffectEdit { effect } => ("effect wijzigen", Some(format!("fx:{}", effect.id))),
@@ -369,6 +375,7 @@ impl Core {
             smoke: Smoke::default(),
             fx_speed: 1.0,
             sub_speed: BTreeMap::new(),
+            sub_play: BTreeMap::new(),
             history: History::default(),
         };
         if let Some(n) = core.show.active_cue {
@@ -400,6 +407,7 @@ impl Core {
             smoke,
             fx_speed,
             sub_speed,
+            sub_play,
             ..
         } = self;
         let fx_speed = *fx_speed;
@@ -426,6 +434,22 @@ impl Core {
             &|id| sub_levels.get(&id).copied().unwrap_or(0),
             &show.palettes,
         );
+        // Cuelijst-faders: hun eigen cue, met de fader als sterkte.
+        let mut list_fx: BTreeMap<u32, Vec<Effect>> = BTreeMap::new();
+        for s in &show.submasters.list {
+            let Some(list) = &s.cues else { continue };
+            let level = sub_levels.get(&s.id).copied().unwrap_or(0);
+            let lp = sub_play.entry(s.id).or_default();
+            lp.auto(list, &show.palettes, now);
+            if level == 0 {
+                continue;
+            }
+            let content = lp.levels(list, &show.palettes, now);
+            apply_fader(&mut pb, content, level);
+            if let Some(i) = lp.current() {
+                list_fx.insert(s.id, list.tracked_effects(i));
+            }
+        }
         // Effecten op submasters: de fader is de sterkte.
         let mut wanted = Vec::new();
         let mut scales = BTreeMap::new();
@@ -434,7 +458,7 @@ impl Core {
             if level == 0 {
                 continue;
             }
-            for e in &s.effects {
+            for e in s.effects.iter().chain(list_fx.get(&s.id).into_iter().flatten()) {
                 let mut e = e.clone();
                 e.id = sub_effect_id(s.id, e.id);
                 scales.insert(e.id, level as f64 / FULL as f64);
@@ -736,6 +760,47 @@ pub enum ShowCmd {
     },
     DeleteSub {
         id: u32,
+    },
+    /// Maakt een lege cuelijst-fader.
+    SubList {
+        id: Option<u32>,
+        #[serde(default)]
+        name: String,
+    },
+    /// Neemt de programmer op als cue in de lijst van fader `id`.
+    SubRecord {
+        id: u32,
+        #[serde(default)]
+        number: Option<String>,
+        #[serde(default)]
+        label: String,
+    },
+    SubCueDelete {
+        id: u32,
+        number: String,
+    },
+    SubCueEdit {
+        id: u32,
+        number: String,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        fade_in: Option<f64>,
+        #[serde(default)]
+        fade_out: Option<f64>,
+        #[serde(default)]
+        delay: Option<f64>,
+    },
+    /// Volgende cue, vorige cue of naar een cue op een cuelijst-fader.
+    SubGo {
+        id: u32,
+    },
+    SubBack {
+        id: u32,
+    },
+    SubGoto {
+        id: u32,
+        number: String,
     },
     SubLevel {
         id: u32,
@@ -1085,6 +1150,7 @@ impl ShowControl {
             smoke,
             fx_speed,
             sub_speed,
+            sub_play,
             history: _,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
@@ -1586,13 +1652,105 @@ impl ShowControl {
             ShowCmd::DeleteSub { id } => {
                 show.submasters.remove(id);
                 sub_levels.remove(&id);
+                sub_play.remove(&id);
                 SHOW
             }
-            ShowCmd::SubLevel { id, level } => {
-                if show.submasters.get(id).is_none() {
-                    return Err(format!("submaster {id} bestaat niet"));
+            ShowCmd::SubList { id, name } => {
+                let id = id.unwrap_or_else(|| {
+                    show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
+                });
+                show.submasters.add_list(id, name)?;
+                *message = Some(format!("Cuelijst-fader {id} gemaakt"));
+                SHOW
+            }
+            ShowCmd::SubRecord { id, number, label } => {
+                let fx = effects.active();
+                if programmer.is_empty() && fx.is_empty() {
+                    return Err("de programmer is leeg; zet eerst iets klaar".into());
                 }
+                let defaults = defaults(show);
+                let current = sub_play.get(&id).and_then(|lp| lp.current());
+                let list = show.submasters.list_mut(id)?;
+                let n = match number.filter(|s| !s.trim().is_empty()) {
+                    Some(s) => self::number(&s)?,
+                    None => {
+                        list.number_after(current.and_then(|i| list.cues.get(i)).map(|c| c.number))
+                    }
+                };
+                let values = programmer.values.clone();
+                let index = list
+                    .record(n, values, RecordMode::Track, &|f, a| default_from(&defaults, f, a))?;
+                list.add_effects(index, &fx);
+                if !label.trim().is_empty() {
+                    list.cues[index].label = label.trim().to_string();
+                }
+                programmer.values.clear();
+                effects.stop_all();
+                *message = Some(format!("Cue {n} opgeslagen op fader {id}"));
+                SHOW
+            }
+            ShowCmd::SubCueDelete { id, number } => {
+                let n = self::number(&number)?;
+                let list = show.submasters.list_mut(id)?;
+                let keep = sub_play.get(&id).and_then(|lp| lp.number(list));
+                list.delete(n)?;
+                if let Some(lp) = sub_play.get_mut(&id) {
+                    lp.follow(list, keep.filter(|k| *k != n));
+                }
+                SHOW
+            }
+            ShowCmd::SubCueEdit { id, number, label, fade_in, fade_out, delay } => {
+                let n = self::number(&number)?;
+                let list = show.submasters.list_mut(id)?;
+                let keep = sub_play.get(&id).and_then(|lp| lp.number(list));
+                list.edit(n, None, label, (fade_in, fade_out, delay))?;
+                if let Some(lp) = sub_play.get_mut(&id) {
+                    lp.follow(list, keep);
+                }
+                SHOW
+            }
+            ShowCmd::SubGo { id } => {
+                let list = sub_list(show, id)?;
+                let lp = sub_play.entry(id).or_default();
+                lp.go(list, &show.palettes, now)?;
+                // Staat de fader dicht, dan gaat hij open: anders zie je niets.
+                if sub_levels.get(&id).copied().unwrap_or(0) == 0 {
+                    sub_levels.insert(id, FULL);
+                }
+                Changed { masters: true, ..PLAY }
+            }
+            ShowCmd::SubBack { id } => {
+                let list = sub_list(show, id)?;
+                sub_play.entry(id).or_default().back(list, &show.palettes, now)?;
+                PLAY
+            }
+            ShowCmd::SubGoto { id, number } => {
+                let n = self::number(&number)?;
+                let list = sub_list(show, id)?;
+                sub_play.entry(id).or_default().goto(list, &show.palettes, now, n)?;
+                if sub_levels.get(&id).copied().unwrap_or(0) == 0 {
+                    sub_levels.insert(id, FULL);
+                }
+                Changed { masters: true, ..PLAY }
+            }
+            ShowCmd::SubLevel { id, level } => {
+                let Some(sub) = show.submasters.get(id) else {
+                    return Err(format!("submaster {id} bestaat niet"));
+                };
+                let was = sub_levels.get(&id).copied().unwrap_or(0);
                 sub_levels.insert(id, level);
+                // Cuelijst-fader: omhoog vanaf 0 start de eerste cue, dicht = los.
+                if let Some(list) = &sub.cues {
+                    let lp = sub_play.entry(id).or_default();
+                    if level == 0 {
+                        lp.release();
+                        return Ok(Changed { masters: true, ..PLAY });
+                    }
+                    if was == 0 && lp.current().is_none() && !list.cues.is_empty() {
+                        lp.goto(list, &show.palettes, now, list.cues[0].number)?;
+                        return Ok(Changed { masters: true, ..PLAY });
+                    }
+                }
                 MASTERS
             }
             ShowCmd::Grandmaster { level } => {
@@ -1778,6 +1936,12 @@ impl ShowControl {
         let now = Instant::now();
         let mut st = core.playback.status(&core.show, now);
         st.mib = core.playback.mib_fixtures(&core.show, core.rev, now);
+        for s in &core.show.submasters.list {
+            let Some(list) = &s.cues else { continue };
+            if let Some(lp) = core.sub_play.get(&s.id).filter(|lp| lp.current().is_some()) {
+                st.lists.insert(s.id, lp.status(list, now));
+            }
+        }
         st
     }
 
@@ -1937,6 +2101,29 @@ pub struct SubInfo {
     pub name: String,
     pub fixtures: Vec<u32>,
     pub effects: Vec<EffectTag>,
+    /// Alleen bij een cuelijst-fader: zijn cues.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cues: Option<Vec<SubCueInfo>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SubCueInfo {
+    pub number: CueNumber,
+    pub label: String,
+    pub fade_in: f64,
+    pub fade_out: f64,
+    pub delay: f64,
+    pub trigger: sterklicht_show::Trigger,
+}
+
+/// De cuelijst van een cuelijst-fader.
+fn sub_list(show: &Show, id: u32) -> Result<&sterklicht_show::CueList, String> {
+    show.submasters
+        .get(id)
+        .ok_or_else(|| format!("submaster {id} bestaat niet"))?
+        .cues
+        .as_ref()
+        .ok_or_else(|| format!("submaster {id} is geen cuelijst-fader"))
 }
 
 // --- Gegevens voor de schermen ---------------------------------------------
@@ -2161,8 +2348,30 @@ pub fn show_data(show: &Show) -> ShowData {
             .map(|s| SubInfo {
                 id: s.id,
                 name: s.name.clone(),
-                fixtures: s.values.keys().copied().collect(),
+                fixtures: match &s.cues {
+                    Some(l) => l
+                        .cues
+                        .iter()
+                        .flat_map(|c| c.values.keys().copied())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .into_iter()
+                        .collect(),
+                    None => s.values.keys().copied().collect(),
+                },
                 effects: effect_tags(&s.effects),
+                cues: s.cues.as_ref().map(|l| {
+                    l.cues
+                        .iter()
+                        .map(|c| SubCueInfo {
+                            number: c.number,
+                            label: c.label.clone(),
+                            fade_in: c.fade_in,
+                            fade_out: c.fade_out,
+                            delay: c.delay,
+                            trigger: c.trigger,
+                        })
+                        .collect()
+                }),
             })
             .collect(),
         screens: show.screens.clone(),
@@ -2618,6 +2827,58 @@ mod tests {
         c.apply(cmd(r#"{"op":"blind","on":false}"#)).unwrap();
         c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], FULL, "zonder blind weer op het toneel");
+    }
+
+    #[test]
+    fn cuelijst_op_fader() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"sub_list","id":3,"name":"Ballet"}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"sub_list","id":3}"#)).is_err(), "bestaat al");
+        assert!(c.apply(cmd(r#"{"op":"sub_go","id":3}"#)).is_err(), "nog leeg");
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"sub_record","id":3,"label":"Een"}"#)).unwrap();
+        assert!(c.programmer().values.is_empty(), "programmer leeg na opnemen");
+        c.apply(cmd(r#"{"op":"command","text":"2 @ 50"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"sub_record","id":3}"#)).unwrap();
+        for n in ["1", "2"] {
+            c.apply(cmd(&format!(
+                r#"{{"op":"sub_cue_edit","id":3,"number":"{n}","fade_in":0,"fade_out":0}}"#
+            )))
+            .unwrap();
+        }
+        // Waarden opslaan op een cuelijst-fader mag niet.
+        c.apply(cmd(r#"{"op":"command","text":"3 @ vol"}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"store_sub","id":3,"name":"","merge":false}"#)).is_err());
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap();
+        // De hoofdlijst blijft leeg; fader dicht = niets.
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], 0);
+        // Fader omhoog start cue 1, op halve sterkte.
+        c.apply(cmd(r#"{"op":"sub_level","id":3,"level":32768}"#)).unwrap();
+        assert_eq!(c.playback().lists[&3].current.map(|n| n.to_string()), Some("1".into()));
+        assert_eq!(c.output()[&1][&Attribute::Dimmer], 32768);
+        // GO: cue 2 trackt cue 1 mee.
+        c.apply(cmd(r#"{"op":"sub_go","id":3}"#)).unwrap();
+        let out = c.output();
+        assert_eq!(out[&1][&Attribute::Dimmer], 32768);
+        assert!(out[&2][&Attribute::Dimmer] > 16000);
+        assert!(c.apply(cmd(r#"{"op":"sub_go","id":3}"#)).is_err(), "laatste cue");
+        c.apply(cmd(r#"{"op":"sub_back","id":3}"#)).unwrap();
+        assert_eq!(c.output()[&2][&Attribute::Dimmer], 0);
+        // Fader dicht: lijst los, en weer omhoog begint bij cue 1.
+        c.apply(cmd(r#"{"op":"sub_level","id":3,"level":0}"#)).unwrap();
+        assert!(!c.playback().lists.contains_key(&3));
+        c.apply(cmd(r#"{"op":"sub_goto","id":3,"number":"2"}"#)).unwrap();
+        assert_eq!(c.masters().subs[&3], FULL, "GO zet een dichte fader open");
+        // Verwijderen van de huidige cue: lijst staat daarna los.
+        c.apply(cmd(r#"{"op":"sub_cue_delete","id":3,"number":"2"}"#)).unwrap();
+        assert!(!c.playback().lists.contains_key(&3));
+        // Opslaan en weer openen houdt de lijst.
+        let text = c.lock().show.to_json();
+        let back = Show::from_json(&text).unwrap();
+        let list = back.submasters.get(3).unwrap().cues.as_ref().unwrap();
+        assert_eq!(list.cues.len(), 1);
+        assert_eq!(list.cues[0].label, "Een");
     }
 
     #[test]

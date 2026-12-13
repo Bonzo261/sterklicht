@@ -699,6 +699,7 @@ $("rec-update").onclick = () => {
   cmd("update", { number: $("rec-number").value.trim() || null, mode: recordMode() });
   $("rec-number").value = "";
 };
+$("rec-fader").onclick = () => recordOnFader();
 $("prog-clear").onclick = () => cmd("clear");
 $("prog-blind").onclick = () => cmd("blind", {});
 $("prog-preview").onclick = async () => {
@@ -731,7 +732,7 @@ on("programmer", () => {
   const ck = [...changedAttrs()].sort().join(",");
   if (key !== lastSelection || (ck !== changedKey && !draggingAttr)) { lastSelection = key; renderAttrs(); } else updateAttrs();
   const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
-  $("rec-update").disabled = $("rec-record").disabled = n === 0;
+  $("rec-update").disabled = $("rec-record").disabled = $("rec-fader").disabled = n === 0;
 });
 on("output", () => { updateTiles(); updateAttrs(); updateFixList(); });
 

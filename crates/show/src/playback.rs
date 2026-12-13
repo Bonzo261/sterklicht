@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use std::collections::BTreeMap;
 
-use crate::cue::{CueNumber, GroupTimes, Part, Trigger};
+use crate::cue::{CueList, CueNumber, GroupTimes, Part, Trigger};
 use crate::file::Show;
 use crate::fixture::Attribute;
+use crate::palette::Palettes;
 use crate::values::Levels;
 
 #[derive(Debug, Clone)]
@@ -101,6 +102,9 @@ pub struct PlaybackStatus {
     pub auto_in: Option<f64>,
     /// Lampen die nu in het donker worden klaargezet (Move in Black).
     pub mib: Vec<u32>,
+    /// Stand van de cuelijst-faders (alleen die een cue hebben).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lists: BTreeMap<u32, ListStatus>,
 }
 
 fn fraction(elapsed: f64, delay: f64, time: f64) -> f64 {
@@ -475,7 +479,236 @@ impl Playback {
             }
             _ => None,
         };
-        PlaybackStatus { current, next, progress, fading, paused, auto, auto_in, mib: Vec::new() }
+        PlaybackStatus {
+            current,
+            next,
+            progress,
+            fading,
+            paused,
+            auto,
+            auto_in,
+            mib: Vec::new(),
+            lists: BTreeMap::new(),
+        }
+    }
+}
+
+/// Afspelen van een cuelijst op een fader. Anders dan de hoofdlijst geeft hij
+/// alleen wat zijn eigen cues zetten (geen beginwaarden): wat hij niet raakt,
+/// komt van de hoofdlijst eronder.
+#[derive(Debug, Default, Clone)]
+pub struct ListPlayback {
+    current: Option<usize>,
+    fade: Option<ListFade>,
+    started: Option<Instant>,
+    chain: bool,
+}
+
+#[derive(Debug, Clone)]
+struct ListFade {
+    from: Levels,
+    start: Instant,
+    fade_in: f64,
+    fade_out: f64,
+    delay: f64,
+}
+
+impl ListFade {
+    fn total(&self) -> f64 {
+        self.delay + self.fade_in.max(self.fade_out)
+    }
+}
+
+/// Wat de schermen over een cuelijst-fader moeten weten.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ListStatus {
+    pub current: Option<CueNumber>,
+    pub next: Option<CueNumber>,
+    pub progress: f64,
+}
+
+impl ListPlayback {
+    fn target(list: &CueList, palettes: &Palettes, index: Option<usize>) -> Levels {
+        index
+            .filter(|i| *i < list.cues.len())
+            .map(|i| palettes.resolve_all(&list.tracked(i)))
+            .unwrap_or_default()
+    }
+
+    pub fn current(&self) -> Option<usize> {
+        self.current
+    }
+
+    /// Wat de lijst nu geeft (zonder de fader erover).
+    pub fn levels(&mut self, list: &CueList, palettes: &Palettes, now: Instant) -> Levels {
+        let target = Self::target(list, palettes, self.current);
+        let Some(f) = &self.fade else { return target };
+        let el = now.saturating_duration_since(f.start).as_secs_f64();
+        if el >= f.total() {
+            self.fade = None;
+            return target;
+        }
+        let mut out = Levels::new();
+        for (n, attrs) in &target {
+            let from = f.from.get(n);
+            let entry = out.entry(*n).or_default();
+            for (a, to) in attrs {
+                let old = from.and_then(|m| m.get(a)).copied();
+                let v = match (a == &Attribute::Dimmer, old) {
+                    (true, old) => {
+                        let old = old.unwrap_or(0);
+                        let time = if *to < old { f.fade_out } else { f.fade_in };
+                        mix(old, *to, fraction(el, f.delay, time))
+                    }
+                    (false, Some(old)) => mix(old, *to, fraction(el, f.delay, f.fade_in)),
+                    (false, None) => *to,
+                };
+                entry.insert(a.clone(), v);
+            }
+        }
+        // Wat de vorige cue had en deze niet: intensiteit loopt naar 0, de rest
+        // blijft staan tot de fade klaar is.
+        for (n, attrs) in &f.from {
+            for (a, old) in attrs {
+                if target.get(n).is_some_and(|m| m.contains_key(a)) {
+                    continue;
+                }
+                let v = if a == &Attribute::Dimmer {
+                    mix(*old, 0, fraction(el, f.delay, f.fade_out))
+                } else {
+                    *old
+                };
+                out.entry(*n).or_default().insert(a.clone(), v);
+            }
+        }
+        out
+    }
+
+    fn start(
+        &mut self,
+        list: &CueList,
+        palettes: &Palettes,
+        now: Instant,
+        index: Option<usize>,
+        times: (f64, f64, f64),
+    ) {
+        let from = self.levels(list, palettes, now);
+        self.current = index;
+        self.started = Some(now);
+        self.chain = false;
+        self.fade = Some(ListFade {
+            from,
+            start: now,
+            fade_in: times.0,
+            fade_out: times.1,
+            delay: times.2,
+        });
+    }
+
+    fn times(list: &CueList, i: usize) -> (f64, f64, f64) {
+        let c = &list.cues[i];
+        (c.fade_in, c.fade_out, c.delay)
+    }
+
+    /// Volgende cue van deze fader.
+    pub fn go(&mut self, list: &CueList, palettes: &Palettes, now: Instant) -> Result<(), String> {
+        let next = self.current.map_or(0, |i| i + 1);
+        if next >= list.cues.len() {
+            return Err(if list.cues.is_empty() {
+                "deze cuelijst-fader heeft nog geen cues".into()
+            } else {
+                "dit is de laatste cue van deze fader".into()
+            });
+        }
+        self.start(list, palettes, now, Some(next), Self::times(list, next));
+        self.chain = true;
+        Ok(())
+    }
+
+    /// Vorige cue (of terug naar "geen cue").
+    pub fn back(
+        &mut self,
+        list: &CueList,
+        palettes: &Palettes,
+        now: Instant,
+    ) -> Result<(), String> {
+        match self.current {
+            None => Err("deze fader heeft nog geen cue actief".into()),
+            Some(0) => {
+                let t = Self::times(list, 0);
+                self.start(list, palettes, now, None, (t.1, t.1, 0.0));
+                Ok(())
+            }
+            Some(i) => {
+                self.start(list, palettes, now, Some(i - 1), Self::times(list, i - 1));
+                Ok(())
+            }
+        }
+    }
+
+    /// Naar een cue van deze fader.
+    pub fn goto(
+        &mut self,
+        list: &CueList,
+        palettes: &Palettes,
+        now: Instant,
+        number: CueNumber,
+    ) -> Result<(), String> {
+        let i = list.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        self.start(list, palettes, now, Some(i), Self::times(list, i));
+        Ok(())
+    }
+
+    /// Lijst los: direct terug naar "geen cue".
+    pub fn release(&mut self) {
+        *self = ListPlayback::default();
+    }
+
+    /// Follow en Wait, net als in de hoofdlijst (alleen na GO).
+    pub fn auto(&mut self, list: &CueList, palettes: &Palettes, now: Instant) -> bool {
+        if !self.chain {
+            return false;
+        }
+        let next = self.current.map_or(0, |i| i + 1);
+        let Some(cue) = list.cues.get(next) else { return false };
+        let since =
+            self.started.map_or(f64::MAX, |s| now.saturating_duration_since(s).as_secs_f64());
+        let due = match cue.trigger {
+            Trigger::Go => false,
+            Trigger::Wait { seconds } => since >= seconds,
+            Trigger::Follow => self.fade.as_ref().is_none_or(|f| since >= f.total()),
+        };
+        if due {
+            self.start(list, palettes, now, Some(next), Self::times(list, next));
+            self.chain = true;
+        }
+        due
+    }
+
+    /// Na het wijzigen van de lijst: de huidige cue terugzoeken op nummer.
+    pub fn follow(&mut self, list: &CueList, number: Option<CueNumber>) {
+        self.current = number.and_then(|n| list.index_of(n));
+    }
+
+    /// Nummer van de huidige cue.
+    pub fn number(&self, list: &CueList) -> Option<CueNumber> {
+        self.current.and_then(|i| list.cues.get(i)).map(|c| c.number)
+    }
+
+    pub fn status(&self, list: &CueList, now: Instant) -> ListStatus {
+        let progress = self.fade.as_ref().map_or(1.0, |f| {
+            let total = f.total();
+            if total <= 0.0 {
+                1.0
+            } else {
+                (now.saturating_duration_since(f.start).as_secs_f64() / total).min(1.0)
+            }
+        });
+        ListStatus {
+            current: self.number(list),
+            next: list.cues.get(self.current.map_or(0, |i| i + 1)).map(|c| c.number),
+            progress,
+        }
     }
 }
 

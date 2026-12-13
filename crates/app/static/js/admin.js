@@ -133,11 +133,11 @@ on("backups", (m) => {
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"],
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"],
   ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
   ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
   ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"]];
-const MIDI_WITH_ID = ["sub", "subspeed", "group", "preset"];
+const MIDI_WITH_ID = ["sub", "subgo", "subspeed", "group", "preset"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
@@ -183,6 +183,7 @@ function bcfFnLabel(a) {
     case "blackout": return "Blackout";
     case "grandmaster": return "Grandmaster";
     case "sub": return subName(id);
+    case "subgo": return "GO " + subName(id);
     case "fxstop": return "Effecten stop";
     case "fxspeed": return "Snelheid alle fx";
     case "subspeed": return "Snelheid fx " + subName(id);

@@ -542,6 +542,28 @@ op zwart (de knop knippert rood zolang blackout aan staat).
 De eerste 7 submasters en de grandmaster staan ook in de onderbalk van elk
 scherm (de speelbalk).
 
+**Cuelijst-faders.** Een fader kan ook een eigen cuelijst spelen, los van de
+hoofdcuelijst: bijvoorbeeld een kleurenreeks voor een band, of een scène die je
+er tijdens de voorstelling bij haalt. Maak er een met **Nieuwe cuelijst-fader…**
+of neem direct op vanuit Programmeren met **Op fader…** (kies daar ook
+"Nieuwe cuelijst-fader"). Op de fader zelf voegt **+ Cue opnemen** de
+programmer toe als volgende cue.
+
+- **Fader omhoog** start de eerste cue; de fader is de sterkte van de lijst.
+  Intensiteit telt op met de hoofdlijst (de hoogste wint), kleur en positie
+  neemt de fader over.
+- **GO** en **Back** onder de fader gaan naar de volgende of vorige cue, met de
+  tijden van die cue. GO op een dichte fader zet hem meteen open.
+- Tik op een cue om er direct naartoe te gaan; met ✎ wijzig je label en
+  tijden of verwijder je de cue. De cue die speelt is blauw, de volgende heeft
+  een stippelrand.
+- **Fader dicht** laat de lijst los: de volgende keer begint hij weer bij cue 1.
+- Effecten die je meeneemt bij opnemen lopen mee, met de fader als sterkte.
+
+In de speelbalk staat onder een cuelijst-fader **GO** met de cue die speelt.
+Op de BCF2000 (stand Masters) is de bovenste knop boven zo'n fader zijn GO, en
+op de Stream Deck kun je **GO cuelijst-fader** op een knop leggen.
+
 ### Uitvoer
 
 Wat er nu echt naar buiten gaat, per DMX-kanaal, als percentage of 0–255: alles

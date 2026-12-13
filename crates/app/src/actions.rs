@@ -19,6 +19,8 @@ pub enum Action {
     Grandmaster,
     /// Submaster op de stand van de fader (knop: vol zolang ingedrukt).
     Sub(u32),
+    /// GO op een cuelijst-fader.
+    SubGo(u32),
     /// Alle effecten uit de programmer stoppen.
     FxStop,
     /// Snelheid van alle effecten (fader: midden = normaal).
@@ -63,6 +65,7 @@ impl Action {
             Action::Blackout => "Blackout".into(),
             Action::Grandmaster => "Grandmaster".into(),
             Action::Sub(id) => format!("Submaster {id}"),
+            Action::SubGo(id) => format!("GO cuelijst-fader {id}"),
             Action::FxStop => "Effecten stoppen".into(),
             Action::FxSpeed => "Snelheid alle effecten".into(),
             Action::SubSpeed(id) => format!("Snelheid effecten submaster {id}"),
@@ -88,6 +91,7 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
         Action::Blackout => ShowCmd::Blackout { on: None },
         Action::Grandmaster => ShowCmd::Grandmaster { level: full(level) },
         Action::Sub(id) => ShowCmd::SubLevel { id, level: full(level) },
+        Action::SubGo(id) => ShowCmd::SubGo { id },
         Action::FxStop => ShowCmd::EffectStopAll,
         Action::FxSpeed => ShowCmd::FxSpeed { speed: speed_of(level.unwrap_or(128)) },
         Action::SubSpeed(id) => ShowCmd::SubSpeed { id, speed: speed_of(level.unwrap_or(128)) },
