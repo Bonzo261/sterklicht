@@ -514,7 +514,18 @@ pub fn router(state: AppState) -> Router {
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
+        .layer(axum::middleware::map_response(no_cache))
         .with_state(state)
+}
+
+/// Pagina's en scripts zitten in het programma zelf. Na een update moet het
+/// venster (WebView2/WebKitGTK) of een tablet-browser die altijd opnieuw
+/// ophalen en nooit een oude kopie uit de eigen cache tonen.
+async fn no_cache(mut resp: axum::response::Response) -> axum::response::Response {
+    resp.headers_mut()
+        .entry(header::CACHE_CONTROL)
+        .or_insert(axum::http::HeaderValue::from_static("no-cache, no-store, must-revalidate"));
+    resp
 }
 
 /// Wie er aan de andere kant zit: de lichttafel zelf (`device: None`) of een

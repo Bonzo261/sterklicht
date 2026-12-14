@@ -14,6 +14,8 @@ const S = {
 };
 const handlers = {};
 let ws = null, retry = 500, stopped = false;
+/** Draaiende versie (uit het update-bericht van de server), voor de venstertitel. */
+let SL_VERSION = "";
 
 function on(type, fn) { (handlers[type] = handlers[type] || []).push(fn); }
 
@@ -121,7 +123,7 @@ function applyScreen() {
   document.body.dataset.mode = screenNo === 1 ? mode : "";
   for (const b of document.querySelectorAll("#tabs button")) b.hidden = !shown.includes(b.dataset.tab);
   $("screenbtn").textContent = def.id + " · " + def.name;
-  document.title = "Sterklicht · " + def.name;
+  document.title = "Sterklicht" + (SL_VERSION ? " " + SL_VERSION : "") + " · " + def.name;
   const saved = localStorage.getItem("sterklicht-tab-" + screenNo);
   let tab = currentTab || saved;
   if (tab !== "admin" && !shown.includes(tab)) tab = shown.includes(saved) ? saved : shown[0];

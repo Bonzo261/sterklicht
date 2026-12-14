@@ -150,7 +150,8 @@ fn main() {
             let loaded = Arc::new(AtomicBool::new(false));
             let loaded_cb = loaded.clone();
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
-                .title("Sterklicht")
+                // Met versienummer: zo zie je meteen welke versie er draait.
+                .title(concat!("Sterklicht ", env!("CARGO_PKG_VERSION")))
                 .inner_size(1600.0, 900.0)
                 .min_inner_size(1024.0, 600.0)
                 .maximized(true)
