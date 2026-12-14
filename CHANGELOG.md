@@ -6,6 +6,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Obsidian NX-DMX en Martin M-DMX** als USB-DMX-adapter: twee universes uit
+  één kastje (aansluiting DMX 1 en DMX 2). Op Windows werkt de driver van Onyx;
+  Onyx zelf moet dicht zijn.
+
 ## [0.7.0] - 2026-12-13
 
 Deze versie bevat ook alles uit 0.4.0 tot en met 0.6.1.

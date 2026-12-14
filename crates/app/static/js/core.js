@@ -425,7 +425,7 @@ function fillNetwork() {
 }
 
 // --- USB-DMX-adapters ------------------------------------------------------------
-const USB_KINDS = [["udmx", "uDMX"], ["pro", "DMX USB Pro"], ["open", "Open DMX / FTDI"]];
+const USB_KINDS = [["udmx", "uDMX"], ["pro", "DMX USB Pro"], ["open", "Open DMX / FTDI"], ["mdmx", "NX-DMX / M-DMX"]];
 let usbRows = [];
 
 function usbPorts() { return netInfo ? netInfo.usb_ports || [] : []; }
@@ -436,7 +436,7 @@ function renderUsb() {
   usbRows.forEach((r, i) => {
     const port = el("select", { "aria-label": "Adapter" });
     for (const p of ports) port.append(new Option(p.description + " (" + p.port + ")", p.port));
-    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port) + " (niet aangesloten)", r.port));
+    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port.startsWith("mdmx") ? "NX-DMX " + r.port.replace(/^mdmx(#\d+)?:/, "DMX ") : r.port) + " (niet aangesloten)", r.port));
     port.value = r.port;
     const kind = el("select", { "aria-label": "Soort adapter" });
     for (const [k, label] of USB_KINDS) kind.append(new Option(label, k));

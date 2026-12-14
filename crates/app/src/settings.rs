@@ -32,8 +32,9 @@ pub struct NetworkSettings {
 /// Eén USB-DMX-adapter en de universe die eruit komt.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsbDmx {
-    /// `udmx` (de eerste uDMX), `udmx:<serienummer>`, of een seriële poort
-    /// zoals `COM3` of `/dev/ttyUSB0`.
+    /// `udmx` (de eerste uDMX), `udmx:<serienummer>`, `mdmx:1` of `mdmx:2`
+    /// (aansluiting van een NX-DMX), of een seriële poort zoals `COM3` of
+    /// `/dev/ttyUSB0`.
     pub port: String,
     pub kind: sterklicht_output::UsbKind,
     /// Sterklicht-universe, vanaf 1.
