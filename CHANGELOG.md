@@ -6,8 +6,16 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+## [0.7.1] - 2026-12-14
+
 ### Nieuw
 
+- **RDM**: in Beheer › RDM-lampen zoek je de lampen op afstand. Je ziet per
+  lamp het type, het DMX-adres, de modus en of hij klopt met de patch. Met
+  **Identify** laat je een lamp zich zien; met **Instellen…** geef je hem een
+  andere naam, een ander adres (ook: het adres uit de patch) of een andere
+  modus. Werkt via Art-Net-nodes die RDM kunnen en via een Enttec DMX USB Pro
+  met RDM. Op Patch toont een kolom RDM welke lamp er op elk adres zit.
 - **Obsidian NX-DMX en Martin M-DMX** als USB-DMX-adapter: twee universes uit
   één kastje (aansluiting DMX 1 en DMX 2). Op Windows werkt de driver van Onyx;
   Onyx zelf moet dicht zijn.
@@ -18,12 +26,6 @@ Deze versie bevat ook alles uit 0.4.0 tot en met 0.6.1.
 
 ### Nieuw
 
-- **RDM**: in Beheer › RDM-lampen zoek je de lampen op afstand. Je ziet per
-  lamp het type, het DMX-adres, de modus en of hij klopt met de patch. Met
-  **Identify** laat je een lamp zich zien; met **Instellen…** geef je hem een
-  andere naam, een ander adres (ook: het adres uit de patch) of een andere
-  modus. Werkt via Art-Net-nodes die RDM kunnen en via een Enttec DMX USB Pro
-  met RDM. Op Patch toont een kolom RDM welke lamp er op elk adres zit.
 - **Tabletrechten**: in Beheer › Tablet kies je per tablet **Alles**,
   **Alleen afspelen** of **Meekijken**. De lichttafel controleert dat zelf.
 - **Armatuur wisselen**: met **Wisselen…** op Patch krijgt een lamp een ander
@@ -183,7 +185,8 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.7.0...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...main
+[0.7.1]: https://github.com/Bonzo261/sterklicht/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Bonzo261/sterklicht/compare/v0.3.0...v0.7.0
 [0.3.0]: https://github.com/Bonzo261/sterklicht/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Bonzo261/sterklicht/releases/tag/v0.2.0
