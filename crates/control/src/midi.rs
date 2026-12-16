@@ -6,7 +6,7 @@
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
 
@@ -51,7 +51,7 @@ pub fn pick_port(names: &[String], wanted: &str) -> Option<usize> {
 /// Een verbonden BCF2000.
 pub struct Bcf2000 {
     name: String,
-    map: Bcf2000Map,
+    map: SharedMap,
     _input: MidiInputConnection<()>,
     output: MidiOutputConnection,
     events: Sender<SurfaceMsg>,
@@ -71,7 +71,8 @@ impl Surface for Bcf2000 {
     }
 
     fn send(&mut self, feedback: Feedback) -> io::Result<()> {
-        match self.map.encode(feedback) {
+        let map = self.map.read().map(|m| *m).unwrap_or_default();
+        match map.encode(feedback) {
             Some(msg) => self.output.send(&msg).map_err(|e| io::Error::other(e.to_string())),
             None => Ok(()),
         }
@@ -81,7 +82,8 @@ impl Surface for Bcf2000 {
         self.bcl_errors.store(0, Ordering::Relaxed);
         self.foreign_sent.store(false, Ordering::Relaxed);
         let result = (|| {
-            for msg in self.map.bcl_sysex(1) {
+            let map = self.map.read().map(|m| *m).unwrap_or_default();
+            for msg in map.bcl_sysex(1) {
                 self.output.send(&msg).map_err(|e| io::Error::other(e.to_string()))?;
                 // Het paneel verwerkt elke regel apart; niet te snel achter elkaar.
                 thread::sleep(Duration::from_millis(40));
@@ -105,7 +107,7 @@ fn port_names(input: &MidiInput) -> Vec<String> {
     input.ports().iter().filter_map(|p| input.port_name(p).ok()).collect()
 }
 
-fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<Bcf2000> {
+fn connect(wanted: &str, map: SharedMap, events: Sender<SurfaceMsg>) -> Option<Bcf2000> {
     let input = MidiInput::new("Sterklicht in").ok()?;
     let in_ports = input.ports();
     let in_names: Vec<String> =
@@ -120,6 +122,7 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
 
     let name = input.port_name(&in_port).unwrap_or_else(|_| wanted.to_string());
     let tx = events.clone();
+    let in_map = map.clone();
     let bcl_errors = Arc::new(AtomicU32::new(0));
     let errors = bcl_errors.clone();
     let foreign = Arc::new(AtomicBool::new(false));
@@ -129,6 +132,7 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
             &in_port,
             "sterklicht-bcf2000-in",
             move |_, msg, _| {
+                let map = in_map.read().map(|m| *m).unwrap_or_default();
                 if let Some(ev) = map.decode(msg) {
                     let _ = tx.send(SurfaceMsg::Event(ev));
                 } else if let Some((line, err)) = bcl_reply(msg) {
@@ -170,8 +174,11 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
 /// Gedeelde toegang tot het verbonden paneel (of niets).
 pub type SharedSurface = Arc<Mutex<Option<Box<dyn Surface>>>>;
 
+/// De MIDI-indeling van het paneel, aan te passen terwijl Sterklicht draait.
+pub type SharedMap = Arc<RwLock<Bcf2000Map>>;
+
 /// Start de thread die de BCF2000 zoekt en verbonden houdt.
-pub fn start_bcf2000(map: Bcf2000Map, events: Sender<SurfaceMsg>) -> SharedSurface {
+pub fn start_bcf2000(map: SharedMap, events: Sender<SurfaceMsg>) -> SharedSurface {
     let shared: SharedSurface = Arc::new(Mutex::new(None));
     let surface = shared.clone();
     thread::Builder::new()
@@ -213,7 +220,7 @@ pub fn start_bcf2000(map: Bcf2000Map, events: Sender<SurfaceMsg>) -> SharedSurfa
                     }
                 }
                 if !connected && present {
-                    if let Some(dev) = connect(wanted, map, events.clone()) {
+                    if let Some(dev) = connect(wanted, map.clone(), events.clone()) {
                         let name = dev.name();
                         if let Ok(mut s) = surface.lock() {
                             *s = Some(Box::new(dev));

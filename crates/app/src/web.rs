@@ -93,6 +93,8 @@ pub struct AppState {
     deck: crate::deck::SharedDeck,
     /// Het verbonden BCF2000-apparaat zelf (om het in te stellen).
     bcf_device: Option<sterklicht_control::SharedSurface>,
+    /// De MIDI-indeling die de BCF2000-thread gebruikt.
+    bcf_map: Option<sterklicht_control::SharedMap>,
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
@@ -130,6 +132,7 @@ impl AppState {
             surface,
             deck: Arc::new(Mutex::new(crate::deck::DeckInfo::new(&Default::default()))),
             bcf_device: None,
+            bcf_map: None,
             show,
             midi,
             library,
@@ -153,8 +156,13 @@ impl AppState {
     }
 
     /// De Stream Deck (indeling uit de bewaarde instellingen).
-    pub fn with_bcf2000(mut self, device: sterklicht_control::SharedSurface) -> Self {
+    pub fn with_bcf2000(
+        mut self,
+        device: sterklicht_control::SharedSurface,
+        map: sterklicht_control::SharedMap,
+    ) -> Self {
         self.bcf_device = Some(device);
+        self.bcf_map = Some(map);
         self
     }
 
@@ -239,6 +247,11 @@ pub enum ClientMsg {
     /// De Sterklicht-indeling op de BCF2000 zelf zetten (preset 1 overschrijven).
     #[serde(rename = "panel_program")]
     PanelProgram,
+    /// Kanaal en CC-nummers die de BCF2000 stuurt.
+    #[serde(rename = "panel_midi")]
+    PanelMidi {
+        midi: crate::surface::PanelMidi,
+    },
     /// Eén knop van de Stream Deck instellen (`key: null` = leeg).
     #[serde(rename = "deck_key")]
     DeckKey {
@@ -1017,6 +1030,20 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 if reset { None } else { Some(action) },
             )?;
             save_settings(state, |s| s.bcf2000 = custom)?;
+            surface_msg(state)
+        }
+        ClientMsg::PanelMidi { midi } => {
+            let map = midi.to_map()?;
+            if let Some(shared) = &state.bcf_map {
+                if let Ok(mut m) = shared.write() {
+                    *m = map;
+                }
+            }
+            if let Ok(mut i) = state.surface.lock() {
+                i.midi = midi;
+                i.foreign = false;
+            }
+            save_settings(state, |s| s.bcf2000_midi = midi)?;
             surface_msg(state)
         }
         ClientMsg::PanelProgram => {

@@ -42,6 +42,35 @@ fn in_block(cc: u8, first: u8) -> Option<u8> {
 }
 
 impl Bcf2000Map {
+    /// Controleert of de blokken van 8 binnen 0–127 vallen en elkaar niet overlappen.
+    pub fn check(&self) -> Result<(), String> {
+        if self.channel > 15 {
+            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+        }
+        let blocks = [
+            ("Faders", self.faders),
+            ("Draaiknoppen", self.encoders),
+            ("Draaiknoppen indrukken", self.encoder_push),
+            ("Bovenste knoppen", self.top_row),
+            ("Onderste knoppen", self.bottom_row),
+        ];
+        for (name, first) in blocks {
+            if first > 120 {
+                return Err(format!(
+                    "{name}: het eerste CC-nummer mag hoogstens 120 zijn (8 op een rij)."
+                ));
+            }
+        }
+        for (i, (a, fa)) in blocks.iter().enumerate() {
+            for (b, fb) in &blocks[i + 1..] {
+                if fa.abs_diff(*fb) < 8 {
+                    return Err(format!("{a} en {b} gebruiken dezelfde CC-nummers."));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Vertaalt een MIDI-bericht van het paneel. Andere berichten geven `None`.
     pub fn decode(&self, msg: &[u8]) -> Option<ControlEvent> {
         let [status, cc, value] = *msg else { return None };
@@ -255,6 +284,35 @@ mod tests {
         );
         assert_eq!(&sx[130][7..9], &[1, 2], "regelnummer 130 = 1*128 + 2");
         assert!(sx.iter().all(|m| m[1..m.len() - 1].iter().all(|b| *b < 0x80)));
+    }
+
+    #[test]
+    fn indeling_controleren() {
+        assert_eq!(Bcf2000Map::default().check(), Ok(()));
+        let bonne = Bcf2000Map {
+            channel: 9,
+            faders: 1,
+            encoders: 41,
+            encoder_push: 33,
+            top_row: 21,
+            bottom_row: 11,
+        };
+        assert_eq!(bonne.check(), Ok(()));
+        assert_eq!(
+            bonne.decode(&[0xB9, 1, 127]),
+            Some(ControlEvent::Fader { index: 0, level: 255 })
+        );
+        assert_eq!(
+            bonne.decode(&[0xB9, 21, 127]),
+            Some(ControlEvent::Button { index: 0, pressed: true })
+        );
+        assert_eq!(
+            bonne.decode(&[0xB9, 11, 0]),
+            Some(ControlEvent::Button { index: 8, pressed: false })
+        );
+        assert!(Bcf2000Map { top_row: 5, ..bonne }.check().is_err());
+        assert!(Bcf2000Map { faders: 121, ..bonne }.check().is_err());
+        assert!(Bcf2000Map { channel: 16, ..bonne }.check().is_err());
     }
 
     #[test]

@@ -119,6 +119,55 @@ pub struct PanelAssign {
     pub action: Option<Action>,
 }
 
+/// Welke MIDI-berichten het paneel stuurt (Beheer > Bediening > BCF2000).
+/// Standaard de fabrieksindeling van preset 1. Elk blok is 8 CC-nummers op een rij.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelMidi {
+    /// MIDI-kanaal 1–16.
+    pub channel: u8,
+    pub faders: u8,
+    pub encoders: u8,
+    pub encoder_push: u8,
+    pub top_row: u8,
+    pub bottom_row: u8,
+}
+
+impl Default for PanelMidi {
+    fn default() -> Self {
+        Self::from_map(sterklicht_control::Bcf2000Map::default())
+    }
+}
+
+impl PanelMidi {
+    pub fn from_map(m: sterklicht_control::Bcf2000Map) -> Self {
+        Self {
+            channel: m.channel + 1,
+            faders: m.faders,
+            encoders: m.encoders,
+            encoder_push: m.encoder_push,
+            top_row: m.top_row,
+            bottom_row: m.bottom_row,
+        }
+    }
+
+    /// Zet om naar de indeling van de MIDI-laag, of zegt wat er niet klopt.
+    pub fn to_map(self) -> Result<sterklicht_control::Bcf2000Map, String> {
+        if !(1..=16).contains(&self.channel) {
+            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+        }
+        let m = sterklicht_control::Bcf2000Map {
+            channel: self.channel - 1,
+            faders: self.faders,
+            encoders: self.encoders,
+            encoder_push: self.encoder_push,
+            top_row: self.top_row,
+            bottom_row: self.bottom_row,
+        };
+        m.check().map(|_| m)
+    }
+}
+
 /// Wat de schermen over het paneel weten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SurfaceInfo {
@@ -137,6 +186,8 @@ pub struct SurfaceInfo {
     pub custom: Vec<PanelAssign>,
     /// Het paneel stuurt berichten die niet bij de indeling passen (andere preset).
     pub foreign: bool,
+    /// Kanaal en CC-nummers die Sterklicht van het paneel verwacht.
+    pub midi: PanelMidi,
     /// Instellen van het paneel: "busy", "ok" of de foutmelding. `None` = niet gedaan.
     pub program: Option<String>,
 }
@@ -153,6 +204,7 @@ impl SurfaceInfo {
             encoders: Vec::new(),
             custom: Vec::new(),
             foreign: false,
+            midi: PanelMidi::default(),
             program: None,
         }
     }
@@ -780,6 +832,24 @@ mod tests {
 
     fn button(index: u8) -> SurfaceMsg {
         SurfaceMsg::Event(ControlEvent::Button { index, pressed: true })
+    }
+
+    #[test]
+    fn midi_indeling_omzetten() {
+        let f = PanelMidi::default();
+        assert_eq!((f.channel, f.faders, f.top_row), (1, 81, 65));
+        assert_eq!(f.to_map(), Ok(sterklicht_control::Bcf2000Map::default()));
+        let bonne =
+            PanelMidi { channel: 10, faders: 1, encoders: 41, top_row: 21, bottom_row: 11, ..f };
+        assert_eq!(bonne.to_map().map(|m| m.channel), Ok(9));
+        assert!(PanelMidi { channel: 0, ..f }.to_map().is_err());
+        assert!(
+            PanelMidi { faders: 66, ..f }.to_map().is_err(),
+            "overlapt met de bovenste knoppen"
+        );
+        let json = serde_json::to_string(&bonne).unwrap();
+        assert_eq!(serde_json::from_str::<PanelMidi>(&json).unwrap(), bonne);
+        assert_eq!(serde_json::from_str::<PanelMidi>("{}").unwrap(), f);
     }
 
     #[test]

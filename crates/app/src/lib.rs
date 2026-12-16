@@ -259,8 +259,10 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     };
 
     let deck_info = Arc::new(std::sync::Mutex::new(deck::DeckInfo::new(&saved.streamdeck)));
+    let saved_midi = saved.bcf2000_midi;
     let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo {
         custom: saved.bcf2000.clone(),
+        midi: saved.bcf2000_midi,
         ..surface::SurfaceInfo::new()
     }));
     let mut app_state = web::AppState::new(
@@ -285,8 +287,13 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
     } else {
         let (events_tx, events_rx) = std::sync::mpsc::channel();
-        let device = sterklicht_control::start_bcf2000(Default::default(), events_tx);
-        app_state = app_state.with_bcf2000(device.clone());
+        let map = saved_midi.to_map().unwrap_or_else(|e| {
+            log::warn!("BCF2000-indeling klopt niet ({e}); fabrieksindeling gebruikt");
+            Default::default()
+        });
+        let map = std::sync::Arc::new(std::sync::RwLock::new(map));
+        let device = sterklicht_control::start_bcf2000(map.clone(), events_tx);
+        app_state = app_state.with_bcf2000(device.clone(), map);
         let link =
             surface::Link::new(state.clone(), surface_info, show_control.clone(), args.universes);
         surface::spawn(link, events_rx, device, app_state.sender());

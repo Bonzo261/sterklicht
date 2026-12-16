@@ -63,6 +63,8 @@ pub struct Settings {
     pub midi: Vec<crate::midi::Mapping>,
     /// Eigen functies op de BCF2000 (gekozen in Beheer > Bediening).
     pub bcf2000: Vec<crate::surface::PanelAssign>,
+    /// Welke MIDI-berichten de BCF2000 stuurt (standaard: fabrieksindeling preset 1).
+    pub bcf2000_midi: crate::surface::PanelMidi,
     /// Stream Deck: helderheid en eigen indeling (Beheer > Bediening).
     pub streamdeck: crate::deck::DeckSettings,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).

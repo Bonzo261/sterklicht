@@ -840,6 +840,12 @@ in Beheer › Bediening › BCF2000 op **Indeling naar de BCF2000 sturen**.
 Sterklicht zet dan preset 1 van het paneel zelf goed (dat duurt ongeveer 7
 seconden). Alle knoppen worden daarbij gewone drukknoppen.
 
+Wil je de preset op het paneel houden zoals hij is, open dan onder die knop
+**MIDI-indeling van het paneel** en vul het MIDI-kanaal en per rij het
+CC-nummer van het eerste element in (bijvoorbeeld kanaal 10, fader 1 = CC 1,
+draaiknop 1 = CC 41, bovenste knop 1 = CC 21, onderste knop 1 = CC 11).
+**Fabrieksindeling** zet alles terug.
+
 Zonder Sterklicht kan het ook, op Linux met `amidi -l` (poort opzoeken) en
 `amidi -p hw:1,0,0 -i 50 -s sterklicht-bcf2000.syx`. Dat bestand maak je met
 `cargo run -p sterklicht-control --example bcf2000_syx`.
