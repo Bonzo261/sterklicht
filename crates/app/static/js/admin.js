@@ -275,11 +275,12 @@ function renderBcf() {
   const item = (kind, i, cls, ...shape) => {
     const custom = bcfCustom(p, mode, kind, i);
     const fixed = kind === "button" && i === BCF_FIXED;
-    const label = custom ? bcfFnLabel(custom.action) : bcfDefault(mode, kind, i, p);
+    const def = bcfDefault(mode, kind, i, p);
+    const label = custom ? bcfFnLabel(custom.action) : def;
     const sel = bcfSel && bcfSel.kind === kind && bcfSel.index === i;
     return el("button", {
       type: "button", class: `bcf-el ${cls}${custom ? " custom" : ""}${fixed ? " fixed" : ""}${sel ? " sel" : ""}`,
-      title: bcfElementName(kind, i) + ": " + label, disabled: fixed,
+      title: bcfElementName(kind, i) + ": " + label + (custom ? ` (standaard: ${def === "–" ? "niets" : def})` : ""), disabled: fixed,
       onclick: () => { bcfSel = { kind, index: i }; renderBcf(); },
     }, ...shape, el("span", { class: "lbl" }, label));
   };
@@ -310,10 +311,12 @@ function renderBcfEdit(p, mode) {
   const { kind, index } = bcfSel;
   const custom = bcfCustom(p, mode, kind, index);
   $("bcf-edit-name").textContent = bcfElementName(kind, index) + " · stand " + (mode === "channels" ? "Kanalen" : "Masters");
-  $("bcf-edit-default").textContent = "Standaard: " + bcfDefault(mode, kind, index, p);
+  const def = bcfDefault(mode, kind, index, p);
+  const defText = def === "–" ? "niets" : def;
+  $("bcf-edit-default").textContent = "Standaardfunctie: " + defText;
   const fns = MIDI_FNS.filter(([v]) => kind === "button" ? !BCF_BUTTON_SKIP.includes(v) : BCF_LEVEL_FNS.includes(v));
   const sel = $("bcf-fn");
-  sel.replaceChildren(new Option("Standaard", "default"), new Option("Niets", "none"),
+  sel.replaceChildren(new Option("Standaard (" + defText + ")", "default"), new Option("Niets", "none"),
     ...fns.map(([v, l]) => new Option(kind === "button" && v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
   sel.value = !custom ? "default" : !custom.action ? "none" : custom.action.fn;
   if (custom && custom.action && custom.action.id) $("bcf-sub").value = custom.action.id;
