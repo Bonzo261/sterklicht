@@ -263,7 +263,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         custom: saved.bcf2000.clone(),
         ..surface::SurfaceInfo::new()
     }));
-    let app_state = web::AppState::new(
+    let mut app_state = web::AppState::new(
         state.clone(),
         engine.status_handle(),
         args.universes,
@@ -286,6 +286,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     } else {
         let (events_tx, events_rx) = std::sync::mpsc::channel();
         let device = sterklicht_control::start_bcf2000(Default::default(), events_tx);
+        app_state = app_state.with_bcf2000(device.clone());
         let link =
             surface::Link::new(state.clone(), surface_info, show_control.clone(), args.universes);
         surface::spawn(link, events_rx, device, app_state.sender());

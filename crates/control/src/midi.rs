@@ -4,6 +4,7 @@
 //! hij losgetrokken en weer ingeplugd, dan verbindt Sterklicht vanzelf opnieuw.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 
-use crate::bcf2000::{Bcf2000Map, LAYOUT};
+use crate::bcf2000::{bcl_reply, Bcf2000Map, LAYOUT};
 use crate::surface::{ControlEvent, Feedback, Layout, Surface};
 
 /// Wat de verbindingsthread meldt.
@@ -20,6 +21,11 @@ pub enum SurfaceMsg {
     Connected(String),
     Disconnected,
     Event(ControlEvent),
+    /// Het paneel stuurt CC-berichten die niet bij de indeling passen: het staat
+    /// waarschijnlijk op een andere preset. Eén keer per verbinding.
+    Foreign,
+    /// Uitkomst van het instellen van het paneel: `None` = gelukt, anders de fout.
+    Programmed(Option<String>),
 }
 
 /// Kiest de juiste poort uit een lijst namen. Op Windows heeft de BCF2000 ook
@@ -48,6 +54,11 @@ pub struct Bcf2000 {
     map: Bcf2000Map,
     _input: MidiInputConnection<()>,
     output: MidiOutputConnection,
+    events: Sender<SurfaceMsg>,
+    /// BCL-regels die het paneel afkeurde bij het laatste instellen.
+    bcl_errors: Arc<AtomicU32>,
+    /// Al gemeld dat er onbekende berichten binnenkomen.
+    foreign_sent: Arc<AtomicBool>,
 }
 
 impl Surface for Bcf2000 {
@@ -64,6 +75,29 @@ impl Surface for Bcf2000 {
             Some(msg) => self.output.send(&msg).map_err(|e| io::Error::other(e.to_string())),
             None => Ok(()),
         }
+    }
+
+    fn program(&mut self) -> io::Result<()> {
+        self.bcl_errors.store(0, Ordering::Relaxed);
+        self.foreign_sent.store(false, Ordering::Relaxed);
+        let result = (|| {
+            for msg in self.map.bcl_sysex(1) {
+                self.output.send(&msg).map_err(|e| io::Error::other(e.to_string()))?;
+                // Het paneel verwerkt elke regel apart; niet te snel achter elkaar.
+                thread::sleep(Duration::from_millis(40));
+            }
+            // Wachten op de laatste antwoorden.
+            thread::sleep(Duration::from_millis(300));
+            match self.bcl_errors.load(Ordering::Relaxed) {
+                0 => Ok(()),
+                n => Err(io::Error::other(format!("het paneel keurde {n} regels af"))),
+            }
+        })();
+        let _ =
+            self.events.send(SurfaceMsg::Programmed(result.as_ref().err().map(|e| e.to_string())));
+        // Alles opnieuw naar het paneel sturen (faders, lampjes).
+        let _ = self.events.send(SurfaceMsg::Connected(self.name.clone()));
+        result
     }
 }
 
@@ -86,6 +120,10 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
 
     let name = input.port_name(&in_port).unwrap_or_else(|_| wanted.to_string());
     let tx = events.clone();
+    let bcl_errors = Arc::new(AtomicU32::new(0));
+    let errors = bcl_errors.clone();
+    let foreign = Arc::new(AtomicBool::new(false));
+    let foreign_sent = foreign.clone();
     let input_conn = input
         .connect(
             &in_port,
@@ -93,6 +131,21 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
             move |_, msg, _| {
                 if let Some(ev) = map.decode(msg) {
                     let _ = tx.send(SurfaceMsg::Event(ev));
+                } else if let Some((line, err)) = bcl_reply(msg) {
+                    if err != 0 {
+                        log::warn!("BCF2000 keurt BCL-regel {line} af (fout {err})");
+                        errors.fetch_add(1, Ordering::Relaxed);
+                    }
+                } else if msg.len() == 3
+                    && msg[0] & 0xf0 == 0xB0
+                    && !foreign_sent.swap(true, Ordering::Relaxed)
+                {
+                    log::warn!(
+                        "BCF2000 stuurt CC {} op kanaal {}: staat hij op de goede preset?",
+                        msg[1],
+                        (msg[0] & 0x0f) + 1
+                    );
+                    let _ = tx.send(SurfaceMsg::Foreign);
                 }
             },
             (),
@@ -103,7 +156,15 @@ fn connect(wanted: &str, map: Bcf2000Map, events: Sender<SurfaceMsg>) -> Option<
         .connect(&out_port, "sterklicht-bcf2000-out")
         .map_err(|e| log::warn!("BCF2000-uitgang niet te openen: {e}"))
         .ok()?;
-    Some(Bcf2000 { name, map, _input: input_conn, output: output_conn })
+    Some(Bcf2000 {
+        name,
+        map,
+        _input: input_conn,
+        output: output_conn,
+        events,
+        bcl_errors,
+        foreign_sent: foreign,
+    })
 }
 
 /// Gedeelde toegang tot het verbonden paneel (of niets).

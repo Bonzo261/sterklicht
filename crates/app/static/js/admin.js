@@ -259,6 +259,13 @@ function renderBcf() {
   $("bcf-status").textContent = p.name
     ? `Aangesloten. Het paneel staat nu in de stand ${p.mode === "channels" ? "Kanalen" : "Masters"}.`
     : "Niet aangesloten. Je kunt de indeling toch al aanpassen.";
+  $("bcf-foreign").hidden = !(p.name && p.foreign);
+  const busy = p.program === "busy";
+  $("bcf-program").disabled = !p.name || busy;
+  $("bcf-program-status").textContent = !p.program ? ""
+    : busy ? "Bezig… (ongeveer 7 seconden, niet aan het paneel komen)"
+    : p.program === "ok" ? "Klaar: preset 1 op het paneel heet nu Sterklicht."
+    : "Mislukt: " + p.program;
   for (const b of document.querySelectorAll(".bcfmodes button")) b.classList.toggle("on", b.dataset.mode === mode);
   const item = (kind, i, cls, ...shape) => {
     const custom = bcfCustom(p, mode, kind, i);
@@ -323,6 +330,12 @@ $("bcf-apply").onclick = () => {
   if (both) send({ ...msg, mode: mode === "channels" ? "masters" : "channels" });
 };
 $("bcf-close").onclick = () => { bcfSel = null; renderBcf(); };
+$("bcf-program").onclick = async () => {
+  if (await ask("Indeling naar de BCF2000 sturen?", [
+    { text: "Sterklicht zet preset 1 op het paneel zelf goed: faders, draaiknoppen en knoppen sturen dan precies wat Sterklicht verwacht, en alle knoppen worden gewone drukknoppen." },
+    { text: "Wat nu op preset 1 van de BCF2000 staat, wordt overschreven. Je eigen functies hieronder blijven gewoon bestaan." },
+  ], "Versturen")) send({ type: "panel_program" });
+};
 $("bcf-reset").onclick = async () => {
   if (await ask("BCF2000 terug naar standaard?", [{ text: "Alle eigen functies op de knoppen, faders en draaiknoppen gaan weg, in beide standen." }], "Terugzetten")) {
     bcfSel = null; send({ type: "panel_reset" });

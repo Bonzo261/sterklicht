@@ -6,6 +6,15 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **BCF2000 instellen vanuit Sterklicht**: staat het paneel op een andere
+  preset (of is preset 1 ooit veranderd), dan wordt het bolletje bovenin geel
+  en zegt Beheer › Bediening › BCF2000 wat er aan de hand is. Met
+  **Indeling naar de BCF2000 sturen** zet Sterklicht preset 1 van het paneel
+  zelf goed. Knoppen worden daarbij gewone drukknoppen, zodat ze niet meer om
+  de keer werken.
+
 ## [0.7.1] - 2026-12-14
 
 ### Nieuw

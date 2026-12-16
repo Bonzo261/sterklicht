@@ -135,6 +135,10 @@ pub struct SurfaceInfo {
     pub encoders: Vec<Attribute>,
     /// Eigen functies (in Beheer gekozen); de rest is de standaardindeling.
     pub custom: Vec<PanelAssign>,
+    /// Het paneel stuurt berichten die niet bij de indeling passen (andere preset).
+    pub foreign: bool,
+    /// Instellen van het paneel: "busy", "ok" of de foutmelding. `None` = niet gedaan.
+    pub program: Option<String>,
 }
 
 impl SurfaceInfo {
@@ -148,6 +152,8 @@ impl SurfaceInfo {
             sub_page: 0,
             encoders: Vec::new(),
             custom: Vec::new(),
+            foreign: false,
+            program: None,
         }
     }
 }
@@ -239,6 +245,7 @@ impl Link {
             SurfaceMsg::Connected(name) => {
                 if let Ok(mut i) = self.info.lock() {
                     i.name = Some(name);
+                    i.foreign = false;
                 }
                 // Alles opnieuw naar het paneel sturen.
                 self.resend_all();
@@ -248,10 +255,25 @@ impl Link {
             SurfaceMsg::Disconnected => {
                 if let Ok(mut i) = self.info.lock() {
                     i.name = None;
+                    i.foreign = false;
+                    i.program = None;
                 }
                 vec![self.info_msg()]
             }
             SurfaceMsg::Event(ev) => self.event(ev, now),
+            SurfaceMsg::Foreign => {
+                if let Ok(mut i) = self.info.lock() {
+                    i.foreign = true;
+                }
+                vec![self.info_msg()]
+            }
+            SurfaceMsg::Programmed(err) => {
+                if let Ok(mut i) = self.info.lock() {
+                    i.program = Some(err.unwrap_or_else(|| "ok".into()));
+                    i.foreign = false;
+                }
+                vec![self.info_msg()]
+            }
         }
     }
 
@@ -692,7 +714,7 @@ pub fn spawn(
                             failed = false;
                         }
                         SurfaceMsg::Disconnected => connected = false,
-                        SurfaceMsg::Event(_) => {}
+                        _ => {}
                     }
                     for out in link.handle(m, Instant::now()) {
                         let _ = screens.send(to_json(&out));
@@ -758,6 +780,23 @@ mod tests {
 
     fn button(index: u8) -> SurfaceMsg {
         SurfaceMsg::Event(ControlEvent::Button { index, pressed: true })
+    }
+
+    #[test]
+    fn andere_preset_en_instellen_komen_op_het_scherm() {
+        let mut l = link();
+        let now = Instant::now();
+        l.handle(SurfaceMsg::Connected("BCF2000".into()), now);
+        l.handle(SurfaceMsg::Foreign, now);
+        assert!(l.info().foreign);
+        l.handle(SurfaceMsg::Programmed(None), now);
+        let i = l.info();
+        assert!(!i.foreign);
+        assert_eq!(i.program.as_deref(), Some("ok"));
+        l.handle(SurfaceMsg::Connected("BCF2000".into()), now);
+        assert_eq!(l.info().program.as_deref(), Some("ok"), "blijft staan na opnieuw sturen");
+        l.handle(SurfaceMsg::Disconnected, now);
+        assert_eq!(l.info().program, None);
     }
 
     #[test]

@@ -91,6 +91,8 @@ pub struct AppState {
     net: NetworkControl,
     surface: SharedInfo,
     deck: crate::deck::SharedDeck,
+    /// Het verbonden BCF2000-apparaat zelf (om het in te stellen).
+    bcf_device: Option<sterklicht_control::SharedSurface>,
     show: ShowControl,
     midi: MidiCtx,
     library: LibraryCtl,
@@ -127,6 +129,7 @@ impl AppState {
             net,
             surface,
             deck: Arc::new(Mutex::new(crate::deck::DeckInfo::new(&Default::default()))),
+            bcf_device: None,
             show,
             midi,
             library,
@@ -150,6 +153,11 @@ impl AppState {
     }
 
     /// De Stream Deck (indeling uit de bewaarde instellingen).
+    pub fn with_bcf2000(mut self, device: sterklicht_control::SharedSurface) -> Self {
+        self.bcf_device = Some(device);
+        self
+    }
+
     pub fn with_deck(mut self, deck: crate::deck::SharedDeck) -> Self {
         self.deck = deck;
         self
@@ -228,6 +236,9 @@ pub enum ClientMsg {
     /// Alle eigen functies van de BCF2000 terug naar de standaard.
     #[serde(rename = "panel_reset")]
     PanelReset,
+    /// De Sterklicht-indeling op de BCF2000 zelf zetten (preset 1 overschrijven).
+    #[serde(rename = "panel_program")]
+    PanelProgram,
     /// Eén knop van de Stream Deck instellen (`key: null` = leeg).
     #[serde(rename = "deck_key")]
     DeckKey {
@@ -1006,6 +1017,44 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 if reset { None } else { Some(action) },
             )?;
             save_settings(state, |s| s.bcf2000 = custom)?;
+            surface_msg(state)
+        }
+        ClientMsg::PanelProgram => {
+            let Some(device) = state.bcf_device.clone() else {
+                return Err("De BCF2000 staat uit (--no-bcf2000).".into());
+            };
+            {
+                let mut info = state.surface.lock().map_err(|_| "paneel niet bereikbaar")?;
+                if info.name.is_none() {
+                    return Err("Er is geen BCF2000 aangesloten.".into());
+                }
+                if info.program.as_deref() == Some("busy") {
+                    return Err("De BCF2000 wordt al ingesteld.".into());
+                }
+                info.program = Some("busy".into());
+            }
+            // Duurt een paar seconden: niet in deze verbinding wachten. De
+            // uitkomst komt via de paneelthread terug naar alle schermen.
+            let info = state.surface.clone();
+            let tx = state.sender();
+            std::thread::spawn(move || {
+                let result = match device.lock() {
+                    Ok(mut d) => match d.as_mut() {
+                        Some(dev) => dev.program(),
+                        None => Err(std::io::Error::other("geen BCF2000 aangesloten")),
+                    },
+                    Err(_) => Err(std::io::Error::other("paneel niet bereikbaar")),
+                };
+                if let Err(e) = result {
+                    log::warn!("BCF2000 instellen mislukt: {e}");
+                    if let Ok(mut i) = info.lock() {
+                        if i.program.as_deref() == Some("busy") {
+                            i.program = Some(e.to_string());
+                            let _ = tx.send(to_json(&ServerMsg::Surface(i.clone())));
+                        }
+                    }
+                }
+            });
             surface_msg(state)
         }
         ClientMsg::PanelReset => {

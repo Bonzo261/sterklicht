@@ -519,6 +519,11 @@
       <div class="card form bcfcard">
         <h2>BCF2000</h2>
         <p class="muted small" id="bcf-status"></p>
+        <p class="warn" id="bcf-foreign" role="alert" hidden>De BCF2000 stuurt berichten die Sterklicht niet kent. Hij staat waarschijnlijk op een andere preset, of preset 1 is ooit veranderd. Kies op het paneel preset 1 (PRESET-knoppen rechtsonder), of zet de indeling hieronder op het paneel.</p>
+        <div class="actions">
+          <button type="button" id="bcf-program">Indeling naar de BCF2000 sturen</button>
+          <span class="muted small" id="bcf-program-status"></span>
+        </div>
         <div class="bcfmodes" role="tablist">
           <button type="button" data-mode="channels">Stand Kanalen</button>
           <button type="button" data-mode="masters">Stand Masters</button>

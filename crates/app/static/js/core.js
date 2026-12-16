@@ -310,9 +310,10 @@ function renderStatus(outputs) {
 on("status", (m) => renderStatus(m.outputs));
 on("surface", (m) => {
   S.panel = m;
-  $("paneldot").className = "dot " + (m.name ? "ok" : "");
+  $("paneldot").className = "dot " + (m.name ? (m.foreign ? "warn" : "ok") : "");
   $("panelname").textContent = m.name ? "BCF2000" : "Geen BCF2000";
-  $("panelname").title = m.name || "Sluit een BCF2000 aan via USB";
+  $("panelname").title = !m.name ? "Sluit een BCF2000 aan via USB"
+    : m.foreign ? "De BCF2000 staat op een andere preset. Zie Beheer > Bediening > BCF2000." : m.name;
 });
 on("error", (m) => message(m.message, true));
 on("bye", () => {

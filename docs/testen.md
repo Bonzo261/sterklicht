@@ -333,3 +333,12 @@ Met de eigen hardware:
 10. Met alleen de **uDMX** aan: Zoeken meldt "uDMX (universe 1): kan alleen DMX zenden, geen RDM." Het licht gaat ondertussen gewoon door.
 11. Met Art-Net naar de **Pi-node**: kan die node RDM, dan verschijnen de RDM-lampen die eraan hangen. Kan hij het niet, dan staat er "Art-Net: geen node gaf een lampenlijst".
 12. Met een **Enttec DMX USB Pro met RDM** (ingesteld als DMX USB Pro): Zoeken vindt de RDM-lampen aan die adapter. Een cue die speelt, blijft tijdens het zoeken gewoon aan.
+
+## Test voor BCF2000 instellen
+
+1. Zet de BCF2000 op een andere preset dan 1 (PRESET ▶) en beweeg fader 1. Bovenin wordt het bolletje bij BCF2000 geel; in Beheer › Bediening › BCF2000 staat een gele melding over de preset.
+2. Zet hem terug op preset 1. Werkt fader 1 nog steeds niet (preset 1 is ooit veranderd), druk dan **Indeling naar de BCF2000 sturen** en daarna **Versturen**.
+3. Er staat "Bezig…", de knop is grijs. Na ongeveer 7 seconden staat er "Klaar: preset 1 op het paneel heet nu Sterklicht." en zet het paneel de faders weer goed.
+4. Fader 1 tot 8 bewegen de faders op het scherm; GO, Back en Pause werken bij elke druk (niet om de keer). Het bolletje is groen.
+5. Trek de USB-kabel los en steek hem weer in: de melding "Klaar" is weg en alles werkt nog.
+

@@ -46,6 +46,11 @@ pub trait Surface: Send {
     fn layout(&self) -> Layout;
     /// Stuur terugkoppeling naar het paneel.
     fn send(&mut self, feedback: Feedback) -> io::Result<()>;
+    /// Zet de indeling die Sterklicht verwacht op het paneel zelf (als het
+    /// paneel dat kan). Duurt een paar seconden.
+    fn program(&mut self) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "dit paneel kan niet worden ingesteld"))
+    }
 }
 
 /// Zet een 7-bits MIDI-waarde (0..=127) om naar 0..=255.

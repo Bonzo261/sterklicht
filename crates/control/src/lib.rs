@@ -14,7 +14,7 @@ pub mod midi;
 pub mod streamdeck;
 pub mod surface;
 
-pub use bcf2000::Bcf2000Map;
+pub use bcf2000::{bcl_messages, bcl_reply, Bcf2000Map};
 pub use deckface::KeyFace;
 pub use generic::{start_midi_inputs, MidiInMsg};
 pub use midi::{start_bcf2000, SharedSurface, SurfaceMsg};
