@@ -459,6 +459,18 @@ $("quitbtn").onclick = async () => {
   }
 };
 
+// Sterklicht OS: de computer zelf uitzetten of herstarten.
+$("powerbtn").onclick = async () => {
+  if (await ask("Lichttafel uitzetten?", [{ text: "De show wordt bewaard en de computer gaat uit. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Uitzetten")) {
+    send({ type: "power", reboot: false });
+  }
+};
+$("rebootbtn").onclick = async () => {
+  if (await ask("Lichttafel opnieuw opstarten?", [{ text: "De show wordt bewaard. Het licht kan even wegvallen tot Sterklicht weer draait." }], "Opnieuw opstarten")) {
+    send({ type: "power", reboot: true });
+  }
+};
+
 // --- Updates ----------------------------------------------------------------------
 let UPD = null;
 function renderUpdate() {
@@ -483,6 +495,10 @@ function renderUpdate() {
   $("adminbtn").classList.toggle("newer", !!u.newer && !u.restart);
   document.querySelector('#adminnav [data-group="app"]').classList.toggle("newer", !!u.newer || !!u.restart);
   $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
+  // Op Sterklicht OS is er geen "programma afsluiten", wel de computer uitzetten.
+  $("quitcard").hidden = !!u.os;
+  $("powercard").hidden = !u.os;
+  $("os-info").textContent = u.os ? "Sterklicht OS " + u.os : "";
 }
 on("update", (m) => { UPD = m; renderUpdate(); });
 $("up-check").onclick = () => send({ type: "update_check" });
@@ -491,6 +507,8 @@ $("up-install").onclick = async () => {
   if (UPD.how === "page") { window.open(UPD.page, "_blank"); return; }
   const text = UPD.how === "installer"
     ? "De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
+    : UPD.how === "os"
+    ? "De nieuwe versie wordt gedownload en geïnstalleerd. Sterklicht start daarna vanzelf opnieuw (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
     : "De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.";
   if (await ask("Bijwerken naar versie " + UPD.latest + "?", [{ text }], "Bijwerken")) send({ type: "update_install" });
 };

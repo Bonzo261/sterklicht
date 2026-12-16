@@ -1,0 +1,37 @@
+# Sterklicht OS: navy achtergrond, logo in het midden, gele voortgangsbalk.
+Window.SetBackgroundTopColor(0.102, 0.173, 0.404);
+Window.SetBackgroundBottomColor(0.102, 0.173, 0.404);
+
+w = Window.GetWidth();
+h = Window.GetHeight();
+
+logo = Image("logo.png");
+schaal = Math.Min(h * 0.45 / logo.GetHeight(), w * 0.5 / logo.GetWidth());
+logo = logo.Scale(logo.GetWidth() * schaal, logo.GetHeight() * schaal);
+logo_sprite = Sprite(logo);
+logo_sprite.SetX(Window.GetX() + w / 2 - logo.GetWidth() / 2);
+logo_sprite.SetY(Window.GetY() + h / 2 - logo.GetHeight() / 2 - h * 0.04);
+
+balk_b = Math.Int(w * 0.22);
+balk_y = Window.GetY() + h / 2 + logo.GetHeight() / 2 + h * 0.02;
+balk_x = Window.GetX() + w / 2 - balk_b / 2;
+spoor = Image("balk-spoor.png").Scale(balk_b, 4);
+spoor_sprite = Sprite(spoor);
+spoor_sprite.SetPosition(balk_x, balk_y, 1);
+vol = Image("balk.png");
+vol_sprite = Sprite();
+vol_sprite.SetPosition(balk_x, balk_y, 2);
+
+fun voortgang(duur, deel) {
+    b = Math.Int(balk_b * deel);
+    if (b < 1) b = 1;
+    vol_sprite.SetImage(vol.Scale(b, 4));
+}
+Plymouth.SetBootProgressFunction(voortgang);
+
+# Bij afsluiten alleen het logo.
+fun stoppen() {
+    spoor_sprite.SetOpacity(0);
+    vol_sprite.SetOpacity(0);
+}
+Plymouth.SetQuitFunction(stoppen);

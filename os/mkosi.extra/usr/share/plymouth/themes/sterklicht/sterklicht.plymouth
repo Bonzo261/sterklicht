@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Sterklicht
+Description=Opstartlogo van Sterklicht OS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/sterklicht
+ScriptFile=/usr/share/plymouth/themes/sterklicht/sterklicht.script

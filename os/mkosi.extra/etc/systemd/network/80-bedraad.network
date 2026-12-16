@@ -1,0 +1,14 @@
+# Bedrade netwerkpoorten: adres via DHCP als er een router is, anders een
+# link-local adres (169.254.x.x) zodat Art-Net/sACN-nodes en tablets op
+# een los switchje toch bereikbaar blijven.
+[Match]
+Type=ether
+
+[Network]
+DHCP=yes
+LinkLocalAddressing=yes
+IPv6AcceptRA=yes
+
+[DHCPv4]
+# Niet wachten op DHCP om op te starten.
+RouteMetric=100

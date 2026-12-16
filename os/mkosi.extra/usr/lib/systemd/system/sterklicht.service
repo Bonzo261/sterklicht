@@ -1,0 +1,38 @@
+# Sterklicht als enige programma op het scherm (kiosk), zonder bureaublad.
+[Unit]
+Description=Sterklicht lichttafel
+After=systemd-user-sessions.service systemd-logind.service getty@tty1.service
+Conflicts=getty@tty1.service
+# Zoals een inlogscherm: het opstartlogo blijft staan tot Sterklicht het
+# scherm overneemt, in plaats van eerst even zwart.
+After=plymouth-start.service plymouth-quit.service
+Conflicts=plymouth-quit.service
+OnFailure=plymouth-quit.service
+# Altijd opnieuw proberen, ook na een reeks mislukte starts.
+StartLimitIntervalSec=0
+
+[Service]
+User=sterklicht
+WorkingDirectory=~
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+UtmpIdentifier=tty1
+UtmpMode=user
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_SESSION_TYPE=wayland
+# Het opstartlogo laten staan tot Sterklicht het scherm overneemt.
+ExecStartPre=+-/usr/bin/plymouth quit --retain-splash
+ExecStart=/usr/lib/sterklicht-os/kiosk
+Restart=always
+RestartSec=1
+# Netjes stoppen: eerst alleen Sterklicht (bewaart de show bij SIGTERM),
+# pas daarna de kiosk; anders verdwijnt het scherm onder Sterklicht vandaan.
+ExecStop=/bin/sh -c 'pkill -TERM -x Sterklicht; for i in $(seq 50); do pgrep -x Sterklicht >/dev/null || exit 0; sleep 0.2; done'
+TimeoutStopSec=20
+
+[Install]
+WantedBy=graphical.target

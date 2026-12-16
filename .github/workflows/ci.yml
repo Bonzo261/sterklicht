@@ -87,9 +87,44 @@ jobs:
             target/release/sterklicht.exe
           retention-days: 30
 
+  os:
+    name: Sterklicht OS (image voor x86 mini-pc)
+    needs: build
+    # Niet bij elke push op main (duurt even); wel bij PR's, versie-tags en met de hand.
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sterklicht-linux
+          path: dist
+      - name: Gereedschap voor het image
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap systemd-ukify systemd-boot systemd-boot-efi reprepro cpio mtools dosfstools e2fsprogs xz-utils
+      - uses: systemd/mkosi@v25.3
+      - name: Image bouwen
+        shell: bash
+        run: |
+          cp dist/bundle/deb/*.deb os/pakketten/ || cp $(find dist -name '*.deb') os/pakketten/
+          OS="$(cat os/VERSIE)"
+          SW="$(dpkg-deb -f os/pakketten/*.deb Version)"
+          sudo "$(command -v mkosi)" -C os --image-version="$OS" build
+          mkdir -p uit
+          sudo xz -T0 -6 -c os/uit/sterklicht-os_"$OS".raw > "uit/Sterklicht-OS_${OS}_met_${SW}_amd64.img.xz"
+          ls -la uit
+      - name: Uploaden
+        uses: actions/upload-artifact@v4
+        with:
+          name: sterklicht-os
+          path: uit/*.img.xz
+          compression-level: 0
+          retention-days: 7
+
   release:
     name: Release op GitHub
-    needs: build
+    needs: [build, os]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -103,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          files=$(find dist -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \))
+          files=$(find dist -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.img.xz' \))
           echo "$files"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Sterklicht ${TAG#v}" --generate-notes

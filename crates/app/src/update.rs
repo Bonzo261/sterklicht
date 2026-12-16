@@ -8,6 +8,9 @@
 //!   zich af zodat de installer de bestanden kan vervangen.
 //! - **Linux (AppImage)**: het nieuwe AppImage vervangt het oude; daarna
 //!   opnieuw starten.
+//! - **Sterklicht OS** (de eigen lichttafel-computer): het .deb-pakket wordt
+//!   gedownload en door een systeemdienst geïnstalleerd; Sterklicht start
+//!   daarna vanzelf opnieuw.
 //! - **Anders** (.deb, of de browserversie): de downloadpagina openen.
 
 use std::io::Read;
@@ -41,6 +44,8 @@ pub struct UpdateInfo {
     pub error: Option<String>,
     /// AppImage vervangen: opnieuw starten om de nieuwe versie te gebruiken.
     pub restart: bool,
+    /// Versie van Sterklicht OS, als Sterklicht daarop draait.
+    pub os: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -83,10 +88,37 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     }
 }
 
+/// Bestand dat Sterklicht OS meebrengt (zie `os/` in de broncode).
+const OS_RELEASE: &str = "/etc/sterklicht-os-release";
+/// Hier zet Sterklicht een nieuw pakket neer voor de installatiedienst.
+const OS_INBOX: &str = "/var/lib/sterklicht-os/bijwerken/sterklicht.deb";
+/// Systeemdienst die het pakket installeert en Sterklicht herstart.
+const OS_UPDATE_UNIT: &str = "sterklicht-bijwerken.service";
+
+/// Versie van Sterklicht OS, als we daarop draaien.
+pub fn os_version() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let text = std::fs::read_to_string(OS_RELEASE).ok()?;
+    Some(parse_os_release(&text))
+}
+
+/// `VERSION=2026.1` uit het bestand halen (zonder: "onbekend").
+fn parse_os_release(text: &str) -> String {
+    text.lines()
+        .find_map(|l| l.strip_prefix("VERSION="))
+        .map(|v| v.trim().trim_matches('"').to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "onbekend".into())
+}
+
 /// Hoe op deze computer geïnstalleerd wordt.
 fn how() -> &'static str {
     if cfg!(windows) {
         "installer"
+    } else if os_version().is_some() {
+        "os"
     } else if appimage().is_some() {
         "appimage"
     } else {
@@ -104,6 +136,7 @@ fn pick(assets: &[Asset], how: &str) -> Option<Asset> {
     let ends = match how {
         "installer" => "-setup.exe",
         "appimage" => ".appimage",
+        "os" => "_amd64.deb",
         _ => return None,
     };
     assets.iter().find(|a| a.name.to_lowercase().ends_with(ends)).cloned()
@@ -144,6 +177,7 @@ impl UpdateCtl {
     pub fn info(&self) -> UpdateInfo {
         let mut i = self.info.lock().map(|i| i.clone()).unwrap_or_default();
         i.current = CURRENT.to_string();
+        i.os = os_version();
         if i.how.is_empty() {
             i.how = how().to_string();
         }
@@ -248,6 +282,16 @@ impl UpdateCtl {
                 });
                 Ok(false)
             }
+            "os" => {
+                write_new(std::path::Path::new(OS_INBOX), &bytes)?;
+                start_unit(OS_UPDATE_UNIT)
+                    .map_err(|e| format!("kan de installatie niet starten: {e}"))?;
+                self.set(|i| {
+                    i.busy = Some("Installeren… Sterklicht start zo vanzelf opnieuw.".into())
+                });
+                progress(self.info());
+                Ok(false)
+            }
             _ => Err("download de nieuwe versie via de pagina".into()),
         }
     }
@@ -295,6 +339,51 @@ impl UpdateCtl {
     }
 }
 
+/// Zet een systeemdienst aan het werk (mag op Sterklicht OS via polkit).
+fn start_unit(unit: &str) -> Result<(), String> {
+    let out = std::process::Command::new("systemctl")
+        .args(["start", "--no-block", unit])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+/// Zet de lichttafel-computer uit of herstart hem (alleen op Sterklicht OS).
+pub fn power(reboot: bool) -> Result<(), String> {
+    if os_version().is_none() {
+        return Err("uitzetten kan alleen op Sterklicht OS".into());
+    }
+    let what = if reboot { "reboot" } else { "poweroff" };
+    let out = std::process::Command::new("systemctl")
+        .arg(what)
+        .output()
+        .map_err(|e| format!("kan de computer niet uitzetten: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "kan de computer niet uitzetten: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// Schrijf een bestand en dwing het naar schijf (stroom eraf mag daarna).
+fn write_new(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let tmp = path.with_extension("download");
+    let mut f =
+        std::fs::File::create(&tmp).map_err(|e| format!("kan het pakket niet bewaren: {e}"))?;
+    f.write_all(bytes)
+        .and_then(|_| f.sync_all())
+        .and_then(|_| std::fs::rename(&tmp, path))
+        .map_err(|e| format!("kan het pakket niet bewaren: {e}"))
+}
+
 /// Vervang een bestand veilig: eerst ernaast schrijven, dan hernoemen.
 fn replace_file(target: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = target.with_extension("download");
@@ -326,6 +415,25 @@ mod tests {
         assert!(is_newer("0.10.0", "0.9.5"), "getallen, geen tekst");
         assert!(!is_newer("v0.1.0", "0.1.0"));
         assert!(!is_newer("onzin", "0.1.0"));
+    }
+
+    #[test]
+    fn os_versie_lezen() {
+        assert_eq!(parse_os_release("NAME=\"Sterklicht OS\"\nVERSION=\"2026.1\"\n"), "2026.1");
+        assert_eq!(parse_os_release("VERSION=2027.2"), "2027.2");
+        assert_eq!(parse_os_release("NAME=x"), "onbekend");
+    }
+
+    #[test]
+    fn pakket_voor_sterklicht_os() {
+        let a = |n: &str| Asset { name: n.into(), browser_download_url: String::new(), size: 0 };
+        let list = vec![
+            a("Sterklicht_0.8.0_x64-setup.exe"),
+            a("Sterklicht_0.8.0_amd64.AppImage"),
+            a("Sterklicht_0.8.0_amd64.deb"),
+            a("sterklicht-os-2026.1.img.xz"),
+        ];
+        assert_eq!(pick(&list, "os").unwrap().name, "Sterklicht_0.8.0_amd64.deb");
     }
 
     #[test]
