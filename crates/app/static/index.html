@@ -519,6 +519,27 @@
       <div class="card form bcfcard">
         <h2>BCF2000</h2>
         <p class="muted small" id="bcf-status"></p>
+        <p class="warn" id="bcf-foreign" role="alert" hidden>De BCF2000 stuurt berichten die Sterklicht niet kent. Hij staat waarschijnlijk op een andere preset, of preset 1 is ooit veranderd. Kies op het paneel preset 1 (PRESET-knoppen rechtsonder), of zet de indeling hieronder op het paneel.</p>
+        <div class="actions">
+          <button type="button" id="bcf-program">Indeling naar de BCF2000 sturen</button>
+          <span class="muted small" id="bcf-program-status"></span>
+        </div>
+        <details class="usbhelp" id="bcf-midi">
+          <summary>MIDI-indeling van het paneel (kanaal en CC-nummers)</summary>
+          <p>Standaard verwacht Sterklicht de fabrieksindeling van preset 1. Stuurt jouw BCF2000 iets anders en wil je dat zo laten, vul dan hier in wat hij stuurt (zie bijv. <code>aseqdump -p BCF2000</code> op Linux). Bij elke rij het CC-nummer van de eerste van de 8.</p>
+          <div class="bcfmidi">
+            <label>MIDI-kanaal <input type="number" id="bcfm-channel" min="1" max="16"></label>
+            <label>Fader 1 <input type="number" id="bcfm-faders" min="0" max="120"></label>
+            <label>Draaiknop 1 <input type="number" id="bcfm-encoders" min="0" max="120"></label>
+            <label>Draaiknop 1 indrukken <input type="number" id="bcfm-encoder_push" min="0" max="120"></label>
+            <label>Bovenste knop 1 <input type="number" id="bcfm-top_row" min="0" max="120"></label>
+            <label>Onderste knop 1 <input type="number" id="bcfm-bottom_row" min="0" max="120"></label>
+          </div>
+          <div class="actions">
+            <button type="button" id="bcfm-save">Bewaren</button>
+            <button type="button" id="bcfm-factory">Fabrieksindeling</button>
+          </div>
+        </details>
         <div class="bcfmodes" role="tablist">
           <button type="button" data-mode="channels">Stand Kanalen</button>
           <button type="button" data-mode="masters">Stand Masters</button>

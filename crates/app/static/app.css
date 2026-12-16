@@ -35,7 +35,7 @@ header .brand img.word { height: 26px; }
 .tabs button { min-width: 112px; font-weight: 600; }
 .status { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
-.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--yellow); }
 #panel { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
 #panel .name { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
@@ -226,6 +226,9 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--b
 .usbrow .warn { grid-column: 1 / -1; margin: -2px 0 4px; font-size: 13px; }
 .usbhelp { margin-top: 10px; font-size: 13px; color: var(--muted); }
 .usbhelp summary { cursor: pointer; color: var(--text); }
+.bcfmidi { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; margin: 8px 0; }
+.bcfmidi label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bcfmidi input { width: 64px; }
 .usbhelp pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); padding: 8px; border-radius: 6px; font-size: 12px; user-select: text; }
 .usbhelp p { margin: 8px 0; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }

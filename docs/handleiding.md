@@ -833,6 +833,23 @@ Sluit de BCF2000 met USB aan (zet hem in de USB-stand, preset 1 zoals af
 fabriek). Sterklicht vindt hem vanzelf, ook als je hem later aansluit of even
 lostrekt. Bovenin de pagina staat dan een groen bolletje bij **BCF2000**.
 
+Is het bolletje **geel**, dan stuurt het paneel berichten die Sterklicht niet
+kent: het staat op een andere preset, of preset 1 is ooit veranderd. Kies op
+het paneel preset 1 met de PRESET-knoppen rechtsonder. Helpt dat niet, druk dan
+in Beheer › Bediening › BCF2000 op **Indeling naar de BCF2000 sturen**.
+Sterklicht zet dan preset 1 van het paneel zelf goed (dat duurt ongeveer 7
+seconden). Alle knoppen worden daarbij gewone drukknoppen.
+
+Wil je de preset op het paneel houden zoals hij is, open dan onder die knop
+**MIDI-indeling van het paneel** en vul het MIDI-kanaal en per rij het
+CC-nummer van het eerste element in (bijvoorbeeld kanaal 10, fader 1 = CC 1,
+draaiknop 1 = CC 41, bovenste knop 1 = CC 21, onderste knop 1 = CC 11).
+**Fabrieksindeling** zet alles terug.
+
+Zonder Sterklicht kan het ook, op Linux met `amidi -l` (poort opzoeken) en
+`amidi -p hw:1,0,0 -i 50 -s sterklicht-bcf2000.syx`. Dat bestand maak je met
+`cargo run -p sterklicht-control --example bcf2000_syx`.
+
 Het paneel heeft twee standen: **Kanalen** en **Masters**. Wissel door de
 **achtste draaiknop in te drukken**, of op het tabblad **Faders**.
 
