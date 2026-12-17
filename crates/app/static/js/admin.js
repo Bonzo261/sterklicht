@@ -513,7 +513,15 @@ function renderUpdate() {
   document.querySelector('#adminnav [data-group="app"]').classList.toggle("newer", !!u.newer || !!u.restart);
   $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
 }
-on("update", (m) => { UPD = m; renderUpdate(); });
+on("update", (m) => {
+  UPD = m;
+  // Versie in de venstertitel: zo zie je meteen welke versie er draait.
+  if (m.current && m.current !== SL_VERSION) {
+    SL_VERSION = m.current;
+    document.title = document.title.replace(/^Sterklicht( [0-9][^ ]*)?/, "Sterklicht " + SL_VERSION);
+  }
+  renderUpdate();
+});
 $("up-check").onclick = () => send({ type: "update_check" });
 $("up-install").onclick = async () => {
   if (!UPD) return;
