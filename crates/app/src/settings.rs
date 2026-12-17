@@ -67,6 +67,8 @@ pub struct Settings {
     pub bcf2000_midi: crate::surface::PanelMidi,
     /// Stream Deck: helderheid en eigen indeling (Beheer > Bediening).
     pub streamdeck: crate::deck::DeckSettings,
+    /// Elation MIDIcon: poort en eigen indeling (Beheer > Bediening).
+    pub midicon: crate::midicon::MidiconSettings,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,

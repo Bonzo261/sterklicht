@@ -517,7 +517,7 @@
     </div>
     <div class="admgroup" data-group="control" hidden>
       <div class="card form bcfcard">
-        <h2>BCF2000</h2>
+        <div class="cardhead"><h2>BCF2000</h2><span class="spacer"></span><label class="row small usecheck"><input type="checkbox" data-usecard="bcf2000" checked> In gebruik</label></div>
         <p class="muted small" id="bcf-status"></p>
         <p class="warn" id="bcf-foreign" role="alert" hidden>De BCF2000 stuurt berichten die Sterklicht niet kent. Hij staat waarschijnlijk op een andere preset, of preset 1 is ooit veranderd. Kies op het paneel preset 1 (PRESET-knoppen rechtsonder), of zet de indeling hieronder op het paneel.</p>
         <div class="actions">
@@ -558,8 +558,33 @@
         <p class="muted small uitleg-bcf">Op de tekening staat bij elke knop, fader en draaiknop wat hij nu doet. Wit = standaardfunctie, geel = eigen keuze. Tik erop om de standaardfunctie te zien of er een andere functie op te leggen. Dat geldt alleen voor de stand die hierboven gekozen is.</p>
         <div class="actions"><button type="button" id="bcf-reset" class="danger">Alles terug naar standaard</button></div>
       </div>
+      <div class="card form bcfcard mccard">
+        <div class="cardhead"><h2>Elation MIDIcon</h2><span class="spacer"></span><label class="row small usecheck"><input type="checkbox" data-usecard="midicon" checked> In gebruik</label></div>
+        <p class="muted small" id="mc-status"></p>
+        <div class="mc" id="mc"></div>
+        <div class="bcfedit" id="mc-edit" hidden>
+          <div class="bcfedit-head"><b id="mc-edit-name"></b> <span class="muted small" id="mc-edit-default"></span></div>
+          <div class="learn">
+            <select id="mc-fn" aria-label="Functie"></select>
+            <input type="number" id="mc-id" min="1" max="999" value="1" aria-label="Nummer">
+            <button type="button" id="mc-apply" class="primary">Toepassen</button>
+            <button type="button" id="mc-close">Sluiten</button>
+          </div>
+        </div>
+        <p class="muted small">Op de tekening staat bij elk element wat het nu doet, op de pagina's die op de MIDIcon staan. Wit = standaardfunctie, geel = eigen keuze; een eigen keuze geldt op elke pagina. Tik erop, of druk de knop op de MIDIcon zelf in, om er een andere functie op te leggen. De lampjes boven de playbacks, bij de pads en bij blackout laten zien wat er aan staat.</p>
+        <details class="usbhelp">
+          <summary>MIDIcon wordt niet gevonden?</summary>
+          <p>Sterklicht zoekt een MIDI-poort met &quot;MIDIcon&quot; in de naam. Op sommige computers heet hij anders, bijvoorbeeld &quot;USB Audio Device&quot;. Vul dan hier (een deel van) die naam in. De namen die Sterklicht nu ziet, staan onder MIDI-apparaten.</p>
+          <div class="learn">
+            <input type="text" id="mc-port" maxlength="80" placeholder="MIDIcon (automatisch)" aria-label="Naam van de MIDI-poort" list="mc-ports">
+            <datalist id="mc-ports"></datalist>
+            <button type="button" id="mc-port-save">Bewaren</button>
+          </div>
+        </details>
+        <div class="actions"><button type="button" id="mc-reset" class="danger">Alles terug naar standaard</button></div>
+      </div>
       <div class="card form bcfcard deckcard">
-        <h2>Stream Deck</h2>
+        <div class="cardhead"><h2>Stream Deck</h2><span class="spacer"></span><label class="row small usecheck"><input type="checkbox" data-usecard="streamdeck" checked> In gebruik</label></div>
         <p class="muted small" id="deck-status"></p>
         <div class="deckpages" id="deck-pages" role="tablist"></div>
         <div class="deck" id="deck"></div>
@@ -878,6 +903,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/admin.js"></script>
 <script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>
+<script src="/js/midicon.js"></script>
 <script src="/js/output.js"></script>
 <script src="/js/views.js"></script>
 <script src="/js/welcome.js"></script>

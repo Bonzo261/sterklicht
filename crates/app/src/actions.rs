@@ -21,6 +21,8 @@ pub enum Action {
     Sub(u32),
     /// GO op een cuelijst-fader.
     SubGo(u32),
+    /// Submaster vol of weer uit; bij een cuelijst-fader GO.
+    SubToggle(u32),
     /// Alle effecten uit de programmer stoppen.
     FxStop,
     /// Snelheid van alle effecten (fader: midden = normaal).
@@ -66,6 +68,7 @@ impl Action {
             Action::Grandmaster => "Grandmaster".into(),
             Action::Sub(id) => format!("Submaster {id}"),
             Action::SubGo(id) => format!("GO cuelijst-fader {id}"),
+            Action::SubToggle(id) => format!("Submaster {id} aan/uit"),
             Action::FxStop => "Effecten stoppen".into(),
             Action::FxSpeed => "Snelheid alle effecten".into(),
             Action::SubSpeed(id) => format!("Snelheid effecten submaster {id}"),
@@ -92,6 +95,17 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
         Action::Grandmaster => ShowCmd::Grandmaster { level: full(level) },
         Action::Sub(id) => ShowCmd::SubLevel { id, level: full(level) },
         Action::SubGo(id) => ShowCmd::SubGo { id },
+        Action::SubToggle(id) => {
+            let core = show.lock();
+            let list = core.show.submasters.get(id).is_some_and(|s| s.cues.is_some());
+            let on = core.sub_level(id) > 0;
+            drop(core);
+            if list {
+                ShowCmd::SubGo { id }
+            } else {
+                ShowCmd::SubLevel { id, level: if on { 0 } else { 65535 } }
+            }
+        }
         Action::FxStop => ShowCmd::EffectStopAll,
         Action::FxSpeed => ShowCmd::FxSpeed { speed: speed_of(level.unwrap_or(128)) },
         Action::SubSpeed(id) => ShowCmd::SubSpeed { id, speed: speed_of(level.unwrap_or(128)) },

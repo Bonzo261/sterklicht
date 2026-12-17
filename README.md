@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>Lichttafel-software voor kleine theaterproducties.</b><br>
-  Voor Windows en Linux, met touchscreens, een tablet, een Behringer BCF2000 en een Elgato Stream Deck.
+  Voor Windows en Linux, met touchscreens, een tablet, een Behringer BCF2000, een Elation MIDIcon en een Elgato Stream Deck.
 </p>
 
 ![Sterklicht: het scherm Programmeren](docs/img/programmeren.png)
@@ -42,6 +42,7 @@ wat een knop doet.
 **Bediening**
 - 1 tot 3 (touch)schermen, elk met eigen tabbladen; werkstanden Opbouwen / Programmeren / Spelen en opgeslagen weergaven.
 - Behringer BCF2000 met motorfaders (kanalen, of submasters en grandmaster).
+- Elation MIDIcon: faders, knoppen, pads en wielen met een standaardindeling; elk element een eigen functie te geven.
 - Elgato Stream Deck zonder de Elgato-software: pagina's met GO, masters, groepen en presets; de knoppen tonen live wat er gebeurt.
 - Andere MIDI-apparaten: knoppen en faders leren voor GO, masters, effecten en rook.
 - Tablet of telefoon als afstandsbediening (koppelen met een code), via `http://sterklicht.local:8080`.
@@ -77,7 +78,7 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
   op Windows eenmalig de WinUSB-driver nodig (met Zadig); de uitleg staat in
   het programma.
 - Liefst één of meer Full HD-schermen (1920×1080); kleinere schermen werken ook, Sterklicht schaalt mee.
-- Optioneel: een Behringer BCF2000, een Elgato Stream Deck, andere MIDI-bediening, een tablet.
+- Optioneel: een Behringer BCF2000, een Elation MIDIcon, een Elgato Stream Deck, andere MIDI-bediening, een tablet.
 
 ## Systeemeisen
 

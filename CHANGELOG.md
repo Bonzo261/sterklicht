@@ -8,6 +8,17 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Elation MIDIcon**: Sterklicht herkent de (eerste) MIDIcon via USB en
+  gebruikt de vaste MIDI-indeling uit de handleiding. Standaard: faders =
+  submasters (per pagina 8), master = grandmaster, blackout = blackout,
+  knop a = submaster aan/uit, knop c = flash, knoppen 1–32 = groepen en
+  presets, S1–S4 = GO/Back/Pause/wissen, pads = rook en effecten, wiel 1 =
+  effectsnelheid. De lampjes en paginadisplays doen mee. In Beheer ›
+  Bediening staat een tekening waarop je elk element een andere functie geeft.
+- **Kaarten inklappen**: met het vinkje **In gebruik** klap je de kaart van de
+  BCF2000, MIDIcon of Stream Deck in als je dat paneel niet gebruikt.
+- Nieuwe functie **Submaster aan/uit** (bij een cuelijst-fader: GO), voor
+  knoppen op elk paneel.
 - **BCF2000 instellen vanuit Sterklicht**: staat het paneel op een andere
   preset (of is preset 1 ooit veranderd), dan wordt het bolletje bovenin geel
   en zegt Beheer › Bediening › BCF2000 wat er aan de hand is. Met

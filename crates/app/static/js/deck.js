@@ -20,7 +20,7 @@ function deckDefaultColor(f) {
     case "go": case "subgo": return "groen";
     case "pause": return "oranje";
     case "blackout": case "smokestop": return "rood";
-    case "grandmaster": case "sub": case "subspeed": return "navy";
+    case "grandmaster": case "sub": case "subtoggle": case "subspeed": return "navy";
     case "group": return "blauw";
     case "preset": return "paars";
     default: return "grijs";

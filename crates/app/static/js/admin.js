@@ -133,11 +133,11 @@ on("backups", (m) => {
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"],
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"], ["subtoggle", "Submaster aan/uit (cuelijst: GO)"],
   ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
   ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
   ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"]];
-const MIDI_WITH_ID = ["sub", "subgo", "subspeed", "group", "preset"];
+const MIDI_WITH_ID = ["sub", "subgo", "subtoggle", "subspeed", "group", "preset"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
@@ -184,6 +184,7 @@ function bcfFnLabel(a) {
     case "grandmaster": return "Grandmaster";
     case "sub": return subName(id);
     case "subgo": return "GO " + subName(id);
+    case "subtoggle": return subName(id) + " aan/uit";
     case "fxstop": return "Effecten stop";
     case "fxspeed": return "Snelheid alle fx";
     case "subspeed": return "Snelheid fx " + subName(id);
@@ -525,3 +526,19 @@ $("up-install").onclick = async () => {
 $("up-restart").onclick = async () => {
   if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
 };
+
+// --- Kaarten van panelen inklappen ("In gebruik") ---------------------------------
+// Onthouden per scherm (localStorage): een paneel dat je niet gebruikt, neemt
+// dan geen ruimte meer in. Het paneel zelf blijft gewoon werken als het
+// toch wordt aangesloten.
+for (const box of document.querySelectorAll("input[data-usecard]")) {
+  const key = "sterklicht-kaart-uit-" + box.dataset.usecard;
+  const card = box.closest(".card");
+  const apply = () => card.classList.toggle("unused", !box.checked);
+  box.checked = localStorage.getItem(key) !== "1";
+  apply();
+  box.onchange = () => {
+    if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, "1");
+    apply();
+  };
+}
