@@ -619,7 +619,7 @@ impl Link {
 }
 
 /// Stand van een functie voor een motorfader of lichtkrans.
-fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
+pub(crate) fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
     Some(match action {
         Action::Grandmaster => level8(core.grandmaster),
         Action::Sub(id) => level8(core.sub_level(id)),
@@ -638,7 +638,7 @@ pub(crate) fn action_lit(
     match action {
         Action::Blackout => core.blackout,
         Action::Pause => core.playback.paused(),
-        Action::Sub(id) => core.sub_level(id) > 0,
+        Action::Sub(id) | Action::SubToggle(id) => core.sub_level(id) > 0,
         Action::SubGo(id) => core.sub_play.get(&id).is_some_and(|lp| lp.current().is_some()),
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),

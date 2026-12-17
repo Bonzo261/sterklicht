@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
@@ -29,8 +30,12 @@ pub fn skip_port(name: &str, skip: &[String]) -> bool {
         || skip.iter().any(|s| n.contains(&s.to_lowercase()))
 }
 
-/// Start de thread. `skip`: delen van poortnamen die niet meedoen, bijv. "BCF2000".
-pub fn start_midi_inputs(skip: Vec<String>, events: Sender<MidiInMsg>) {
+/// Delen van poortnamen die niet meedoen, aan te passen terwijl Sterklicht draait.
+pub type SharedSkip = Arc<RwLock<Vec<String>>>;
+
+/// Start de thread. `skip`: delen van poortnamen die niet meedoen, bijv.
+/// "BCF2000" en "MIDIcon" (die hebben hun eigen driver).
+pub fn start_midi_inputs(skip: SharedSkip, events: Sender<MidiInMsg>) {
     thread::Builder::new()
         .name("midi".into())
         .spawn(move || {
@@ -50,6 +55,7 @@ pub fn start_midi_inputs(skip: Vec<String>, events: Sender<MidiInMsg>) {
                         continue;
                     }
                 };
+                let skip = skip.read().map(|s| s.clone()).unwrap_or_default();
                 let ports = lister.ports();
                 let names: Vec<(String, midir::MidiInputPort)> = ports
                     .into_iter()

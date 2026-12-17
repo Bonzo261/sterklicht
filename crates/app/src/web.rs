@@ -61,6 +61,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
     ("/js/deck.js", "text/javascript; charset=utf-8", include_str!("../static/js/deck.js")),
+    ("/js/midicon.js", "text/javascript; charset=utf-8", include_str!("../static/js/midicon.js")),
     ("/js/output.js", "text/javascript; charset=utf-8", include_str!("../static/js/output.js")),
     ("/js/views.js", "text/javascript; charset=utf-8", include_str!("../static/js/views.js")),
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
@@ -91,6 +92,12 @@ pub struct AppState {
     net: NetworkControl,
     surface: SharedInfo,
     deck: crate::deck::SharedDeck,
+    /// De Elation MIDIcon: indeling en pagina's.
+    midicon: crate::midicon::SharedMc,
+    /// De MIDI-poort waarop de MIDIcon-thread zoekt.
+    midicon_port: Option<sterklicht_control::SharedPort>,
+    /// Poorten die de thread voor "andere MIDI-apparaten" overslaat.
+    midi_skip: sterklicht_control::SharedSkip,
     /// Het verbonden BCF2000-apparaat zelf (om het in te stellen).
     bcf_device: Option<sterklicht_control::SharedSurface>,
     /// De MIDI-indeling die de BCF2000-thread gebruikt.
@@ -131,6 +138,9 @@ impl AppState {
             net,
             surface,
             deck: Arc::new(Mutex::new(crate::deck::DeckInfo::new(&Default::default()))),
+            midicon: Arc::new(Mutex::new(crate::midicon::McState::new(&Default::default()))),
+            midicon_port: None,
+            midi_skip: Default::default(),
             bcf_device: None,
             bcf_map: None,
             show,
@@ -169,6 +179,22 @@ impl AppState {
     pub fn with_deck(mut self, deck: crate::deck::SharedDeck) -> Self {
         self.deck = deck;
         self
+    }
+
+    /// De Elation MIDIcon (indeling uit de bewaarde instellingen).
+    pub fn with_midicon(
+        mut self,
+        mc: crate::midicon::SharedMc,
+        port: sterklicht_control::SharedPort,
+    ) -> Self {
+        self.midicon = mc;
+        self.midicon_port = Some(port);
+        self
+    }
+
+    /// De lijst met poorten die niet als "ander MIDI-apparaat" meedoen.
+    pub fn midi_skip(&self) -> sterklicht_control::SharedSkip {
+        self.midi_skip.clone()
     }
 
     /// Bij het starten: eerst vragen of je verder wilt, een nieuwe show wilt of er een opent.
@@ -251,6 +277,24 @@ pub enum ClientMsg {
     #[serde(rename = "panel_midi")]
     PanelMidi {
         midi: crate::surface::PanelMidi,
+    },
+    /// Eigen functie op een element van de MIDIcon. `reset` = terug naar de
+    /// standaard; anders `action` (`null` = doet niets).
+    #[serde(rename = "midicon_assign")]
+    MidiconAssign {
+        element: sterklicht_control::McElement,
+        #[serde(default)]
+        action: Option<Action>,
+        #[serde(default)]
+        reset: bool,
+    },
+    /// Alle eigen functies van de MIDIcon terug naar de standaard.
+    #[serde(rename = "midicon_reset")]
+    MidiconReset,
+    /// Welke MIDI-poort de MIDIcon is (deel van de naam; leeg = automatisch).
+    #[serde(rename = "midicon_port")]
+    MidiconPort {
+        port: String,
     },
     /// Eén knop van de Stream Deck instellen (`key: null` = leeg).
     #[serde(rename = "deck_key")]
@@ -436,6 +480,8 @@ pub enum ServerMsg {
     Surface(SurfaceInfo),
     /// Stream Deck: model, pagina's en indeling.
     Deck(crate::deck::DeckInfo),
+    /// Elation MIDIcon: pagina's en wat elk element doet.
+    Midicon(crate::midicon::MidiconInfo),
     /// Patch, groepen, presets en cuelijst.
     ShowData(ShowData),
     Programmer(ProgrammerData),
@@ -1089,6 +1135,45 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             save_settings(state, |s| s.bcf2000 = custom)?;
             surface_msg(state)
         }
+        ClientMsg::MidiconAssign { element, action, reset } => {
+            let saved = {
+                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                m.assign(element, if reset { None } else { Some(action) })?;
+                m.settings()
+            };
+            save_settings(state, |s| s.midicon = saved)?;
+            crate::midicon::info_msg(&state.midicon)
+        }
+        ClientMsg::MidiconReset => {
+            let saved = {
+                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                m.custom.clear();
+                m.settings()
+            };
+            save_settings(state, |s| s.midicon = saved)?;
+            crate::midicon::info_msg(&state.midicon)
+        }
+        ClientMsg::MidiconPort { port } => {
+            let port: String = port.trim().chars().take(80).collect();
+            let wanted = sterklicht_control::midicon::wanted_port;
+            let saved = {
+                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                let old = wanted(&m.port);
+                m.port = port.clone();
+                if let Some(p) = &state.midicon_port {
+                    if let Ok(mut skip) = state.midi_skip.write() {
+                        skip.retain(|s| *s != old);
+                        skip.push(wanted(&port));
+                    }
+                    if let Ok(mut p) = p.write() {
+                        *p = port;
+                    }
+                }
+                m.settings()
+            };
+            save_settings(state, |s| s.midicon = saved)?;
+            crate::midicon::info_msg(&state.midicon)
+        }
         ClientMsg::DeckKey { page, index, key } => {
             deck_change(state, true, |d| d.set_key(page, index, key))?
         }
@@ -1418,6 +1503,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&deck_msg(&state).unwrap_or_else(|_| {
                 ServerMsg::Deck(crate::deck::DeckInfo::new(&Default::default()))
             })),
+            to_json(&crate::midicon::info_msg(&state.midicon)),
             to_json(&ServerMsg::ShowData(state.show.data())),
             to_json(&ServerMsg::Programmer(state.show.programmer())),
             to_json(&ServerMsg::Playback(state.show.playback())),

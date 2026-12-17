@@ -12,6 +12,7 @@ mod deck;
 mod library;
 mod mdns;
 mod midi;
+mod midicon;
 mod network;
 mod pairing;
 mod rdm;
@@ -89,6 +90,10 @@ pub struct Args {
     /// Niet zoeken naar een Stream Deck
     #[arg(long)]
     pub no_streamdeck: bool,
+
+    /// Niet zoeken naar een Elation MIDIcon
+    #[arg(long)]
+    pub no_midicon: bool,
 }
 
 impl Args {
@@ -259,6 +264,8 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     };
 
     let deck_info = Arc::new(std::sync::Mutex::new(deck::DeckInfo::new(&saved.streamdeck)));
+    let mc_state = Arc::new(std::sync::Mutex::new(midicon::McState::new(&saved.midicon)));
+    let mc_port: sterklicht_control::SharedPort = Arc::new(RwLock::new(saved.midicon.port.clone()));
     let saved_midi = saved.bcf2000_midi;
     let surface_info = Arc::new(std::sync::Mutex::new(surface::SurfaceInfo {
         custom: saved.bcf2000.clone(),
@@ -282,6 +289,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     )
     .with_server(args.port, remote)
     .with_deck(deck_info.clone())
+    .with_midicon(mc_state.clone(), mc_port.clone())
     .with_welcome();
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
@@ -307,8 +315,28 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         deck::spawn(show_control.clone(), deck_info, deck_rx, cmds, app_state.sender());
         log::info!("Zoeken naar een Stream Deck (USB)...");
     }
+    if args.no_midicon {
+        log::info!("MIDIcon uitgeschakeld (--no-midicon)");
+    } else {
+        let (mc_tx, mc_rx) = std::sync::mpsc::channel();
+        let device = sterklicht_control::start_midicon(mc_port.clone(), mc_tx);
+        let link = midicon::McLink::new(show_control.clone(), mc_state);
+        midicon::spawn(link, mc_rx, device, app_state.sender());
+        log::info!("Zoeken naar een MIDIcon (USB-MIDI)...");
+    }
     let (midi_tx, midi_rx) = std::sync::mpsc::channel();
-    let skip = if args.no_bcf2000 { vec![] } else { vec!["BCF2000".to_string()] };
+    // De BCF2000 en de MIDIcon hebben hun eigen driver.
+    let skip = app_state.midi_skip();
+    if let Ok(mut s) = skip.write() {
+        if !args.no_bcf2000 {
+            s.push("BCF2000".to_string());
+        }
+        if !args.no_midicon {
+            s.push(sterklicht_control::midicon::wanted_port(
+                &mc_port.read().map(|p| p.clone()).unwrap_or_default(),
+            ));
+        }
+    }
     sterklicht_control::start_midi_inputs(skip, midi_tx);
     midi::spawn(app_state.midi(), midi_rx, app_state.sender());
     let quit = app_state.quit_handle();
