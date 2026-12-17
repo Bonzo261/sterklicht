@@ -297,7 +297,9 @@ fn default_color(f: DeckFn) -> DeckColor {
             Action::Back | Action::Clear | Action::FxStop | Action::FxSpeed => DeckColor::Grijs,
             Action::Pause => DeckColor::Oranje,
             Action::Blackout | Action::SmokeStop => DeckColor::Rood,
-            Action::Grandmaster | Action::Sub(_) | Action::SubSpeed(_) => DeckColor::Navy,
+            Action::Grandmaster | Action::Sub(_) | Action::SubToggle(_) | Action::SubSpeed(_) => {
+                DeckColor::Navy
+            }
             Action::Group(_) => DeckColor::Blauw,
             Action::Preset(_) => DeckColor::Paars,
             Action::SmokeBurst | Action::SmokeHold | Action::HazeTimer => DeckColor::Grijs,
@@ -371,7 +373,7 @@ fn describe(
         Action::Pause => ("PAUSE".into(), String::new(), lit),
         Action::Blackout => ("Black-out".into(), String::new(), lit),
         Action::Grandmaster => ("GM".into(), pct(core.grandmaster), false),
-        Action::Sub(id) => {
+        Action::Sub(id) | Action::SubToggle(id) => {
             let level = core.sub_level(id);
             let name = core.show.submasters.get(id).map(|s| s.name.trim()).unwrap_or("");
             let title = if name.is_empty() { format!("Sub {id}") } else { name.to_string() };

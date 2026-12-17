@@ -42,6 +42,35 @@ fn in_block(cc: u8, first: u8) -> Option<u8> {
 }
 
 impl Bcf2000Map {
+    /// Controleert of de blokken van 8 binnen 0–127 vallen en elkaar niet overlappen.
+    pub fn check(&self) -> Result<(), String> {
+        if self.channel > 15 {
+            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+        }
+        let blocks = [
+            ("Faders", self.faders),
+            ("Draaiknoppen", self.encoders),
+            ("Draaiknoppen indrukken", self.encoder_push),
+            ("Bovenste knoppen", self.top_row),
+            ("Onderste knoppen", self.bottom_row),
+        ];
+        for (name, first) in blocks {
+            if first > 120 {
+                return Err(format!(
+                    "{name}: het eerste CC-nummer mag hoogstens 120 zijn (8 op een rij)."
+                ));
+            }
+        }
+        for (i, (a, fa)) in blocks.iter().enumerate() {
+            for (b, fb) in &blocks[i + 1..] {
+                if fa.abs_diff(*fb) < 8 {
+                    return Err(format!("{a} en {b} gebruiken dezelfde CC-nummers."));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Vertaalt een MIDI-bericht van het paneel. Andere berichten geven `None`.
     pub fn decode(&self, msg: &[u8]) -> Option<ControlEvent> {
         let [status, cc, value] = *msg else { return None };
@@ -87,6 +116,86 @@ impl Bcf2000Map {
             _ => return None,
         };
         Some([status, cc, value])
+    }
+}
+
+/// Fabrikant-ID van Behringer in SysEx.
+const BEHRINGER: [u8; 3] = [0x00, 0x20, 0x32];
+/// Model-ID van de BCF2000.
+const MODEL_BCF2000: u8 = 0x14;
+
+impl Bcf2000Map {
+    /// De BCL-tekst (Behringer-presettaal) die deze indeling op het paneel zet en
+    /// bewaart onder preset `store` (1–32). Knoppen zijn drukknoppen: 127 bij
+    /// indrukken, 0 bij loslaten. Zo maakt het niet uit hoe de preset eerst stond.
+    pub fn bcl_preset(&self, store: u8) -> Vec<String> {
+        let ch = (self.channel & 0x0f) + 1;
+        let mut l: Vec<String> = vec!["$rev F1".into(), "$preset".into()];
+        l.push("  .name 'Sterklicht'".into());
+        l.push("  .init".into());
+        for i in 0..8u8 {
+            l.push(format!("$encoder {}", i + 1));
+            l.push(format!("  .easypar CC {ch} {} 0 127 absolute", self.encoders + i));
+            l.push("  .showvalue on".into());
+            l.push("  .mode 1dot".into());
+        }
+        // Knoppen 1-8 = indrukken draaiknoppen, 33-40 bovenste rij, 41-48 onderste rij.
+        for (first_button, first_cc) in
+            [(1u8, self.encoder_push), (33, self.top_row), (41, self.bottom_row)]
+        {
+            for i in 0..8u8 {
+                l.push(format!("$button {}", first_button + i));
+                l.push(format!("  .easypar CC {ch} {} 127 0 toggleoff", first_cc + i));
+                l.push("  .showvalue off".into());
+            }
+        }
+        for i in 0..8u8 {
+            l.push(format!("$fader {}", i + 1));
+            l.push(format!("  .easypar CC {ch} {} 0 127 absolute", self.faders + i));
+            l.push("  .showvalue on".into());
+            l.push("  .motor on".into());
+        }
+        l.push(format!("$store {}", store.clamp(1, 32)));
+        l.push("$end".into());
+        l
+    }
+
+    /// Dezelfde preset als SysEx-berichten ("Send BCL message", commando 0x20),
+    /// één bericht per regel, genummerd vanaf 0.
+    pub fn bcl_sysex(&self, store: u8) -> Vec<Vec<u8>> {
+        bcl_messages(&self.bcl_preset(store))
+    }
+}
+
+/// Verpakt BCL-regels als SysEx voor de BCF2000 (apparaat-ID 7F = elk paneel).
+pub fn bcl_messages(lines: &[String]) -> Vec<Vec<u8>> {
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            let mut m = vec![0xF0];
+            m.extend_from_slice(&BEHRINGER);
+            m.extend_from_slice(&[
+                0x7F,
+                MODEL_BCF2000,
+                0x20,
+                ((i >> 7) & 0x7f) as u8,
+                (i & 0x7f) as u8,
+            ]);
+            m.extend(line.bytes().filter(|b| (0x20..0x80).contains(b)));
+            m.push(0xF7);
+            m
+        })
+        .collect()
+}
+
+/// Antwoord van de BCF2000 op een BCL-regel: (regelnummer, foutcode; 0 = goed).
+pub fn bcl_reply(msg: &[u8]) -> Option<(usize, u8)> {
+    match msg {
+        [0xF0, 0x00, 0x20, 0x32, _, MODEL_BCF2000, 0x21, hi, lo, err, 0xF7] => {
+            Some((((*hi as usize) << 7) | *lo as usize, *err))
+        }
+        _ => None,
     }
 }
 
@@ -153,5 +262,62 @@ mod tests {
                 assert_eq!(m.encode(fb), Some([0xB0, cc, 127]), "CC {cc}");
             }
         }
+    }
+
+    #[test]
+    fn bcl_preset_zet_fabrieksindeling() {
+        let m = Bcf2000Map::default();
+        let l = m.bcl_preset(1);
+        assert_eq!(l.first().map(String::as_str), Some("$rev F1"));
+        assert!(l.contains(&"  .easypar CC 1 81 0 127 absolute".to_string()));
+        assert!(l.contains(&"  .easypar CC 1 72 127 0 toggleoff".to_string()));
+        assert!(l.contains(&"  .easypar CC 1 33 127 0 toggleoff".to_string()));
+        assert_eq!(&l[l.len() - 2..], &["$store 1".to_string(), "$end".to_string()]);
+        let sx = m.bcl_sysex(1);
+        assert_eq!(sx.len(), l.len());
+        assert_eq!(
+            &sx[0],
+            &[
+                0xF0, 0, 0x20, 0x32, 0x7F, 0x14, 0x20, 0, 0, b'$', b'r', b'e', b'v', b' ', b'F',
+                b'1', 0xF7
+            ]
+        );
+        assert_eq!(&sx[130][7..9], &[1, 2], "regelnummer 130 = 1*128 + 2");
+        assert!(sx.iter().all(|m| m[1..m.len() - 1].iter().all(|b| *b < 0x80)));
+    }
+
+    #[test]
+    fn indeling_controleren() {
+        assert_eq!(Bcf2000Map::default().check(), Ok(()));
+        let bonne = Bcf2000Map {
+            channel: 9,
+            faders: 1,
+            encoders: 41,
+            encoder_push: 33,
+            top_row: 21,
+            bottom_row: 11,
+        };
+        assert_eq!(bonne.check(), Ok(()));
+        assert_eq!(
+            bonne.decode(&[0xB9, 1, 127]),
+            Some(ControlEvent::Fader { index: 0, level: 255 })
+        );
+        assert_eq!(
+            bonne.decode(&[0xB9, 21, 127]),
+            Some(ControlEvent::Button { index: 0, pressed: true })
+        );
+        assert_eq!(
+            bonne.decode(&[0xB9, 11, 0]),
+            Some(ControlEvent::Button { index: 8, pressed: false })
+        );
+        assert!(Bcf2000Map { top_row: 5, ..bonne }.check().is_err());
+        assert!(Bcf2000Map { faders: 121, ..bonne }.check().is_err());
+        assert!(Bcf2000Map { channel: 16, ..bonne }.check().is_err());
+    }
+
+    #[test]
+    fn bcl_antwoord_lezen() {
+        assert_eq!(bcl_reply(&[0xF0, 0, 0x20, 0x32, 0, 0x14, 0x21, 1, 2, 0, 0xF7]), Some((130, 0)));
+        assert_eq!(bcl_reply(&[0xB0, 81, 0]), None);
     }
 }

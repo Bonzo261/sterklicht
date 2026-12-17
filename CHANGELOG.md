@@ -14,6 +14,26 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   [docs/sterklicht-os.md](docs/sterklicht-os.md).
 - Op Sterklicht OS: **Uitzetten** en **Opnieuw opstarten** in Beheer ›
   Programma, en de Updates-knop installeert een nieuwe versie zelf.
+- **Elation MIDIcon**: Sterklicht herkent de (eerste) MIDIcon via USB en
+  gebruikt de vaste MIDI-indeling uit de handleiding. Standaard: faders =
+  submasters (per pagina 8), master = grandmaster, blackout = blackout,
+  knop a = submaster aan/uit, knop c = flash, knoppen 1–32 = groepen en
+  presets, S1–S4 = GO/Back/Pause/wissen, pads = rook en effecten, wiel 1 =
+  effectsnelheid. De lampjes en paginadisplays doen mee. In Beheer ›
+  Bediening staat een tekening waarop je elk element een andere functie geeft.
+- **Kaarten inklappen**: met het vinkje **In gebruik** klap je de kaart van de
+  BCF2000, MIDIcon of Stream Deck in als je dat paneel niet gebruikt.
+- Nieuwe functie **Submaster aan/uit** (bij een cuelijst-fader: GO), voor
+  knoppen op elk paneel.
+- **BCF2000 instellen vanuit Sterklicht**: staat het paneel op een andere
+  preset (of is preset 1 ooit veranderd), dan wordt het bolletje bovenin geel
+  en zegt Beheer › Bediening › BCF2000 wat er aan de hand is. Met
+  **Indeling naar de BCF2000 sturen** zet Sterklicht preset 1 van het paneel
+  zelf goed. Knoppen worden daarbij gewone drukknoppen, zodat ze niet meer om
+  de keer werken.
+- **Eigen MIDI-indeling voor de BCF2000**: stuurt jouw BCF2000 andere
+  CC-nummers of een ander kanaal en wil je dat zo houden, vul dan in Beheer ›
+  Bediening › BCF2000 › MIDI-indeling in wat hij stuurt.
 
 ### Verbeterd
 

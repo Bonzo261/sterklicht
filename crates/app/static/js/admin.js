@@ -133,11 +133,11 @@ on("backups", (m) => {
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"],
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"], ["subtoggle", "Submaster aan/uit (cuelijst: GO)"],
   ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
   ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
   ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"]];
-const MIDI_WITH_ID = ["sub", "subgo", "subspeed", "group", "preset"];
+const MIDI_WITH_ID = ["sub", "subgo", "subtoggle", "subspeed", "group", "preset"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
 $("midi-fn").onchange = syncSub; syncSub();
@@ -184,6 +184,7 @@ function bcfFnLabel(a) {
     case "grandmaster": return "Grandmaster";
     case "sub": return subName(id);
     case "subgo": return "GO " + subName(id);
+    case "subtoggle": return subName(id) + " aan/uit";
     case "fxstop": return "Effecten stop";
     case "fxspeed": return "Snelheid alle fx";
     case "subspeed": return "Snelheid fx " + subName(id);
@@ -252,6 +253,8 @@ function bcfElementName(kind, i) {
   return `Draaiknop ${i - 15} (indrukken)`;
 }
 
+const BCF_MIDI_KEYS = ["channel", "faders", "encoders", "encoder_push", "top_row", "bottom_row"];
+const BCF_MIDI_FACTORY = { channel: 1, faders: 81, encoders: 1, encoder_push: 33, top_row: 65, bottom_row: 73 };
 function renderBcf() {
   const p = S.panel;
   if (!p) return;
@@ -259,15 +262,26 @@ function renderBcf() {
   $("bcf-status").textContent = p.name
     ? `Aangesloten. Het paneel staat nu in de stand ${p.mode === "channels" ? "Kanalen" : "Masters"}.`
     : "Niet aangesloten. Je kunt de indeling toch al aanpassen.";
+  $("bcf-foreign").hidden = !(p.name && p.foreign);
+  if (p.midi && !$("bcf-midi").contains(document.activeElement)) {
+    for (const k of BCF_MIDI_KEYS) $("bcfm-" + k).value = p.midi[k];
+  }
+  const busy = p.program === "busy";
+  $("bcf-program").disabled = !p.name || busy;
+  $("bcf-program-status").textContent = !p.program ? ""
+    : busy ? "Bezig… (ongeveer 7 seconden, niet aan het paneel komen)"
+    : p.program === "ok" ? "Klaar: preset 1 op het paneel heet nu Sterklicht."
+    : "Mislukt: " + p.program;
   for (const b of document.querySelectorAll(".bcfmodes button")) b.classList.toggle("on", b.dataset.mode === mode);
   const item = (kind, i, cls, ...shape) => {
     const custom = bcfCustom(p, mode, kind, i);
     const fixed = kind === "button" && i === BCF_FIXED;
-    const label = custom ? bcfFnLabel(custom.action) : bcfDefault(mode, kind, i, p);
+    const def = bcfDefault(mode, kind, i, p);
+    const label = custom ? bcfFnLabel(custom.action) : def;
     const sel = bcfSel && bcfSel.kind === kind && bcfSel.index === i;
     return el("button", {
       type: "button", class: `bcf-el ${cls}${custom ? " custom" : ""}${fixed ? " fixed" : ""}${sel ? " sel" : ""}`,
-      title: bcfElementName(kind, i) + ": " + label, disabled: fixed,
+      title: bcfElementName(kind, i) + ": " + label + (custom ? ` (standaard: ${def === "–" ? "niets" : def})` : ""), disabled: fixed,
       onclick: () => { bcfSel = { kind, index: i }; renderBcf(); },
     }, ...shape, el("span", { class: "lbl" }, label));
   };
@@ -298,10 +312,12 @@ function renderBcfEdit(p, mode) {
   const { kind, index } = bcfSel;
   const custom = bcfCustom(p, mode, kind, index);
   $("bcf-edit-name").textContent = bcfElementName(kind, index) + " · stand " + (mode === "channels" ? "Kanalen" : "Masters");
-  $("bcf-edit-default").textContent = "Standaard: " + bcfDefault(mode, kind, index, p);
+  const def = bcfDefault(mode, kind, index, p);
+  const defText = def === "–" ? "niets" : def;
+  $("bcf-edit-default").textContent = "Standaardfunctie: " + defText;
   const fns = MIDI_FNS.filter(([v]) => kind === "button" ? !BCF_BUTTON_SKIP.includes(v) : BCF_LEVEL_FNS.includes(v));
   const sel = $("bcf-fn");
-  sel.replaceChildren(new Option("Standaard", "default"), new Option("Niets", "none"),
+  sel.replaceChildren(new Option("Standaard (" + defText + ")", "default"), new Option("Niets", "none"),
     ...fns.map(([v, l]) => new Option(kind === "button" && v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
   sel.value = !custom ? "default" : !custom.action ? "none" : custom.action.fn;
   if (custom && custom.action && custom.action.id) $("bcf-sub").value = custom.action.id;
@@ -323,6 +339,19 @@ $("bcf-apply").onclick = () => {
   if (both) send({ ...msg, mode: mode === "channels" ? "masters" : "channels" });
 };
 $("bcf-close").onclick = () => { bcfSel = null; renderBcf(); };
+$("bcfm-save").onclick = () => {
+  const midi = {};
+  for (const k of BCF_MIDI_KEYS) midi[k] = Math.max(0, Math.min(127, Math.round(Number($("bcfm-" + k).value) || 0)));
+  send({ type: "panel_midi", midi });
+  document.activeElement.blur();
+};
+$("bcfm-factory").onclick = () => { send({ type: "panel_midi", midi: { ...BCF_MIDI_FACTORY } }); document.activeElement.blur(); };
+$("bcf-program").onclick = async () => {
+  if (await ask("Indeling naar de BCF2000 sturen?", [
+    { text: "Sterklicht zet preset 1 op het paneel zelf goed: faders, draaiknoppen en knoppen sturen dan precies wat Sterklicht verwacht, en alle knoppen worden gewone drukknoppen." },
+    { text: "Wat nu op preset 1 van de BCF2000 staat, wordt overschreven. Je eigen functies hieronder blijven gewoon bestaan." },
+  ], "Versturen")) send({ type: "panel_program" });
+};
 $("bcf-reset").onclick = async () => {
   if (await ask("BCF2000 terug naar standaard?", [{ text: "Alle eigen functies op de knoppen, faders en draaiknoppen gaan weg, in beide standen." }], "Terugzetten")) {
     bcfSel = null; send({ type: "panel_reset" });
@@ -515,3 +544,19 @@ $("up-install").onclick = async () => {
 $("up-restart").onclick = async () => {
   if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
 };
+
+// --- Kaarten van panelen inklappen ("In gebruik") ---------------------------------
+// Onthouden per scherm (localStorage): een paneel dat je niet gebruikt, neemt
+// dan geen ruimte meer in. Het paneel zelf blijft gewoon werken als het
+// toch wordt aangesloten.
+for (const box of document.querySelectorAll("input[data-usecard]")) {
+  const key = "sterklicht-kaart-uit-" + box.dataset.usecard;
+  const card = box.closest(".card");
+  const apply = () => card.classList.toggle("unused", !box.checked);
+  box.checked = localStorage.getItem(key) !== "1";
+  apply();
+  box.onchange = () => {
+    if (box.checked) localStorage.removeItem(key); else localStorage.setItem(key, "1");
+    apply();
+  };
+}

@@ -35,7 +35,7 @@ header .brand img.word { height: 26px; }
 .tabs button { min-width: 112px; font-weight: 600; }
 .status { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
-.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--yellow); }
 #panel { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
 #panel .name { font-size: 13px; color: var(--muted); white-space: nowrap; }
 
@@ -226,6 +226,9 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--b
 .usbrow .warn { grid-column: 1 / -1; margin: -2px 0 4px; font-size: 13px; }
 .usbhelp { margin-top: 10px; font-size: 13px; color: var(--muted); }
 .usbhelp summary { cursor: pointer; color: var(--text); }
+.bcfmidi { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; margin: 8px 0; }
+.bcfmidi label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bcfmidi input { width: 64px; }
 .usbhelp pre { white-space: pre-wrap; word-break: break-all; background: var(--bg); padding: 8px; border-radius: 6px; font-size: 12px; user-select: text; }
 .usbhelp p { margin: 8px 0; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
@@ -765,6 +768,37 @@ table.fixlist tr.cur td { box-shadow: inset 0 2px 0 var(--yellow), inset 0 -2px 
 .bcf-side i { display: block; width: 30px; height: 18px; border-radius: 4px; background: #3a3e45; }
 .bcfedit { background: var(--navy); border: 1px solid var(--yellow); border-radius: 10px; padding: 10px 12px;
   display: flex; flex-direction: column; gap: 8px; }
+
+/* Kaart van een paneel dat niet in gebruik is: alleen de kop. */
+.admgroup > .bcfcard.unused { grid-column: auto; }
+.card.unused > :not(.cardhead) { display: none; }
+.card.unused .cardhead h2 { color: var(--muted); }
+.usecheck { gap: 6px; align-items: center; cursor: pointer; }
+
+/* Elation MIDIcon in Beheer > Bediening */
+.mc { display: flex; gap: 18px; background: #16181c; border: 1px solid var(--btn-line); border-radius: 14px;
+  padding: 14px; overflow-x: auto; align-items: flex-start; }
+.mc-half { display: flex; flex-direction: column; gap: 10px; min-width: 470px; flex: 1; }
+.mc-top { display: flex; gap: 6px; align-items: center; }
+.mc-top > .bcf-el { flex: 1; min-width: 0; }
+.mc-pg { display: flex; flex-direction: column; gap: 2px; width: 74px; flex: none; }
+.mc-disp { display: flex; flex-direction: column; align-items: center; flex: none; width: 54px; }
+.mc-disp small { color: var(--muted); font-style: italic; }
+.mc-disp b { font-family: monospace; font-size: 22px; color: #ff4a3a; background: #2a0d0b; padding: 0 6px; border-radius: 4px; }
+.mc-name { font-weight: 800; letter-spacing: 3px; color: #9aa3b0; margin-left: auto; padding-right: 6px; }
+.mc-grid8 { display: grid; grid-template-columns: repeat(8, minmax(52px, 1fr)); gap: 4px; }
+.mc-faders { display: grid; grid-template-columns: repeat(8, minmax(52px, 1fr)) minmax(72px, 1.2fr); gap: 4px; align-items: end; }
+.mc-mastercol { display: flex; flex-direction: column; gap: 6px; }
+.mc-wheels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mc-pads { display: grid; grid-template-columns: repeat(6, minmax(60px, 1fr)); gap: 6px; background: #0e0f11; border-radius: 10px; padding: 8px; }
+.mc-el .lbl { font-size: 11px; min-height: 2.4em; }
+.mc-el .stk { font-size: 9px; font-weight: 700; background: #f2f2f2; color: #111; padding: 0 4px; border-radius: 2px;
+  letter-spacing: .5px; white-space: nowrap; }
+.bcf-el.mc-el.key::before { width: 30px; height: 20px; background: #3b3f46; box-shadow: 0 2px 0 #000; }
+.bcf-el.mc-el.custom.key::before { background: var(--yellow); }
+.bcf-el.fader .slot.short { height: 110px; }
+.bcf-el.pad::before { content: ""; width: 38px; height: 46px; border-radius: 6px; background: #c9ccd1; }
+.bcf-el.custom.pad::before { background: var(--yellow); }
 
 /* Stream Deck in Beheer > Bediening */
 .deck { display: grid; gap: 10px; background: #111214; border: 1px solid var(--btn-line); border-radius: 14px;

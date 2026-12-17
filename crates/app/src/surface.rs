@@ -119,6 +119,55 @@ pub struct PanelAssign {
     pub action: Option<Action>,
 }
 
+/// Welke MIDI-berichten het paneel stuurt (Beheer > Bediening > BCF2000).
+/// Standaard de fabrieksindeling van preset 1. Elk blok is 8 CC-nummers op een rij.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelMidi {
+    /// MIDI-kanaal 1–16.
+    pub channel: u8,
+    pub faders: u8,
+    pub encoders: u8,
+    pub encoder_push: u8,
+    pub top_row: u8,
+    pub bottom_row: u8,
+}
+
+impl Default for PanelMidi {
+    fn default() -> Self {
+        Self::from_map(sterklicht_control::Bcf2000Map::default())
+    }
+}
+
+impl PanelMidi {
+    pub fn from_map(m: sterklicht_control::Bcf2000Map) -> Self {
+        Self {
+            channel: m.channel + 1,
+            faders: m.faders,
+            encoders: m.encoders,
+            encoder_push: m.encoder_push,
+            top_row: m.top_row,
+            bottom_row: m.bottom_row,
+        }
+    }
+
+    /// Zet om naar de indeling van de MIDI-laag, of zegt wat er niet klopt.
+    pub fn to_map(self) -> Result<sterklicht_control::Bcf2000Map, String> {
+        if !(1..=16).contains(&self.channel) {
+            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+        }
+        let m = sterklicht_control::Bcf2000Map {
+            channel: self.channel - 1,
+            faders: self.faders,
+            encoders: self.encoders,
+            encoder_push: self.encoder_push,
+            top_row: self.top_row,
+            bottom_row: self.bottom_row,
+        };
+        m.check().map(|_| m)
+    }
+}
+
 /// Wat de schermen over het paneel weten.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SurfaceInfo {
@@ -135,6 +184,12 @@ pub struct SurfaceInfo {
     pub encoders: Vec<Attribute>,
     /// Eigen functies (in Beheer gekozen); de rest is de standaardindeling.
     pub custom: Vec<PanelAssign>,
+    /// Het paneel stuurt berichten die niet bij de indeling passen (andere preset).
+    pub foreign: bool,
+    /// Kanaal en CC-nummers die Sterklicht van het paneel verwacht.
+    pub midi: PanelMidi,
+    /// Instellen van het paneel: "busy", "ok" of de foutmelding. `None` = niet gedaan.
+    pub program: Option<String>,
 }
 
 impl SurfaceInfo {
@@ -148,6 +203,9 @@ impl SurfaceInfo {
             sub_page: 0,
             encoders: Vec::new(),
             custom: Vec::new(),
+            foreign: false,
+            midi: PanelMidi::default(),
+            program: None,
         }
     }
 }
@@ -239,6 +297,7 @@ impl Link {
             SurfaceMsg::Connected(name) => {
                 if let Ok(mut i) = self.info.lock() {
                     i.name = Some(name);
+                    i.foreign = false;
                 }
                 // Alles opnieuw naar het paneel sturen.
                 self.resend_all();
@@ -248,10 +307,25 @@ impl Link {
             SurfaceMsg::Disconnected => {
                 if let Ok(mut i) = self.info.lock() {
                     i.name = None;
+                    i.foreign = false;
+                    i.program = None;
                 }
                 vec![self.info_msg()]
             }
             SurfaceMsg::Event(ev) => self.event(ev, now),
+            SurfaceMsg::Foreign => {
+                if let Ok(mut i) = self.info.lock() {
+                    i.foreign = true;
+                }
+                vec![self.info_msg()]
+            }
+            SurfaceMsg::Programmed(err) => {
+                if let Ok(mut i) = self.info.lock() {
+                    i.program = Some(err.unwrap_or_else(|| "ok".into()));
+                    i.foreign = false;
+                }
+                vec![self.info_msg()]
+            }
         }
     }
 
@@ -545,7 +619,7 @@ impl Link {
 }
 
 /// Stand van een functie voor een motorfader of lichtkrans.
-fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
+pub(crate) fn action_level(core: &crate::show::Core, action: Action) -> Option<u8> {
     Some(match action {
         Action::Grandmaster => level8(core.grandmaster),
         Action::Sub(id) => level8(core.sub_level(id)),
@@ -564,7 +638,7 @@ pub(crate) fn action_lit(
     match action {
         Action::Blackout => core.blackout,
         Action::Pause => core.playback.paused(),
-        Action::Sub(id) => core.sub_level(id) > 0,
+        Action::Sub(id) | Action::SubToggle(id) => core.sub_level(id) > 0,
         Action::SubGo(id) => core.sub_play.get(&id).is_some_and(|lp| lp.current().is_some()),
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),
@@ -692,7 +766,7 @@ pub fn spawn(
                             failed = false;
                         }
                         SurfaceMsg::Disconnected => connected = false,
-                        SurfaceMsg::Event(_) => {}
+                        _ => {}
                     }
                     for out in link.handle(m, Instant::now()) {
                         let _ = screens.send(to_json(&out));
@@ -758,6 +832,41 @@ mod tests {
 
     fn button(index: u8) -> SurfaceMsg {
         SurfaceMsg::Event(ControlEvent::Button { index, pressed: true })
+    }
+
+    #[test]
+    fn midi_indeling_omzetten() {
+        let f = PanelMidi::default();
+        assert_eq!((f.channel, f.faders, f.top_row), (1, 81, 65));
+        assert_eq!(f.to_map(), Ok(sterklicht_control::Bcf2000Map::default()));
+        let bonne =
+            PanelMidi { channel: 10, faders: 1, encoders: 41, top_row: 21, bottom_row: 11, ..f };
+        assert_eq!(bonne.to_map().map(|m| m.channel), Ok(9));
+        assert!(PanelMidi { channel: 0, ..f }.to_map().is_err());
+        assert!(
+            PanelMidi { faders: 66, ..f }.to_map().is_err(),
+            "overlapt met de bovenste knoppen"
+        );
+        let json = serde_json::to_string(&bonne).unwrap();
+        assert_eq!(serde_json::from_str::<PanelMidi>(&json).unwrap(), bonne);
+        assert_eq!(serde_json::from_str::<PanelMidi>("{}").unwrap(), f);
+    }
+
+    #[test]
+    fn andere_preset_en_instellen_komen_op_het_scherm() {
+        let mut l = link();
+        let now = Instant::now();
+        l.handle(SurfaceMsg::Connected("BCF2000".into()), now);
+        l.handle(SurfaceMsg::Foreign, now);
+        assert!(l.info().foreign);
+        l.handle(SurfaceMsg::Programmed(None), now);
+        let i = l.info();
+        assert!(!i.foreign);
+        assert_eq!(i.program.as_deref(), Some("ok"));
+        l.handle(SurfaceMsg::Connected("BCF2000".into()), now);
+        assert_eq!(l.info().program.as_deref(), Some("ok"), "blijft staan na opnieuw sturen");
+        l.handle(SurfaceMsg::Disconnected, now);
+        assert_eq!(l.info().program, None);
     }
 
     #[test]
