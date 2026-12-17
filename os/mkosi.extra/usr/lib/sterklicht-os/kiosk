@@ -1,0 +1,19 @@
+#!/bin/sh
+# Sterklicht OS: Sterklicht schermvullend in de kiosk (cage), zonder bureaublad.
+# -d: geen vensterranden; -s: wisselen naar een tekstconsole mag.
+#
+# Werkt de grafische kaart niet mee (cage crasht meteen, bijv. in een
+# virtuele pc), dan start de kiosk voortaan met softwaretekening.
+STAAT="${HOME}/.local/state/sterklicht-os"
+mkdir -p "$STAAT"
+if [ -e "$STAAT/softwaretekening" ]; then
+    export WLR_RENDERER=pixman
+fi
+begin=$(date +%s)
+/usr/bin/cage -d -s -- /usr/bin/Sterklicht
+rc=$?
+if [ "$rc" -ge 128 ] && [ $(( $(date +%s) - begin )) -lt 20 ] && [ -z "${WLR_RENDERER:-}" ]; then
+    echo "Kiosk crashte direct (code $rc); voortaan softwaretekening."
+    touch "$STAAT/softwaretekening"
+fi
+exit "$rc"

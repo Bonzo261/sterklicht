@@ -1,0 +1,9 @@
+# Installeert een nieuw Sterklicht-pakket dat de Updates-knop heeft
+# gedownload, en start Sterklicht daarna opnieuw.
+[Unit]
+Description=Sterklicht bijwerken
+ConditionPathExists=/var/lib/sterklicht-os/bijwerken/sterklicht.deb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sterklicht-os/bijwerken

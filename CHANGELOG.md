@@ -8,6 +8,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Sterklicht OS**: een image voor een x86 mini-pc. De computer start met het
+  Sterklicht-logo en gaat direct schermvullend Sterklicht in, zonder
+  bureaublad. Het image staat bij elke release. Zie
+  [docs/sterklicht-os.md](docs/sterklicht-os.md).
+- Op Sterklicht OS: **Uitzetten** en **Opnieuw opstarten** in Beheer ›
+  Programma, en de Updates-knop installeert een nieuwe versie zelf.
 - **Elation MIDIcon**: Sterklicht herkent de (eerste) MIDIcon via USB en
   gebruikt de vaste MIDI-indeling uit de handleiding. Standaard: faders =
   submasters (per pagina 8), master = grandmaster, blackout = blackout,
@@ -28,6 +34,14 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **Eigen MIDI-indeling voor de BCF2000**: stuurt jouw BCF2000 andere
   CC-nummers of een ander kanaal en wil je dat zo houden, vul dan in Beheer ›
   Bediening › BCF2000 › MIDI-indeling in wat hij stuurt.
+
+### Verbeterd
+
+- Shows en instellingen staan na het opslaan direct op de schijf (fsync).
+  Stroom eraf vlak na het opslaan kost niets meer.
+- Linux: Sterklicht bewaart de show ook als het systeem het programma stopt
+  (bijvoorbeeld bij uitzetten).
+- Het programmavenster is meteen donker in plaats van eerst wit.
 
 ## [0.7.1] - 2026-12-14
 

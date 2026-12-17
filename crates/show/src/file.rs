@@ -187,12 +187,36 @@ impl Show {
             fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, self.to_json())?;
+        write_synced(&tmp, self.to_json().as_bytes())?;
         if path.exists() {
             let _ = fs::copy(path, backup_path(path));
         }
-        fs::rename(&tmp, path)
+        fs::rename(&tmp, path)?;
+        sync_dir(path);
+        Ok(())
     }
+}
+
+/// Schrijf een bestand en wacht tot het echt op schijf staat, zodat stroom
+/// eraf vlak na het opslaan niets kost (belangrijk op een lichttafel die
+/// met de stekker wordt uitgezet).
+pub fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let mut f = fs::File::create(path)?;
+    f.write_all(bytes)?;
+    f.sync_all()
+}
+
+/// Ook de map bijwerken, zodat het hernoemen zelf bewaard blijft (Linux).
+pub fn sync_dir(path: &Path) {
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        if let Ok(d) = fs::File::open(dir) {
+            let _ = d.sync_all();
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }
 
 pub fn backup_path(path: &Path) -> PathBuf {

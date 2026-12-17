@@ -24,6 +24,7 @@
     "linux": {
       "deb": {
         "depends": ["libasound2t64 | libasound2", "libudev1"],
+        "section": "utils",
         "files": {
           "/usr/lib/udev/rules.d/60-sterklicht-udmx.rules": "linux/60-sterklicht-udmx.rules",
           "/usr/lib/udev/rules.d/60-sterklicht-streamdeck.rules": "linux/60-sterklicht-streamdeck.rules"

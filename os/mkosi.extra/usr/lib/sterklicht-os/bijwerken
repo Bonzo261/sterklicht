@@ -1,0 +1,23 @@
+#!/bin/sh
+# Sterklicht OS: het gedownloade pakket installeren en Sterklicht herstarten.
+# Wordt gestart door sterklicht-bijwerken.service (zie de Updates-knop).
+set -u
+PAKKET=/var/lib/sterklicht-os/bijwerken/sterklicht.deb
+LOG=/var/lib/sterklicht-os/bijwerken/laatste.log
+
+if ! dpkg-deb --field "$PAKKET" Package 2>/dev/null | grep -qx sterklicht; then
+    echo "Geen geldig Sterklicht-pakket: $PAKKET" | tee "$LOG"
+    rm -f "$PAKKET"
+    exit 1
+fi
+
+# Eerst Sterklicht netjes stoppen (bewaart de show), dan installeren.
+systemctl stop sterklicht.service
+if dpkg -i "$PAKKET" >"$LOG" 2>&1; then
+    echo "Geïnstalleerd: $(dpkg-query -W -f='${Version}' sterklicht)" >>"$LOG"
+else
+    echo "Installeren mislukt; de vorige versie blijft staan." >>"$LOG"
+fi
+rm -f "$PAKKET"
+sync
+systemctl start sterklicht.service

@@ -21,7 +21,7 @@ mod show;
 mod smoke;
 mod surface;
 mod testshow;
-mod update;
+pub mod update;
 mod web;
 
 #[cfg(test)]
@@ -340,6 +340,20 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     sterklicht_control::start_midi_inputs(skip, midi_tx);
     midi::spawn(app_state.midi(), midi_rx, app_state.sender());
     let quit = app_state.quit_handle();
+    // Linux: uitzetten of een update stopt Sterklicht met SIGTERM; dan net
+    // zo netjes afsluiten als met de knop (show bewaren).
+    #[cfg(unix)]
+    {
+        let quit = quit.clone();
+        tokio::spawn(async move {
+            use tokio::signal::unix::{signal, SignalKind};
+            if let Ok(mut term) = signal(SignalKind::terminate()) {
+                term.recv().await;
+                log::info!("Gevraagd om te stoppen (SIGTERM)");
+                quit.notify_one();
+            }
+        });
+    }
     let bye = app_state.sender();
     let app = web::router(app_state);
     let server = tokio::spawn(async move {

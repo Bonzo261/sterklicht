@@ -155,6 +155,8 @@ fn main() {
                 .inner_size(1600.0, 900.0)
                 .min_inner_size(1024.0, 600.0)
                 .maximized(true)
+                // Donker zoals de bediening, niet eerst een wit vlak.
+                .background_color(tauri::window::Color(14, 15, 17, 255))
                 // Voor het logboek: laadt de pagina in het venster echt?
                 .on_page_load(move |w, p| {
                     log::info!("Venster {}: pagina {:?} {}", w.label(), p.event(), p.url());
@@ -167,7 +169,10 @@ fn main() {
             if std::env::var_os("STERKLICHT_DEVTOOLS").is_some() {
                 w.open_devtools();
             }
-            watch_load(handle, loaded, url);
+            // Op Sterklicht OS is er geen browser om naar uit te wijken.
+            if sterklicht::update::os_version().is_none() {
+                watch_load(handle, loaded, url);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

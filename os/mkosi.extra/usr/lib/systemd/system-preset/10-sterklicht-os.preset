@@ -1,0 +1,10 @@
+# Sterklicht OS: alleen wat de lichttafel nodig heeft.
+enable sterklicht.service
+enable systemd-networkd.service
+enable systemd-resolved.service
+enable systemd-timesyncd.service
+# Niets dat op de achtergrond gaat bijwerken of berichten ophaalt.
+disable motd-news.timer
+disable dpkg-db-backup.timer
+disable systemd-sysupdate.timer
+disable systemd-sysupdate-reboot.timer

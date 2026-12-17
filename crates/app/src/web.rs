@@ -401,6 +401,12 @@ pub enum ClientMsg {
     /// Na het vervangen van het AppImage: opnieuw starten.
     #[serde(rename = "update_restart")]
     UpdateRestart,
+    /// Sterklicht OS: de computer uitzetten (`reboot`: opnieuw opstarten).
+    #[serde(rename = "power")]
+    Power {
+        #[serde(default)]
+        reboot: bool,
+    },
     /// Tablet koppelen: toestaan, weigeren of later intrekken (alleen op de lichttafel zelf).
     #[serde(rename = "pair_approve")]
     PairApprove {
@@ -1420,6 +1426,12 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             state.quit.notify_one();
             return Ok(Vec::new());
         }
+        ClientMsg::Power { reboot } => {
+            // Eerst bewaren: het uitzetten stopt Sterklicht van buitenaf.
+            state.show.save_now();
+            crate::update::power(reboot)?;
+            return Ok(Vec::new());
+        }
     };
     Ok(vec![one])
 }
@@ -1447,6 +1459,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::UpdateCheck
             | ClientMsg::UpdateInstall
             | ClientMsg::UpdateRestart
+            | ClientMsg::Power { .. }
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }

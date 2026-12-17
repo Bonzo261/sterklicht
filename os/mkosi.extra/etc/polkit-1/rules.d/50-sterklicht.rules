@@ -1,0 +1,17 @@
+// Sterklicht OS: de gebruiker "sterklicht" mag de computer uitzetten en
+// herstarten, en de dienst starten die een update installeert.
+polkit.addRule(function (action, subject) {
+    if (subject.user != "sterklicht") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (action.id.indexOf("org.freedesktop.login1.power-off") == 0 ||
+        action.id.indexOf("org.freedesktop.login1.reboot") == 0) {
+        return polkit.Result.YES;
+    }
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "sterklicht-bijwerken.service" &&
+        action.lookup("verb") == "start") {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

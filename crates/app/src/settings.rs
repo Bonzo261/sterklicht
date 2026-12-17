@@ -108,8 +108,10 @@ pub fn save(path: &Path, settings: &Settings) -> io::Result<()> {
     }
     let tmp = path.with_extension("json.tmp");
     let text = serde_json::to_string_pretty(settings).map_err(io::Error::other)?;
-    fs::write(&tmp, text)?;
-    fs::rename(&tmp, path)
+    sterklicht_show::file::write_synced(&tmp, text.as_bytes())?;
+    fs::rename(&tmp, path)?;
+    sterklicht_show::file::sync_dir(path);
+    Ok(())
 }
 
 #[cfg(test)]

@@ -124,6 +124,7 @@ wait), tijden per soort, Move in Black, Blind, meerdere cuelijsten en een
 | --- | --- |
 | [Handleiding](docs/handleiding.md) | Installeren, starten, netwerk, alle schermen, BCF2000, Stream Deck, tablet |
 | [Testen](docs/testen.md) | Testlijsten per onderdeel, voor op echte apparatuur |
+| [Sterklicht OS](docs/sterklicht-os.md) | Een mini-pc die direct als lichttafel opstart: installeren, bijwerken, zelf bouwen |
 | [Systeemeisen](docs/systeemeisen.md) | Hoe de systeemeisen gemeten zijn, en hoe je de meting herhaalt |
 | [Ontwikkelen](docs/ontwikkelen.md) | Opbouw van de code, bouwen en een versie uitbrengen |
 | [Wijzigingen](CHANGELOG.md) | Wat er per versie nieuw is |
