@@ -366,8 +366,9 @@ het toneel** aan te tikken en daarna op het toneel, of met **Allemaal in een
 rij voorop**.
 
 - **Verplaatsen**: sleep een lamp naar zijn plek (stapjes van 25 cm). Rechts
-  stel je dan de hoogte en de draaiing in (0° = naar het publiek), of haal je
-  hem van het toneel.
+  stel je dan de hoogte, de draaiing (0° = naar het publiek) en de kanteling in
+  (0° = recht naar beneden, 90° = horizontaal, 180° = recht omhoog), of haal je
+  hem van het toneel. Een moving head kantelt met zijn eigen tilt.
 - **Selecteren**: tik lampen aan, of sleep een kader om meerdere tegelijk. De
   selectie is dezelfde als bij Programmeren, dus je kunt meteen een kleur of
   intensiteit geven. Bij **Groepen** tik je een hele groep in één keer aan.
@@ -403,8 +404,8 @@ welk ophangpunt hij hangt, en **Op ophangpunt / plek** sorteert de lijst zo.
 
 Met **Live licht** zie je per lamp de bundel: een driehoek vanaf de lamp tot
 waar het licht de vloer raakt, in zijn kleur en zo fel als de intensiteit.
-Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek,
-180° = naar achteren), moving heads volgens pan en tilt. De bundel is 30°
+Gewone lampen schijnen in hun **draaiing** (0° = naar het publiek,
+180° = naar achteren) en **kanteling** (40° als je niets invult), moving heads volgens pan en tilt. De bundel is 30°
 (moving head 18°, of volgens de zoom als die er is); hoe hoger de lamp hangt,
 hoe langer en breder de driehoek. Het is een benadering om snel te zien wat er
 aan staat, geen lichtberekening.
@@ -418,8 +419,31 @@ tekent Live licht via de grafische chip als die er is, en alleen als er iets
 verandert. De keuze geldt per scherm.
 
 Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
-kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave
-kan later op dezelfde plekken en hoogtes verder bouwen.
+kader) toont met een streep ongeveer waar hij heen schijnt.
+
+**3D-weergave**: tik op **3D** en je ziet het toneel in de ruimte, met de
+ophangpunten, de lampen, hun bundels en de lichtvlekken op de vloer en het
+achterdoek. Alles staat op de plekken en hoogtes van het bovenaanzicht, en
+loopt live mee met cues, effecten en de programmer (en met Preview).
+
+- **Rondkijken**: sleep om te draaien, sleep met de rechtermuisknop, Shift of
+  twee vingers om te schuiven, en zoom met het wiel of door te knijpen.
+  **Zaal**, **Schuin**, **Zijkant** en **Boven** zijn vaste standpunten.
+- **Selecteren**: tik een lamp aan; tik ernaast om de selectie leeg te maken.
+  Rechts stel je dan hoogte, draaiing en kanteling in en zie je de bundel
+  meteen meebewegen. Verplaatsen en ophangpunten tekenen doe je in het
+  bovenaanzicht: tik nog eens op **3D**.
+- **Haze**: hoe goed je de bundels in de lucht ziet. Helemaal links zie je
+  alleen de lichtvlekken. Dit is alleen beeld; het bedient de hazer niet.
+- **Poppetje**: iemand van 1,75 m op het toneel, om te zien of het licht op
+  een gezicht valt.
+- **Kwaliteit** is dezelfde keuze als bij Live licht. Laag tekent geen bundels.
+
+Een losse moving head lager dan 1,5 m staat in 3D op de vloer en schijnt in het
+midden recht omhoog. Ook 3D is een benadering: geen schaduwen, gobo's, shutters
+of decor, en een moving head draait 540° pan en 270° tilt. Elk scherm onthoudt
+zelf of 3D aan staat en waar je kijkt. 3D gebruikt de grafische chip (WebGL);
+zonder grafische chip werkt het ook, maar minder scherp en minder vloeiend.
 
 ### Programmeren
 

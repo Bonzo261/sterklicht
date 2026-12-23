@@ -6,6 +6,17 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **3D-weergave**: knop **3D** op Toneel laat het toneel in de ruimte zien, met
+  ophangpunten, lampen, bundels en lichtvlekken, live mee met cues en effecten.
+- **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
+  gebruikt hem ook.
+
+### Opgelost
+
+- Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld.
+
 ## [0.8.0] - 2026-12-23
 
 ### Nieuw
