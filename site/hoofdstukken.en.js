@@ -1,0 +1,52 @@
+// Verdeelt docs/manual.en.md over de pagina's van de Engelse site; zie
+// hoofdstukken.js. `nl` is de slug van hetzelfde hoofdstuk in het Nederlands.
+// Beeld, `smal` en `na` komen daarvandaan, alleen de titels en `alt` staan hier.
+const NL = new Map(require("./hoofdstukken.js").flatMap((g) => g.lijst).map((p) => [p.slug, p]));
+const h = (nl, slug, titel, koppen, alt) => {
+  const { beeld, smal, na } = NL.get(nl);
+  return { nl, slug, titel, koppen, beeld, smal, na, alt };
+};
+module.exports = [
+  { groep: "Getting started", lijst: [
+    h("installeren", "installing", "Installing", ["Installing"]),
+    h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, demo show or open show"),
+    h("testshow", "demo-show", "The demo show", ["Demo show"], "The demo show on the Stage tab, with Live light on"),
+    h("scherm", "screen", "The screen", ["The screen layout"]),
+  ] },
+  { groep: "Connecting DMX", lijst: [
+    h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters"),
+    h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"]),
+    h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"]),
+    h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
+  ] },
+  { groep: "Building a show", lijst: [
+    h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the demo show"),
+    h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
+    h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel"),
+    h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
+    h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
+    h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
+    h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
+  ] },
+  { groep: "Playing a show", lijst: [
+    h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button"),
+    h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"]),
+    h("macros", "macros", "Macros", ["Macros"], "A macro with three steps"),
+    h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grand master"),
+    h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
+  ] },
+  { groep: "Control surfaces and tablet", lijst: [
+    h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element"),
+    h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element"),
+    h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings"),
+    h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
+    h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers"]),
+    h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button"),
+  ] },
+  { groep: "Settings", lijst: [
+    h("bewaren", "saving", "Saving shows and backups", ["Saving the show"]),
+    h("schermen", "screens", "Multiple screens", ["Multiple screens"]),
+    h("updates", "updates", "Settings and updates", ["Settings", "Updates"]),
+    h("opties", "options", "Start-up options", ["Options"]),
+  ] },
+];

@@ -39,6 +39,13 @@ De website staat in `site/` en komt op GitHub Pages
 - Zit iets nog niet in de nieuwste release, zet er dan `{{straks 0.7.2}}` bij
   (of `na: "0.7.2"` in `hoofdstukken.js`), met de laatste versie zonder die
   functie. Het label verdwijnt vanzelf na de volgende release.
+- **Engels:** de Engelse site staat in `uit/en/`. De pagina's komen uit
+  `site/paginas/en/` (met `nl:` als verwijzing naar de Nederlandse pagina), de
+  handleiding uit [manual.en.md](manual.en.md) met `hoofdstukken.en.js`. Pas bij
+  een wijziging allebei de talen aan; het bouwen waarschuwt als een pagina of
+  hoofdstuk nog niet in de andere taal bestaat. Menu, knoppen en voet staan in
+  `site/talen.js`. Gebruik in de Engelse handleiding dezelfde knopnamen als in
+  het programma.
 - De versie en de downloadknoppen komen van GitHub en worden na elke release
   bijgewerkt.
 
