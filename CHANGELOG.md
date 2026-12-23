@@ -58,6 +58,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - Het programmavenster is meteen donker in plaats van eerst wit.
 - Het versienummer staat in de titel van het programmavenster, zodat je na een
   update meteen ziet welke versie draait.
+- Testbuilds hebben een eigen versienummer, bijvoorbeeld `0.8.0+412`. Je
+  installeert ze gewoon over de laatste release heen, en een volgende release
+  gewoon over de testbuild. Beheer › Programma laat zien dat het een testbuild
+  is.
 
 ### Opgelost
 
