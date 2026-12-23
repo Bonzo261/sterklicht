@@ -997,6 +997,13 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
 
+**Taal.** Sterklicht kan in het Nederlands en in het Engels. Kies de taal onder
+**Beheer › Programma**, of op het welkomstscherm bij het starten. Alle schermen
+en tablets schakelen meteen om; het licht en je show veranderen niet. Namen die
+je zelf gaf, blijven zoals ze zijn. De testshow krijgt namen in de taal die aan
+staat als je hem laadt. Het logboek en de opties voor de opdrachtregel zijn
+altijd Nederlands.
+
 ### Andere MIDI-apparaten
 
 Bij een ander MIDI-apparaat leer je Sterklicht zelf wat elke knop doet (een keyboard, padcontroller of faderbox). Sluit het

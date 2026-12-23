@@ -7,6 +7,7 @@ Terug naar de [README](../README.md).
 
 | Map | Inhoud |
 | --- | --- |
+| `crates/lang` | De taal van meldingen uit het programma: `tr("nl", "en")` en `tr!("nl {x}" => "en {x}")` |
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten, en Art-Net-tijdcode ontvangen |
 | `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten, MTC, LTC (geluid, via cpal), MIDI Show Control en OSC lezen, en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
@@ -23,6 +24,23 @@ Op Linux zijn `libasound2-dev`, `libudev-dev` (Stream Deck) en `libwebkit2gtk-4.
 - De installer bouw je in `crates/desktop` met `npx @tauri-apps/cli build`.
 - De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
 - De meting voor de systeemeisen (meetshows van 2, 4 en 8 universes en `tools/meten.js`): zie [Systeemeisen](systeemeisen.md).
+
+## Teksten in twee talen
+
+Elke tekst op het scherm bestaat in het Nederlands en in het Engels (Britse
+spelling). De tests waarschuwen als er ergens Engels ontbreekt.
+
+- **In de pagina's** (`static/*.html`): schrijf gewoon Nederlands en zet dezelfde
+  tekst met het Engels in `static/js/en.js`. Blijft een woord gelijk (Cue, GO),
+  zet het dan in `SAME` in `crates/app/src/translations.rs`.
+- **In de scripts** (`static/js/*.js`): ``tx("Opnemen")``, of met waarden
+  ``tx`Cue ${n} verwijderen?` ``. In `en.js` staat die laatste als
+  `"Cue {0} verwijderen?"`. Heeft één woord twee betekenissen, geef er dan een
+  bij: `tx("uit", "commando")` staat in `en.js` als `"uit|commando"`.
+- **In Rust**: `tr("nl", "en")` voor vaste tekst en `tr!("nl {x}" => "en {x}")`
+  met waarden. Regels in het logboek blijven Nederlands.
+- Namen van modi zoals "4-kanaals" staan zo in de show en blijven daar
+  Nederlands; `txMode()` maakt er op het scherm "4-channel" van.
 
 ## De website
 

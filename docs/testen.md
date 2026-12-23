@@ -418,6 +418,14 @@ Dit kan met vier ledparren.
 5. Neem het op als cue, druk op Clear en speel de cue af: het beeld komt terug. Tik op **×** bij het beeld: Sterklicht weigert, omdat de cue het gebruikt.
 6. Sluit Sterklicht af en start opnieuw: het beeld zit nog in de show.
 
+## Test voor de Engelse vertaling
+
+1. Speel een cue af, ga naar **Beheer › Programma** en kies **English**. Het scherm laadt opnieuw in het Engels en het licht blijft precies zoals het was.
+2. Kijk op een gekoppelde tablet en op een tweede scherm: die zijn vanzelf ook Engels.
+3. Loop alle tabbladen en onderdelen van Settings langs. Staat er nog ergens Nederlands (behalve namen uit je eigen show), of past een woord niet op een knop, schrijf het op.
+4. Typ op het keypad een nummer dat niet bestaat en druk Enter: de melding is Engels.
+5. Sluit Sterklicht en start opnieuw: het welkomstscherm is Engels. Kies daar **Nederlands**: alles staat weer in het Nederlands.
+
 ## Test voor de 3D-weergave
 
 1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken, decor en twee poppetjes.

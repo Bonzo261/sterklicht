@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen
+  Nederlands en English. Alle schermen, tablets en meldingen gaan meteen mee,
+  zonder dat het licht verandert.
 - **Pixels**: bij ledstrips, ledbars, pixelbuizen en pixelparren heeft elke
   pixel een eigen kleur en intensiteit. Kies ze op Programmeren met tikken of
   slepen. Regenboog, looplicht en andere effecten op kleur en intensiteit

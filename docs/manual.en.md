@@ -975,6 +975,13 @@ Everything to do with the rig: **Network** (DMX to the nodes), **RDM fixtures** 
 fixtures remotely), **Show file**, **Backups**, **MIDI devices**, **Tablet**, **Screens**
 and where the files are.
 
+**Language.** Sterklicht speaks Dutch and English. Choose the language under
+**Settings › Program** (in Dutch: **Beheer › Programma**), or on the welcome screen at
+startup. All screens and tablets switch straight away; the light and your show do not
+change. Names you gave yourself stay as they are. The test show gets its names in the
+language that is active when you load it. The log file and the command line options are
+always in Dutch.
+
 ### Other MIDI devices
 
 With any other MIDI device (a keyboard, pad controller or fader box) you teach Sterklicht
