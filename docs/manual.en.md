@@ -557,7 +557,8 @@ applies only to the screen on which you turn it on.
 **Programming** has an **Effects** block. Select fixtures (or a group) and tap an
 effect. It runs at once and builds up over a second.
 
-- **Intensity**: Pulse, Chase, Strobe, Flicker, Lightning, Sawtooth.
+- **Intensity**: Pulse, Chase, Strobe, Hit (bright, then fading), Flicker,
+  Lightning, Sawtooth.
 - **Colour**: Rainbow, Colour change (jumps between 2 to 4 colours) and Colour
   wave (smooth). Tap a colour box to choose the colour; **+** and **−** add or
   remove colours. Works on RGB(W) and CMY fixtures; white and amber go down so
@@ -601,6 +602,45 @@ onto the fader: the fader is then the strength of the effect.
 
 Focusing always takes precedence over an effect, and grand master and blackout
 simply work on it.
+
+### Effects to music
+
+Sterklicht can listen to the music and run effects on the beat.
+
+1. Connect the sound. A line cable from the mixer to a line input or USB sound card
+   works best. A microphone near a speaker is possible too.
+2. Under **Settings › Music**, choose the **Sound input** and switch on **Listen**.
+   The bar shows whether sound is coming in. After about five seconds of music it
+   says "beat found", with the tempo.
+3. On **Programming**, switch on **On the beat** for a running effect and choose how
+   many beats **One cycle** takes. In a chase over four fixtures, 4 beats means the
+   next fixture on every beat. For a step chase you choose how long **One step** takes.
+
+You record such an effect in a cue or put it on a fader as usual. Hit with 1 beat and
+Colour change with 2 or 4 beats already work well on a few LED pars.
+
+At the top of Effects, and on **Playback**, a bar shows the four beats of the bar, the
+tempo, **Listen** and **Tap along**.
+
+**Tap along.** Sterklicht hears the beats, but not which one is the 1. Tap once on
+the 1 and all effects start there. Tap four times or more and you set the tempo as
+well. That helps when the light runs at half or double the speed you want, or falls
+exactly between the beats. It also works without a sound input. You can put the
+function **Tap the beat** on a button of your control surface.
+
+**If the music stops**, the light carries on at the last tempo. Sterklicht picks up a
+new song by itself after a few seconds.
+
+**Is the light too late or too early?** Enter a number of milliseconds under **Light
+earlier**, for example 40.
+
+**Where it works less well.** Music with clear drums or bass works best. Quiet or
+classical music, a changing tempo and many voices through a microphone make it hard.
+Tap along yourself in that case, or use cues.
+
+**Together with LTC.** Timecode and music may share one input, on different channels.
+Choose the channel with the music under **Channel**. For effects on the beat, the
+speed faders work in steps: half, normal or double speed.
 
 ### Pixels: LED strips and LED bars
 
@@ -1013,6 +1053,7 @@ cues. **Last received** shows what came in and whether it worked.
 | `/sterklicht/macro/3`, `/macrostop` | Start macro 3 (or stop it if it is running), stop all macros |
 | `/sterklicht/smokeburst`, `/smokestop` | Smoke burst, smoke emergency stop on/off |
 | `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Internal timecode clock |
+| `/sterklicht/beattap` | Tap the beat, see [Effects to music](#effects-to-music) |
 
 Every address begins with `/sterklicht`. A button that also sends a 0 on release works fine:
 that 0 doesn't count.

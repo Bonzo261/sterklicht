@@ -38,12 +38,14 @@
   <button id="blindbadge" type="button" class="blindbadge" hidden title="Blind: wat je programmeert komt niet op het toneel. Tik om Blind uit te zetten.">Blind</button>
   <button id="previewbadge" type="button" class="previewbadge" hidden title="Preview: de schermen tonen een cue in plaats van het toneel. Tik om te stoppen."></button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
+  <button id="reservebadge" type="button" class="reservebadge" hidden></button>
   <button id="viewbtn" type="button" class="viewbtn" title="Opgeslagen weergaven van dit scherm (Alt+1…9)">Weergaven</button>
   <button id="helpbtn" type="button" class="helpbtn" title="Infostand: tik daarna op een knop voor uitleg (Esc = stoppen)" aria-label="Infostand">?</button>
   <button id="screenbtn" type="button" title="Welk scherm is dit?">Scherm 1</button>
   <button id="fullbtn" type="button" title="Volledig scherm (F11)" aria-label="Volledig scherm">⛶</button>
   <button id="adminbtn" type="button" data-tab="admin">Beheer</button>
 </header>
+<div id="reservebar" class="reservebar" role="status" hidden></div>
 
 <!-- ======================= AFSPELEN ======================= -->
 <section class="page" id="page-play">
@@ -530,6 +532,7 @@
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
     <button type="button" data-group="time"><b>Tijdcode en triggers</b><span>Cues starten op tijd of van buitenaf</span></button>
     <button type="button" data-group="music"><b>Muziek</b><span>Effecten op de maat laten lopen</span></button>
+    <button type="button" data-group="reserve"><b>Reservecomputer</b><span>Tweede computer die het licht overneemt</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
   </nav>
@@ -800,6 +803,40 @@ sudo udevadm control --reload-rules</pre>
         <label>Licht eerder, in milliseconden (min is later) <input type="number" id="mu-early" min="-500" max="500" step="10"></label>
         <p class="muted small">Een lijnkabel vanaf de mixer werkt het best; een microfoon bij een speaker kan ook. Komt het licht steeds iets te laat, zet hem dan eerder, bijvoorbeeld 40.</p>
         <p class="muted small">Zet daarna op <b>Programmeren</b> bij een effect <b>Op de maat</b> aan. Zonder geluidsingang kun je ook zelf meetikken met <b>Tik mee</b>.</p>
+      </div>
+    </div>
+    <div class="admgroup" data-group="reserve" hidden>
+      <div class="card form rsvcard">
+        <h2>Reservecomputer</h2>
+        <div class="seg" id="rsv-role" role="group" aria-label="Rol van deze computer">
+          <button type="button" data-role="off">Geen reserve</button>
+          <button type="button" data-role="main">Dit is de hoofdcomputer</button>
+          <button type="button" data-role="backup">Dit is de reserve</button>
+        </div>
+        <p id="rsv-text" role="status"></p>
+        <div class="pcode" id="rsv-code" hidden></div>
+        <p class="warn" id="rsv-note" role="alert" hidden></p>
+        <ul class="warn rsvwarn" id="rsv-warn"></ul>
+        <div id="rsv-choose" hidden>
+          <ul class="types" id="rsv-found"></ul>
+          <div class="actions wrap">
+            <button type="button" id="rsv-find">Opnieuw zoeken</button>
+            <input type="text" id="rsv-ip" placeholder="IP-adres, bijv. 192.168.1.20" aria-label="IP-adres van de hoofdcomputer" inputmode="decimal">
+            <button type="button" id="rsv-connect">Koppelen met dit adres</button>
+          </div>
+        </div>
+        <label class="row" id="rsv-autorow" hidden><input type="checkbox" id="rsv-auto"> Vanzelf overnemen als de hoofdcomputer uitvalt (na 1,5 seconde stilte)</label>
+        <div class="actions wrap">
+          <button type="button" id="rsv-take" class="primary" hidden>Licht hierheen halen</button>
+          <button type="button" id="rsv-give" hidden></button>
+        </div>
+      </div>
+      <div class="card form rsvcard">
+        <h2>Goed om te weten</h2>
+        <p class="muted small">De reserve stuurt over het netwerk (Art-Net en sACN) naar dezelfde nodes. Zet op allebei de netwerkuitgangen goed en sluit ze aan op dezelfde switch, liefst met een kabel.</p>
+        <p class="muted small"><b>USB-DMX</b> hangt aan één computer. Heeft de reserve een eigen adapter, dan stuurt die steeds dezelfde stand mee; zet er een DMX-merger of omschakelaar tussen. Heb je één adapter, steek hem dan na het overnemen over.</p>
+        <p class="muted small">Sluit je de hoofdcomputer gewoon af, dan neemt de reserve niets over. Komt hij terug na een storing, dan loopt hij eerst mee; het licht haal je zelf terug met de knop.</p>
+        <p class="muted small">Panelen, MIDI en de indeling daarvan stel je op elke computer apart in.</p>
       </div>
     </div>
     <div class="admgroup" data-group="lib" hidden>
@@ -1076,6 +1113,16 @@ sudo udevadm control --reload-rules</pre>
   </div>
 </dialog>
 
+<dialog id="reservedlg" aria-labelledby="rsq-title">
+  <h2 id="rsq-title">Reservecomputer wil koppelen</h2>
+  <div class="pairreq">
+    <b id="rsq-name"></b>
+    <div class="muted small">Staat deze code ook op de reservecomputer? Alleen dan toestaan: hij krijgt de show en kan het licht overnemen.</div>
+    <div class="pcode" id="rsq-code"></div>
+    <div class="actions"><button type="button" id="rsq-no" class="danger">Weigeren</button><button type="button" id="rsq-yes" class="primary">Toestaan</button></div>
+  </div>
+</dialog>
+
 <dialog id="pairdlg" aria-labelledby="pair-title">
   <h2 id="pair-title">Tablet wil koppelen</h2>
   <div id="pair-list"></div>
@@ -1111,6 +1158,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/reserve.js"></script>
 <script src="/js/macros.js"></script>
 <script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>

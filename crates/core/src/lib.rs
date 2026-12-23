@@ -8,6 +8,6 @@ pub mod engine;
 
 pub use dmx::{DmxError, DmxState, Universe, CHANNELS};
 pub use engine::{
-    replace_outputs, DmxOutput, OutputEngine, OutputStatus, PendingOutputs, Renderer, SharedState,
-    DEFAULT_FPS,
+    replace_outputs, DmxOutput, Gate, OutputEngine, OutputStatus, PendingOutputs, Renderer,
+    Sending, SharedState, DEFAULT_FPS,
 };

@@ -441,6 +441,27 @@ Dit kan met vier ledparren.
 4. Tik op het hoofd van een poppetje: de spots schijnen in het gezicht.
 5. **Met een echte moving head**: zet hem op Toneel op de goede plek, hoogte en draaiing. Leg een stuk tape op de vloer, tik in 3D op dezelfde plek en kijk waar de bundel uitkomt. Draait hij de verkeerde kant op, zet dan Pan omkeren of Tilt omkeren aan en probeer opnieuw.
 
+## Test voor de reservecomputer
+
+Nodig: twee computers (bijv. laptop en mini-pc), een node en een paar lampen.
+Doe dit niet voor het eerst op de dag van een voorstelling.
+
+1. Koppel ze zoals in de handleiding. Beide schermen tonen dezelfde code; na
+   **Toestaan** staat op de reserve dezelfde show en de blauwe balk "loopt mee".
+2. Speel op de hoofdcomputer een cue. De reserve toont dezelfde cue; GO op de
+   reserve geeft een melding en doet niets.
+3. Start een cue met een fade van 10 seconden en trek halverwege de stekker uit
+   de hoofdcomputer (of trek zijn netwerkkabel los). Na ongeveer 1,5 seconde gaat
+   de fade verder vanaf de reserve.
+4. Let op je node: gaan lampen die omlaag moeten meteen mee, of pas na een paar
+   seconden? Dat laatste is het mengen van twee bronnen in de node.
+5. Start de hoofdcomputer weer. Het licht verandert niet; hij loopt mee. Druk op
+   **Licht hierheen halen**: het licht springt niet.
+6. Sluit de hoofdcomputer af met **Sterklicht afsluiten**. De reserve neemt niets
+   over en laat dat zien.
+7. Met USB-DMX: steek de adapter na het overnemen over naar de reserve. De lampen
+   gaan binnen een paar seconden mee.
+
 ## Test voor effecten op muziek
 
 1. Sluit je telefoon of mixer aan op de lijningang van de laptop, of gebruik de microfoon. Kies in **Beheer › Muziek** de ingang en zet **Meeluisteren** aan. Speel iets met een duidelijke drum: de balk beweegt en na een seconde of vijf staat er "maat gevonden". Klopt het tempo?

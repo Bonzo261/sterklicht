@@ -62,6 +62,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/music.js", "text/javascript; charset=utf-8", include_str!("../static/js/music.js")),
     ("/js/timecode.js", "text/javascript; charset=utf-8", include_str!("../static/js/timecode.js")),
+    ("/js/reserve.js", "text/javascript; charset=utf-8", include_str!("../static/js/reserve.js")),
     ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
     ("/js/deck.js", "text/javascript; charset=utf-8", include_str!("../static/js/deck.js")),
     ("/js/midicon.js", "text/javascript; charset=utf-8", include_str!("../static/js/midicon.js")),
@@ -115,6 +116,7 @@ pub struct AppState {
     /// Sterklicht OS: er wordt een IP-adres ingesteld.
     osnet_busy: Arc<std::sync::atomic::AtomicBool>,
     rdm: crate::rdm::RdmCtl,
+    reserve: crate::reserve::ReserveCtl,
     pairing: Pairing,
     /// Ingetrokken tablets: hun open verbindingen gaan dicht.
     revoked: broadcast::Sender<String>,
@@ -167,6 +169,7 @@ impl AppState {
             update: Default::default(),
             osnet_busy: Default::default(),
             rdm: Default::default(),
+            reserve: crate::reserve::ReserveCtl::new(&Default::default()).0,
             pairing: Pairing::default(),
             revoked: broadcast::channel(16).0,
             port: 8080,
@@ -209,6 +212,72 @@ impl AppState {
         self.midicon = mc;
         self.midicon_port = Some(port);
         self
+    }
+
+    pub fn with_reserve(mut self, ctl: crate::reserve::ReserveCtl) -> Self {
+        self.reserve = ctl;
+        self
+    }
+
+    pub fn reserve(&self) -> &crate::reserve::ReserveCtl {
+        &self.reserve
+    }
+
+    pub fn reserve_settings(&self) -> crate::reserve::ReserveSettings {
+        self.net.settings.lock().map(|s| s.reserve.clone()).unwrap_or_default()
+    }
+
+    /// Aantal universes en de netwerkinstellingen, voor de andere computer.
+    pub fn reserve_facts(&self) -> (u16, NetworkSettings) {
+        (self.universes, self.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default())
+    }
+
+    pub fn show_control(&self) -> &ShowControl {
+        &self.show
+    }
+
+    /// Bouwt de uitgangen opnieuw met dezelfde instellingen.
+    pub fn rebuild_outputs(&self) {
+        let (_, settings) = self.reserve_facts();
+        match apply_network(self, settings) {
+            Ok(m) => {
+                let _ = self.tx.send(to_json(&m));
+            }
+            Err(e) => log::warn!("Uitgangen niet vernieuwd: {e}"),
+        }
+    }
+
+    /// De losse kanalen die niet op 0 staan.
+    pub fn channels(&self) -> Vec<(u16, u16, u8)> {
+        let Ok(d) = self.dmx.read() else { return Vec::new() };
+        d.iter()
+            .flat_map(|(n, u)| {
+                let on = u.as_slice().iter().enumerate().filter(|(_, v)| **v > 0);
+                on.map(move |(c, v)| (n, c as u16 + 1, *v))
+            })
+            .collect()
+    }
+
+    /// Zet de losse kanalen zoals op de andere computer.
+    pub fn set_channels(&self, list: &[(u16, u16, u8)]) {
+        if self.channels() == list {
+            return;
+        }
+        if let Ok(mut d) = self.dmx.write() {
+            d.clear();
+            for (u, c, v) in list {
+                // Een universe die hier niet bestaat: daar is al voor gewaarschuwd.
+                let _ = d.set(*u, *c, *v);
+            }
+        }
+        let _ = self.tx.send(to_json(&hello(self)));
+    }
+
+    /// Het welkomstscherm is niet meer nodig: de show loopt al.
+    pub fn close_welcome(&self) {
+        if self.welcome.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            let _ = self.tx.send(to_json(&welcome_msg(self)));
+        }
     }
 
     /// De lijst met poorten die niet als "ander MIDI-apparaat" meedoen.
@@ -407,6 +476,10 @@ pub enum ClientMsg {
     Preview {
         cue: String,
     },
+    /// Reservecomputer: rol, koppelen en het licht overnemen.
+    Reserve {
+        order: crate::reserve::Order,
+    },
     /// Art-Net-nodes in het netwerk zoeken (ArtPoll).
     #[serde(rename = "artnet_discover")]
     ArtnetDiscover,
@@ -559,6 +632,8 @@ pub enum ServerMsg {
     },
     /// RDM-lampen: gevonden, uitgelezen, bezig.
     Rdm(crate::rdm::RdmInfo),
+    /// Reservecomputer: rol, verbinding en wie het licht heeft.
+    Reserve(crate::reserve::ReserveInfo),
     /// Stand van het bedieningspaneel (BCF2000).
     Surface(SurfaceInfo),
     /// Stream Deck: model, pagina's en indeling.
@@ -664,6 +739,8 @@ pub struct StatusItem {
     name: String,
     ok: bool,
     error: Option<String>,
+    /// Stuurt niet: de andere computer heeft het licht.
+    standby: bool,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -859,7 +936,12 @@ fn status_msg(state: &AppState) -> ServerMsg {
         .map(|s| s.clone())
         .unwrap_or_default()
         .into_iter()
-        .map(|s| StatusItem { name: s.name, ok: s.ok, error: s.last_error.filter(|_| !s.ok) })
+        .map(|s| StatusItem {
+            name: s.name,
+            ok: s.ok,
+            error: s.last_error.filter(|_| !s.ok),
+            standby: s.standby,
+        })
         .collect();
     ServerMsg::Status { outputs }
 }
@@ -1178,7 +1260,10 @@ fn welcome_msg(state: &AppState) -> ServerMsg {
     })
 }
 
-fn save_settings(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+pub(crate) fn save_settings(
+    state: &AppState,
+    change: impl FnOnce(&mut Settings),
+) -> Result<(), String> {
     let saved = {
         let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
         change(&mut s);
@@ -1222,7 +1307,8 @@ fn surface_msg(state: &AppState) -> ServerMsg {
 /// bewaart ze voor de volgende keer.
 fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, String> {
     let mut plan = network::plan(&new, &network::list_interfaces());
-    let outputs = network::build_outputs(&mut plan);
+    let priority = state.reserve_settings().sacn_priority();
+    let outputs = network::build_outputs(&mut plan, priority);
     replace_outputs(&state.net.outputs, outputs);
     if let Ok(mut w) = state.net.warnings.lock() {
         *w = plan.warnings;
@@ -1290,10 +1376,12 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
     let dmx = || state.dmx.write().map_err(|_| "interne fout".to_string());
     let one = match msg {
         ClientMsg::Set { universe, channel, value } => {
+            state.show.check_active()?;
             dmx()?.set(universe, channel, value).map_err(|e| e.to_string())?;
             ServerMsg::Set { universe, channel, value }
         }
         ClientMsg::Clear => {
+            state.show.check_active()?;
             dmx()?.clear();
             ServerMsg::Clear
         }
@@ -1481,6 +1569,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::GetAdmin => admin_msg(state),
         ClientMsg::Quit => {
+            state.reserve.plan_quit();
             state.quit.notify_one();
             return Ok(Vec::new());
         }
@@ -1551,6 +1640,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::Preview { cue } => {
             let (levels, pixels) = state.show.screen(state.show.preview(&cue)?);
             ServerMsg::Preview { cue, levels, pixels }
+        }
+        ClientMsg::Reserve { order } => {
+            // De regelthread voert het uit en stuurt de nieuwe stand rond.
+            state.reserve.order(order);
+            return Ok(Vec::new());
         }
         ClientMsg::ArtnetDiscover => {
             let targets = discover_targets(state);
@@ -1674,6 +1768,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 return Err("er is al een update bezig".into());
             }
             let (up, tx, quit) = (state.update.clone(), state.tx.clone(), state.quit.clone());
+            let reserve = state.reserve.clone();
             std::thread::spawn(move || {
                 let send = |i| {
                     let _ = tx.send(to_json(&ServerMsg::Update(i)));
@@ -1681,6 +1776,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 let must_quit = up.install(&send);
                 send(up.info());
                 if must_quit {
+                    reserve.plan_quit();
                     // Even wachten zodat de schermen de melding nog zien.
                     std::thread::sleep(std::time::Duration::from_secs(2));
                     quit.notify_one();
@@ -1712,6 +1808,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             }
             let result = crate::update::go_back().and_then(|_| {
                 state.show.save_now();
+                state.reserve.plan_quit();
                 crate::update::power(true)
             });
             state.update.stop();
@@ -1735,12 +1832,14 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::UpdateRestart => {
             state.update.restart()?;
+            state.reserve.plan_quit();
             state.quit.notify_one();
             return Ok(Vec::new());
         }
         ClientMsg::Power { reboot } => {
             // Eerst bewaren: het uitzetten stopt Sterklicht van buitenaf.
             state.show.save_now();
+            state.reserve.plan_quit();
             crate::update::power(reboot)?;
             return Ok(Vec::new());
         }
@@ -1780,6 +1879,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::TimeInputs
             | ClientMsg::MusicSettings { .. }
             | ClientMsg::MusicInputs
+            | ClientMsg::Reserve { .. }
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
@@ -1868,6 +1968,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::Update(state.update.info())),
             to_json(&osnet_msg(false, false, None)),
             to_json(&ServerMsg::Rdm(state.rdm.info())),
+            to_json(&ServerMsg::Reserve(state.reserve.info())),
             to_json(&pairing_msg(&state)),
             to_json(&ServerMsg::You {
                 tablet: device.as_ref().map(|d| d.name.clone()),

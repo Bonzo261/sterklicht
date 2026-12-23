@@ -95,16 +95,22 @@ impl TimeSettings {
 }
 
 /// De eigen tijdcodeklok.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Clock {
     rate: Rate,
     from: TimeCode,
+    #[serde(with = "sterklicht_show::ago::option")]
     since: Option<Instant>,
     /// Telt hoe vaak de klok met de hand ergens op is gezet.
     located: u64,
 }
 
 impl Clock {
+    /// Een kopie om te versturen, geteld vanaf nu.
+    pub fn snapshot(&self, now: Instant) -> Clock {
+        Clock { from: self.position(now), since: self.since.map(|_| now), ..self.clone() }
+    }
+
     pub fn running(&self) -> bool {
         self.since.is_some()
     }
@@ -172,6 +178,10 @@ impl External {
     }
 }
 
+/// Zoveel seconden kijkt een reservecomputer terug naar cues op een tijdstip
+/// als hij het licht overneemt.
+const TAKEOVER_GAP: u32 = 3;
+
 #[derive(Default)]
 struct Inner {
     settings: TimeSettings,
@@ -189,6 +199,8 @@ struct Inner {
     osc_error: Option<String>,
     artnet_error: Option<String>,
     ltc: LtcState,
+    /// Liep deze computer bij de vorige blik nog mee als reserve?
+    was_passive: bool,
 }
 
 /// Hoe het met de geluidsingang gaat.
@@ -329,6 +341,17 @@ impl TimeCtl {
         let i = &mut *guard;
         let (code, running) = self.now(i, now);
         let mut cmds = Vec::new();
+        // Loopt deze computer mee als reserve, dan start de andere de cues.
+        // Neemt hij het over, dan moet hij de cue vinden die bij de tijd hoort
+        // en een tijdstip inhalen dat precies in de overgang viel.
+        if self.show.passive() {
+            i.chase.forget();
+            i.clock_chase.resume_from(day.saturating_sub(TAKEOVER_GAP));
+            i.record = None;
+            i.was_passive = true;
+            return Vec::new();
+        }
+        let taken_over = std::mem::take(&mut i.was_passive);
         {
             let core = self.show.lock();
             let (cues, current) = (&core.show.cues, core.playback.current());
@@ -338,7 +361,11 @@ impl TimeCtl {
             }
             if !i.settings.follow {
                 i.clock_chase.forget();
-            } else if let Some(n) = i.clock_chase.step(cues, day) {
+            } else if let Some(n) = i.clock_chase.step(cues, day).filter(|n| {
+                // De andere computer had deze cue al gestart.
+                !(taken_over
+                    && current.and_then(|c| cues.cues.get(c)).is_some_and(|c| c.number == *n))
+            }) {
                 cmds.push(ShowCmd::GoTo { number: n.to_string() });
             }
             if let Some(before) = i.record {

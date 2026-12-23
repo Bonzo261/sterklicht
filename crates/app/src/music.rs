@@ -31,10 +31,11 @@ const SOUND_HOLD: Duration = Duration::from_secs(1);
 const MAX_EARLY: i32 = 500;
 
 /// Telt de tellen van de muziek.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BeatClock {
     /// Stand (in tellen) op `at`, en tellen per seconde.
     pos: f64,
+    #[serde(with = "sterklicht_show::ago")]
     at: Instant,
     rate: f64,
     /// Nog in te halen tellen, uitgesmeerd over [`CATCH_UP`].
@@ -42,12 +43,16 @@ pub struct BeatClock {
     /// Welke tel een 1 is, en hoe vaak die is aangewezen.
     one: f64,
     ones: u64,
+    #[serde(skip)]
     taps: Vec<Instant>,
     /// Tikken die het meeluisteren nog niet kent.
+    #[serde(skip)]
     news: Vec<Steer>,
     /// Wanneer de maat voor het laatst in de muziek is gevonden.
+    #[serde(skip)]
     found: Option<Instant>,
     /// Hoeveel seconden het licht voorloopt.
+    #[serde(skip)]
     early: f64,
 }
 
@@ -65,6 +70,18 @@ impl BeatClock {
             found: None,
             early: 0.0,
         }
+    }
+
+    /// Een kopie om te versturen, geteld vanaf nu.
+    pub fn snapshot(&self, now: Instant) -> Self {
+        Self { pos: self.heard_at(now), at: now, fix: 0.0, ..self.clone() }
+    }
+
+    /// Neemt de stand van een andere computer over. Meetikken en de vertraging
+    /// van het geluid horen bij deze computer.
+    pub fn adopt(&mut self, other: Self) {
+        let (found, early) = (self.found, self.early);
+        *self = Self { found, early, ..other };
     }
 
     pub fn bpm(&self) -> f64 {
@@ -367,7 +384,10 @@ fn listen(p: &mut Port, music: &MusicCtl, time: &TimeCtl, news: &[Steer]) {
             match input.next() {
                 Ok(Some(Heard::Time(m, end))) => time.ltc(m, end, now),
                 Ok(Some(Heard::Beat { bpm, at })) => {
-                    music.show.lock().beat.follow(bpm as f64, at, now);
+                    // Een reservecomputer die meeloopt, krijgt de maat van de ander.
+                    if !music.show.passive() {
+                        music.show.lock().beat.follow(bpm as f64, at, now);
+                    }
                 }
                 Ok(None) => break,
                 Err(e) => {

@@ -24,6 +24,7 @@ module.exports = [
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel"),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
+    h("muziek", "music", "Effects to music", ["Effects to music"]),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
     h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
     h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),

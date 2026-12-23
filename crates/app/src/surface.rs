@@ -275,6 +275,7 @@ impl Link {
     }
 
     fn set(&self, universe: u16, channel: u16, value: u8) -> Option<ServerMsg> {
+        self.show.check_active().ok()?;
         let mut d = self.dmx.write().ok()?;
         d.set(universe, channel, value).ok()?;
         Some(ServerMsg::Set { universe, channel, value })

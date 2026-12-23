@@ -5,7 +5,7 @@
 //! nooit laten haperen.
 
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -25,6 +25,47 @@ pub trait DmxOutput: Send {
 
     /// Wordt één keer aangeroepen bij het stoppen, met alle universes.
     fn shutdown(&mut self, _universes: &[u16]) {}
+
+    /// Hangt deze uitgang aan deze computer zelf (USB), dus kan geen andere
+    /// computer dezelfde lampen bereiken? Zie [`Sending::OwnOnly`].
+    fn is_own(&self) -> bool {
+        false
+    }
+
+    /// Wordt één keer aangeroepen als deze uitgang even niet meer mag sturen;
+    /// daarna kan `send` gewoon weer komen.
+    fn standby(&mut self, _universes: &[u16]) {}
+}
+
+/// Welke uitgangen nu sturen. Voor een reservecomputer: twee computers sturen
+/// nooit tegelijk naar dezelfde nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sending {
+    /// Alles stuurt (gewoon gebruik).
+    All = 0,
+    /// Alleen wat aan deze computer zelf hangt; het netwerk is van de ander.
+    OwnOnly = 1,
+    /// Niets.
+    Nothing = 2,
+}
+
+/// Schakelaar voor [`Sending`], te bedienen vanuit andere threads. Werkt bij
+/// het volgende frame.
+#[derive(Debug, Clone, Default)]
+pub struct Gate(Arc<AtomicU8>);
+
+impl Gate {
+    pub fn set(&self, s: Sending) {
+        self.0.store(s as u8, Ordering::SeqCst);
+    }
+
+    pub fn get(&self) -> Sending {
+        match self.0.load(Ordering::SeqCst) {
+            0 => Sending::All,
+            1 => Sending::OwnOnly,
+            _ => Sending::Nothing,
+        }
+    }
 }
 
 /// Rekent bij elk frame extra waarden uit (bijv. armaturen uit de cuelijst) en
@@ -41,6 +82,8 @@ pub struct OutputStatus {
     pub ok: bool,
     pub last_error: Option<String>,
     pub frames: u64,
+    /// Stuurt nu niet, omdat een andere computer het licht heeft.
+    pub standby: bool,
 }
 
 /// Gedeelde, thread-veilige DMX-gegevens.
@@ -60,7 +103,13 @@ pub type PendingOutputs = Arc<Mutex<Option<Vec<Box<dyn DmxOutput>>>>>;
 fn initial_status(outputs: &[Box<dyn DmxOutput>]) -> Vec<OutputStatus> {
     outputs
         .iter()
-        .map(|o| OutputStatus { name: o.name(), ok: true, last_error: None, frames: 0 })
+        .map(|o| OutputStatus {
+            name: o.name(),
+            ok: true,
+            last_error: None,
+            frames: 0,
+            standby: false,
+        })
         .collect()
 }
 
@@ -77,6 +126,18 @@ impl OutputEngine {
         fps: u32,
         renderer: Option<Arc<dyn Renderer>>,
     ) -> Self {
+        Self::start_gated(state, outputs, fps, renderer, Gate::default())
+    }
+
+    /// Als [`start_with`](Self::start_with), met een schakelaar die bepaalt
+    /// welke uitgangen sturen.
+    pub fn start_gated(
+        state: SharedState,
+        outputs: Vec<Box<dyn DmxOutput>>,
+        fps: u32,
+        renderer: Option<Arc<dyn Renderer>>,
+        gate: Gate,
+    ) -> Self {
         let fps = fps.clamp(1, 60);
         let running = Arc::new(AtomicBool::new(true));
         let status = Arc::new(Mutex::new(initial_status(&outputs)));
@@ -87,7 +148,9 @@ impl OutputEngine {
             let pending = pending.clone();
             thread::Builder::new()
                 .name("dmx-uitvoer".into())
-                .spawn(move || run_loop(state, outputs, fps, running, status, pending, renderer))
+                .spawn(move || {
+                    run_loop(state, outputs, fps, running, status, pending, renderer, gate)
+                })
                 .expect("kan de uitvoer-thread niet starten")
         };
         Self { running, status, pending, handle: Some(handle) }
@@ -136,6 +199,7 @@ pub fn replace_outputs(pending: &PendingOutputs, outputs: Vec<Box<dyn DmxOutput>
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_loop(
     state: SharedState,
     mut outputs: Vec<Box<dyn DmxOutput>>,
@@ -144,11 +208,14 @@ fn run_loop(
     status: Arc<Mutex<Vec<OutputStatus>>>,
     pending: PendingOutputs,
     renderer: Option<Arc<dyn Renderer>>,
+    gate: Gate,
 ) {
     let period = Duration::from_secs_f64(1.0 / fps as f64);
     let mut next = Instant::now();
     let mut frame: Vec<(u16, [u8; CHANNELS])> = Vec::new();
     let mut render_failed = false;
+    // Per uitgang: stuurde hij het vorige frame?
+    let mut sending: Vec<bool> = vec![false; outputs.len()];
 
     while running.load(Ordering::SeqCst) {
         // Nieuwe uitgangen overnemen (bijv. een andere netwerkkaart gekozen).
@@ -159,6 +226,7 @@ fn run_loop(
                 out.shutdown(&universes);
             }
             outputs = new_outputs;
+            sending = vec![false; outputs.len()];
             if let Ok(mut st) = status.lock() {
                 *st = initial_status(&outputs);
             }
@@ -198,7 +266,24 @@ fn run_loop(
             }
         }
 
+        let mode = gate.get();
         for (i, out) in outputs.iter_mut().enumerate() {
+            let on = match mode {
+                Sending::All => true,
+                Sending::OwnOnly => out.is_own(),
+                Sending::Nothing => false,
+            };
+            if !on {
+                if std::mem::replace(&mut sending[i], false) {
+                    let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
+                    out.standby(&universes);
+                }
+                if let Some(s) = status.lock().ok().as_mut().and_then(|st| st.get_mut(i)) {
+                    s.standby = true;
+                }
+                continue;
+            }
+            sending[i] = true;
             let mut error = None;
             for (n, data) in &frame {
                 if let Err(e) = out.send(*n, data) {
@@ -214,6 +299,7 @@ fn run_loop(
                         None if !s.ok => log::info!("{}: werkt weer", s.name),
                         _ => {}
                     }
+                    s.standby = false;
                     s.ok = error.is_none();
                     if error.is_some() {
                         s.last_error = error;
@@ -307,6 +393,61 @@ mod tests {
         assert!(first.lock().unwrap().shutdown, "oude uitgang moet worden afgesloten");
         assert!(!second.lock().unwrap().frames.is_empty(), "nieuwe uitgang moet frames krijgen");
         assert!(second.lock().unwrap().shutdown);
+    }
+
+    struct OwnOutput(TestOutput);
+
+    impl DmxOutput for OwnOutput {
+        fn name(&self) -> String {
+            "usb".into()
+        }
+        fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
+            self.0.send(universe, data)
+        }
+        fn is_own(&self) -> bool {
+            true
+        }
+        fn standby(&mut self, _: &[u16]) {
+            self.0 .0.lock().unwrap().shutdown = true;
+        }
+    }
+
+    #[test]
+    fn schakelaar_bepaalt_wie_er_stuurt() {
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(1)));
+        let (net, usb) = (Arc::new(Mutex::new(Recorded::default())), Arc::default());
+        let gate = Gate::default();
+        gate.set(Sending::Nothing);
+        let mut engine = OutputEngine::start_gated(
+            state,
+            vec![
+                Box::new(TestOutput(net.clone())),
+                Box::new(OwnOutput(TestOutput(Arc::clone(&usb)))),
+            ],
+            44,
+            None,
+            gate.clone(),
+        );
+        let wait = || thread::sleep(Duration::from_millis(100));
+        let count = |r: &Arc<Mutex<Recorded>>| r.lock().unwrap().frames.len();
+        wait();
+        assert_eq!((count(&net), count(&usb)), (0, 0));
+        assert!(engine.status().iter().all(|s| s.standby && s.ok));
+        assert!(!usb.lock().unwrap().shutdown, "stuurde nog niet, dus ook niets te stoppen");
+        gate.set(Sending::OwnOnly);
+        wait();
+        assert!(count(&net) == 0 && count(&usb) > 0);
+        gate.set(Sending::All);
+        wait();
+        assert!(count(&net) > 0);
+        assert!(engine.status().iter().all(|s| !s.standby));
+        gate.set(Sending::Nothing);
+        wait();
+        assert!(usb.lock().unwrap().shutdown);
+        let n = count(&net);
+        wait();
+        assert_eq!(count(&net), n);
+        engine.stop();
     }
 
     struct Fixed;
