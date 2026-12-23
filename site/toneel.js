@@ -14,7 +14,7 @@
   // Op de Engelse site dezelfde show, met Engelse namen.
   const engels = document.documentElement.lang === "en";
   const T = engels ? { volgende: "Next", vanzelf: ", starts by itself", eind: "End of the list" } : { volgende: "Volgende", vanzelf: ", start vanzelf", eind: "Einde van de lijst" };
-  if (engels) ["Dark", "Preset", "Entrance", "Dialogue", "Red", "Party", "End"].forEach((naam, i) => (CUES[i].naam = naam));
+  if (engels) ["Dark", "Preshow", "Entrance", "Dialogue", "Red", "Party", "End"].forEach((naam, i) => (CUES[i].naam = naam));
   let nu = 3, klok = null;
   const zet = (klas, kleur, sterkte, t) => {
     for (const e of document.querySelectorAll("#toneel ." + klas)) {

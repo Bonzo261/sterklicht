@@ -9,8 +9,8 @@ const h = (nl, slug, titel, koppen, alt) => {
 module.exports = [
   { groep: "Getting started", lijst: [
     h("installeren", "installing", "Installing", ["Installing"]),
-    h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, demo show or open show"),
-    h("testshow", "demo-show", "The demo show", ["Demo show"], "The demo show on the Stage tab, with Live light on"),
+    h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show"),
+    h("testshow", "test-show", "The test show", ["Test show"], "The test show on the Stage tab, with Live light on"),
     h("scherm", "screen", "The screen", ["The screen layout"]),
   ] },
   { groep: "Connecting DMX", lijst: [
@@ -20,7 +20,7 @@ module.exports = [
     h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
   ] },
   { groep: "Building a show", lijst: [
-    h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the demo show"),
+    h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show"),
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel"),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
@@ -32,7 +32,7 @@ module.exports = [
     h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button"),
     h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"]),
     h("macros", "macros", "Macros", ["Macros"], "A macro with three steps"),
-    h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grand master"),
+    h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster"),
     h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
   ] },
   { groep: "Control surfaces and tablet", lijst: [
