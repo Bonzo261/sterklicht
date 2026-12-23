@@ -523,6 +523,9 @@ mod tests {
         assert!(is_newer("0.10.0", "0.9.5"), "getallen, geen tekst");
         assert!(!is_newer("v0.1.0", "0.1.0"));
         assert!(!is_newer("onzin", "0.1.0"));
+        // Testbuild 412 na 0.7.2: alleen een volgende release is nieuwer.
+        assert!(!is_newer("v0.7.2", "0.7.2+412"));
+        assert!(is_newer("v0.7.3", "0.7.2+412"));
     }
 
     #[test]

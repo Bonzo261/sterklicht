@@ -33,6 +33,12 @@ CI bouwt dan de Windows-installer, het AppImage en het .deb-pakket met dat
 versienummer en zet ze bij de release (duurt ongeveer een kwartier). Daarna
 vindt **Zoeken naar updates** in Beheer de nieuwe versie.
 
+Een **testbuild** (van een pull request of van `main`, te downloaden bij
+**Actions**) heet naar de laatste release plus het nummer van de build,
+bijvoorbeeld `0.7.2+412`. Hij installeert gewoon over 0.7.2 heen, en de
+volgende release gewoon weer over de testbuild. In Beheer staat dan "Je hebt
+testbuild 412". Bouw je zelf, dan is het nummer `0.1.0`.
+
 Zet vóór het uitbrengen in [CHANGELOG.md](../CHANGELOG.md) de kop
 "Nog niet uitgebracht" om naar het nieuwe versienummer met de datum, en begin
 een nieuwe lege kop "Nog niet uitgebracht". De tekst van die versie kun je ook
