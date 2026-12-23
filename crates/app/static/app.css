@@ -699,11 +699,13 @@ header .viewbtn { font-size: 14px; white-space: nowrap; }
 .viewpop .pool { max-height: 340px; }
 
 /* --- Cues die vanzelf starten --- */
-table.cues td.trig { width: 90px; }
+table.cues td.trig { width: 90px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 table.cues td.trig.auto { color: var(--yellow); font-weight: 600; }
 table.cues .trigedit { display: flex; gap: 6px; }
 table.cues .trigedit select.cellin { min-width: 100px; }
 table.cues .trigedit input.secs { width: 64px; min-width: 0; }
+table.cues .trigedit input.secs.time { width: 116px; }
+table.cues .trigedit button { min-height: 36px; padding: 0 10px; }
 .now .autonote { margin-top: 6px; color: var(--yellow); font-weight: 600; font-size: 15px; }
 
 /* --- Symbolen op de effectknoppen --- */
@@ -902,3 +904,15 @@ table.cues tr.scene td { background: transparent; color: var(--yellow); font-wei
 .card.now .cuenote { white-space: normal; max-width: none; margin: 4px 0; }
 .card.now .cuenote.big { font-size: 16px; color: #cfe0ff; background: #1b2747; border-radius: 6px; padding: 6px 8px; }
 #devices select { width: auto; flex: none; }
+
+/* Tijdcode op Afspelen */
+.tcbox .tchead { display: flex; align-items: center; }
+.tcbox .label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tcbox p { margin: 0; }
+.tccode { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.tcbox.running .tccode { color: var(--yellow); }
+.tcbox .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tcbox button { min-height: 44px; padding: 0 8px; font-size: 14px; }
+#tc-record.on { background: #7a1f1b; border-color: var(--bad); }
+.osctable td { height: 36px; }
+.osctable tr { cursor: default; }

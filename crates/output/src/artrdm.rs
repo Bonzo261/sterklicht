@@ -12,7 +12,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
 use crate::artnet::ARTNET_PORT;
-use crate::nodes::listen_socket;
+use crate::nodes::{listen_socket, ReplySocket};
 use crate::rdm::{Transport, Uid, START_CODE};
 
 const ID: &[u8; 8] = b"Art-Net\0";
@@ -215,7 +215,7 @@ pub fn find(
 
 /// RDM naar één universe van één node, als [`Transport`].
 pub struct ArtRdmLink {
-    socket: UdpSocket,
+    socket: ReplySocket,
     node: Ipv4Addr,
     universe: u16,
     timeout: Duration,

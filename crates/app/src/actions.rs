@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use sterklicht_show::{CueNumber, TimeCode};
+
 use crate::show::{ShowCmd, ShowControl};
 use crate::web::{show_msgs, ServerMsg};
 
@@ -43,6 +45,12 @@ pub enum Action {
     Preset(u32),
     /// Programmer wissen.
     Clear,
+    /// GO naar een bepaalde cue.
+    Cue(CueNumber),
+    /// Eigen tijdcodeklok starten of stoppen.
+    TcStart,
+    /// Eigen tijdcodeklok terug naar het begin.
+    TcReset,
 }
 
 impl Action {
@@ -79,6 +87,9 @@ impl Action {
             Action::Group(id) => format!("Groep {id}"),
             Action::Preset(id) => format!("Preset {id}"),
             Action::Clear => "Programmer wissen".into(),
+            Action::Cue(n) => format!("GO naar cue {n}"),
+            Action::TcStart => "Tijdcode start/stop".into(),
+            Action::TcReset => "Tijdcode naar begin".into(),
         }
     }
 }
@@ -86,6 +97,18 @@ impl Action {
 /// Voert een functie uit. `level` (0..=255) is de stand van een fader;
 /// `None` bij een knop. Geeft de berichten voor de schermen.
 pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerMsg> {
+    try_run(show, action, level).unwrap_or_else(|e| {
+        log::debug!("{}: {e}", action.label());
+        Vec::new()
+    })
+}
+
+/// Als [`run`], maar geeft de reden als het niet lukt.
+pub fn try_run(
+    show: &ShowControl,
+    action: Action,
+    level: Option<u8>,
+) -> Result<Vec<ServerMsg>, String> {
     let full = |l: Option<u8>| l.unwrap_or(255) as u16 * 257;
     let cmd = match action {
         Action::Go => ShowCmd::Go,
@@ -119,14 +142,11 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
         Action::Group(id) => ShowCmd::SelectGroup { id },
         Action::Preset(id) => ShowCmd::ApplyPreset { id },
         Action::Clear => ShowCmd::Clear,
+        Action::Cue(n) => ShowCmd::GoTo { number: n.to_string() },
+        Action::TcStart => ShowCmd::TcRun { on: None },
+        Action::TcReset => ShowCmd::TcLocate { at: TimeCode::default() },
     };
-    match show.apply(cmd) {
-        Ok(changed) => show_msgs(show, changed),
-        Err(e) => {
-            log::debug!("{}: {e}", action.label());
-            Vec::new()
-        }
-    }
+    Ok(show_msgs(show, show.apply(cmd)?))
 }
 
 /// Fader of draaiknop (0..=255) naar een snelheid: ¼× tot 4×, midden = 1×.
@@ -157,6 +177,9 @@ mod tests {
         assert_eq!(a, Action::Grandmaster);
         assert_eq!(serde_json::to_string(&Action::Group(2)).unwrap(), r#"{"fn":"group","id":2}"#);
         assert_eq!(serde_json::to_string(&Action::Clear).unwrap(), r#"{"fn":"clear"}"#);
+        let cue: Action = serde_json::from_str(r#"{"fn":"cue","id":"2.5"}"#).unwrap();
+        assert_eq!(cue.label(), "GO naar cue 2.5");
+        assert_eq!(serde_json::to_string(&Action::TcStart).unwrap(), r#"{"fn":"tcstart"}"#);
     }
 
     #[test]

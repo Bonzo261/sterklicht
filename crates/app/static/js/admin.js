@@ -136,15 +136,28 @@ $("bk-refresh").onclick = () => send({ type: "getbackups" });
 const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"], ["subtoggle", "Submaster aan/uit (cuelijst: GO)"],
   ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
   ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
-  ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"]];
-const MIDI_WITH_ID = ["sub", "subgo", "subtoggle", "subspeed", "group", "preset"];
+  ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"],
+  ["cue", "GO naar cue"], ["tcstart", "Tijdcode start/stop (eigen klok)"], ["tcreset", "Tijdcode naar begin (eigen klok)"]];
+const MIDI_WITH_ID = ["cue", "sub", "subgo", "subtoggle", "subspeed", "group", "preset"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
-const syncSub = () => { $("midi-sub").hidden = !MIDI_WITH_ID.includes($("midi-fn").value); };
+/** Nummervak bij een functie: alleen als er een nummer bij hoort. Een cue mag 2.5 zijn. */
+function syncFnId(input, fn, max) {
+  input.hidden = !MIDI_WITH_ID.includes(fn);
+  input.step = fn === "cue" ? "any" : "1";
+  input.min = fn === "cue" ? "0.001" : "1";
+  input.max = fn === "cue" ? "99999" : String(max);
+}
+/** De functie zoals de server hem kent, met het nummer uit het vak. */
+function fnAction(fn, input, max) {
+  if (!MIDI_WITH_ID.includes(fn)) return { fn };
+  const n = Number(input.value) || 1;
+  if (fn === "cue") return { fn, id: String(Math.max(0.001, Math.min(99999, Math.round(n * 1000) / 1000))) };
+  return { fn, id: Math.max(1, Math.min(max, Math.round(n))) };
+}
+const syncSub = () => syncFnId($("midi-sub"), $("midi-fn").value, 99);
 $("midi-fn").onchange = syncSub; syncSub();
 $("midi-learn").onclick = () => {
-  const f = $("midi-fn").value;
-  const action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("midi-sub").value) || 1)) } : { fn: f };
-  send({ type: "midi_learn", action });
+  send({ type: "midi_learn", action: fnAction($("midi-fn").value, $("midi-sub"), 99) });
 };
 $("midi-cancel").onclick = () => send({ type: "midi_learn", action: null });
 
@@ -195,6 +208,9 @@ function bcfFnLabel(a) {
     case "group": return groupName(id);
     case "preset": return presetName(id);
     case "clear": return "Programmer wissen";
+    case "cue": return "GO cue " + id;
+    case "tcstart": return "Tijdcode start/stop";
+    case "tcreset": return "Tijdcode naar begin";
   }
   return a.fn;
 }
@@ -323,7 +339,7 @@ function renderBcfEdit(p, mode) {
   if (custom && custom.action && custom.action.id) $("bcf-sub").value = custom.action.id;
   syncBcfSub();
 }
-const syncBcfSub = () => { $("bcf-sub").hidden = !MIDI_WITH_ID.includes($("bcf-fn").value); };
+const syncBcfSub = () => syncFnId($("bcf-sub"), $("bcf-fn").value, 99);
 $("bcf-fn").onchange = syncBcfSub;
 $("bcf-apply").onclick = () => {
   if (!bcfSel || !S.panel) return;
@@ -332,7 +348,7 @@ $("bcf-apply").onclick = () => {
   const msg = { type: "panel_assign", mode, element: bcfSel };
   if (f === "default") msg.reset = true;
   else if (f === "none") msg.action = null;
-  else msg.action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("bcf-sub").value) || 1)) } : { fn: f };
+  else msg.action = fnAction(f, $("bcf-sub"), 99);
   // Back/GO/Pause gelden in beide standen: dan ook in beide aanpassen.
   const both = bcfSel.kind === "button" && [8, 9, 10].includes(bcfSel.index);
   send(msg);

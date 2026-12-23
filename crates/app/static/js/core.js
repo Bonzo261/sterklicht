@@ -11,6 +11,7 @@ const S = {
   panel: null,     // BCF2000
   masters: null,   // grandmaster, blackout, submasterfaders
   midi: null,      // andere MIDI-apparaten
+  time: null,      // tijdcode en triggers van buitenaf
 };
 const handlers = {};
 let ws = null, retry = 500, stopped = false;

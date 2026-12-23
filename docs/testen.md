@@ -342,3 +342,18 @@ Met de eigen hardware:
 4. Fader 1 tot 8 bewegen de faders op het scherm; GO, Back en Pause werken bij elke druk (niet om de keer). Het bolletje is groen.
 5. Trek de USB-kabel los en steek hem weer in: de melding "Klaar" is weg en alles werkt nog.
 
+## Test voor tijdcode en triggers
+
+1. Laad de testshow, ga naar **Spelen › Afspelen** en druk op **Tijdcode** boven de lijst. Er verschijnt een vak met de tijd.
+2. Tik cue 1 aan, tik op het vakje **Start**, kies **Tijdcode** en typ `0:05`. Geef cue 2 op dezelfde manier `0:10`.
+3. Druk op **Start**. Cue 1 start op 5 seconden, cue 2 op 10. **Naar begin**: na 5 seconden start cue 1 opnieuw.
+4. Zet **Cues volgen** uit en druk op **Naar begin**: er start niets meer. Zet het weer aan.
+5. **Tijden opnemen**: naar de beginstand, klok naar het begin, **Tijden opnemen** aan, **Start**, en druk een paar keer op GO. Elke cue krijgt een tijd. Stop het opnemen en speel het af.
+6. Zet een cue op **Tijdstip**, twee minuten later dan nu. Hij start vanzelf.
+
+Met andere apparaten of programma's:
+
+7. **MTC**: kies in Beheer › Tijdcode en triggers de bron MIDI-tijdcode en laat een audioprogramma MTC sturen. De tijd in Sterklicht loopt gelijk; bij stop staat hij stil.
+8. **OSC**: zet OSC aan en stuur vanaf een ander apparaat `/sterklicht/go` naar het adres dat er staat. Bij **Laatst ontvangen** zie je het bericht.
+9. **MIDI Show Control**: zet het aan met het juiste apparaatnummer en stuur GO voor een cue.
+10. Leer bij Bediening › MIDI-apparaten **GO naar cue** op een knop en druk erop.

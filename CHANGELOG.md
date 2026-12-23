@@ -8,6 +8,17 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Cues op tijdcode**: zet de Start van een cue op Tijdcode en hij start
+  vanzelf als de tijd voorbijkomt. De tijd komt van de eigen klok van
+  Sterklicht, van MIDI-tijdcode (MTC) of van Art-Net-tijdcode. Spoel je, dan
+  gaat de cuelijst mee. Met **Tijden opnemen** druk je één keer mee op GO en
+  staan alle tijden erin.
+- **Cues op een tijdstip**: een cue start elke dag op bijvoorbeeld 19:45.
+- **Triggers van buitenaf**: andere programma's en apparaten starten cues via
+  **OSC** (netwerk) of **MIDI Show Control**. Staat standaard uit; aanzetten in
+  Beheer › Tijdcode en triggers.
+- Nieuwe functies voor elk paneel: **GO naar cue**, **Tijdcode start/stop** en
+  **Tijdcode naar begin**. MIDI **Program Change** kun je nu ook leren.
 - **Sterklicht OS**: een image voor een x86 mini-pc. De computer start met het
   Sterklicht-logo en gaat direct schermvullend Sterklicht in, zonder
   bureaublad. Het image staat bij elke release. Zie

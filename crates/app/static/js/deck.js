@@ -17,7 +17,7 @@ let deckLastPressed;      // undefined = nog geen bericht gehad
 
 function deckDefaultColor(f) {
   switch (f.fn) {
-    case "go": case "subgo": return "groen";
+    case "go": case "subgo": case "cue": return "groen";
     case "pause": return "oranje";
     case "blackout": case "smokestop": return "rood";
     case "grandmaster": case "sub": case "subtoggle": case "subspeed": return "navy";
@@ -48,6 +48,7 @@ function deckTitle(k, info, page) {
     case "group": title = groupName(f.id); if (title !== `Groep ${f.id}`) sub = `Groep ${f.id}`; break;
     case "preset": title = presetName(f.id); if (title !== `Preset ${f.id}`) sub = `Preset ${f.id}`; break;
     case "clear": title = "Wissen"; sub = "Programmer"; break;
+    case "cue": title = "GO " + f.id; sub = cueLabel(String(f.id)); break;
     default: title = bcfFnLabel(f);
   }
   if (k.label) title = k.label.replace(/\\n/g, "\n");
@@ -126,7 +127,7 @@ function renderDeckEdit(info, page, keys) {
 }
 const syncDeckId = () => {
   const f = $("deck-fn").value;
-  $("deck-id").hidden = !MIDI_WITH_ID.includes(f);
+  syncFnId($("deck-id"), f, 99);
   for (const id of ["deck-label", "deck-color"]) $(id).disabled = f === "none";
 };
 $("deck-fn").onchange = syncDeckId;
@@ -137,8 +138,7 @@ $("deck-apply").onclick = () => {
   const f = $("deck-fn").value;
   let key = null;
   if (f !== "none") {
-    const fn = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(99, Number($("deck-id").value) || 1)) } : { fn: f };
-    key = { do: fn };
+    key = { do: fnAction(f, $("deck-id"), 99) };
     const label = $("deck-label").value.trim();
     if (label) key.label = label;
     if ($("deck-color").value) key.color = $("deck-color").value;
