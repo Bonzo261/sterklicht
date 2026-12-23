@@ -610,7 +610,7 @@ Sterklicht can listen to the music and run effects on the beat.
 
 1. Connect the sound. A line cable from the mixer to a line input or USB sound card
    works best. A microphone near a speaker is possible too.
-2. Under **Settings › Music**, choose the **Sound input** and switch on **Listen**.
+2. Under **Settings › Music**, choose the **Audio input** and switch on **Listen**.
    The bar shows whether sound is coming in. After about five seconds of music it
    says "beat found", with the tempo.
 3. On **Programming**, switch on **On the beat** for a running effect and choose how
@@ -626,7 +626,7 @@ tempo, **Listen** and **Tap along**.
 **Tap along.** Sterklicht hears the beats, but not which one is the 1. Tap once on
 the 1 and all effects start there. Tap four times or more and you set the tempo as
 well. That helps when the light runs at half or double the speed you want, or falls
-exactly between the beats. It also works without a sound input. You can put the
+exactly between the beats. It also works without an audio input. You can put the
 function **Tap the beat** on a button of your control surface.
 
 **If the music stops**, the light carries on at the last tempo. Sterklicht picks up a
@@ -1015,6 +1015,13 @@ In the **browser version** a window remembers its number; you can also open
 Everything to do with the rig: **Network** (DMX to the nodes), **RDM fixtures** (setting up
 fixtures remotely), **Show file**, **Backups**, **MIDI devices**, **Tablet**, **Screens**
 and where the files are.
+
+**Language.** Sterklicht speaks Dutch and English. Choose the language under
+**Settings › Program** (in Dutch: **Beheer › Programma**), or on the welcome screen at
+startup. All screens and tablets switch straight away; the light and your show do not
+change. Names you gave yourself stay as they are. The test show gets its names in the
+language that is active when you load it. The log file and the command line options are
+always in Dutch.
 
 ### Backup computer
 

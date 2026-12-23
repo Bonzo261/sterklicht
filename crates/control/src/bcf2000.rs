@@ -15,6 +15,7 @@
 //! hier worden aangepast via [`Bcf2000Map`].
 
 use crate::surface::{from_7bit, to_7bit, ControlEvent, Feedback, Layout};
+use sterklicht_lang::tr;
 
 /// Welke CC-nummers de BCF2000 gebruikt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,26 +46,32 @@ impl Bcf2000Map {
     /// Controleert of de blokken van 8 binnen 0–127 vallen en elkaar niet overlappen.
     pub fn check(&self) -> Result<(), String> {
         if self.channel > 15 {
-            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+            return Err(tr(
+                "Het MIDI-kanaal gaat van 1 tot 16.",
+                "The MIDI channel goes from 1 to 16.",
+            )
+            .into());
         }
         let blocks = [
             ("Faders", self.faders),
-            ("Draaiknoppen", self.encoders),
-            ("Draaiknoppen indrukken", self.encoder_push),
-            ("Bovenste knoppen", self.top_row),
-            ("Onderste knoppen", self.bottom_row),
+            (tr("Draaiknoppen", "Encoders"), self.encoders),
+            (tr("Draaiknoppen indrukken", "Encoder push"), self.encoder_push),
+            (tr("Bovenste knoppen", "Upper buttons"), self.top_row),
+            (tr("Onderste knoppen", "Lower buttons"), self.bottom_row),
         ];
         for (name, first) in blocks {
             if first > 120 {
-                return Err(format!(
-                    "{name}: het eerste CC-nummer mag hoogstens 120 zijn (8 op een rij)."
+                return Err(tr!(
+                    "{name}: het eerste CC-nummer mag hoogstens 120 zijn (8 op een rij)." => "{name}: the first CC number can be at most 120 (8 in a row)."
                 ));
             }
         }
         for (i, (a, fa)) in blocks.iter().enumerate() {
             for (b, fb) in &blocks[i + 1..] {
                 if fa.abs_diff(*fb) < 8 {
-                    return Err(format!("{a} en {b} gebruiken dezelfde CC-nummers."));
+                    return Err(
+                        tr!("{a} en {b} gebruiken dezelfde CC-nummers." => "{a} and {b} use the same CC numbers."),
+                    );
                 }
             }
         }

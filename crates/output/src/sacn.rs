@@ -7,6 +7,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use sterklicht_lang::tr;
 
 use socket2::{Domain, Protocol, Socket, Type};
 use sterklicht_core::{DmxOutput, CHANNELS};
@@ -152,7 +153,7 @@ impl SacnOutput {
 impl DmxOutput for SacnOutput {
     fn name(&self) -> String {
         match self.unicast {
-            Some(ip) => format!("sACN naar {ip}"),
+            Some(ip) => tr!("sACN naar {ip}" => "sACN to {ip}"),
             None => "sACN (multicast)".into(),
         }
     }

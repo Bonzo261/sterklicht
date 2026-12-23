@@ -7,6 +7,7 @@
 //!   aan, dan veranderen alle cues die hem gebruiken mee.
 
 use std::collections::BTreeMap;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -45,9 +46,9 @@ impl PresetKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            PresetKind::Intensity => "Intensiteit",
-            PresetKind::Color => "Kleur",
-            PresetKind::Position => "Positie",
+            PresetKind::Intensity => tr("Intensiteit", "Intensity"),
+            PresetKind::Color => tr("Kleur", "Colour"),
+            PresetKind::Position => tr("Positie", "Position"),
             PresetKind::Beam => "Beam",
         }
     }
@@ -111,12 +112,16 @@ impl Palettes {
     /// Bewaart een groep onder `id` (vervangt een bestaande).
     pub fn store_group(&mut self, id: u32, name: String, fixtures: Vec<u32>) -> Result<(), String> {
         if id == 0 {
-            return Err("groepnummers beginnen bij 1".into());
+            return Err(tr("groepnummers beginnen bij 1", "group numbers start at 1").into());
         }
         if fixtures.is_empty() {
-            return Err("selecteer eerst armaturen voor de groep".into());
+            return Err(tr(
+                "selecteer eerst armaturen voor de groep",
+                "select fixtures for the group first",
+            )
+            .into());
         }
-        let name = if name.trim().is_empty() { format!("Groep {id}") } else { name };
+        let name = if name.trim().is_empty() { tr!("Groep {id}" => "Group {id}") } else { name };
         self.groups.retain(|g| g.id != id);
         self.groups.push(FixtureGroup { id, name, fixtures });
         self.groups.sort_by_key(|g| g.id);
@@ -134,17 +139,19 @@ impl Palettes {
         merge: bool,
     ) -> Result<(), String> {
         if id == 0 {
-            return Err("presetnummers beginnen bij 1".into());
+            return Err(tr("presetnummers beginnen bij 1", "preset numbers start at 1").into());
         }
         if values.is_empty() {
-            return Err(format!(
-                "er staan geen {}-waarden in de programmer om te bewaren",
+            return Err(tr!(
+                "er staan geen {}-waarden in de programmer om te bewaren" => "there are no {} values in the programmer to store",
                 kind.label().to_lowercase()
             ));
         }
         if let Some(p) = self.presets.iter_mut().find(|p| p.id == id) {
             if p.kind != kind {
-                return Err(format!("preset {id} is een {}-preset", p.kind.label().to_lowercase()));
+                return Err(
+                    tr!("preset {id} is een {}-preset" => "preset {id} is a {} preset", p.kind.label().to_lowercase()),
+                );
             }
             if !name.trim().is_empty() {
                 p.name = name;

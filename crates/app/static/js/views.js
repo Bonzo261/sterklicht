@@ -38,12 +38,12 @@ function applyView(v) {
   if (s.kp) { Object.assign(kpPrefs, s.kp); showKp(!!kpPrefs.open); placeKp(); }
   lastView = v.id;
   renderViewBtn();
-  message("Weergave " + v.id + (v.name ? " · " + v.name : ""));
+  message(tx`Weergave ${v.id}${v.name ? " · " + v.name : ""}`);
 }
 
 function renderViewBtn() {
   const v = loadViews().find((x) => x.id === lastView);
-  $("viewbtn").textContent = v ? "Weergave " + v.id : "Weergaven";
+  $("viewbtn").textContent = v ? tx`Weergave ${v.id}` : tx("Weergaven");
 }
 
 function renderViewPop() {
@@ -51,25 +51,25 @@ function renderViewPop() {
   const list = loadViews();
   for (const v of list) {
     const t = el("button", { type: "button", class: "ptile" + (v.id === lastView ? " on" : ""),
-      title: "Weergave " + v.id + (v.id <= 9 ? " (Alt+" + v.id + ")" : "") + ". Rechts klikken of lang drukken: overschrijven, hernoemen of verwijderen.",
+      title: tx`Weergave ${v.id}${v.id <= 9 ? " (Alt+" + v.id + ")" : ""}. Rechts klikken of lang drukken: overschrijven, hernoemen of verwijderen.`,
       onclick: () => { applyView(v); $("viewpop").hidden = true; } },
     el("span", { class: "pid" }, String(v.id)), el("span", { class: "pname" }, v.name || "–"),
-    el("span", { class: "psub" }, TAB_NAMES[v.state.tab] || (v.state.tab === "admin" ? "Beheer" : "")));
+    el("span", { class: "psub" }, TAB_NAMES[v.state.tab] || (v.state.tab === "admin" ? tx("Beheer") : "")));
     onHold(t, () => editView(v));
     box.append(t);
   }
-  box.append(el("button", { type: "button", class: "ptile add", title: "Hoe dit scherm er nu bij staat als weergave bewaren", onclick: storeView },
-    el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Opslaan")));
+  box.append(el("button", { type: "button", class: "ptile add", title: tx("Hoe dit scherm er nu bij staat als weergave bewaren"), onclick: storeView },
+    el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, tx("Opslaan"))));
 }
 
 async function storeView() {
   const list = loadViews();
   const next = list.reduce((m, v) => Math.max(m, v.id), 0) + 1;
-  const r = await ask("Weergave opslaan", [
-    { text: "Bewaart hoe dit scherm er nu bij staat: werkstand, tabblad, gekozen tabjes, tegels of lijst, het keypad en de stand van Toneel." },
-    { id: "id", label: "Weergave", value: String(next), options: [[String(next), "Nieuwe weergave (" + next + ")"], ...list.map((v) => [String(v.id), "Overschrijf " + v.id + ": " + (v.name || "–")])] },
-    { id: "name", label: "Naam", value: TAB_NAMES[currentTab] || "" },
-  ], "Opslaan");
+  const r = await ask(tx("Weergave opslaan"), [
+    { text: tx("Bewaart hoe dit scherm er nu bij staat: werkstand, tabblad, gekozen tabjes, tegels of lijst, het keypad en de stand van Toneel.") },
+    { id: "id", label: tx("Weergave"), value: String(next), options: [[String(next), tx`Nieuwe weergave (${next})`], ...list.map((v) => [String(v.id), tx`Overschrijf ${v.id}: ${v.name || "–"}`])] },
+    { id: "name", label: tx("Naam"), value: TAB_NAMES[currentTab] || "" },
+  ], tx("Opslaan"));
   if (!r) return;
   const id = Number(r.id);
   const old = list.find((v) => v.id === id);
@@ -80,10 +80,10 @@ async function storeView() {
 }
 
 async function editView(v) {
-  const r = await ask("Weergave " + v.id, [
-    { id: "name", label: "Naam", value: v.name },
-    { id: "what", label: "Wat wil je doen?", value: "rename", options: [["rename", "Alleen de naam wijzigen"], ["overwrite", "Overschrijven met hoe het scherm nu staat"], ["delete", "Verwijderen"]] },
-  ], "Doen");
+  const r = await ask(tx`Weergave ${v.id}`, [
+    { id: "name", label: tx("Naam"), value: v.name },
+    { id: "what", label: tx("Wat wil je doen?"), value: "rename", options: [["rename", tx("Alleen de naam wijzigen")], ["overwrite", tx("Overschrijven met hoe het scherm nu staat")], ["delete", tx("Verwijderen")]] },
+  ], tx("Doen"));
   if (!r) return;
   let list = loadViews();
   if (r.what === "delete") list = list.filter((x) => x.id !== v.id);

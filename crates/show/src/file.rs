@@ -7,6 +7,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -52,8 +53,12 @@ pub fn default_screens() -> Vec<Screen> {
         tabs: tabs.iter().map(|t| t.to_string()).collect(),
     };
     vec![
-        s(1, "Afspelen", &["play", "prog", "stage", "faders", "patch", "chan", "out"]),
-        s(2, "Programmeren", &["prog", "stage", "patch", "chan", "out"]),
+        s(
+            1,
+            tr("Afspelen", "Playback"),
+            &["play", "prog", "stage", "faders", "patch", "chan", "out"],
+        ),
+        s(2, tr("Programmeren", "Programming"), &["prog", "stage", "patch", "chan", "out"]),
         s(3, "Faders", &["faders", "chan", "out"]),
     ]
 }
@@ -104,7 +109,7 @@ impl Default for Show {
         Self {
             format: FORMAT.into(),
             version: VERSION,
-            name: "Nieuwe show".into(),
+            name: tr("Nieuwe show", "New show").into(),
             patch: Patch { types: builtin_types(), fixtures: Vec::new() },
             palettes: Palettes::default(),
             cues: CueList::default(),
@@ -124,25 +129,42 @@ impl Default for Show {
 impl Show {
     /// Lees een show uit tekst.
     pub fn from_json(text: &str) -> Result<Show, String> {
-        let mut show: Show =
-            serde_json::from_str(text).map_err(|e| format!("geen geldig show-bestand: {e}"))?;
+        let mut show: Show = serde_json::from_str(text)
+            .map_err(|e| tr!("geen geldig show-bestand: {e}" => "not a valid show file: {e}"))?;
         if show.format != FORMAT {
-            return Err("dit is geen Sterklicht-show".into());
+            return Err(tr("dit is geen Sterklicht-show", "this is not a Sterklicht show").into());
         }
         if show.version > VERSION {
-            return Err(format!(
-                "deze show is gemaakt met een nieuwere Sterklicht (formaat {}); werk Sterklicht bij",
+            return Err(tr!(
+                "deze show is gemaakt met een nieuwere Sterklicht (formaat {}); werk Sterklicht bij" => "this show was made with a newer Sterklicht (format {}); update Sterklicht",
                 show.version
             ));
         }
         show.add_new_tabs();
-        // Nieuwe ingebouwde profielen (zoals de rookmachine) ook in oude shows.
+        show.refresh_default_names();
+        Ok(show)
+    }
+
+    /// Nieuwe ingebouwde profielen (zoals de rookmachine) ook in oude shows, en
+    /// de namen die Sterklicht zelf gaf in de gekozen taal.
+    pub fn refresh_default_names(&mut self) {
         for t in builtin_types() {
-            if !show.patch.types.iter().any(|x| x.key == t.key) {
-                show.patch.types.push(t);
+            match self.patch.types.iter_mut().find(|x| x.key == t.key) {
+                Some(x) => *x = t,
+                None => self.patch.types.push(t),
             }
         }
-        Ok(show)
+        // Alleen de standaardnamen; een eigen naam blijft zoals hij is.
+        let own = |name: &mut String, nl: &'static str, en: &'static str| {
+            if name == nl || name == en {
+                *name = tr(nl, en).into();
+            }
+        };
+        own(&mut self.name, "Nieuwe show", "New show");
+        for s in &mut self.screens {
+            own(&mut s.name, "Afspelen", "Playback");
+            own(&mut s.name, "Programmeren", "Programming");
+        }
     }
 
     /// Nieuwe tabbladen (zoals Toneel) ook tonen in een show die van vóór dat
@@ -238,7 +260,9 @@ pub fn load_with_backup(path: &Path) -> Result<(Show, Option<String>), String> {
         Err(e) => {
             let bak = backup_path(path);
             match Show::load(&bak) {
-                Ok(s) => Ok((s, Some(format!("{e}; de back-up is geopend")))),
+                Ok(s) => {
+                    Ok((s, Some(tr!("{e}; de back-up is geopend" => "{e}; the backup was opened"))))
+                }
                 Err(_) => Err(e),
             }
         }

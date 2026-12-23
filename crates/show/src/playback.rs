@@ -1,6 +1,7 @@
 //! Afspelen van de cuelijst: GO, Back, Pause en Goto, met fades.
 
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -383,9 +384,9 @@ impl Playback {
         let next = self.current.map_or(0, |i| i + 1);
         if next >= show.cues.cues.len() {
             return Err(if show.cues.cues.is_empty() {
-                "de cuelijst is nog leeg".into()
+                tr("de cuelijst is nog leeg", "the cue list is still empty").into()
             } else {
-                "dit is de laatste cue".into()
+                tr("dit is de laatste cue", "this is the last cue").into()
             });
         }
         self.start(
@@ -403,7 +404,7 @@ impl Playback {
     /// Terug naar de vorige cue (in de tijden van die cue).
     pub fn back(&mut self, show: &Show, rev: u64, now: Instant) -> Result<(), String> {
         match self.current {
-            None => Err("er is nog geen cue actief".into()),
+            None => Err(tr("er is nog geen cue actief", "no cue is active yet").into()),
             Some(0) => {
                 self.start(show, rev, now, None, (2.0, 2.0, 0.0, GroupTimes::default()), &[]);
                 Ok(())
@@ -431,7 +432,10 @@ impl Playback {
         number: CueNumber,
         snap: bool,
     ) -> Result<(), String> {
-        let i = show.cues.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let i = show
+            .cues
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         if snap {
             self.current = Some(i);
             self.fade = None;
@@ -667,9 +671,11 @@ impl ListPlayback {
         let next = self.current.map_or(0, |i| i + 1);
         if next >= list.cues.len() {
             return Err(if list.cues.is_empty() {
-                "deze cuelijst-fader heeft nog geen cues".into()
+                tr("deze cuelijst-fader heeft nog geen cues", "this cue list fader has no cues yet")
+                    .into()
             } else {
-                "dit is de laatste cue van deze fader".into()
+                tr("dit is de laatste cue van deze fader", "this is the last cue of this fader")
+                    .into()
             });
         }
         self.start(list, palettes, now, Some(next), Self::times(list, next));
@@ -685,7 +691,10 @@ impl ListPlayback {
         now: Instant,
     ) -> Result<(), String> {
         match self.current {
-            None => Err("deze fader heeft nog geen cue actief".into()),
+            None => {
+                Err(tr("deze fader heeft nog geen cue actief", "this fader has no active cue yet")
+                    .into())
+            }
             Some(0) => {
                 let t = Self::times(list, 0);
                 self.start(list, palettes, now, None, (t.1, t.1, 0.0));
@@ -706,7 +715,9 @@ impl ListPlayback {
         now: Instant,
         number: CueNumber,
     ) -> Result<(), String> {
-        let i = list.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let i = list
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         self.start(list, palettes, now, Some(i), Self::times(list, i));
         Ok(())
     }

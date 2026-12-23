@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::{surface::from_7bit, MidiInMsg};
@@ -44,10 +45,10 @@ impl MidiKey {
     pub fn label(&self) -> String {
         let k = match self.kind {
             Kind::Cc => "CC",
-            Kind::Note => "Noot",
-            Kind::Program => "Programma",
+            Kind::Note => tr("Noot", "Note"),
+            Kind::Program => tr("Programma", "Program"),
         };
-        format!("{} · {k} {} (kanaal {})", self.port, self.number, self.channel)
+        tr!("{} · {k} {} (kanaal {})" => "{} · {k} {} (channel {})", self.port, self.number, self.channel)
     }
 }
 
@@ -171,7 +172,7 @@ impl MidiCtx {
         {
             let mut s = self.lock();
             if index >= s.mappings.len() {
-                return Err("die koppeling bestaat niet".into());
+                return Err(tr("die koppeling bestaat niet", "that mapping does not exist").into());
             }
             s.mappings.remove(index);
         }

@@ -5,9 +5,9 @@ function closeWelcome() { if ($("welcome").open) $("welcome").close(); }
 
 on("welcome", (m) => {
   if (!m.pending) { closeWelcome(); return; }
-  $("wl-name").textContent = m.show_name || "de show";
-  const parts = [m.fixtures === 1 ? "1 armatuur" : m.fixtures + " armaturen", m.cues === 1 ? "1 cue" : m.cues + " cues"];
-  if (m.cue) parts.push("verder bij cue " + m.cue);
+  $("wl-name").textContent = m.show_name || tx("de show");
+  const parts = [m.fixtures === 1 ? tx("1 armatuur") : tx`${m.fixtures} armaturen`, m.cues === 1 ? "1 cue" : m.cues + " cues"];
+  if (m.cue) parts.push(tx`verder bij cue ${m.cue}`);
   $("wl-info").textContent = parts.join(" · ");
   if (!$("welcome").open) $("welcome").showModal();
 });

@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::DefaultBodyLimit;
@@ -24,7 +25,7 @@ use crate::library::{self, LibraryCtl, LibraryInfo};
 use crate::midi::{MidiCtx, MidiInfo};
 use crate::network::{self, Interface};
 use crate::pairing::{self, Pairing};
-use crate::settings::{self, NetworkSettings, Settings};
+use crate::settings::{self, Language, NetworkSettings, Settings};
 use crate::show::{BackupInfo, Masters, ProgrammerData, ShowCmd, ShowControl, ShowData};
 use crate::surface::{self as panel, PanelMode, SharedInfo, SurfaceInfo};
 
@@ -39,6 +40,8 @@ const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
 /// Overige bestanden van de bedienpagina: pad, type en inhoud.
 const FILES: &[(&str, &str, &str)] = &[
+    ("/js/en.js", "text/javascript; charset=utf-8", include_str!("../static/js/en.js")),
+    ("/js/lang.js", "text/javascript; charset=utf-8", include_str!("../static/js/lang.js")),
     ("/app.css", "text/css; charset=utf-8", include_str!("../static/app.css")),
     (
         "/js/livelight.js",
@@ -525,6 +528,11 @@ pub enum ClientMsg {
     /// Armatuurbibliotheek bijwerken via internet.
     #[serde(rename = "library_update")]
     LibraryUpdate,
+    /// Taal van alle schermen, tablets en meldingen.
+    #[serde(rename = "language")]
+    Language {
+        lang: Language,
+    },
     /// Zoeken naar een nieuwe versie van Sterklicht.
     #[serde(rename = "update_check")]
     UpdateCheck,
@@ -595,7 +603,13 @@ pub enum ClientMsg {
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ServerMsg {
+    /// De taal is gewisseld: elk scherm laadt zichzelf opnieuw.
+    Language {
+        lang: Language,
+    },
     Hello {
+        /// Zo merkt een scherm na een onderbreking dat de taal is gewisseld.
+        lang: Language,
         universes: u16,
         values: Vec<Vec<u8>>,
     },
@@ -773,6 +787,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/beeld/{id}", get(media_png))
         .route("/sterklicht", get(|| async { ALIVE }))
+        .route("/js/taal.js", get(language_js))
         .fallback(static_file)
         .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
         .layer(axum::middleware::map_response(no_cache))
@@ -797,8 +812,17 @@ pub struct Peer {
 }
 
 /// Zonder koppeling bereikbaar (voor de pagina Koppelen).
-const OPEN_PATHS: &[&str] =
-    &["/koppelen", "/koppelen/status", "/logo.png", "/icon.png", "/app.css", "/sterklicht"];
+const OPEN_PATHS: &[&str] = &[
+    "/koppelen",
+    "/koppelen/status",
+    "/logo.png",
+    "/icon.png",
+    "/app.css",
+    "/sterklicht",
+    "/js/taal.js",
+    "/js/en.js",
+    "/js/lang.js",
+];
 
 /// Alleen deze computer zelf, of een tablet die op de lichttafel is goedgekeurd.
 async fn gate(
@@ -844,7 +868,11 @@ async fn gate(
             let to = format!("/koppelen?terug={}", url_encode(&format!("{path}{back}")));
             axum::response::Redirect::to(&to).into_response()
         }
-        None => (StatusCode::UNAUTHORIZED, "Deze tablet is nog niet gekoppeld.").into_response(),
+        None => (
+            StatusCode::UNAUTHORIZED,
+            tr("Deze tablet is nog niet gekoppeld.", "This tablet has not been paired yet."),
+        )
+            .into_response(),
     }
 }
 
@@ -873,7 +901,13 @@ async fn pair_request(
 ) -> axum::response::Response {
     use axum::http::StatusCode;
     if !state.remote {
-        return (StatusCode::FORBIDDEN, "Tablet-toegang staat uit (Beheer › Tablet).")
+        return (
+            StatusCode::FORBIDDEN,
+            tr(
+                "Tablet-toegang staat uit (Beheer › Tablet).",
+                "Tablet access is off (Settings › Control › Tablet).",
+            ),
+        )
             .into_response();
     }
     match state.pairing.request(&ask.name, addr.ip()) {
@@ -982,7 +1016,7 @@ fn spawn_show_ticker(state: AppState) {
         let (up, tx) = (state.update.clone(), state.tx.clone());
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(10));
-            if up.start("Zoeken naar updates…") {
+            if up.start(tr("Zoeken naar updates…", "Checking for updates…")) {
                 up.check(true);
                 let _ = tx.send(to_json(&ServerMsg::Update(up.info())));
             }
@@ -1020,10 +1054,25 @@ fn spawn_show_ticker(state: AppState) {
     });
 }
 
+/// De gekozen taal, voordat de andere scripts van de pagina laden.
+async fn language_js(State(state): State<AppState>) -> impl IntoResponse {
+    let code = language(&state).code();
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        format!("\"use strict\";\nconst LANG = \"{code}\";\n"),
+    )
+}
+
+fn language(state: &AppState) -> Language {
+    state.net.settings.lock().map(|s| s.language).unwrap_or_default()
+}
+
 async fn static_file(uri: axum::http::Uri) -> axum::response::Response {
     match FILES.iter().find(|(p, _, _)| *p == uri.path()) {
         Some((_, mime, body)) => ([(header::CONTENT_TYPE, *mime)], *body).into_response(),
-        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
+        None => {
+            (axum::http::StatusCode::NOT_FOUND, tr("Niet gevonden", "Not found")).into_response()
+        }
     }
 }
 
@@ -1038,13 +1087,17 @@ async fn library_upload(
 ) -> impl IntoResponse {
     use axum::http::StatusCode;
     if !state.library.start() {
-        return (StatusCode::CONFLICT, "de bibliotheek wordt al bijgewerkt".to_string());
+        return (
+            StatusCode::CONFLICT,
+            tr("de bibliotheek wordt al bijgewerkt", "the library is already being updated")
+                .to_string(),
+        );
     }
     let _ = state.tx.send(to_json(&ServerMsg::Library(state.library.info())));
     let lib = state.library.clone();
     let result = tokio::task::spawn_blocking(move || lib.install_zip(&body, &library::today()))
         .await
-        .unwrap_or_else(|e| Err(format!("interne fout: {e}")));
+        .unwrap_or_else(|e| Err(tr!("interne fout: {e}" => "internal error: {e}")));
     let ok = result.is_ok();
     let error = result.as_ref().err().cloned().unwrap_or_default();
     let info = state.library.finish(result);
@@ -1065,7 +1118,10 @@ async fn umx2_firmware(
 ) -> axum::response::Response {
     use axum::http::StatusCode;
     if peer.device.is_some_and(|d| !d.access.is_full()) {
-        return (StatusCode::FORBIDDEN, "deze tablet mag geen instellingen wijzigen")
+        return (
+            StatusCode::FORBIDDEN,
+            tr("deze tablet mag geen instellingen wijzigen", "this tablet may not change settings"),
+        )
             .into_response();
     }
     match sterklicht_output::umx2::install_firmware(&body) {
@@ -1092,7 +1148,11 @@ async fn media_upload(
 ) -> axum::response::Response {
     use axum::http::StatusCode;
     if peer.device.is_some_and(|d| !d.access.is_full()) {
-        return (StatusCode::FORBIDDEN, "deze tablet mag de show niet wijzigen").into_response();
+        return (
+            StatusCode::FORBIDDEN,
+            tr("deze tablet mag de show niet wijzigen", "this tablet may not change the show"),
+        )
+            .into_response();
     }
     let show = state.show.clone();
     // Inlezen kan even duren en mag de uitvoer niet ophouden.
@@ -1110,7 +1170,13 @@ async fn media_upload(
         Ok((show_msgs(&show, changed), id.unwrap_or(0)))
     })
     .await
-    .unwrap_or_else(|_| Err("dit bestand is niet te lezen als foto of GIF".to_string()));
+    .unwrap_or_else(|_| {
+        Err(tr(
+            "dit bestand is niet te lezen als foto of GIF",
+            "this file cannot be read as a photo or GIF",
+        )
+        .to_string())
+    });
     match result {
         Ok((msgs, id)) => {
             for m in msgs {
@@ -1130,7 +1196,9 @@ async fn media_png(
     let frames = state.show.lock().show.media.iter().find(|m| m.id == id).map(|m| m.frames.clone());
     match frames {
         Some(f) => ([(header::CONTENT_TYPE, "image/png")], f.png()).into_response(),
-        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
+        None => {
+            (axum::http::StatusCode::NOT_FOUND, tr("Niet gevonden", "Not found")).into_response()
+        }
     }
 }
 
@@ -1179,7 +1247,7 @@ fn hello(state: &AppState) -> ServerMsg {
         Ok(d) => d.iter().map(|(_, u)| u.as_slice().to_vec()).collect(),
         Err(_) => Vec::new(),
     };
-    ServerMsg::Hello { universes: state.universes, values }
+    ServerMsg::Hello { lang: language(state), universes: state.universes, values }
 }
 
 fn network_msg(state: &AppState) -> ServerMsg {
@@ -1265,12 +1333,17 @@ pub(crate) fn save_settings(
     change: impl FnOnce(&mut Settings),
 ) -> Result<(), String> {
     let saved = {
-        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        let mut s = state
+            .net
+            .settings
+            .lock()
+            .map_err(|_| tr("interne fout", "internal error").to_string())?;
         change(&mut s);
         s.clone()
     };
     if let Some(path) = &state.net.settings_path {
-        settings::save(path, &saved).map_err(|e| format!("Instellingen niet bewaard: {e}"))?;
+        settings::save(path, &saved)
+            .map_err(|e| tr!("Instellingen niet bewaard: {e}" => "Settings not saved: {e}"))?;
     }
     Ok(())
 }
@@ -1283,7 +1356,8 @@ fn deck_change(
     change: impl FnOnce(&mut crate::deck::DeckInfo) -> Result<(), String>,
 ) -> Result<ServerMsg, String> {
     let saved = {
-        let mut d = state.deck.lock().map_err(|_| "interne fout".to_string())?;
+        let mut d =
+            state.deck.lock().map_err(|_| tr("interne fout", "internal error").to_string())?;
         change(&mut d)?;
         d.settings()
     };
@@ -1294,7 +1368,8 @@ fn deck_change(
 }
 
 fn deck_msg(state: &AppState) -> Result<ServerMsg, String> {
-    crate::deck::info_msg(&state.deck).ok_or_else(|| "interne fout".to_string())
+    crate::deck::info_msg(&state.deck)
+        .ok_or_else(|| tr("interne fout", "internal error").to_string())
 }
 
 fn surface_msg(state: &AppState) -> ServerMsg {
@@ -1314,7 +1389,11 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
         *w = plan.warnings;
     }
     let saved = {
-        let mut s = state.net.settings.lock().map_err(|_| "interne fout".to_string())?;
+        let mut s = state
+            .net
+            .settings
+            .lock()
+            .map_err(|_| tr("interne fout", "internal error").to_string())?;
         s.network = new;
         s.clone()
     };
@@ -1322,7 +1401,7 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
         if let Err(e) = settings::save(path, &saved) {
             log::warn!("Instellingen niet bewaard: {e}");
             if let Ok(mut w) = state.net.warnings.lock() {
-                w.push(format!("Instellingen konden niet worden bewaard: {e}"));
+                w.push(tr!("Instellingen konden niet worden bewaard: {e}" => "Settings could not be saved: {e}"));
             }
         }
     }
@@ -1341,7 +1420,13 @@ fn osnet_set(
     fixed: Option<crate::osnet::Fixed>,
 ) -> Result<(), String> {
     let (old, new) = crate::osnet::apply(mac, fixed)?;
-    let mut settings = state.net.settings.lock().map_err(|_| "interne fout")?.network.clone();
+    let mut settings = state
+        .net
+        .settings
+        .lock()
+        .map_err(|_| tr("interne fout", "internal error"))?
+        .network
+        .clone();
     if settings.interface.is_some_and(|ip| old.contains(&ip)) {
         settings.interface = new;
     }
@@ -1373,7 +1458,7 @@ pub fn watch_interface(state: AppState, mut present: bool) {
 /// Voert een bericht van een scherm uit. Geeft de berichten terug die naar
 /// alle schermen moeten, of een foutmelding voor alleen dit scherm.
 pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String> {
-    let dmx = || state.dmx.write().map_err(|_| "interne fout".to_string());
+    let dmx = || state.dmx.write().map_err(|_| tr("interne fout", "internal error").to_string());
     let one = match msg {
         ClientMsg::Set { universe, channel, value } => {
             state.show.check_active()?;
@@ -1389,7 +1474,9 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::Network { settings } => apply_network(state, settings)?,
         ClientMsg::Bank { universe, first_channel } => {
             if !panel::set_bank(&state.surface, state.universes, universe, first_channel) {
-                return Err(format!("universe {universe} bestaat niet"));
+                return Err(
+                    tr!("universe {universe} bestaat niet" => "universe {universe} does not exist"),
+                );
             }
             surface_msg(state)
         }
@@ -1432,15 +1519,28 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::PanelProgram => {
             let Some(device) = state.bcf_device.clone() else {
-                return Err("De BCF2000 staat uit (--no-bcf2000).".into());
+                return Err(tr(
+                    "De BCF2000 staat uit (--no-bcf2000).",
+                    "The BCF2000 is disabled (--no-bcf2000).",
+                )
+                .into());
             };
             {
-                let mut info = state.surface.lock().map_err(|_| "paneel niet bereikbaar")?;
+                let mut info = state
+                    .surface
+                    .lock()
+                    .map_err(|_| tr("paneel niet bereikbaar", "panel not reachable"))?;
                 if info.name.is_none() {
-                    return Err("Er is geen BCF2000 aangesloten.".into());
+                    return Err(
+                        tr("Er is geen BCF2000 aangesloten.", "No BCF2000 is connected.").into()
+                    );
                 }
                 if info.program.as_deref() == Some("busy") {
-                    return Err("De BCF2000 wordt al ingesteld.".into());
+                    return Err(tr(
+                        "De BCF2000 wordt al ingesteld.",
+                        "The BCF2000 is already being set up.",
+                    )
+                    .into());
                 }
                 info.program = Some("busy".into());
             }
@@ -1452,9 +1552,15 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 let result = match device.lock() {
                     Ok(mut d) => match d.as_mut() {
                         Some(dev) => dev.program(),
-                        None => Err(std::io::Error::other("geen BCF2000 aangesloten")),
+                        None => Err(std::io::Error::other(tr(
+                            "geen BCF2000 aangesloten",
+                            "no BCF2000 connected",
+                        ))),
                     },
-                    Err(_) => Err(std::io::Error::other("paneel niet bereikbaar")),
+                    Err(_) => Err(std::io::Error::other(tr(
+                        "paneel niet bereikbaar",
+                        "panel not reachable",
+                    ))),
                 };
                 if let Err(e) = result {
                     log::warn!("BCF2000 instellen mislukt: {e}");
@@ -1475,7 +1581,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::MidiconAssign { element, action, reset } => {
             let saved = {
-                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                let mut m = state
+                    .midicon
+                    .lock()
+                    .map_err(|_| tr("interne fout", "internal error").to_string())?;
                 m.assign(element, if reset { None } else { Some(action) })?;
                 m.settings()
             };
@@ -1484,7 +1593,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::MidiconReset => {
             let saved = {
-                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                let mut m = state
+                    .midicon
+                    .lock()
+                    .map_err(|_| tr("interne fout", "internal error").to_string())?;
                 m.custom.clear();
                 m.settings()
             };
@@ -1495,7 +1607,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             let port: String = port.trim().chars().take(80).collect();
             let wanted = sterklicht_control::midicon::wanted_port;
             let saved = {
-                let mut m = state.midicon.lock().map_err(|_| "interne fout".to_string())?;
+                let mut m = state
+                    .midicon
+                    .lock()
+                    .map_err(|_| tr("interne fout", "internal error").to_string())?;
                 let old = wanted(&m.port);
                 m.port = port.clone();
                 if let Some(p) = &state.midicon_port {
@@ -1576,14 +1691,15 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::GetType { key } => {
             let t = state.show.lock().show.patch.kind(&key).cloned();
             ServerMsg::Fixturetype {
-                fixture_type: t.ok_or_else(|| format!("onbekend type \"{key}\""))?,
+                fixture_type: t
+                    .ok_or_else(|| tr!("onbekend type \"{key}\"" => "unknown type \"{key}\""))?,
             }
         }
         ClientMsg::Welcome { choice } => {
             let mut out = match choice.as_str() {
                 "continue" => Vec::new(),
                 "new" => show_msgs(&state.show, state.show.apply(ShowCmd::NewShow)?),
-                _ => return Err(format!("onbekende keuze: {choice}")),
+                _ => return Err(tr!("onbekende keuze: {choice}" => "unknown choice: {choice}")),
             };
             state.welcome.store(false, std::sync::atomic::Ordering::SeqCst);
             out.push(welcome_msg(state));
@@ -1592,6 +1708,30 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::Remote { on } => {
             save_settings(state, |s| s.remote = on)?;
             admin_msg(state)
+        }
+        ClientMsg::Language { lang } => {
+            save_settings(state, |s| s.language = lang)?;
+            let warnings = || {
+                let settings = state.net.settings.lock().map(|s| s.network.clone());
+                let settings = settings.unwrap_or_default();
+                network::plan(&settings, &network::list_interfaces()).warnings
+            };
+            let old = warnings();
+            lang.activate();
+            // Waarschuwingen die er al stonden, in de nieuwe taal.
+            let new = warnings();
+            if let Ok(mut w) = state.net.warnings.lock() {
+                for x in w.iter_mut() {
+                    if let Some(n) = old.iter().position(|o| o == x).and_then(|i| new.get(i)) {
+                        *x = n.clone();
+                    }
+                }
+            }
+            // De show zelf verandert niet, alleen namen die Sterklicht zelf gaf.
+            if let Ok(mut core) = state.show.core.lock() {
+                core.show.refresh_default_names();
+            }
+            ServerMsg::Language { lang }
         }
         ClientMsg::PairApprove { id } => {
             let dev = state.pairing.approve(&id)?;
@@ -1616,7 +1756,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                 .map(|s| s.devices.iter().any(|d| d.id == id))
                 .unwrap_or(false);
             if !known {
-                return Err("deze tablet is niet (meer) gekoppeld".into());
+                return Err(tr(
+                    "deze tablet is niet (meer) gekoppeld",
+                    "this tablet is not paired (any more)",
+                )
+                .into());
             }
             save_settings(state, |s| {
                 for d in s.devices.iter_mut().filter(|d| d.id == id) {
@@ -1663,7 +1807,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                     Err(e) => ServerMsg::ArtnetNodes {
                         searching: false,
                         nodes: Vec::new(),
-                        error: Some(format!("zoeken lukte niet: {e}")),
+                        error: Some(tr!("zoeken lukte niet: {e}" => "search failed: {e}")),
                         message: None,
                     },
                 };
@@ -1698,19 +1842,27 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::RdmSet { uid, change } => {
             if let Some(a) = change.address {
                 if !(1..=512).contains(&a) {
-                    return Err("een DMX-adres gaat van 1 tot 512".into());
+                    return Err(tr(
+                        "een DMX-adres gaat van 1 tot 512",
+                        "a DMX address goes from 1 to 512",
+                    )
+                    .into());
                 }
             }
             rdm_act(state, uid, crate::rdm::Action::Change(change))?
         }
         ClientMsg::ArtnetWeb { ip } => {
             let url = format!("http://{ip}/");
-            webbrowser::open(&url).map_err(|e| format!("browser openen lukte niet: {e}"))?;
+            webbrowser::open(&url).map_err(
+                |e| tr!("browser openen lukte niet: {e}" => "could not open the browser: {e}"),
+            )?;
             ServerMsg::ArtnetNodes {
                 searching: false,
                 nodes: Vec::new(),
                 error: None,
-                message: Some(format!("Webinterface van {ip} geopend in de browser.")),
+                message: Some(
+                    tr!("Webinterface van {ip} geopend in de browser." => "Web interface of {ip} opened in the browser."),
+                ),
             }
         }
         ClientMsg::ArtnetProgram { ip, bind_index, change } => {
@@ -1729,7 +1881,9 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
                     searching: false,
                     nodes,
                     error: None,
-                    message: Some(format!("Instellingen naar {ip} gestuurd.")),
+                    message: Some(
+                        tr!("Instellingen naar {ip} gestuurd." => "Settings sent to {ip}."),
+                    ),
                 };
                 let _ = tx.send(to_json(&msg));
             });
@@ -1742,7 +1896,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::LibraryUpdate => {
             if !state.library.start() {
-                return Err("de bibliotheek wordt al bijgewerkt".into());
+                return Err(tr(
+                    "de bibliotheek wordt al bijgewerkt",
+                    "the library is already being updated",
+                )
+                .into());
             }
             let (lib, tx) = (state.library.clone(), state.tx.clone());
             std::thread::spawn(move || {
@@ -1753,8 +1911,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             ServerMsg::Library(state.library.info())
         }
         ClientMsg::UpdateCheck => {
-            if !state.update.start("Zoeken naar updates…") {
-                return Err("er wordt al naar updates gezocht".into());
+            if !state.update.start(tr("Zoeken naar updates…", "Checking for updates…")) {
+                return Err(
+                    tr("er wordt al naar updates gezocht", "already checking for updates").into()
+                );
             }
             let (up, tx) = (state.update.clone(), state.tx.clone());
             std::thread::spawn(move || {
@@ -1764,8 +1924,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             ServerMsg::Update(state.update.info())
         }
         ClientMsg::UpdateInstall => {
-            if !state.update.start("Downloaden…") {
-                return Err("er is al een update bezig".into());
+            if !state.update.start(tr("Downloaden…", "Downloading…")) {
+                return Err(
+                    tr("er is al een update bezig", "an update is already in progress").into()
+                );
             }
             let (up, tx, quit) = (state.update.clone(), state.tx.clone(), state.quit.clone());
             let reserve = state.reserve.clone();
@@ -1786,10 +1948,16 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::UpdateUsb => {
             if crate::update::os_version().is_none() {
-                return Err("dit kan alleen op Sterklicht OS".into());
+                return Err(tr(
+                    "dit kan alleen op Sterklicht OS",
+                    "this is only possible on Sterklicht OS",
+                )
+                .into());
             }
-            if !state.update.start("USB-stick zoeken…") {
-                return Err("er is al een update bezig".into());
+            if !state.update.start(tr("USB-stick zoeken…", "Looking for USB stick…")) {
+                return Err(
+                    tr("er is al een update bezig", "an update is already in progress").into()
+                );
             }
             let (up, tx) = (state.update.clone(), state.tx.clone());
             std::thread::spawn(move || {
@@ -1803,8 +1971,15 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::UpdateBack => {
             // Zo loopt er nooit een update op de kopie waar we naar terug gaan.
-            if !state.update.start("Terug naar de vorige versie…") {
-                return Err("er is een update bezig; wacht tot die klaar is".into());
+            if !state
+                .update
+                .start(tr("Terug naar de vorige versie…", "Going back to the previous version…"))
+            {
+                return Err(tr(
+                    "er is een update bezig; wacht tot die klaar is",
+                    "an update is in progress; wait until it has finished",
+                )
+                .into());
             }
             let result = crate::update::go_back().and_then(|_| {
                 state.show.save_now();
@@ -1819,7 +1994,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         ClientMsg::OsnetSet { mac, fixed } => {
             let state = state.clone();
             if state.osnet_busy.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                return Err("het netwerk wordt al ingesteld".into());
+                return Err(tr(
+                    "het netwerk wordt al ingesteld",
+                    "the network is already being set up",
+                )
+                .into());
             }
             std::thread::spawn(move || {
                 let error = osnet_set(&state, &mac, fixed).err();
@@ -1866,6 +2045,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::PairAccess { .. }
             | ClientMsg::Remote { .. }
             | ClientMsg::Quit
+            | ClientMsg::Language { .. }
             | ClientMsg::LibraryUpdate
             | ClientMsg::UpdateCheck
             | ClientMsg::UpdateInstall
@@ -2013,15 +2193,21 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
         while let Some(Ok(msg)) = receiver.next().await {
             let Message::Text(text) = msg else { continue };
             let reply = match serde_json::from_str::<ClientMsg>(text.as_str()) {
-                Ok(m) if tablet && console_only(&m) => {
-                    Err("Dit kan alleen op de lichttafel zelf.".to_string())
-                }
+                Ok(m) if tablet && console_only(&m) => Err(tr(
+                    "Dit kan alleen op de lichttafel zelf.",
+                    "This can only be done on the desk itself.",
+                )
+                .to_string()),
                 Ok(m) if !tablet_allows(access, &m) => Err(match access {
-                    pairing::Access::View => "Deze tablet mag alleen meekijken.".to_string(),
-                    _ => "Deze tablet mag alleen afspelen.".to_string(),
+                    pairing::Access::View => {
+                        tr("Deze tablet mag alleen meekijken.", "This tablet may only view.")
+                            .to_string()
+                    }
+                    _ => tr("Deze tablet mag alleen afspelen.", "This tablet may only play back.")
+                        .to_string(),
                 }),
                 Ok(m) => apply(&recv_state, m),
-                Err(e) => Err(format!("onbekend bericht: {e}")),
+                Err(e) => Err(tr!("onbekend bericht: {e}" => "unknown message: {e}")),
             };
             match reply {
                 Ok(out) => {

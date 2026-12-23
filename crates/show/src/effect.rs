@@ -11,6 +11,7 @@
 //! een andere snelheid niet tot een sprong leidt.
 
 use std::collections::BTreeMap;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -139,7 +140,7 @@ fn values_any_key<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Values, D::E
             impl serde::de::Visitor<'_> for V {
                 type Value = Key;
                 fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                    f.write_str("een lampnummer")
+                    f.write_str(tr("een lampnummer", "a fixture number"))
                 }
                 fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Key, E> {
                     u32::try_from(v).map(Key).map_err(E::custom)
@@ -542,13 +543,13 @@ impl Effect {
 impl Wave {
     pub fn label(self) -> &'static str {
         match self {
-            Wave::Sine => "Puls",
-            Wave::Ramp => "Zaagtand",
-            Wave::RampDown => "Zaagtand omlaag",
-            Wave::Square => "Knipper",
-            Wave::Chase => "Looplicht",
-            Wave::Flicker => "Flikker",
-            Wave::Lightning => "Bliksem",
+            Wave::Sine => tr("Puls", "Pulse"),
+            Wave::Ramp => tr("Zaagtand", "Sawtooth"),
+            Wave::RampDown => tr("Zaagtand omlaag", "Sawtooth down"),
+            Wave::Square => tr("Knipper", "Strobe"),
+            Wave::Chase => tr("Looplicht", "Chase"),
+            Wave::Flicker => tr("Flikker", "Flicker"),
+            Wave::Lightning => tr("Bliksem", "Lightning"),
         }
     }
 
@@ -614,23 +615,23 @@ impl Wave {
 impl Preset {
     pub fn label(self) -> &'static str {
         match self {
-            Preset::Pulse => "Puls",
-            Preset::Chase => "Looplicht",
-            Preset::Strobe => "Knipper",
-            Preset::Hit => "Klap",
-            Preset::Flicker => "Flikker",
-            Preset::Lightning => "Bliksem",
-            Preset::Ramp => "Zaagtand",
-            Preset::Rainbow => "Regenboog",
-            Preset::ColorSwitch => "Kleurwissel",
-            Preset::ColorWave => "Kleurgolf",
-            Preset::Circle => "Cirkel",
-            Preset::Eight => "Acht",
-            Preset::PanSwing => "Zwaai pan",
-            Preset::TiltSwing => "Zwaai tilt",
-            Preset::ZoomPulse => "Zoom-puls",
-            Preset::IrisPulse => "Iris-puls",
-            Preset::Steps => "Stappen-chase",
+            Preset::Pulse => tr("Puls", "Pulse"),
+            Preset::Chase => tr("Looplicht", "Chase"),
+            Preset::Strobe => tr("Knipper", "Strobe"),
+            Preset::Hit => tr("Klap", "Hit"),
+            Preset::Flicker => tr("Flikker", "Flicker"),
+            Preset::Lightning => tr("Bliksem", "Lightning"),
+            Preset::Ramp => tr("Zaagtand", "Sawtooth"),
+            Preset::Rainbow => tr("Regenboog", "Rainbow"),
+            Preset::ColorSwitch => tr("Kleurwissel", "Colour change"),
+            Preset::ColorWave => tr("Kleurgolf", "Colour wave"),
+            Preset::Circle => tr("Cirkel", "Circle"),
+            Preset::Eight => tr("Acht", "Figure 8"),
+            Preset::PanSwing => tr("Zwaai pan", "Pan swing"),
+            Preset::TiltSwing => tr("Zwaai tilt", "Tilt swing"),
+            Preset::ZoomPulse => tr("Zoom-puls", "Zoom pulse"),
+            Preset::IrisPulse => tr("Iris-puls", "Iris pulse"),
+            Preset::Steps => tr("Stappen-chase", "Step chase"),
         }
     }
 }

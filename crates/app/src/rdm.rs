@@ -8,6 +8,7 @@ use std::net::Ipv4Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_output::artrdm::{self, ArtRdmLink};
@@ -80,7 +81,7 @@ fn transport(via: &Via, universe: u16) -> Result<(Box<dyn Transport + Send>, Uid
     match via {
         Via::Artnet { node } => {
             let link = ArtRdmLink::new(*node, universe)
-                .map_err(|e| format!("kan niet luisteren op poort 6454: {e}"))?;
+                .map_err(|e| tr!("kan niet luisteren op poort 6454: {e}" => "cannot listen on port 6454: {e}"))?;
             Ok((Box::new(link), rdm::controller_uid()))
         }
         Via::Usb { port } => {
@@ -123,7 +124,11 @@ impl RdmCtl {
 
     fn claim(&self) -> Result<(), String> {
         if self.busy.swap(true, Ordering::SeqCst) {
-            return Err("RDM is nog bezig; wacht even tot dat klaar is".into());
+            return Err(tr(
+                "RDM is nog bezig; wacht even tot dat klaar is",
+                "RDM is still busy; wait until it has finished",
+            )
+            .into());
         }
         Ok(())
     }
@@ -140,11 +145,13 @@ impl RdmCtl {
         // Dit is het antwoord, ook als het zoeken al klaar is voordat we terug zijn.
         let started = RdmInfo {
             searching: true,
-            progress: Some("Lampen zoeken…".into()),
+            progress: Some(tr("Lampen zoeken…", "Searching for fixtures…").into()),
             ..Default::default()
         };
         {
-            let Ok(mut i) = self.info.lock() else { return Err("intern probleem".into()) };
+            let Ok(mut i) = self.info.lock() else {
+                return Err(tr("intern probleem", "internal problem").into());
+            };
             *i = started.clone();
         }
         std::thread::Builder::new()
@@ -164,15 +171,16 @@ impl RdmCtl {
         // USB-adapters: zelf zoeken (alleen de Pro kan RDM).
         for line in usb::rdm_lines() {
             if line.kind != UsbKind::Pro {
-                lines.push(format!(
-                    "{} (universe {}): kan alleen DMX zenden, geen RDM.",
+                lines.push(tr!(
+                    "{} (universe {}): kan alleen DMX zenden, geen RDM." => "{} (universe {}): can only send DMX, not RDM.",
                     line.kind.label(),
                     line.universe
                 ));
                 continue;
             }
             self.update(notify, |i| {
-                i.progress = Some(format!("Zoeken via USB op {}…", line.port));
+                i.progress =
+                    Some(tr!("Zoeken via USB op {}…" => "Searching via USB on {}…", line.port));
             });
             let via = Via::Usb { port: line.port.clone() };
             match controller(&via, line.universe).and_then(|mut c| c.discover()) {
@@ -194,7 +202,13 @@ impl RdmCtl {
         // Art-Net: de nodes zoeken zelf; wij vragen hun lijst.
         if !plan.artnet_targets.is_empty() {
             self.update(notify, |i| {
-                i.progress = Some("De Art-Net-nodes zoeken hun lampen (een paar seconden)…".into());
+                i.progress = Some(
+                    tr(
+                        "De Art-Net-nodes zoeken hun lampen (een paar seconden)…",
+                        "The Art-Net nodes are searching for their fixtures (a few seconds)…",
+                    )
+                    .into(),
+                );
             });
             match artrdm::find(&plan.artnet_targets, &plan.universes, true, Duration::from_secs(4))
             {
@@ -203,29 +217,42 @@ impl RdmCtl {
                     nodes.dedup();
                     if nodes.is_empty() {
                         lines.push(
-                            "Art-Net: geen node gaf een lampenlijst. Kan de node RDM, en staat RDM \
-                             er aan?"
+                            tr("Art-Net: geen node gaf een lampenlijst. Kan de node RDM, en staat RDM \
+                             er aan?", "Art-Net: no node returned a fixture list. Does the node support RDM, and is RDM enabled on it?")
                                 .into(),
                         );
                     }
                     for n in nodes {
                         let c = list.iter().filter(|e| e.node == n).count();
-                        lines.push(format!("Art-Net-node {n}: {}.", count_text(c)));
+                        lines.push(
+                            tr!("Art-Net-node {n}: {}." => "Art-Net node {n}: {}.", count_text(c)),
+                        );
                     }
                     found.extend(
                         list.into_iter().map(|e| (e.uid, Via::Artnet { node: e.node }, e.universe)),
                     );
                 }
-                Err(e) => lines.push(format!("Art-Net: zoeken lukte niet ({e}).")),
+                Err(e) => lines.push(
+                    tr!("Art-Net: zoeken lukte niet ({e})." => "Art-Net: search failed ({e})."),
+                ),
             }
         }
         if plan.sacn {
-            lines.push("sACN kent geen RDM; zoek via Art-Net of een RDM-USB-adapter.".into());
+            lines.push(
+                tr(
+                    "sACN kent geen RDM; zoek via Art-Net of een RDM-USB-adapter.",
+                    "sACN has no RDM; search via Art-Net or an RDM USB adapter.",
+                )
+                .into(),
+            );
         }
         if lines.is_empty() {
             lines.push(
-                "Geen uitgang om te zoeken: zet Art-Net aan of sluit een RDM-USB-adapter aan."
-                    .into(),
+                tr(
+                    "Geen uitgang om te zoeken: zet Art-Net aan of sluit een RDM-USB-adapter aan.",
+                    "No output to search on: enable Art-Net or connect an RDM USB adapter.",
+                )
+                .into(),
             );
         }
 
@@ -254,7 +281,9 @@ impl RdmCtl {
         // Elke lamp uitlezen.
         for (n, d) in devices.iter().enumerate() {
             self.update(notify, |i| {
-                i.progress = Some(format!("Lamp {} van {total} uitlezen…", n + 1));
+                i.progress = Some(
+                    tr!("Lamp {} van {total} uitlezen…" => "Reading fixture {} of {total}…", n + 1),
+                );
             });
             let result = controller(&d.via, d.universe).and_then(|mut c| c.read_device(d.uid));
             self.update(notify, |i| store(i, d.uid, result));
@@ -263,9 +292,9 @@ impl RdmCtl {
             i.searching = false;
             i.progress = None;
             i.message = Some(match total {
-                0 => "Geen RDM-lampen gevonden.".into(),
-                1 => "1 RDM-lamp gevonden.".into(),
-                n => format!("{n} RDM-lampen gevonden."),
+                0 => tr("Geen RDM-lampen gevonden.", "No RDM fixtures found.").into(),
+                1 => tr("1 RDM-lamp gevonden.", "1 RDM fixture found.").into(),
+                n => tr!("{n} RDM-lampen gevonden." => "{n} RDM fixtures found."),
             });
         });
     }
@@ -283,7 +312,7 @@ impl RdmCtl {
             .devices
             .into_iter()
             .find(|d| d.uid == uid)
-            .ok_or_else(|| format!("lamp {uid} staat niet in de lijst; zoek opnieuw"))?;
+            .ok_or_else(|| tr!("lamp {uid} staat niet in de lijst; zoek opnieuw" => "fixture {uid} is not in the list; search again"))?;
         self.claim()?;
         let notify: Notify = Arc::new(notify);
         let me = self.clone();
@@ -321,12 +350,12 @@ impl RdmCtl {
         let result: Result<String, String> = match &what {
             Action::Identify(on) => c.identify(uid, *on).map(|_| {
                 if *on {
-                    format!("{name} knippert nu (identify).")
+                    tr!("{name} knippert nu (identify)." => "{name} is flashing now (identify).")
                 } else {
-                    format!("{name}: identify uit.")
+                    tr!("{name}: identify uit." => "{name}: identify off.")
                 }
             }),
-            Action::Refresh => Ok(format!("{name} opnieuw uitgelezen.")),
+            Action::Refresh => Ok(tr!("{name} opnieuw uitgelezen." => "{name} read again.")),
             Action::Change(ch) => (|| {
                 if let Some(p) = ch.personality {
                     c.set_personality(uid, p)?;
@@ -337,7 +366,7 @@ impl RdmCtl {
                 if let Some(l) = &ch.label {
                     c.set_label(uid, l)?;
                 }
-                Ok(format!("{name} ingesteld."))
+                Ok(tr!("{name} ingesteld." => "{name} set up."))
             })(),
         };
         if let Err(e) = result {
@@ -394,9 +423,9 @@ pub enum Action {
 
 fn count_text(n: usize) -> String {
     match n {
-        0 => "geen lampen".into(),
-        1 => "1 lamp".into(),
-        n => format!("{n} lampen"),
+        0 => tr("geen lampen", "no fixtures").into(),
+        1 => tr("1 lamp", "1 fixture").into(),
+        n => tr!("{n} lampen" => "{n} fixtures"),
     }
 }
 

@@ -304,6 +304,10 @@ fn run_loop(
                     if error.is_some() {
                         s.last_error = error;
                     }
+                    // De naam volgt een andere taal; ongeveer eens per seconde is genoeg.
+                    if s.frames % 40 == 0 {
+                        s.name = out.name();
+                    }
                     s.frames += 1;
                 }
             }

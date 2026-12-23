@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Gate, Sending};
+use sterklicht_lang::tr;
 use sterklicht_show::Show;
 
 use crate::show::{Changed, Live};
@@ -373,28 +374,28 @@ fn main_leads(main_operated: Option<f64>, main_run: u64, claim: &Claim) -> bool 
 fn differences(main: &Facts, backup: &Facts) -> Vec<String> {
     let mut out = Vec::new();
     if main.version != backup.version {
-        out.push(format!(
-            "De computers hebben niet dezelfde versie van Sterklicht ({} en {}). Zet op allebei dezelfde.",
+        out.push(tr!(
+            "De computers hebben niet dezelfde versie van Sterklicht ({} en {}). Zet op allebei dezelfde." => "The computers do not run the same version of Sterklicht ({} and {}). Put the same one on both.",
             main.version, backup.version
         ));
     }
     if backup.universes < main.universes {
-        out.push(format!(
-            "De hoofdcomputer heeft {} universes en de reserve {}. Start de reserve ook met --universes {}.",
+        out.push(tr!(
+            "De hoofdcomputer heeft {} universes en de reserve {}. Start de reserve ook met --universes {}." => "The main computer has {} universes and the backup {}. Start the backup with --universes {} too.",
             main.universes, backup.universes, main.universes
         ));
     }
     for (name, m, b) in [("Art-Net", main.artnet, backup.artnet), ("sACN", main.sacn, backup.sacn)]
     {
         if m && !b {
-            out.push(format!(
-                "De hoofdcomputer stuurt {name}, de reserve niet. Zet het op de reserve ook aan (Beheer › Netwerk)."
+            out.push(tr!(
+                "De hoofdcomputer stuurt {name}, de reserve niet. Zet het op de reserve ook aan (Beheer › Netwerk)." => "The main computer sends {name}, the backup does not. Turn it on on the backup too (Settings › Network)."
             ));
         }
     }
     if main.usb > 0 && backup.usb == 0 {
         out.push(
-            "Aan de hoofdcomputer hangt USB-DMX. Stel op de reserve ook een adapter in (Beheer › Netwerk), en steek na het overnemen de kabel of adapter over."
+            tr("Aan de hoofdcomputer hangt USB-DMX. Stel op de reserve ook een adapter in (Beheer › Netwerk), en steek na het overnemen de kabel of adapter over.", "USB DMX is attached to the main computer. Set up an adapter on the backup too (Settings › Network), and move the cable or adapter across after the takeover.")
                 .into(),
         );
     }
@@ -411,7 +412,7 @@ fn parse_address(text: &str, port: u16) -> Result<SocketAddr, String> {
     let t = text.trim();
     t.parse::<SocketAddr>()
         .or_else(|_| t.parse::<Ipv4Addr>().map(|ip| SocketAddr::from((ip, port))))
-        .map_err(|_| format!("\"{t}\" is geen IP-adres (bijv. 192.168.1.20)"))
+        .map_err(|_| tr!("\"{t}\" is geen IP-adres (bijv. 192.168.1.20)" => "\"{t}\" is not an IP address (e.g. 192.168.1.20)"))
 }
 
 /// Antwoord van een hoofdcomputer op de zoekvraag.
@@ -585,7 +586,7 @@ fn read_loop(
                 Ok(false) => return,
                 Err(e) => {
                     log::warn!("Reservecomputer: onleesbaar bericht: {e}");
-                    let text = "De computers begrijpen elkaar niet. Zet op allebei dezelfde versie van Sterklicht.";
+                    let text = tr("De computers begrijpen elkaar niet. Zet op allebei dezelfde versie van Sterklicht.", "The computers do not understand each other. Put the same version of Sterklicht on both.");
                     let _ = s.shutdown(Shutdown::Both);
                     let _ = tx.send(Event::Closed(id, Some(text.into())));
                     return;
@@ -596,7 +597,10 @@ fn read_loop(
         let max = if trusted.load(Ordering::SeqCst) { MAX_MESSAGE } else { MAX_GUEST };
         if buf.len() > max {
             let _ = s.shutdown(Shutdown::Both);
-            break Some("Er kwam een te groot bericht binnen.".to_string());
+            break Some(
+                tr("Er kwam een te groot bericht binnen.", "A message that is too large came in.")
+                    .to_string(),
+            );
         }
     };
     let _ = tx.send(Event::Closed(id, error));
@@ -683,7 +687,7 @@ pub fn spawn(state: AppState, events: Events, port: u16) {
 
 fn computer_name() -> String {
     match sterklicht_output::rdm::host_name() {
-        n if n.is_empty() => "Lichttafel".into(),
+        n if n.is_empty() => tr("Lichttafel", "Lighting desk").into(),
         n => n.chars().take(60).collect(),
     }
 }
@@ -817,8 +821,8 @@ impl Worker {
         match TcpListener::bind(all).and_then(|l| l.set_nonblocking(true).map(|_| l)) {
             Ok(l) => self.listener = Some(l),
             Err(e) => {
-                self.info.note = Some(format!(
-                    "De reservecomputer kan niet verbinden: poort {} is bezet ({e}).",
+                self.info.note = Some(tr!(
+                    "De reservecomputer kan niet verbinden: poort {} is bezet ({e})." => "The backup computer cannot connect: port {} is in use ({e}).",
                     self.port
                 ))
             }
@@ -843,7 +847,11 @@ impl Worker {
         if let Some(mut c) = self.conn.take() {
             if self.set.role == Role::Main {
                 c.send(&Msg::Denied {
-                    reason: "De koppeling is op de hoofdcomputer gestopt.".into(),
+                    reason: tr(
+                        "De koppeling is op de hoofdcomputer gestopt.",
+                        "Pairing was stopped on the main computer.",
+                    )
+                    .into(),
                 });
             } else {
                 c.send(&Msg::Bye);
@@ -1029,15 +1037,33 @@ impl Worker {
             c.send(&Msg::Denied { reason: reason.into() });
         };
         if run == self.run {
-            return deny(&mut c, "Dit is het adres van deze computer zelf.");
+            return deny(
+                &mut c,
+                tr(
+                    "Dit is het adres van deze computer zelf.",
+                    "This is the address of this computer itself.",
+                ),
+            );
         }
         if protocol != PROTOCOL {
-            return deny(&mut c, "Zet op beide computers dezelfde versie van Sterklicht.");
+            return deny(
+                &mut c,
+                tr(
+                    "Zet op beide computers dezelfde versie van Sterklicht.",
+                    "Put the same version of Sterklicht on both computers.",
+                ),
+            );
         }
         c.facts = facts;
         if !key.is_empty() {
             if self.set.key != key {
-                return deny(&mut c, "De koppeling is op de hoofdcomputer gestopt.");
+                return deny(
+                    &mut c,
+                    tr(
+                        "De koppeling is op de hoofdcomputer gestopt.",
+                        "Pairing was stopped on the main computer.",
+                    ),
+                );
             }
             // De reserve is terug (of opnieuw gestart).
             let leads = match (self.duty, claim.has_light) {
@@ -1053,7 +1079,10 @@ impl Worker {
         if self.asking.is_some() {
             return deny(
                 &mut c,
-                "Er wil al een andere computer koppelen. Probeer het zo nog eens.",
+                tr(
+                    "Er wil al een andere computer koppelen. Probeer het zo nog eens.",
+                    "Another computer already wants to pair. Try again in a moment.",
+                ),
             );
         }
         let code = format!("{:04}", u32::from_le_bytes(random()) % 10_000);
@@ -1071,12 +1100,22 @@ impl Worker {
         let mut c = self.guests.swap_remove(i);
         if !ok {
             c.send(&Msg::Denied {
-                reason: "De hoofdcomputer heeft het koppelen geweigerd.".into(),
+                reason: tr(
+                    "De hoofdcomputer heeft het koppelen geweigerd.",
+                    "The main computer denied the pairing.",
+                )
+                .into(),
             });
             return;
         }
         if let Some(mut old) = self.conn.take() {
-            old.send(&Msg::Denied { reason: "Er is een andere reservecomputer gekoppeld.".into() });
+            old.send(&Msg::Denied {
+                reason: tr(
+                    "Er is een andere reservecomputer gekoppeld.",
+                    "Another backup computer has been paired.",
+                )
+                .into(),
+            });
         }
         self.set.key = crate::pairing::random_hex(16);
         self.set.peer = c.facts.name.clone();
@@ -1136,8 +1175,8 @@ impl Worker {
             Ok(s) => s,
             Err(e) => {
                 if self.set.key.is_empty() && self.info.note.is_none() {
-                    self.info.note = Some(format!(
-                        "Geen verbinding met {addr} ({e}). Staat de andere computer aan en is hij als hoofdcomputer ingesteld?"
+                    self.info.note = Some(tr!(
+                        "Geen verbinding met {addr} ({e}). Staat de andere computer aan en is hij als hoofdcomputer ingesteld?" => "No connection to {addr} ({e}). Is the other computer on and set as the main computer?"
                     ));
                 }
                 if !self.set.key.is_empty() && now >= self.next_search {

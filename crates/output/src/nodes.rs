@@ -9,6 +9,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use socket2::{Domain, Protocol, Socket, Type};
 
@@ -156,15 +157,17 @@ pub fn build_artaddress(bind_index: u8, change: &NodeChange) -> Result<[u8; ADDR
     if let Some(&(_, first)) = chosen.first() {
         for &(_, u) in &chosen {
             if !(1..=32768).contains(&u) {
-                return Err(format!("universe {u} kan niet (1 t/m 32768)"));
+                return Err(
+                    tr!("universe {u} kan niet (1 t/m 32768)" => "universe {u} is not possible (1 to 32768)"),
+                );
             }
         }
         let block = (first - 1) >> 4;
         if chosen.iter().any(|&(_, u)| (u - 1) >> 4 != block) {
             let lo = block * 16 + 1;
-            return Err(format!(
+            return Err(tr!(
                 "alle uitgangen van één node moeten in hetzelfde blok van 16 universes liggen \
-                 (bijv. {lo} t/m {})",
+                 (bijv. {lo} t/m {})" => "all outputs of one node must be in the same block of 16 universes (e.g. {lo} to {})",
                 lo + 15
             ));
         }
@@ -250,7 +253,9 @@ pub fn discover(targets: &[Ipv4Addr], wait: Duration) -> io::Result<Vec<Node>> {
         }
     }
     if !sent {
-        return Err(last.unwrap_or_else(|| io::Error::other("geen adres om te zoeken")));
+        return Err(last.unwrap_or_else(|| {
+            io::Error::other(tr("geen adres om te zoeken", "no address to search"))
+        }));
     }
     let mut found: Vec<Node> = Vec::new();
     let end = Instant::now() + wait;
@@ -282,7 +287,7 @@ pub fn program(ip: Ipv4Addr, bind_index: u8, change: &NodeChange) -> Result<(), 
     let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
     socket
         .send_to(&packet, SocketAddr::new(IpAddr::V4(ip), ARTNET_PORT))
-        .map_err(|e| format!("kon de node niet bereiken: {e}"))?;
+        .map_err(|e| tr!("kon de node niet bereiken: {e}" => "could not reach the node: {e}"))?;
     Ok(())
 }
 

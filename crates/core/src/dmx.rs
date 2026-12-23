@@ -5,6 +5,7 @@
 //! de nummering van Art-Net of sACN gebeurt pas in de uitvoerlaag.
 
 use std::fmt;
+use sterklicht_lang::tr;
 
 /// Aantal kanalen in één DMX-universe.
 pub const CHANNELS: usize = 512;
@@ -21,8 +22,12 @@ pub enum DmxError {
 impl fmt::Display for DmxError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DmxError::InvalidChannel(c) => write!(f, "kanaal {c} bestaat niet (1 t/m 512)"),
-            DmxError::UnknownUniverse(u) => write!(f, "universe {u} bestaat niet"),
+            DmxError::InvalidChannel(c) => {
+                f.write_str(&tr!("kanaal {c} bestaat niet (1 t/m 512)" => "channel {c} does not exist (1 to 512)"))
+            },
+            DmxError::UnknownUniverse(u) => {
+                f.write_str(&tr!("universe {u} bestaat niet" => "universe {u} does not exist"))
+            },
         }
     }
 }

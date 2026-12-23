@@ -26,14 +26,14 @@ function libLoad(force) {
 function libFilters() {
   const idx = LIB.index;
   if (!idx) return;
-  $("lib-ver").textContent = "Open Fixture Library · " + idx.entries.length + " armaturen · versie " + idx.version;
+  $("lib-ver").textContent = tx`Open Fixture Library · ${idx.entries.length} armaturen · versie ${idx.version}`;
   const cat = $("lib-cat"), keepCat = cat.value;
   const cats = [...new Set(idx.entries.flatMap((e) => e.categories))].sort();
-  cat.replaceChildren(new Option("Alle soorten", ""), ...cats.map((c) => new Option(c, c)));
+  cat.replaceChildren(new Option(tx("Alle soorten"), ""), ...cats.map((c) => new Option(c, c)));
   if (cats.includes(keepCat)) cat.value = keepCat;
   const ch = $("lib-ch"), keepCh = ch.value;
   const counts = [...new Set(idx.entries.flatMap((e) => e.counts))].sort((a, b) => a - b).filter((n) => n <= 64);
-  ch.replaceChildren(new Option("Elk aantal kanalen", ""), ...counts.map((n) => new Option(n + (n === 1 ? " kanaal" : " kanalen"), n)));
+  ch.replaceChildren(new Option(tx("Elk aantal kanalen"), ""), ...counts.map((n) => new Option(n + (n === 1 ? tx(" kanaal") : tx(" kanalen")), n)));
   if (counts.includes(Number(keepCh))) ch.value = keepCh;
 }
 
@@ -42,28 +42,28 @@ function libInShow() { return new Set((S.show ? S.show.types : []).map((t) => t.
 
 function libRender() {
   const ul = $("lib-res");
-  if (!LIB.index) { ul.replaceChildren(el("li", { class: "muted" }, "Bibliotheek laden…")); return; }
+  if (!LIB.index) { ul.replaceChildren(el("li", { class: "muted" }, tx("Bibliotheek laden…"))); return; }
   const words = $("lib-q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const cat = $("lib-cat").value, ch = Number($("lib-ch").value) || 0;
   const hits = LIB.index.entries.filter((e) =>
     words.every((w) => e.hay.includes(w)) && (!cat || e.categories.includes(cat)) && (!ch || e.counts.includes(ch)));
   const inShow = libInShow();
-  $("lib-count").textContent = hits.length === 0 ? "Niets gevonden. Probeer een ander woord, of zoek op aantal kanalen en soort."
-    : hits.length > LIB_MAX ? hits.length + " gevonden, de eerste " + LIB_MAX + " staan hieronder. Typ meer om te zoeken."
-    : hits.length + (hits.length === 1 ? " armatuur" : " armaturen");
+  $("lib-count").textContent = hits.length === 0 ? tx("Niets gevonden. Probeer een ander woord, of zoek op aantal kanalen en soort.")
+    : hits.length > LIB_MAX ? tx`${hits.length} gevonden, de eerste ${LIB_MAX} staan hieronder. Typ meer om te zoeken.`
+    : hits.length + (hits.length === 1 ? tx(" armatuur") : tx(" armaturen"));
   ul.replaceChildren(...hits.slice(0, LIB_MAX).map((e) => {
     const key = e.same_as || e.key;
     const have = inShow.has(key);
     return el("li", null,
       el("div", { class: "grow" },
-        el("div", { class: "lman" }, e.manufacturer, e.same_as ? " · zelfde als " + e.same_as : ""),
+        el("div", { class: "lman" }, e.manufacturer, e.same_as ? tx` · zelfde als ${e.same_as}` : ""),
         el("div", { class: "lname" }, e.name),
         el("div", { class: "lmodes" },
           e.categories.map((c) => el("span", null, c)),
           e.counts.map((n) => el("span", { class: ch && n === ch ? "hit" : null,
-            title: e.modes.filter((m) => m[1] === n).map((m) => m[0]).join(", ") }, n + " kan.")))),
-      have ? el("button", { type: "button", onclick: () => libUse(key) }, "Kiezen")
-        : el("button", { type: "button", class: "primary", onclick: () => libAdd(key) }, "Toevoegen"));
+            title: e.modes.filter((m) => m[1] === n).map((m) => txMode(m[0])).join(", ") }, tx`${n} kan.`)))),
+      have ? el("button", { type: "button", onclick: () => libUse(key) }, tx("Kiezen"))
+        : el("button", { type: "button", class: "primary", onclick: () => libAdd(key) }, tx("Toevoegen")));
   }));
 }
 
@@ -86,7 +86,7 @@ function libOpen() {
   $("libdlg").showModal();
   $("lib-q").focus();
   $("lib-q").select();
-  libLoad().then(libRender).catch((e) => { $("lib-count").textContent = "Kon de bibliotheek niet laden: " + e.message; });
+  libLoad().then(libRender).catch((e) => { $("lib-count").textContent = tx`Kon de bibliotheek niet laden: ${e.message}`; });
 }
 
 let libTimer = null;
@@ -101,16 +101,16 @@ on("showdata", () => {
   if (LIB.pending && typeByKey(LIB.pending)) {
     const key = LIB.pending; LIB.pending = null;
     libUse(key);
-    message("Profiel \"" + typeByKey(key).name + "\" toegevoegd. Kies het aantal en het adres en druk op Toevoegen.");
+    message(tx`Profiel "${typeByKey(key).name}" toegevoegd. Kies het aantal en het adres en druk op Toevoegen.`);
   } else if ($("libdlg").open) libRender();
 });
 on("error", () => { LIB.pending = null; });
 
 // ---------- Beheer: bijwerken ----------
 function libInfoText(i) {
-  if (i.busy) return "Bezig met bijwerken… (dit kan een minuut duren)";
-  let t = "Open Fixture Library, versie " + i.version + " (" + (i.updated ? "bijgewerkt" : "ingebouwd") + "): " + i.count + " armaturen.";
-  if (i.skipped) t += " " + i.skipped + " profielen kunnen we nog niet lezen.";
+  if (i.busy) return tx("Bezig met bijwerken… (dit kan een minuut duren)");
+  let t = tx`Open Fixture Library, versie ${i.version} (${i.updated ? tx("bijgewerkt") : tx("ingebouwd")}): ${i.count} armaturen.`;
+  if (i.skipped) t += tx` ${i.skipped} profielen kunnen we nog niet lezen.`;
   return t;
 }
 on("library", (m) => {
@@ -119,9 +119,9 @@ on("library", (m) => {
   $("lib-info").textContent = libInfoText(m);
   $("lib-update").disabled = m.busy;
   $("lib-zip").disabled = m.busy;
-  if (m.error && was && was.busy) message("Bijwerken mislukt: " + m.error, true);
+  if (m.error && was && was.busy) message(tx`Bijwerken mislukt: ${m.error}`, true);
   if (was && was.busy && !m.busy && !m.error) {
-    message("Bibliotheek bijgewerkt: " + m.count + " armaturen.");
+    message(tx`Bibliotheek bijgewerkt: ${m.count} armaturen.`);
   }
   if (!was || was.version !== m.version || was.count !== m.count) {
     if (LIB.index) libLoad(true).then(() => { if ($("libdlg").open) libRender(); }).catch(() => {});
@@ -133,6 +133,6 @@ $("lib-zip").onchange = async (e) => {
   if (!f) return;
   try {
     const r = await fetch("/bibliotheek", { method: "POST", body: f });
-    if (!r.ok) message("Bijwerken mislukt: " + (await r.text()), true);
-  } catch (err) { message("Bijwerken mislukt: " + err, true); }
+    if (!r.ok) message(tx`Bijwerken mislukt: ${await r.text()}`, true);
+  } catch (err) { message(tx`Bijwerken mislukt: ${err}`, true); }
 };

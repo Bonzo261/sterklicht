@@ -13,6 +13,7 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use elgato_streamdeck::info::Kind;
 use elgato_streamdeck::{StreamDeck, StreamDeckInput};
@@ -86,13 +87,17 @@ fn model(kind: Kind) -> DeckModel {
 
 /// Uitleg als een gevonden Stream Deck niet open wil.
 fn open_problem(err: &str) -> String {
-    let mut text = format!("Stream Deck gevonden, maar Sterklicht kan hem niet openen ({err}). ");
+    let mut text = tr!("Stream Deck gevonden, maar Sterklicht kan hem niet openen ({err}). " => "Stream Deck found, but Sterklicht cannot open it ({err}). ");
     if cfg!(target_os = "linux") {
-        text.push_str(
+        text.push_str(tr(
             "Op Linux is daar een udev-regel voor nodig; zie Beheer > Bediening > Stream Deck. ",
-        );
+            "On Linux this needs a udev rule; see Settings > Control > Stream Deck. ",
+        ));
     }
-    text.push_str("Draait de Elgato Stream Deck-app nog? Sluit die dan af.");
+    text.push_str(tr(
+        "Draait de Elgato Stream Deck-app nog? Sluit die dan af.",
+        "Is the Elgato Stream Deck app still running? If so, close it.",
+    ));
     text
 }
 

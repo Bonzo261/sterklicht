@@ -3,7 +3,7 @@
 // elkaar. Per vakje zie je of de cue die lamp verandert, of de waarde gelijk
 // blijft (blok), of hij doorloopt uit een eerdere cue (getrackt).
 
-const TRACK_KINDS = [["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["other", "Overig"]];
+const TRACK_KINDS = [["intensity", tx("Intensiteit")], ["color", tx("Kleur")], ["position", tx("Positie")], ["beam", "Beam"], ["other", tx("Overig")]];
 let cueView = localStorage.getItem("sterklicht-cueweergave") === "tracking" ? "tracking" : "list";
 let trackKind = localStorage.getItem("sterklicht-trackingsoort") || "intensity";
 if (!TRACK_KINDS.some(([k]) => k === trackKind)) trackKind = "intensity";
@@ -62,10 +62,10 @@ function renderTracking() {
           const blk = before[a] !== undefined && sameVal(before[a], own[a]);
           if (!blk) kind = "changed";
           else if (kind !== "changed") kind = "block";
-          title.push(a + ": " + trackText(own[a], a) + (blk ? " (blok)" : ""));
+          title.push(a + ": " + trackText(own[a], a) + (blk ? tx(" (blok)") : ""));
         } else if (before[a] !== undefined) {
           if (kind === "none") kind = "tracked";
-          title.push(a + ": " + trackText(before[a], a) + " (getrackt)");
+          title.push(tx`${a}: ${trackText(before[a], a)} (getrackt)`);
         }
       }
       // Wat er in het vakje staat: de hoofdwaarde van deze soort.

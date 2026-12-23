@@ -6,6 +6,7 @@
 
 use std::io::{Cursor, Read, Write};
 use std::sync::Arc;
+use sterklicht_lang::tr;
 
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
@@ -77,7 +78,7 @@ impl From<Media> for Stored {
 impl TryFrom<Stored> for Media {
     type Error = String;
     fn try_from(s: Stored) -> Result<Self, String> {
-        let bad = || format!("beeld \"{}\" is beschadigd", s.name);
+        let bad = || tr!("beeld \"{}\" is beschadigd" => "image \"{}\" is damaged", s.name);
         if !(1..=MAX_SIDE).contains(&s.width)
             || !(1..=MAX_SIDE).contains(&s.height)
             || !(1..=MAX_FRAMES).contains(&s.frames)
@@ -211,18 +212,33 @@ fn shrink(img: &RgbaImage) -> (u32, u32, Vec<u8>) {
 /// Leest een foto (JPG, PNG, WebP, BMP) of een bewegend beeld (GIF, WebP).
 pub fn decode(bytes: &[u8]) -> Result<Frames, String> {
     if bytes.len() > MAX_FILE {
-        return Err(format!("het bestand is te groot (hooguit {} MB)", MAX_FILE / 1024 / 1024));
+        return Err(
+            tr!("het bestand is te groot (hooguit {} MB)" => "the file is too large (at most {} MB)", MAX_FILE / 1024 / 1024),
+        );
     }
     let fail = |e: image::ImageError| match e {
-        image::ImageError::Limits(_) => "de foto is te groot; maak hem eerst kleiner".to_string(),
-        _ => "dit bestand is niet te lezen als foto of GIF".to_string(),
+        image::ImageError::Limits(_) => tr(
+            "de foto is te groot; maak hem eerst kleiner",
+            "the photo is too large; make it smaller first",
+        )
+        .to_string(),
+        _ => tr(
+            "dit bestand is niet te lezen als foto of GIF",
+            "this file cannot be read as a photo or GIF",
+        )
+        .to_string(),
     };
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_SOURCE_SIDE);
     limits.max_image_height = Some(MAX_SOURCE_SIDE);
     limits.max_alloc = Some(MAX_ALLOC);
-    let format = image::guess_format(bytes)
-        .map_err(|_| "kies een foto (JPG, PNG, WebP of BMP) of een GIF".to_string())?;
+    let format = image::guess_format(bytes).map_err(|_| {
+        tr(
+            "kies een foto (JPG, PNG, WebP of BMP) of een GIF",
+            "choose a photo (JPG, PNG, WebP or BMP) or a GIF",
+        )
+        .to_string()
+    })?;
 
     let animation = match format {
         ImageFormat::Gif => {
@@ -252,7 +268,11 @@ pub fn decode(bytes: &[u8]) -> Result<Frames, String> {
             list.push((ms, rgb));
         }
         if list.is_empty() {
-            return Err("dit bestand is niet te lezen als foto of GIF".into());
+            return Err(tr(
+                "dit bestand is niet te lezen als foto of GIF",
+                "this file cannot be read as a photo or GIF",
+            )
+            .into());
         }
         let (delays, rgb) = thin(list);
         return Ok(Frames::new(size.0, size.1, delays, rgb));

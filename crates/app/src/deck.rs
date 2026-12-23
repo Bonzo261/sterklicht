@@ -14,6 +14,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::deckface::{self, KeyFace};
@@ -218,9 +219,12 @@ impl DeckInfo {
     /// Zet één knop (of maakt hem leeg).
     pub fn set_key(&mut self, page: usize, key: u8, def: Option<DeckKey>) -> Result<(), String> {
         if key as usize >= MAX_KEYS {
-            return Err("die knop bestaat niet".into());
+            return Err(tr("die knop bestaat niet", "that key does not exist").into());
         }
-        let p = self.pages.get_mut(page).ok_or("die pagina bestaat niet")?;
+        let p = self
+            .pages
+            .get_mut(page)
+            .ok_or(tr("die pagina bestaat niet", "that page does not exist"))?;
         if p.len() <= key as usize {
             p.resize(key as usize + 1, None);
         }
@@ -238,7 +242,9 @@ impl DeckInfo {
     /// Voegt een lege pagina toe. Geeft het nummer (vanaf 0).
     pub fn add_page(&mut self) -> Result<usize, String> {
         if self.pages.len() >= MAX_PAGES {
-            return Err(format!("meer dan {MAX_PAGES} pagina's kan niet"));
+            return Err(
+                tr!("meer dan {MAX_PAGES} pagina's kan niet" => "no more than {MAX_PAGES} pages are possible"),
+            );
         }
         // Rechtsboven bladeren, net als op de standaardpagina's.
         let mut p: DeckPage = vec![None; self.cols.max(1) as usize];
@@ -252,10 +258,12 @@ impl DeckInfo {
 
     pub fn remove_page(&mut self, page: usize) -> Result<(), String> {
         if self.pages.len() <= 1 {
-            return Err("de laatste pagina kan niet weg".into());
+            return Err(
+                tr("de laatste pagina kan niet weg", "the last page cannot be removed").into()
+            );
         }
         if page >= self.pages.len() {
-            return Err("die pagina bestaat niet".into());
+            return Err(tr("die pagina bestaat niet", "that page does not exist").into());
         }
         self.pages.remove(page);
         self.page = self.page.min(self.pages.len() - 1);
@@ -322,8 +330,8 @@ fn describe(
     let a = match f {
         DeckFn::Page(p) => {
             let title = match p {
-                PageFn::PageNext => "Pagina",
-                PageFn::PagePrev => "Pagina",
+                PageFn::PageNext => tr("Pagina", "Page"),
+                PageFn::PagePrev => tr("Pagina", "Page"),
             };
             let sub = match p {
                 PageFn::PageNext => format!("{} / {} \u{203a}", page + 1, pages),
@@ -352,7 +360,7 @@ fn describe(
                         format!("{n} {label}")
                     }
                 }
-                None => "Einde".into(),
+                None => tr("Einde", "End").into(),
             };
             ("GO".into(), sub, false)
         }
@@ -363,18 +371,19 @@ fn describe(
             let line = match (sub.and_then(|s| s.cues.as_ref()), core.sub_play.get(&id)) {
                 (Some(list), Some(lp)) => match lp.status(list, now).next {
                     Some(n) => format!("Cue {n}"),
-                    None => "Einde".into(),
+                    None => tr("Einde", "End").into(),
                 },
-                (Some(list), None) => {
-                    list.cues.first().map_or("Leeg".into(), |c| format!("Cue {}", c.number))
-                }
-                (None, _) => "Geen cuelijst".into(),
+                (Some(list), None) => list
+                    .cues
+                    .first()
+                    .map_or(tr("Leeg", "Empty").into(), |c| format!("Cue {}", c.number)),
+                (None, _) => tr("Geen cuelijst", "No cue list").into(),
             };
             (title, line, lit)
         }
         Action::Back => ("BACK".into(), String::new(), false),
         Action::Pause => ("PAUSE".into(), String::new(), lit),
-        Action::Blackout => ("Black-out".into(), String::new(), lit),
+        Action::Blackout => (tr("Black-out", "Blackout").into(), String::new(), lit),
         Action::Grandmaster => ("GM".into(), pct(core.grandmaster), false),
         Action::Sub(id) | Action::SubToggle(id) => {
             let level = core.sub_level(id);
@@ -391,9 +400,9 @@ fn describe(
         Action::Group(id) => {
             let name = core.show.palettes.group(id).map(|g| g.name.trim()).unwrap_or("");
             if name.is_empty() {
-                (format!("Groep {id}"), String::new(), lit)
+                (tr!("Groep {id}" => "Group {id}"), String::new(), lit)
             } else {
-                (name.to_string(), format!("Groep {id}"), lit)
+                (name.to_string(), tr!("Groep {id}" => "Group {id}"), lit)
             }
         }
         Action::Preset(id) => {
@@ -409,29 +418,45 @@ fn describe(
             let number = format!("Macro {id}");
             let run = core.macros.status(now).into_iter().find(|r| r.id == id);
             let line = match run {
-                Some(r) if r.wait.is_some() => format!("Stap {} / {}", r.step, r.steps),
-                Some(_) => "Loopt".into(),
+                Some(r) if r.wait.is_some() => {
+                    tr!("Stap {} / {}" => "Step {} / {}", r.step, r.steps)
+                }
+                Some(_) => tr("Loopt", "Running").into(),
                 None if name.is_empty() || name == number => String::new(),
                 None => number.clone(),
             };
             (if name.is_empty() { number } else { name.to_string() }, line, lit)
         }
-        Action::MacroStop => ("Macro's stop".into(), String::new(), lit),
-        Action::Clear => ("Wissen".into(), "Programmer".into(), false),
+        Action::MacroStop => (tr("Macro's stop", "Macros stop").into(), String::new(), lit),
+        Action::Clear => (tr("Wissen", "Clear").into(), "Programmer".into(), false),
         Action::Cue(n) => {
             let cues = &core.show.cues;
             let label = cues.index_of(n).map(|i| cues.cues[i].label.trim().to_string());
-            (format!("GO {n}"), label.unwrap_or_else(|| "Bestaat niet".into()), lit)
+            (
+                format!("GO {n}"),
+                label.unwrap_or_else(|| tr("Bestaat niet", "Not found").into()),
+                lit,
+            )
         }
-        Action::TcStart => ("Tijdcode".into(), if lit { "Loopt" } else { "Start" }.into(), lit),
-        Action::TcReset => ("Tijdcode".into(), "Naar begin".into(), false),
-        Action::BeatTap => ("Maat".into(), format!("{:.0} BPM", core.beat.bpm()), false),
-        Action::FxStop => ("Effecten stop".into(), String::new(), false),
-        Action::FxSpeed => ("Snelheid".into(), "Effecten".into(), false),
-        Action::SubSpeed(id) => ("Snelheid".into(), format!("Sub {id}"), false),
-        Action::SmokeStop => ("Rook".into(), "Noodstop".into(), lit),
-        Action::SmokeBurst => ("Rook-stoot".into(), String::new(), false),
-        Action::SmokeHold => ("Rook".into(), "Vasthouden".into(), false),
+        Action::TcStart => (
+            tr("Tijdcode", "Timecode").into(),
+            if lit { tr("Loopt", "Running") } else { "Start" }.into(),
+            lit,
+        ),
+        Action::TcReset => {
+            (tr("Tijdcode", "Timecode").into(), tr("Naar begin", "To start").into(), false)
+        }
+        Action::BeatTap => {
+            (tr("Maat", "Beat").into(), format!("{:.0} BPM", core.beat.bpm()), false)
+        }
+        Action::FxStop => (tr("Effecten stop", "Effects stop").into(), String::new(), false),
+        Action::FxSpeed => {
+            (tr("Snelheid", "Speed").into(), tr("Effecten", "Effects").into(), false)
+        }
+        Action::SubSpeed(id) => (tr("Snelheid", "Speed").into(), format!("Sub {id}"), false),
+        Action::SmokeStop => (tr("Rook", "Smoke").into(), tr("Noodstop", "E-stop").into(), lit),
+        Action::SmokeBurst => (tr("Rook-stoot", "Smoke burst").into(), String::new(), false),
+        Action::SmokeHold => (tr("Rook", "Smoke").into(), tr("Vasthouden", "Hold").into(), false),
         Action::HazeTimer => ("Haze".into(), "Timer".into(), lit),
     }
 }
