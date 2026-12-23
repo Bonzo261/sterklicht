@@ -1,0 +1,37 @@
+titel: Je eerste show
+uitleg: Stap voor stap met Sterklicht van een leeg scherm naar twee cues: DMX aansluiten, lampen patchen, licht maken, opnemen en spelen.
+
+<div class="tekst breedtekst">
+<h1>Je eerste show</h1>
+<p class="inleiding">Van een leeg scherm naar twee cues, met vier frontlampen en zes LED-pars. Heb je nog geen lampen bij de hand, dan kun je alles toch volgen: Sterklicht werkt ook zonder DMX-adapter.</p>
+<ol class="stappen">
+<li><h2 id="starten">Begin een nieuwe show</h2>
+<p><a href="downloaden.html">Installeer Sterklicht</a> en start het. Kies op het welkomstscherm <strong>Nieuwe show</strong>. Alles wat je doet, wordt vanzelf bewaard.</p>
+<beeld naam="welkom" alt="Het welkomstscherm van Sterklicht"></li>
+<li><h2 id="dmx">Sluit DMX aan</h2>
+<p>Ga rechtsboven naar <strong>Beheer</strong>, dan <strong>Netwerk</strong> en <strong>Uitgangen instellen…</strong>.</p>
+<ul><li><strong>Met een node:</strong> kies de netwerkkaart waar de kabel naar je node in zit, en Art-Net of sACN.</li><li><strong>Met een USB-DMX-adapter:</strong> sluit hem aan, klik op <strong>Opnieuw zoeken</strong> en dan op <strong>Adapter toevoegen</strong>.</li></ul>
+<p>Druk op <strong>Toepassen en bewaren</strong>. Lukt het niet, kijk dan bij <a href="handleiding/netwerk.html">Art-Net en sACN</a> of <a href="handleiding/usb-dmx.html">USB-DMX-adapter</a>.</p>
+<beeld naam="es-net" alt="Het venster DMX-uitgangen" smal></li>
+<li><h2 id="patchen">Patch je lampen</h2>
+<p>Kies linksboven <strong>Opbouwen</strong> en dan <strong>Patch</strong>. Vertel rechts welke lampen je hebt:</p>
+<ol><li>Type <strong>Dimmer</strong>, aantal 4, naam Front. Druk op <strong>Toevoegen</strong>.</li><li>Type <strong>LED RGBW</strong>, aantal 6, naam Par. Druk weer op <strong>Toevoegen</strong>.</li></ol>
+<p>Nummer en DMX-adres vult Sterklicht zelf in. Zet op elke lamp het adres dat in de lijst staat, of vul bij <strong>Adres</strong> in wat je lampen al hebben. Voor andere lampen druk je op <strong>Zoeken…</strong>.</p>
+<beeld naam="es-patch" alt="Patch met vier frontlampen; rechts staan zes LED-pars klaar om toe te voegen"></li>
+<li><h2 id="licht">Maak licht</h2>
+<p>Ga naar <strong>Programmeren</strong>. Tik de lampen aan die je wilt gebruiken en zet ze op sterkte met de schuif <strong>Intensiteit</strong>. Of typ het, gevolgd door Enter:</p>
+<pre><code>1 thru 4 @ 60
+5 thru 10 @ 80</code></pre>
+<p>De pars zijn nu nog geselecteerd. Tik rechts op <strong>Kleur</strong> en kies een warme kleur in het wiel. De lampen volgen meteen.</p>
+<beeld naam="es-prog" alt="Programmeren: frontlampen op 60% en zes pars in warm oranje, klaar om op te nemen"></li>
+<li><h2 id="opnemen">Neem twee cues op</h2>
+<p>Druk op <strong>Opnemen</strong>. Dit is cue 1. Het licht blijft staan.</p>
+<p>Maak daarna het tweede beeld: het front lager, de pars vol en blauw. Druk weer op <strong>Opnemen</strong> voor cue 2. Een cue bewaart alleen wat er verandert; de rest loopt door uit de vorige cue.</p></li>
+<li><h2 id="spelen">Speel je show</h2>
+<p>Ga naar <strong>Spelen</strong>. Tik een cue aan, en dan op het label of een tijd om die te wijzigen: noem ze Opkomst en Avond, en geef cue 2 een fade van 5 seconden.</p>
+<p>Druk op <strong>Alles naar beginstand</strong> om vooraan te beginnen. Druk dan op <strong>GO</strong>, of op de spatiebalk.</p>
+<beeld naam="es-spelen" alt="Afspelen met de cues Opkomst en Avond"></li>
+</ol>
+<h2>Verder</h2>
+<ul><li>Teken je zaal en zie de bundels: <a href="handleiding/toneel.html">Toneel en Live licht</a></li><li>Werk sneller met <a href="handleiding/programmeren.html">groepen en presets</a></li><li>Laat het bewegen met <a href="handleiding/effecten.html">effecten</a></li><li>Bekijk een grotere show: <a href="handleiding/testshow.html">de testshow</a></li></ul>
+</div>
