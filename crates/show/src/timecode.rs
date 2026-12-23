@@ -6,6 +6,7 @@
 
 use std::fmt;
 use std::str::FromStr;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -145,7 +146,7 @@ impl FromStr for TimeCode {
             Some([m, s]) => TimeCode::new(0, *m, *s, 0),
             _ => None,
         };
-        t.ok_or_else(|| format!("\"{}\" is geen geldige tijdcode (bijv. 00:01:30:00)", s.trim()))
+        t.ok_or_else(|| tr!("\"{}\" is geen geldige tijdcode (bijv. 00:01:30:00)" => "\"{}\" is not a valid timecode (e.g. 00:01:30:00)", s.trim()))
     }
 }
 
@@ -180,7 +181,7 @@ impl FromStr for DayTime {
             _ => None,
         };
         t.map(|t| DayTime { h: t.h, m: t.m, s: t.s })
-            .ok_or_else(|| format!("\"{}\" is geen geldig tijdstip (bijv. 19:45)", s.trim()))
+            .ok_or_else(|| tr!("\"{}\" is geen geldig tijdstip (bijv. 19:45)" => "\"{}\" is not a valid clock time (e.g. 19:45)", s.trim()))
     }
 }
 

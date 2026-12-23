@@ -10,6 +10,7 @@ use std::net::{Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::ltc::LtcMsg;
@@ -82,13 +83,25 @@ impl Default for TimeSettings {
 impl TimeSettings {
     pub fn check(self) -> Result<Self, String> {
         if self.osc_port < 1024 {
-            return Err("de OSC-poort gaat van 1024 tot 65535".into());
+            return Err(tr(
+                "de OSC-poort gaat van 1024 tot 65535",
+                "the OSC port goes from 1024 to 65535",
+            )
+            .into());
         }
         if self.osc_port == 6454 {
-            return Err("poort 6454 is van Art-Net; kies een andere OSC-poort".into());
+            return Err(tr(
+                "poort 6454 is van Art-Net; kies een andere OSC-poort",
+                "port 6454 belongs to Art-Net; choose another OSC port",
+            )
+            .into());
         }
         if self.msc_device > 111 {
-            return Err("het apparaatnummer gaat van 0 tot 111".into());
+            return Err(tr(
+                "het apparaatnummer gaat van 0 tot 111",
+                "the device number goes from 0 to 111",
+            )
+            .into());
         }
         Ok(self)
     }
@@ -471,7 +484,10 @@ impl TimeCtl {
         let paused = self.show.lock().playback.paused();
         let (name, cmd) = match &m.cmd {
             MscCmd::Go { list: Some(l), .. } if l != "0" && l != "1" => {
-                return self.report(format!("MSC GO voor cuelijst {l}"), Err(ONE_LIST.into()));
+                return self.report(
+                    tr!("MSC GO voor cuelijst {l}" => "MSC GO for cue list {l}"),
+                    Err(one_list()),
+                );
             }
             MscCmd::Go { cue: Some(n), .. } => {
                 (format!("GO cue {n}"), Some(ShowCmd::GoTo { number: n.clone() }))
@@ -483,7 +499,10 @@ impl TimeCtl {
             MscCmd::Restore => ("RESTORE".into(), Some(ShowCmd::Blackout { on: Some(false) })),
             MscCmd::Reset => ("RESET".into(), Some(ShowCmd::Reset)),
             MscCmd::Other(n) => {
-                return self.report(format!("MSC-opdracht {n}"), Err("niet ondersteund".into()));
+                return self.report(
+                    tr!("MSC-opdracht {n}" => "MSC command {n}"),
+                    Err(tr("niet ondersteund", "not supported").into()),
+                );
             }
         };
         let result = match cmd {
@@ -500,7 +519,7 @@ impl TimeCtl {
             Ok(Some(Order::Cmd(c))) => self.show.apply(*c).map(|c| show_msgs(&self.show, c)),
             Err(e) => Err(e),
         };
-        self.report(format!("OSC {} van {from}", m.addr), result)
+        self.report(tr!("OSC {} van {from}" => "OSC {} from {from}", m.addr), result)
     }
 
     /// Onthoudt het laatste seintje voor Beheer, met de reden als het niet lukte.
@@ -519,7 +538,13 @@ impl TimeCtl {
     }
 }
 
-const ONE_LIST: &str = "alleen de hoofdlijst (1) kan van buitenaf";
+fn one_list() -> String {
+    tr(
+        "alleen de hoofdlijst (1) kan van buitenaf",
+        "only the main list (1) can be controlled externally",
+    )
+    .into()
+}
 
 fn set_trigger(number: CueNumber, trigger: Trigger) -> ShowCmd {
     ShowCmd::EditCue {
@@ -563,12 +588,18 @@ fn osc_order(m: &OscMsg) -> Result<Option<Order>, String> {
     };
     let pressed = number.is_none_or(|n| n > 0.0);
     let cue = |n: &str| n.parse::<CueNumber>().map(Action::Cue);
-    let unknown = || format!("{} bestaat niet", m.addr);
+    let unknown = || tr!("{} bestaat niet" => "{} does not exist", m.addr);
     let action = match parts[..] {
         ["cue"] => match value {
             Some(OscArg::Number(n)) => cue(&n.to_string())?,
             Some(OscArg::Text(t)) => cue(t)?,
-            _ => return Err("welke cue? Bijvoorbeeld /sterklicht/cue/5".into()),
+            _ => {
+                return Err(tr(
+                    "welke cue? Bijvoorbeeld /sterklicht/cue/5",
+                    "which cue? For example /sterklicht/cue/5",
+                )
+                .into())
+            }
         },
         ["cue", n] => cue(n)?,
         ["blackout"] if number.is_some() => {
@@ -657,7 +688,9 @@ fn run_artnet(ctl: TimeCtl) {
                 None
             }
             Ok(None) => None,
-            Err(e) => Some(format!("Kan niet luisteren op poort 6454: {e}")),
+            Err(e) => Some(
+                tr!("Kan niet luisteren op poort 6454: {e}" => "Cannot listen on port 6454: {e}"),
+            ),
         };
         let failed = error.is_some();
         ctl.lock().artnet_error = error;
@@ -691,7 +724,7 @@ fn run_osc(ctl: TimeCtl, screens: broadcast::Sender<String>) {
                     socket = Some((s.osc_port, u));
                 }
                 Err(e) => {
-                    let text = format!("Kan niet luisteren op poort {}: {e}", s.osc_port);
+                    let text = tr!("Kan niet luisteren op poort {}: {e}" => "Cannot listen on port {}: {e}", s.osc_port);
                     ctl.lock().osc_error = Some(text);
                     thread::sleep(Duration::from_secs(1));
                 }
@@ -903,7 +936,7 @@ mod tests {
         assert!(!c.show.lock().blackout);
         send(b"\x011\x002");
         assert_eq!(cue(&c), "3");
-        assert_eq!(c.info().last.unwrap(), format!("MSC GO voor cuelijst 2: {ONE_LIST}"));
+        assert_eq!(c.info().last.unwrap(), format!("MSC GO voor cuelijst 2: {}", one_list()));
         send(b"\x0199");
         assert_eq!(c.info().last.unwrap(), "MSC GO cue 99: cue 99 bestaat niet");
     }

@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen
+  Nederlands en English. Alle schermen, tablets en meldingen gaan meteen mee,
+  zonder dat het licht verandert.
 - **Effecten op muziek**: Sterklicht luistert mee via een lijningang of
   microfoon, vindt het tempo en laat effecten op de maat lopen. Per effect kies
   je hoeveel tellen een rondje duurt. Meetikken kan ook, op het scherm of met een
@@ -49,6 +52,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- De knop Beheer viel rechts buiten beeld als er iets in de programmer stond.
+  De bovenbalk maakt zich nu smaller, en op een klein scherm twee regels hoog.
 - Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,
   en de washes stonden smal en op strobe in plaats van breed en open.
 

@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use crate::artnet::ARTNET_PORT;
 use crate::nodes::{listen_socket, ReplySocket};
@@ -164,7 +165,9 @@ pub fn find(
         if sent {
             Ok(())
         } else {
-            Err(last.unwrap_or_else(|| io::Error::other("geen adres om te zoeken")))
+            Err(last.unwrap_or_else(|| {
+                io::Error::other(tr("geen adres om te zoeken", "no address to search"))
+            }))
         }
     };
     if flush {
@@ -235,7 +238,7 @@ impl ArtRdmLink {
                 SocketAddr::new(IpAddr::V4(self.node), ARTNET_PORT),
             )
             .map(|_| ())
-            .map_err(|e| format!("kon de node {} niet bereiken: {e}", self.node))
+            .map_err(|e| tr!("kon de node {} niet bereiken: {e}" => "could not reach node {}: {e}", self.node))
     }
 }
 

@@ -11,6 +11,7 @@
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -82,9 +83,9 @@ impl Library {
         flate2::read::GzDecoder::new(gz)
             .take(MAX_UNPACKED)
             .read_to_string(&mut text)
-            .map_err(|e| format!("bibliotheek niet leesbaar: {e}"))?;
-        let bundle: Bundle =
-            serde_json::from_str(&text).map_err(|e| format!("bibliotheek niet leesbaar: {e}"))?;
+            .map_err(|e| tr!("bibliotheek niet leesbaar: {e}" => "library not readable: {e}"))?;
+        let bundle: Bundle = serde_json::from_str(&text)
+            .map_err(|e| tr!("bibliotheek niet leesbaar: {e}" => "library not readable: {e}"))?;
         Ok(Self::new(bundle))
     }
 
@@ -92,11 +93,13 @@ impl Library {
     /// (knop Code › Download ZIP). `version` komt in de lijst te staan.
     pub fn from_ofl_zip(bytes: &[u8], version: &str) -> Result<Self, String> {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-            .map_err(|e| format!("dit is geen zip-bestand: {e}"))?;
+            .map_err(|e| tr!("dit is geen zip-bestand: {e}" => "this is not a zip file: {e}"))?;
         let mut bundle = Bundle { version: version.to_string(), ..Default::default() };
         let mut total = 0u64;
         for i in 0..zip.len() {
-            let mut f = zip.by_index(i).map_err(|e| format!("zip niet leesbaar: {e}"))?;
+            let mut f = zip
+                .by_index(i)
+                .map_err(|e| tr!("zip niet leesbaar: {e}" => "zip not readable: {e}"))?;
             if !f.is_file() {
                 continue;
             }
@@ -112,10 +115,11 @@ impl Library {
             }
             total += f.size();
             if total > MAX_UNPACKED {
-                return Err("zip is te groot".into());
+                return Err(tr("zip is te groot", "zip is too large").into());
             }
             let mut text = String::new();
-            f.read_to_string(&mut text).map_err(|e| format!("zip niet leesbaar: {e}"))?;
+            f.read_to_string(&mut text)
+                .map_err(|e| tr!("zip niet leesbaar: {e}" => "zip not readable: {e}"))?;
             let v: Value = match serde_json::from_str(&text) {
                 Ok(v) => v,
                 Err(_) => continue,
@@ -138,7 +142,11 @@ impl Library {
             }
         }
         if bundle.fixtures.is_empty() {
-            return Err("geen armaturen gevonden: is dit de zip van open-fixture-library?".into());
+            return Err(tr(
+                "geen armaturen gevonden: is dit de zip van open-fixture-library?",
+                "no fixtures found: is this the zip of open-fixture-library?",
+            )
+            .into());
         }
         Ok(Self::new(bundle))
     }
@@ -198,7 +206,9 @@ impl Library {
     pub fn fixture(&self, key: &str) -> Result<FixtureType, String> {
         let key = self.bundle.redirects.get(key).map(|r| r.to.as_str()).unwrap_or(key);
         if !self.bundle.fixtures.contains_key(key) {
-            return Err(format!("\"{key}\" staat niet in de bibliotheek"));
+            return Err(
+                tr!("\"{key}\" staat niet in de bibliotheek" => "\"{key}\" is not in the library"),
+            );
         }
         parse(&self.bundle, key)
     }

@@ -3,6 +3,7 @@
 //! andere MIDI-apparaten gebruiken dezelfde functies.
 
 use serde::{Deserialize, Serialize};
+use sterklicht_lang::tr;
 
 use sterklicht_show::{CueNumber, TimeCode};
 
@@ -81,24 +82,26 @@ impl Action {
             Action::Blackout => "Blackout".into(),
             Action::Grandmaster => "Grandmaster".into(),
             Action::Sub(id) => format!("Submaster {id}"),
-            Action::SubGo(id) => format!("GO cuelijst-fader {id}"),
-            Action::SubToggle(id) => format!("Submaster {id} aan/uit"),
-            Action::FxStop => "Effecten stoppen".into(),
-            Action::FxSpeed => "Snelheid alle effecten".into(),
-            Action::SubSpeed(id) => format!("Snelheid effecten submaster {id}"),
-            Action::SmokeStop => "Rook uit (noodstop)".into(),
-            Action::SmokeBurst => "Rookstoot".into(),
-            Action::SmokeHold => "Rook (vasthouden)".into(),
-            Action::HazeTimer => "Haze-timer aan/uit".into(),
-            Action::Group(id) => format!("Groep {id}"),
+            Action::SubGo(id) => tr!("GO cuelijst-fader {id}" => "GO cue list fader {id}"),
+            Action::SubToggle(id) => tr!("Submaster {id} aan/uit" => "Submaster {id} on/off"),
+            Action::FxStop => tr("Effecten stoppen", "Stop effects").into(),
+            Action::FxSpeed => tr("Snelheid alle effecten", "Speed of all effects").into(),
+            Action::SubSpeed(id) => {
+                tr!("Snelheid effecten submaster {id}" => "Speed of submaster {id} effects")
+            }
+            Action::SmokeStop => tr("Rook uit (noodstop)", "Smoke off (emergency stop)").into(),
+            Action::SmokeBurst => tr("Rookstoot", "Smoke burst").into(),
+            Action::SmokeHold => tr("Rook (vasthouden)", "Smoke (hold)").into(),
+            Action::HazeTimer => tr("Haze-timer aan/uit", "Haze timer on/off").into(),
+            Action::Group(id) => tr!("Groep {id}" => "Group {id}"),
             Action::Preset(id) => format!("Preset {id}"),
-            Action::Clear => "Programmer wissen".into(),
-            Action::Cue(n) => format!("GO naar cue {n}"),
-            Action::TcStart => "Tijdcode start/stop".into(),
-            Action::TcReset => "Tijdcode naar begin".into(),
-            Action::BeatTap => "Maat tikken".into(),
+            Action::Clear => tr("Programmer wissen", "Clear programmer").into(),
+            Action::Cue(n) => tr!("GO naar cue {n}" => "GO to cue {n}"),
+            Action::TcStart => tr("Tijdcode start/stop", "Timecode start/stop").into(),
+            Action::TcReset => tr("Tijdcode naar begin", "Timecode to start").into(),
+            Action::BeatTap => tr("Maat tikken", "Tap the beat").into(),
             Action::Macro(id) => format!("Macro {id}"),
-            Action::MacroStop => "Macro's stoppen".into(),
+            Action::MacroStop => tr("Macro's stoppen", "Stop macros").into(),
         }
     }
 }

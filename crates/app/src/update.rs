@@ -19,6 +19,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -205,15 +206,25 @@ fn latest_release() -> Result<Release, String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
     let resp = agent().get(&url).set("Accept", "application/vnd.github+json").call().map_err(
         |e| match e {
-            ureq::Error::Status(404, _) => "er is nog geen versie gepubliceerd".to_string(),
-            e => format!("geen verbinding met GitHub ({e})"),
+            ureq::Error::Status(404, _) => {
+                tr("er is nog geen versie gepubliceerd", "no version has been published yet")
+                    .to_string()
+            }
+            e => tr!("geen verbinding met GitHub ({e})" => "no connection to GitHub ({e})"),
         },
     )?;
-    let text = resp.into_string().map_err(|e| format!("onverwacht antwoord van GitHub: {e}"))?;
-    let r: Release =
-        serde_json::from_str(&text).map_err(|e| format!("onverwacht antwoord van GitHub: {e}"))?;
+    let text = resp.into_string().map_err(
+        |e| tr!("onverwacht antwoord van GitHub: {e}" => "unexpected answer from GitHub: {e}"),
+    )?;
+    let r: Release = serde_json::from_str(&text).map_err(
+        |e| tr!("onverwacht antwoord van GitHub: {e}" => "unexpected answer from GitHub: {e}"),
+    )?;
     if r.draft || r.prerelease {
-        return Err("er is nog geen definitieve versie gepubliceerd".into());
+        return Err(tr(
+            "er is nog geen definitieve versie gepubliceerd",
+            "no final version has been published yet",
+        )
+        .into());
     }
     Ok(r)
 }
@@ -308,15 +319,23 @@ impl UpdateCtl {
     }
 
     fn install_inner(&self, progress: &dyn Fn(UpdateInfo)) -> Result<bool, String> {
-        let rel =
-            self.release.lock().ok().and_then(|r| r.clone()).ok_or("zoek eerst naar updates")?;
+        let rel = self
+            .release
+            .lock()
+            .ok()
+            .and_then(|r| r.clone())
+            .ok_or(tr("zoek eerst naar updates", "check for updates first"))?;
         let latest = rel.tag_name.trim_start_matches(['v', 'V']).to_string();
         if !is_newer(&latest, CURRENT) {
-            return Err("je hebt de nieuwste versie al".into());
+            return Err(
+                tr("je hebt de nieuwste versie al", "you already have the latest version").into()
+            );
         }
         let how = how();
-        let asset = pick(&rel.assets, how)
-            .ok_or("geen bestand voor deze computer; download hem via de pagina")?;
+        let asset = pick(&rel.assets, how).ok_or(tr(
+            "geen bestand voor deze computer; download hem via de pagina",
+            "no file for this computer; download it from the page",
+        ))?;
         if how == "os" {
             // Honderden MB: rechtstreeks naar de schijf, niet via het geheugen.
             let inbox = std::path::Path::new(OS_INBOX);
@@ -332,16 +351,27 @@ impl UpdateCtl {
             "installer" => {
                 let path = std::env::temp_dir().join(format!("Sterklicht-{latest}-setup.exe"));
                 std::fs::write(&path, &bytes)
-                    .map_err(|e| format!("kan de installer niet bewaren: {e}"))?;
+                    .map_err(|e| tr!("kan de installer niet bewaren: {e}" => "cannot save the installer: {e}"))?;
                 std::process::Command::new(&path)
                     .spawn()
-                    .map_err(|e| format!("kan de installer niet starten: {e}"))?;
-                self.set(|i| i.busy = Some("De installer is gestart. Sterklicht sluit af…".into()));
+                    .map_err(|e| tr!("kan de installer niet starten: {e}" => "cannot start the installer: {e}"))?;
+                self.set(|i| {
+                    i.busy = Some(
+                        tr(
+                            "De installer is gestart. Sterklicht sluit af…",
+                            "The installer has started. Sterklicht is closing…",
+                        )
+                        .into(),
+                    )
+                });
                 progress(self.info());
                 Ok(true)
             }
             "appimage" => {
-                let target = appimage().ok_or("niet gestart vanuit een AppImage")?;
+                let target = appimage().ok_or(tr(
+                    "niet gestart vanuit een AppImage",
+                    "not started from an AppImage",
+                ))?;
                 replace_file(&target, &bytes)?;
                 self.set(|i| {
                     i.busy = None;
@@ -349,7 +379,11 @@ impl UpdateCtl {
                 });
                 Ok(false)
             }
-            _ => Err("download de nieuwe versie via de pagina".into()),
+            _ => Err(tr(
+                "download de nieuwe versie via de pagina",
+                "download the new version from the page",
+            )
+            .into()),
         }
     }
 
@@ -381,7 +415,7 @@ impl UpdateCtl {
                     progress(self.info());
                 }
             }
-            job.join().unwrap_or_else(|_| Err("interne fout".into()))
+            job.join().unwrap_or_else(|_| Err(tr("interne fout", "internal error").into()))
         });
         // De dienst zegt zelf het duidelijkst wat er misging.
         result.map_err(|e| system_info().and_then(|i| i.error).unwrap_or(e))?;
@@ -395,7 +429,7 @@ impl UpdateCtl {
         path: &std::path::Path,
         progress: &dyn Fn(UpdateInfo),
     ) -> Result<(), String> {
-        let err = |e| format!("kan de update niet bewaren: {e}");
+        let err = |e| tr!("kan de update niet bewaren: {e}" => "cannot save the update: {e}");
         let mut file = std::fs::File::create(path).map_err(err)?;
         self.download(asset, &mut file, progress)?;
         file.sync_all().map_err(err)
@@ -410,7 +444,7 @@ impl UpdateCtl {
         let resp = agent()
             .get(&asset.browser_download_url)
             .call()
-            .map_err(|e| format!("downloaden mislukt: {e}"))?;
+            .map_err(|e| tr!("downloaden mislukt: {e}" => "download failed: {e}"))?;
         let total = resp
             .header("Content-Length")
             .and_then(|v| v.parse::<u64>().ok())
@@ -421,31 +455,40 @@ impl UpdateCtl {
         let mut buf = [0u8; 64 * 1024];
         let mut shown = u64::MAX;
         loop {
-            let n = reader.read(&mut buf).map_err(|e| format!("downloaden mislukt: {e}"))?;
+            let n = reader
+                .read(&mut buf)
+                .map_err(|e| tr!("downloaden mislukt: {e}" => "download failed: {e}"))?;
             if n == 0 {
                 break;
             }
-            out.write_all(&buf[..n]).map_err(|e| format!("kan de download niet bewaren: {e}"))?;
+            out.write_all(&buf[..n]).map_err(
+                |e| tr!("kan de download niet bewaren: {e}" => "cannot save the download: {e}"),
+            )?;
             size += n as u64;
             let pct = (size * 100 / total).min(100);
             if pct / 5 != shown {
                 shown = pct / 5;
-                self.set(|i| i.busy = Some(format!("Downloaden… {pct}%")));
+                self.set(|i| i.busy = Some(tr!("Downloaden… {pct}%" => "Downloading… {pct}%")));
                 progress(self.info());
             }
         }
         if asset.size > 0 && size != asset.size {
-            return Err("de download is niet compleet; probeer het opnieuw".into());
+            return Err(tr(
+                "de download is niet compleet; probeer het opnieuw",
+                "the download is incomplete; try again",
+            )
+            .into());
         }
         Ok(())
     }
 
     /// Start het (nieuwe) AppImage; daarna sluit deze Sterklicht af.
     pub fn restart(&self) -> Result<(), String> {
-        let path = appimage().ok_or("niet gestart vanuit een AppImage")?;
-        std::process::Command::new(&path)
-            .spawn()
-            .map_err(|e| format!("kan Sterklicht niet opnieuw starten: {e}"))?;
+        let path = appimage()
+            .ok_or(tr("niet gestart vanuit een AppImage", "not started from an AppImage"))?;
+        std::process::Command::new(&path).spawn().map_err(
+            |e| tr!("kan Sterklicht niet opnieuw starten: {e}" => "cannot restart Sterklicht: {e}"),
+        )?;
         Ok(())
     }
 }
@@ -467,7 +510,11 @@ pub(crate) fn run_unit(unit: &str) -> Result<(), String> {
 /// Sterklicht OS: terug naar de vorige versie. Daarna opnieuw opstarten.
 pub fn go_back() -> Result<(), String> {
     if os_version().is_none() {
-        return Err("teruggaan kan alleen op Sterklicht OS".into());
+        return Err(tr(
+            "teruggaan kan alleen op Sterklicht OS",
+            "going back is only possible on Sterklicht OS",
+        )
+        .into());
     }
     run_unit(OS_BACK_UNIT).map_err(|e| system_info().and_then(|i| i.error).unwrap_or(e))
 }
@@ -475,18 +522,21 @@ pub fn go_back() -> Result<(), String> {
 /// Zet de lichttafel-computer uit of herstart hem (alleen op Sterklicht OS).
 pub fn power(reboot: bool) -> Result<(), String> {
     if os_version().is_none() {
-        return Err("uitzetten kan alleen op Sterklicht OS".into());
+        return Err(tr(
+            "uitzetten kan alleen op Sterklicht OS",
+            "switching off is only possible on Sterklicht OS",
+        )
+        .into());
     }
     let what = if reboot { "reboot" } else { "poweroff" };
-    let out = std::process::Command::new("systemctl")
-        .arg(what)
-        .output()
-        .map_err(|e| format!("kan de computer niet uitzetten: {e}"))?;
+    let out = std::process::Command::new("systemctl").arg(what).output().map_err(
+        |e| tr!("kan de computer niet uitzetten: {e}" => "cannot switch off the computer: {e}"),
+    )?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "kan de computer niet uitzetten: {}",
+        Err(tr!(
+            "kan de computer niet uitzetten: {}" => "cannot switch off the computer: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ))
     }
@@ -496,16 +546,16 @@ pub fn power(reboot: bool) -> Result<(), String> {
 fn replace_file(target: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     let tmp = target.with_extension("download");
     std::fs::write(&tmp, bytes)
-        .map_err(|e| format!("kan niet schrijven naast {}: {e}", target.display()))?;
+        .map_err(|e| tr!("kan niet schrijven naast {}: {e}" => "cannot write next to {}: {e}", target.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))
-            .map_err(|e| format!("kan het nieuwe bestand niet uitvoerbaar maken: {e}"))?;
+            .map_err(|e| tr!("kan het nieuwe bestand niet uitvoerbaar maken: {e}" => "cannot make the new file executable: {e}"))?;
     }
     std::fs::rename(&tmp, target).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
-        format!("kan {} niet vervangen: {e}", target.display())
+        tr!("kan {} niet vervangen: {e}" => "cannot replace {}: {e}", target.display())
     })
 }
 

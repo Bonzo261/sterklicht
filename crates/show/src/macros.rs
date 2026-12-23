@@ -8,6 +8,7 @@
 //! Het uitvoeren zelf zit in het programma (`crates/app/src/macros.rs`).
 
 use serde::{Deserialize, Serialize};
+use sterklicht_lang::tr;
 
 use crate::cue::CueNumber;
 
@@ -112,22 +113,25 @@ pub struct Macro {
 
 impl MacroStep {
     fn check(&self) -> Result<(), String> {
-        seconds(self.wait, "de wachttijd")?;
+        seconds(self.wait, tr("de wachttijd", "the wait time"))?;
         match &self.action {
             MacroAction::Sub { level, fade, .. } | MacroAction::Grandmaster { level, fade } => {
                 if !(0.0..=100.0).contains(level) {
-                    return Err("een stand gaat van 0 tot 100%".into());
+                    return Err(
+                        tr("een stand gaat van 0 tot 100%", "a level goes from 0 to 100%").into()
+                    );
                 }
-                seconds(*fade, "de fadetijd")
+                seconds(*fade, tr("de fadetijd", "the fade time"))
             }
             MacroAction::FxSpeed { speed } if !(0.25..=4.0).contains(speed) => {
-                Err("de effectsnelheid gaat van ¼ tot 4".into())
+                Err(tr("de effectsnelheid gaat van ¼ tot 4", "the effect speed goes from ¼ to 4")
+                    .into())
             }
             MacroAction::Command { text } if text.trim().is_empty() => {
-                Err("vul een commando in".into())
+                Err(tr("vul een commando in", "enter a command").into())
             }
             MacroAction::Command { text } if text.chars().count() > 200 => {
-                Err("het commando is te lang".into())
+                Err(tr("het commando is te lang", "the command is too long").into())
             }
             _ => Ok(()),
         }
@@ -138,7 +142,9 @@ fn seconds(v: f64, what: &str) -> Result<(), String> {
     if (0.0..=MAX_SECONDS).contains(&v) {
         Ok(())
     } else {
-        Err(format!("{what} gaat van 0 tot {MAX_SECONDS} seconden"))
+        Err(
+            tr!("{what} gaat van 0 tot {MAX_SECONDS} seconden" => "{what} goes from 0 to {MAX_SECONDS} seconds"),
+        )
     }
 }
 
@@ -164,19 +170,25 @@ impl Macros {
     ) -> Result<u32, String> {
         let id = id.unwrap_or_else(|| self.list.iter().map(|m| m.id).max().unwrap_or(0) + 1);
         if id == 0 {
-            return Err("macronummers beginnen bij 1".into());
+            return Err(tr("macronummers beginnen bij 1", "macro numbers start at 1").into());
         }
         if steps.is_empty() {
-            return Err("een macro heeft minstens één stap nodig".into());
+            return Err(tr(
+                "een macro heeft minstens één stap nodig",
+                "a macro needs at least one step",
+            )
+            .into());
         }
         if steps.len() > MAX_STEPS {
-            return Err(format!("een macro heeft hooguit {MAX_STEPS} stappen"));
+            return Err(
+                tr!("een macro heeft hooguit {MAX_STEPS} stappen" => "a macro has at most {MAX_STEPS} steps"),
+            );
         }
         for (i, s) in steps.iter().enumerate() {
-            s.check().map_err(|e| format!("stap {}: {e}", i + 1))?;
+            s.check().map_err(|e| tr!("stap {}: {e}" => "step {}: {e}", i + 1))?;
         }
         if self.get(id).is_none() && self.list.len() >= MAX_MACROS {
-            return Err(format!("hooguit {MAX_MACROS} macro's"));
+            return Err(tr!("hooguit {MAX_MACROS} macro's" => "at most {MAX_MACROS} macros"));
         }
         let name: String = name.trim().chars().take(40).collect();
         let name = if name.is_empty() { format!("Macro {id}") } else { name };

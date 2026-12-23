@@ -9,6 +9,7 @@
 //!   precies terugkomt.
 
 use serde::{Deserialize, Serialize};
+use sterklicht_lang::tr;
 
 use sterklicht_core::CHANNELS;
 
@@ -57,19 +58,25 @@ impl Submasters {
         merge: bool,
     ) -> Result<(), String> {
         if id == 0 || id > 99 {
-            return Err("submasters gaan van 1 tot 99".into());
+            return Err(tr("submasters gaan van 1 tot 99", "submasters go from 1 to 99").into());
         }
         if values.is_empty() && effects.is_empty() {
-            return Err("de programmer is leeg; zet eerst iets klaar".into());
+            return Err(tr(
+                "de programmer is leeg; zet eerst iets klaar",
+                "the programmer is empty; set something up first",
+            )
+            .into());
         }
         if let Some(s) = self.list.iter_mut().find(|s| s.id == id) {
             if s.cues.is_some() {
-                return Err(format!(
-                    "submaster {id} is een cuelijst-fader; neem daar een cue op in plaats van waarden"
+                return Err(tr!(
+                    "submaster {id} is een cuelijst-fader; neem daar een cue op in plaats van waarden" => "submaster {id} is a cue list fader; record a cue on it instead of values"
                 ));
             }
             if s.group.is_some() {
-                return Err(format!("submaster {id} is een groepsmaster; kies een ander nummer"));
+                return Err(
+                    tr!("submaster {id} is een groepsmaster; kies een ander nummer" => "submaster {id} is a group master; choose another number"),
+                );
             }
             if !name.trim().is_empty() {
                 s.name = name;
@@ -92,12 +99,15 @@ impl Submasters {
     /// Maakt een lege cuelijst-fader.
     pub fn add_list(&mut self, id: u32, name: String) -> Result<(), String> {
         if id == 0 || id > 99 {
-            return Err("submasters gaan van 1 tot 99".into());
+            return Err(tr("submasters gaan van 1 tot 99", "submasters go from 1 to 99").into());
         }
         if self.get(id).is_some() {
-            return Err(format!("submaster {id} bestaat al; kies een ander nummer"));
+            return Err(
+                tr!("submaster {id} bestaat al; kies een ander nummer" => "submaster {id} already exists; choose another number"),
+            );
         }
-        let name = if name.trim().is_empty() { format!("Cuelijst {id}") } else { name };
+        let name =
+            if name.trim().is_empty() { tr!("Cuelijst {id}" => "Cue list {id}") } else { name };
         self.list.push(Submaster {
             id,
             name,
@@ -113,12 +123,15 @@ impl Submasters {
     /// Maakt een groepsmaster voor groep `group`.
     pub fn add_group_master(&mut self, id: u32, group: u32, name: String) -> Result<(), String> {
         if id == 0 || id > 99 {
-            return Err("submasters gaan van 1 tot 99".into());
+            return Err(tr("submasters gaan van 1 tot 99", "submasters go from 1 to 99").into());
         }
         if self.get(id).is_some() {
-            return Err(format!("submaster {id} bestaat al; kies een ander nummer"));
+            return Err(
+                tr!("submaster {id} bestaat al; kies een ander nummer" => "submaster {id} already exists; choose another number"),
+            );
         }
-        let name = if name.trim().is_empty() { format!("Groep {group}") } else { name };
+        let name =
+            if name.trim().is_empty() { tr!("Groep {group}" => "Group {group}") } else { name };
         self.list.push(Submaster {
             id,
             name,
@@ -136,10 +149,10 @@ impl Submasters {
         self.list
             .iter_mut()
             .find(|s| s.id == id)
-            .ok_or_else(|| format!("submaster {id} bestaat niet"))?
+            .ok_or_else(|| tr!("submaster {id} bestaat niet" => "submaster {id} does not exist"))?
             .cues
             .as_mut()
-            .ok_or_else(|| format!("submaster {id} is geen cuelijst-fader"))
+            .ok_or_else(|| tr!("submaster {id} is geen cuelijst-fader" => "submaster {id} is not a cue list fader"))
     }
 
     /// Hoogste effect-id op de submasters.

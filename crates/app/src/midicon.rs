@@ -29,6 +29,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::midicon::PAGES;
@@ -206,11 +207,13 @@ impl McState {
     /// Geeft een element een eigen functie (`Some`) of zet het terug naar de standaard (`None`).
     pub fn assign(&mut self, el: McElement, action: Option<Option<Action>>) -> Result<(), String> {
         if !el.valid() {
-            return Err("dat element bestaat niet".into());
+            return Err(tr("dat element bestaat niet", "that element does not exist").into());
         }
         if let Some(Some(a)) = action {
             if !fits(el, a) {
-                return Err(format!("{} past niet op dit element", a.label()));
+                return Err(
+                    tr!("{} past niet op dit element" => "{} does not fit this element", a.label()),
+                );
             }
         }
         self.custom.retain(|c| c.element != el);

@@ -15,7 +15,7 @@ function dipCell(address) {
   const on = bits.map((b, i) => (b ? i + 1 : 0)).filter(Boolean);
   return el("td", { class: "dip" },
     el("span", { class: "dipbox" }, bits.map((b, i) => el("span", { class: b ? "sw on" : "sw" }, el("i"), el("small", null, String(i + 1))))),
-    el("div", { class: "dipon" }, on.length ? "aan: " + on.join(", ") : "alles uit"));
+    el("div", { class: "dipon" }, on.length ? tx`aan: ${on.join(", ")}` : tx("alles uit")));
 }
 
 function rigY(id) { const r = (S.show.stage.positions || []).find((q) => q.id === id); return r ? (r.y1 + r.y2) / 2 : 0; }
@@ -36,7 +36,7 @@ function sortedFixtures(order) {
   return list;
 }
 
-function fmtM(v) { return (Math.round(v * 100) / 100).toString().replace(".", ","); }
+function fmtM(v) { return (Math.round(v * 100) / 100).toString().replace(".", DEC); }
 
 function printPlan(list) {
   const NS = "http://www.w3.org/2000/svg";
@@ -64,8 +64,8 @@ function printPlan(list) {
   for (let x = 1; x < sd.width; x++) root.append(s("line", { class: "grid", x1: x, y1: 0, x2: x, y2: sd.depth }));
   for (let y = 1; y < sd.depth; y++) root.append(s("line", { class: "grid", x1: 0, y1: y, x2: sd.width, y2: y }));
   root.append(s("line", { class: "edge", x1: 0, y1: sd.depth, x2: sd.width, y2: sd.depth }));
-  root.append(s("text", { class: "aud", x: sd.width / 2, y: sd.depth - Math.max(-au, minY) + 1.1, "text-anchor": "middle" }, "PUBLIEK"));
-  root.append(s("text", { class: "dim", x: sd.width, y: -0.4, "text-anchor": "end" }, fmtM(sd.width) + " × " + fmtM(sd.depth) + " m · raster 1 m"));
+  root.append(s("text", { class: "aud", x: sd.width / 2, y: sd.depth - Math.max(-au, minY) + 1.1, "text-anchor": "middle" }, tx("PUBLIEK")));
+  root.append(s("text", { class: "dim", x: sd.width, y: -0.4, "text-anchor": "end" }, tx`${fmtM(sd.width)} × ${fmtM(sd.depth)} m · raster 1 m`));
   for (const f of list) {
     const p = places[f.number]; if (!p) continue;
     const g = s("g", { transform: "translate(" + p.x + " " + (sd.depth - p.y) + ")" });
@@ -87,13 +87,11 @@ function buildPrintout() {
   const now = new Date();
   const out = $("printout"); out.replaceChildren();
   out.append(el("header", null,
-    el("h1", null, "Patchlijst" + (S.show.name ? " · " + S.show.name : "")),
-    el("div", null, list.length + (list.length === 1 ? " armatuur" : " armaturen") + " · gesorteerd " +
-      ({ number: "op nummer", address: "op adres", place: "op plek" })[order] + " · " +
-      now.toLocaleDateString("nl-NL") + " " + now.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }))));
-  const head = ["", "Nr", "Naam", "Type", "Modus", "Adres", "Kan.", "t/m"];
-  if (dip) head.push("DIP-switches");
-  if (anyPlaced) head.push("Ophangpunt", "Plek (x · y · hoogte)");
+    el("h1", null, tx`Patchlijst${S.show.name ? " · " + S.show.name : ""}`),
+    el("div", null, tx`${list.length + (list.length === 1 ? tx(" armatuur") : tx(" armaturen"))} · gesorteerd ${({ number: tx("op nummer"), address: tx("op adres"), place: tx("op plek") })[order]} · ${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}`)));
+  const head = ["", tx("Nr"), tx("Naam"), "Type", tx("Modus"), tx("Adres"), tx("Kan."), tx("t/m")];
+  if (dip) head.push(tx("DIP-switches"));
+  if (anyPlaced) head.push(tx("Ophangpunt"), tx("Plek (x · y · hoogte)"));
   const body = el("tbody");
   let lastUni = null;
   for (const f of list) {
@@ -107,7 +105,7 @@ function buildPrintout() {
       el("td", { class: "nr" }, String(f.number)),
       el("td", null, f.label || ""),
       el("td", null, f.type_name),
-      el("td", null, f.mode),
+      el("td", null, txMode(f.mode)),
       el("td", { class: "addr" }, f.universe + "." + f.address),
       el("td", null, String(f.footprint)),
       el("td", null, f.universe + "." + (f.address + f.footprint - 1)),
@@ -116,17 +114,17 @@ function buildPrintout() {
       anyPlaced ? el("td", null, p ? fmtM(p.x) + " · " + fmtM(p.y) + " · " + fmtM(p.height) + " m" : "–") : null));
   }
   out.append(el("table", null, el("thead", null, el("tr", null, head.map((h) => el("th", null, h)))), body));
-  out.append(el("p", { class: "foot" }, "Adres = universe.startadres. Plek: x vanaf links (gezien vanuit de zaal), y vanaf de voorrand. Vakje vooraan om af te vinken."));
+  out.append(el("p", { class: "foot" }, tx("Adres = universe.startadres. Plek: x vanaf links (gezien vanuit de zaal), y vanaf de voorrand. Vakje vooraan om af te vinken.")));
   if (plan && anyPlaced) {
-    out.append(el("section", { class: "planpage" }, el("h2", null, "Toneelplattegrond"), printPlan(list)));
+    out.append(el("section", { class: "planpage" }, el("h2", null, tx("Toneelplattegrond")), printPlan(list)));
   }
 }
 
 $("patch-print").onclick = () => {
-  if (!fixtures().length) { message("Nog niets gepatcht om af te drukken.", true); return; }
+  if (!fixtures().length) { message(tx("Nog niets gepatcht om af te drukken."), true); return; }
   const placed = Object.keys((S.show.stage && S.show.stage.places) || {}).length > 0;
   $("pr-plan").disabled = !placed;
-  $("pr-plan").parentElement.title = placed ? "" : "Zet eerst lampen op het toneel (tabblad Toneel).";
+  $("pr-plan").parentElement.title = placed ? "" : tx("Zet eerst lampen op het toneel (tabblad Toneel).");
   $("printdlg").showModal();
 };
 for (const b of document.querySelectorAll("#pr-order button")) b.onclick = () => {

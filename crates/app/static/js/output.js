@@ -27,9 +27,9 @@ function buildOut() {
       const [f, off] = fx;
       if (off === 0) { shade = !shade; cell.classList.add("start"); cell.append(el("span", { class: "fx" }, String(f.number))); }
       cell.classList.add(shade ? "fa" : "fb");
-      cell.title = "Kanaal " + ch + " · armatuur " + f.number + (f.label ? " " + f.label : "") + " (" + f.type_name + "), kanaal " + (off + 1) + " van " + f.footprint;
+      cell.title = tx`Kanaal ${ch} · armatuur ${f.number}${f.label ? " " + f.label : ""} (${f.type_name}), kanaal ${off + 1} van ${f.footprint}`;
     } else {
-      cell.title = "Kanaal " + ch + " · niet gepatcht";
+      cell.title = tx`Kanaal ${ch} · niet gepatcht`;
     }
     cell.onclick = () => message(cell.title + " = " + fmtOut(out.values[ch - 1] || 0));
     grid.append(cell);
@@ -40,7 +40,7 @@ function buildOut() {
 function fmtOut(v) {
   if (out.unit === "dmx") return String(v);
   const p = Math.round(v / 255 * 100);
-  return p === 100 ? "Vol" : p + "%";
+  return p === 100 ? tx("Vol") : p + "%";
 }
 
 function renderOut() {

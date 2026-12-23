@@ -3,21 +3,21 @@
 
 /** Hoe het met de maat gaat, met of er iets mis is. */
 function musicState(m) {
-  if (!m.settings.on) return ["luistert niet mee", false];
+  if (!m.settings.on) return [tx("luistert niet mee"), false];
   if (m.error) return [m.error, true];
-  if (m.found) return ["maat gevonden", false];
-  if (!m.level) return ["geen geluid op de ingang", true];
-  return ["zoekt de maat…", false];
+  if (m.found) return [tx("maat gevonden"), false];
+  if (!m.level) return [tx("geen geluid op de ingang"), true];
+  return [tx("zoekt de maat…"), false];
 }
 
 /** Een balk: vier tellen, het tempo, meeluisteren en meetikken. */
 function beatBar(box) {
   const dots = [0, 1, 2, 3].map(() => el("i"));
   const bpm = el("b"), state = el("span", { class: "small" });
-  const listen = el("button", { type: "button", title: "Luister mee via de geluidsingang (kies hem in Beheer › Muziek)",
-    onclick: () => send({ type: "music_listen", on: !S.music.settings.on }) }, "Meeluisteren");
+  const listen = el("button", { type: "button", title: tx("Luister mee via de geluidsingang (kies hem in Beheer › Muziek)"),
+    onclick: () => send({ type: "music_listen", on: !S.music.settings.on }) }, tx("Meeluisteren"));
   // Bij het indrukken al, want loslaten komt te laat.
-  const tap = el("button", { type: "button", title: "Tik mee op de maat. De eerste tik is de 1; vanaf vier tikken geldt ook het tempo." }, "Tik mee");
+  const tap = el("button", { type: "button", title: tx("Tik mee op de maat. De eerste tik is de 1; vanaf vier tikken geldt ook het tempo.") }, tx("Tik mee"));
   tap.addEventListener("pointerdown", (e) => { if (e.button === 0) cmd("beat_tap"); });
   tap.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); cmd("beat_tap"); } });
   box.append(el("span", { class: "tellen", "aria-hidden": "true" }, dots), bpm, state, el("span", { class: "spacer" }), listen, tap);
@@ -51,7 +51,7 @@ function renderMusicAdmin(m) {
   if (document.activeElement !== $("mu-early")) $("mu-early").value = s.early_ms;
   $("mu-level").style.width = m.level * 10 + "%";
   const [text, bad] = musicState(m);
-  $("mu-state").textContent = "Nu: " + text + (m.found ? ", " + m.bpm + " BPM" : "") + ".";
+  $("mu-state").textContent = tx("Nu: ") + text + (m.found ? ", " + m.bpm + " BPM" : "") + ".";
   $("mu-state").classList.toggle("warn", bad);
 }
 function saveMusic() {

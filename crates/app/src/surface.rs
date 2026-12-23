@@ -35,6 +35,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::{ControlEvent, Feedback, SharedSurface, SurfaceMsg};
@@ -154,7 +155,11 @@ impl PanelMidi {
     /// Zet om naar de indeling van de MIDI-laag, of zegt wat er niet klopt.
     pub fn to_map(self) -> Result<sterklicht_control::Bcf2000Map, String> {
         if !(1..=16).contains(&self.channel) {
-            return Err("Het MIDI-kanaal gaat van 1 tot 16.".into());
+            return Err(tr(
+                "Het MIDI-kanaal gaat van 1 tot 16.",
+                "The MIDI channel goes from 1 to 16.",
+            )
+            .into());
         }
         let m = sterklicht_control::Bcf2000Map {
             channel: self.channel - 1,
@@ -671,7 +676,7 @@ pub fn assign(
     if !element.valid() {
         return Err("die knop ligt vast".into());
     }
-    let mut i = info.lock().map_err(|_| "interne fout".to_string())?;
+    let mut i = info.lock().map_err(|_| tr("interne fout", "internal error").to_string())?;
     i.custom.retain(|c| !(c.mode == mode && c.element == element));
     if let Some(action) = action {
         i.custom.push(PanelAssign { mode, element, action });

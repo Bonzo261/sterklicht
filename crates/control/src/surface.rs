@@ -7,6 +7,7 @@
 //! alleen een nieuwe driver die deze twee typen vertaalt.
 
 use std::io;
+use sterklicht_lang::tr;
 
 /// Iets wat de gebruiker op een paneel doet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +50,10 @@ pub trait Surface: Send {
     /// Zet de indeling die Sterklicht verwacht op het paneel zelf (als het
     /// paneel dat kan). Duurt een paar seconden.
     fn program(&mut self) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "dit paneel kan niet worden ingesteld"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            tr("dit paneel kan niet worden ingesteld", "this panel cannot be set up"),
+        ))
     }
 }
 

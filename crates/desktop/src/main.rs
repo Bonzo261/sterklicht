@@ -9,6 +9,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use clap::Parser;
 use sterklicht::{start, sterklicht_running, Args, Running};
@@ -70,14 +71,14 @@ fn watch_load(app: tauri::AppHandle, loaded: Arc<AtomicBool>, url: String) {
         log::warn!("Venster laadt de pagina niet na {LOAD_TIMEOUT_SECS} s");
         let a = app.clone();
         app.dialog()
-            .message(format!(
-                "Het venster laat de bedienpagina niet zien. Op Linux ligt dat meestal aan het systeemonderdeel WebKitGTK.\n\nSterklicht zelf draait wel. Wil je in de browser verder ({url})? Afsluiten gaat dan via Beheer › Sterklicht afsluiten."
+            .message(tr!(
+                "Het venster laat de bedienpagina niet zien. Op Linux ligt dat meestal aan het systeemonderdeel WebKitGTK.\n\nSterklicht zelf draait wel. Wil je in de browser verder ({url})? Afsluiten gaat dan via Beheer › Sterklicht afsluiten." => "The window does not show the control page. On Linux this is usually caused by the system component WebKitGTK.\n\nSterklicht itself is running. Do you want to continue in the browser ({url})? You then quit via Settings › Program › Quit Sterklicht."
             ))
             .title("Sterklicht")
             .kind(MessageDialogKind::Warning)
             .buttons(MessageDialogButtons::OkCancelCustom(
-                "Open in de browser".into(),
-                "Wachten".into(),
+                tr("Open in de browser", "Open in the browser").into(),
+                tr("Wachten", "Wait").into(),
             ))
             .show(move |yes| {
                 if !yes {
@@ -121,11 +122,13 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let handle = app.handle().clone();
+            // Ook een melding vóór het starten al in de gekozen taal.
+            sterklicht::load_language();
             if sterklicht_running(args.port) {
                 error_box(
                     &handle,
-                    &format!(
-                        "Sterklicht draait al op deze computer (poort {}), misschien de browserversie. Sluit die eerst via Beheer › Sterklicht afsluiten.",
+                    &tr!(
+                        "Sterklicht draait al op deze computer (poort {}), misschien de browserversie. Sluit die eerst via Beheer › Sterklicht afsluiten." => "Sterklicht is already running on this computer (port {}), possibly the browser version. Close it first via Settings › Program › Quit Sterklicht.",
                         args.port
                     ),
                 );
@@ -185,12 +188,12 @@ fn main() {
                 let app = window.app_handle().clone();
                 window
                     .dialog()
-                    .message("De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast.")
-                    .title("Sterklicht afsluiten?")
+                    .message(tr("De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast.", "The show is saved. All screens and tablets lose their connection. DMX nodes usually hold the last look."))
+                    .title(tr("Sterklicht afsluiten?", "Quit Sterklicht?"))
                     .kind(MessageDialogKind::Warning)
                     .buttons(MessageDialogButtons::OkCancelCustom(
-                        "Afsluiten".into(),
-                        "Annuleren".into(),
+                        tr("Afsluiten", "Quit").into(),
+                        tr("Annuleren", "Cancel").into(),
                     ))
                     .show(move |yes| {
                         if yes {

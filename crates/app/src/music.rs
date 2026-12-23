@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::sound_input::{self, AudioInput, Heard, SoundInput, Steer, Want};
+use sterklicht_lang::tr;
 use tokio::sync::broadcast;
 
 use crate::show::ShowControl;
@@ -184,10 +185,14 @@ pub struct MusicSettings {
 impl MusicSettings {
     pub fn check(self) -> Result<Self, String> {
         if self.channel > 64 {
-            return Err("het kanaal gaat van 1 tot 64".into());
+            return Err(
+                tr("het kanaal gaat van 1 tot 64", "the channel ranges from 1 to 64").into()
+            );
         }
         if self.early_ms.abs() > MAX_EARLY {
-            return Err(format!("eerder of later kan hooguit {MAX_EARLY} milliseconden"));
+            return Err(
+                tr!("eerder of later kan hooguit {MAX_EARLY} milliseconden" => "earlier or later can be at most {MAX_EARLY} milliseconds"),
+            );
         }
         Ok(self)
     }

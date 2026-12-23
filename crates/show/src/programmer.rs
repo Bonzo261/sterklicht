@@ -5,6 +5,7 @@
 //! neemt de cuelijst het weer over.
 
 use serde::{Deserialize, Serialize};
+use sterklicht_lang::tr;
 
 use crate::command::{self, Action, Command, Item};
 use crate::file::Show;
@@ -181,7 +182,10 @@ impl Programmer {
 
     /// Past een preset toe op de selectie (alleen armaturen die erin staan).
     pub fn apply_preset(&mut self, show: &Show, id: u32) -> Result<usize, String> {
-        let p = show.palettes.preset(id).ok_or_else(|| format!("preset {id} bestaat niet"))?;
+        let p = show
+            .palettes
+            .preset(id)
+            .ok_or_else(|| tr!("preset {id} bestaat niet" => "preset {id} does not exist"))?;
         let mut n = 0;
         for f in &self.active() {
             let (Some(attrs), Some(r)) = (p.values.get(f), show.patch.get(*f)) else { continue };
@@ -205,7 +209,9 @@ impl Programmer {
         }
         self.values.retain(|_, m| !m.is_empty());
         if n == 0 {
-            return Err(format!("preset {id} heeft geen waarden voor de geselecteerde armaturen"));
+            return Err(
+                tr!("preset {id} heeft geen waarden voor de geselecteerde armaturen" => "preset {id} has no values for the selected fixtures"),
+            );
         }
         Ok(n)
     }
@@ -230,38 +236,46 @@ impl Programmer {
         match command::parse(input)? {
             Command::Clear => {
                 self.clear();
-                Ok("Programmer leeg".into())
+                Ok(tr("Programmer leeg", "Programmer cleared").into())
             }
             Command::Apply { selection, action } => {
                 if !selection.is_empty() {
                     let list = expand(show, &selection)?;
                     if list.is_empty() {
-                        return Err("geen gepatchte armaturen in deze selectie".into());
+                        return Err(tr(
+                            "geen gepatchte armaturen in deze selectie",
+                            "no patched fixtures in this selection",
+                        )
+                        .into());
                     }
                     self.selection = list;
                     self.pixels.clear();
                     self.single = None;
                 }
                 if self.selection.is_empty() {
-                    return Err("selecteer eerst armaturen".into());
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
                 }
                 let n = self.active().len();
                 match action {
-                    None => Ok(format!("{n} armatuur/armaturen geselecteerd")),
+                    None => {
+                        Ok(tr!("{n} armatuur/armaturen geselecteerd" => "{n} fixture(s) selected"))
+                    }
                     Some(Action::Level(p)) => {
                         let v = Value::Raw(from_percent(p));
                         self.set(show, &Attribute::Dimmer, v);
-                        Ok(format!("{n} op {p}%"))
+                        Ok(tr!("{n} op {p}%" => "{n} at {p}%"))
                     }
                     Some(Action::Preset(id)) => {
                         let done = self.apply_preset(show, id)?;
                         let name =
                             show.palettes.preset(id).map(|p| p.name.clone()).unwrap_or_default();
-                        Ok(format!("Preset {id} ({name}) op {done} armatuur/armaturen"))
+                        Ok(
+                            tr!("Preset {id} ({name}) op {done} armatuur/armaturen" => "Preset {id} ({name}) on {done} fixture(s)"),
+                        )
                     }
                     Some(Action::Home) => {
                         self.home(show);
-                        Ok(format!("{n} naar de beginstand"))
+                        Ok(tr!("{n} naar de beginstand" => "{n} to default"))
                     }
                 }
             }
@@ -284,7 +298,9 @@ pub fn expand(show: &Show, items: &[(bool, Item)]) -> Result<Vec<u32>, String> {
         let list: Vec<u32> = match item {
             Item::Fixture(n) => {
                 if show.patch.get(*n).is_none() {
-                    return Err(format!("armatuur {n} is niet gepatcht"));
+                    return Err(
+                        tr!("armatuur {n} is niet gepatcht" => "fixture {n} is not patched"),
+                    );
                 }
                 vec![*n]
             }
@@ -296,8 +312,10 @@ pub fn expand(show: &Show, items: &[(bool, Item)]) -> Result<Vec<u32>, String> {
                 .filter(|n| (a..=b).contains(&n))
                 .collect(),
             Item::Group(g) => {
-                let group =
-                    show.palettes.group(*g).ok_or_else(|| format!("groep {g} bestaat niet"))?;
+                let group = show
+                    .palettes
+                    .group(*g)
+                    .ok_or_else(|| tr!("groep {g} bestaat niet" => "group {g} does not exist"))?;
                 group.fixtures.iter().copied().filter(|n| show.patch.get(*n).is_some()).collect()
             }
         };
