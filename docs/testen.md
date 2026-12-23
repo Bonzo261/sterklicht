@@ -421,3 +421,11 @@ Zonder ledstrip kun je alles behalve stap 7 op het scherm bekijken.
 10. Kies **+ Wand**, maak hem 2 m hoog en zet hem voor een poppetje: het poppetje wordt donker aan de voorkant. Verwijder hem weer.
 11. Tik op **3D** om terug te gaan en kies **Decor**: hetzelfde decor staat op het bovenaanzicht en is te slepen.
 12. Zet de shutter van een wash op strobe: hij knippert rustig in 3D.
+
+## Test voor richten in 3D
+
+1. Laad de testshow, ga naar cue 3, open **Toneel** in **3D** en zet **Richten** aan. Tik op de vloer: er staat dat je eerst moving heads moet kiezen.
+2. Kies de groep **Spots** en tik voor op het toneel: alle vier de bundels komen op die plek samen, met een geel kruis.
+3. Sleep het gele kruis: de bundels lopen vloeiend mee. Druk Oops: ze hangen weer zoals ze hingen.
+4. Tik op het hoofd van een poppetje: de spots schijnen in het gezicht.
+5. **Met een echte moving head**: zet hem op Toneel op de goede plek, hoogte en draaiing. Leg een stuk tape op de vloer, tik in 3D op dezelfde plek en kijk waar de bundel uitkomt. Draait hij de verkeerde kant op, zet dan Pan omkeren of Tilt omkeren aan en probeer opnieuw.

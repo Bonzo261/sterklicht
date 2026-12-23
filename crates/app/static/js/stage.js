@@ -352,6 +352,35 @@ view3d.onPick = (n, decor) => {
   if (decor === null && selection().length) cmd("select", { fixtures: [] });
   selectDecor(decor);
 };
+/** Gekozen moving heads naar een punt laten wijzen (naar de programmer). */
+let aimLast = new Map();
+view3d.onAim = (to, done) => {
+  const list = active().filter((n) => placeOf(n) && (fixture(n) || {}).moving_head);
+  if (!list.length) { message("Kies eerst een of meer moving heads, en tik dan waar ze heen moeten.", true); return; }
+  const aims = [], far = [];
+  for (const n of list) {
+    const f = fixture(n), out = S.output[n] || {}, l = view3d.spots.find((s) => s.n === n); if (!l) continue;
+    const pr = panRange(f), tr = tiltRange(f);
+    // Tijdens slepen vanaf de vorige stand rekenen; de uitvoer loopt iets achter.
+    const now = aimLast.get(n) || [((out.pan ?? FULL / 2) / FULL - 0.5) * pr, ((out.tilt ?? FULL / 2) / FULL - 0.5) * tr];
+    const a = aimAt(l.c, to, placeOf(n).rotation, !!(l.kind & V3.standing), pr, tr, now);
+    if (!a) { far.push(n); continue; }
+    aimLast.set(n, a);
+    const raw = (v, range) => Math.max(0, Math.min(FULL, Math.round((v / range + 0.5) * FULL)));
+    aims.push({ fixture: n, pan: raw(a[0], pr), tilt: raw(a[1], tr) });
+  }
+  if (done) aimLast = new Map();
+  if (aims.length) cmdThrottled("aim", "aim", { aims });
+  if (far.length) message((far.length === 1 ? "Lamp " + far[0] + " kan" : "Lampen " + far.join(", ") + " kunnen") + " daar niet heen draaien.", true);
+  else if (done) message(aims.length === 1 ? "Lamp " + aims[0].fixture + " gericht." : aims.length + " lampen gericht.");
+};
+function setAim(on) {
+  view3d.aim = on; view3d.target = null; aimLast = new Map();
+  $("st3d-aim").classList.toggle("on", on);
+  setStageMode(st.mode);
+  view3d.request();
+}
+$("st3d-aim").onclick = () => setAim(!view3d.aim);
 view3d.onMove = (d) => cmd("decor_update", { decor: d });
 document.addEventListener("visibilitychange", () => { if (st.v3d && currentTab === "stage" && !document.hidden) update3d(); });
 const key3d = () => "sterklicht-stage-3d-" + screenNo;
@@ -688,7 +717,9 @@ function setStageMode(m) {
   $("stage").classList.toggle("rigmode", m === "rig");
   $("stage").classList.toggle("decormode", m === "decor");
   renderRigCard(); renderDecorCard();
-  $("st-hint").textContent = st.v3d
+  $("st-hint").textContent = st.v3d && view3d.aim
+    ? "Kies moving heads (tik ze aan of kies een groep) en tik waar ze heen moeten schijnen. Sleep het gele kruis om bij te sturen."
+    : st.v3d
     ? "Slepen = rondkijken, rechts of twee vingers = schuiven, wiel of knijpen = zoomen. Tik een lamp of decorstuk aan; gekozen decor kun je slepen."
     : m === "decor"
     ? "Voeg rechts blokken, wanden, zuilen en poppetjes toe en sleep ze naar hun plek. In 3D vangen ze licht en geven ze schaduw."
