@@ -69,6 +69,8 @@ pub struct Settings {
     pub streamdeck: crate::deck::DeckSettings,
     /// Elation MIDIcon: poort en eigen indeling (Beheer > Bediening).
     pub midicon: crate::midicon::MidiconSettings,
+    /// Tijdcode en triggers van buitenaf (OSC, MIDI Show Control).
+    pub time: crate::timecode::TimeSettings,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,

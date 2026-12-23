@@ -10,6 +10,7 @@ pub mod artrdm;
 pub mod nodes;
 pub mod rdm;
 pub mod sacn;
+pub mod timecode;
 pub mod umx2;
 pub mod usb;
 

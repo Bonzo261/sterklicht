@@ -22,6 +22,7 @@ mod show;
 mod smoke;
 mod surface;
 mod testshow;
+mod timecode;
 pub mod update;
 mod web;
 
@@ -342,7 +343,8 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         }
     }
     sterklicht_control::start_midi_inputs(skip, midi_tx);
-    midi::spawn(app_state.midi(), midi_rx, app_state.sender());
+    midi::spawn(app_state.midi(), app_state.time(), midi_rx, app_state.sender());
+    timecode::spawn(app_state.time(), app_state.sender());
     let quit = app_state.quit_handle();
     // Linux: uitzetten of een update stopt Sterklicht met SIGTERM; dan net
     // zo netjes afsluiten als met de knop (show bewaren).

@@ -599,6 +599,8 @@ deur dichtgaat".
 | GO | Gewoon: de cue wacht op GO |
 | Volgt | Start vanzelf zodra de vorige cue helemaal klaar is (fade en delay) |
 | Na … s | Start vanzelf dat aantal seconden nadat de vorige cue begon |
+| Tijdcode | Start als de tijdcode dit punt passeert (zie [Tijdcode en tijdstip](#tijdcode-en-tijdstip)) |
+| Tijdstip | Start elke dag op deze tijd, bijvoorbeeld 19:45 |
 
 Tik op het vakje Start van de gekozen cue om het te wijzigen. Zo maak je een
 reeks die met één GO loopt, bijvoorbeeld een bliksem of een zonsopkomst in
@@ -646,6 +648,50 @@ goed aan, zonder dat je ze ziet draaien of van kleur wisselen. Het klaarzetten
 begint als de cue klaar is, na een korte wachttijd (standaard 1 s) en duurt
 standaard 2 s; beide stel je in met dezelfde knop. Bij **Volgende** zie je
 hoeveel lampen er klaarstaan. Rook en intensiteit worden nooit klaargezet.
+
+### Tijdcode en tijdstip
+
+Met tijdcode loopt het licht precies gelijk met muziek of video. Een tijd is
+uren:minuten:seconden:beelden, bijvoorbeeld `00:01:30:12`; `1:30` mag ook.
+
+Kies in **Beheer › Tijdcode en triggers** waar de tijd vandaan komt:
+
+| Bron | Wanneer |
+| --- | --- |
+| Eigen klok van Sterklicht | Je start de klok zelf, tegelijk met de muziek |
+| MIDI-tijdcode (MTC) | Een audioprogramma of recorder stuurt MTC via een MIDI-aansluiting |
+| Art-Net-tijdcode | Een mediaserver of ander programma stuurt ArtTimeCode via het netwerk |
+| LTC (geluidssignaal) | De tijdcode staat als geluid op een spoor van een recorder, speler of audioprogramma |
+
+MTC via de aansluiting van de BCF2000 of MIDIcon werkt niet: die zijn van hun
+eigen paneel.
+
+**LTC aansluiten.** Verbind het tijdcodespoor met een lijningang van de computer
+of van een USB-geluidskaart en kies die bij **Geluidsingang**. Zie je de ingang
+niet, druk dan op **Ingangen opnieuw zoeken**. Links, rechts of een ander kanaal
+maakt niet uit, en de beeldsnelheid herkent Sterklicht zelf. Eronder staat of er
+geluid binnenkomt en of daar tijdcode in zit. Lukt het niet: zet de ingang
+harder of zachter, en zet ruisonderdrukking uit. LTC die achteruit loopt, wordt
+niet gelezen. Stuur LTC nooit naar de zaalspeakers: het klinkt als een harde,
+rauwe pieptoon.
+
+Op **Afspelen** toont de knop **Tijdcode** (boven de cuelijst) een vak met de
+tijd. Staan er cues op tijd in de show, dan staat het er vanzelf.
+
+- **Start**, **Naar begin** en **Naar tijd…** bedienen de eigen klok.
+- **Cues volgen** aan: tijdcode en klok starten cues. Uit: alleen jij.
+- **Tijden opnemen**: laat de tijd lopen en druk op GO op de goede momenten.
+  Elke cue krijgt de tijd waarop je drukte. Cues op Volgt, Na … s of Tijdstip
+  blijven zoals ze waren. Tijdens het opnemen start de tijdcode zelf niets.
+
+**Spoelen.** Springt de tijd, dan gaat de cuelijst naar de cue die daar hoort.
+Spoel je terug tot vóór de eerste tijd, dan blijft de cue staan. Valt de
+tijdcode weg, dan blijft het licht staan en kun je gewoon met GO verder. Komt
+de tijd terug, dan pakt de lijst het weer op.
+
+**Tijdstip** gebruikt de klok van de computer en werkt los van de tijdcode.
+Start je Sterklicht pas na dat tijdstip, dan wordt de cue niet ingehaald. Alles
+geldt voor de hoofdcuelijst, niet voor de cuelijst-faders.
 
 ### Macro's
 
@@ -819,6 +865,38 @@ alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
 = normaal, helemaal links ¼×, rechts 4×), **Rook uit** (noodstop),
 **Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
 **Haze-timer aan/uit**.
+
+**GO naar cue** (met het cuenummer), **Tijdcode start/stop** en **Tijdcode naar
+begin** kunnen ook. Naast noten en CC's kun je een **Program Change** leren.
+
+**Tijdcode en triggers**: waar de tijdcode vandaan komt (zie
+[Tijdcode en tijdstip](#tijdcode-en-tijdstip)), en of andere programma's cues
+mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte.
+
+- **OSC**: via het netwerk, bijvoorbeeld vanaf een geluidscomputer, een
+  tablet-app of een Raspberry Pi. Zet het aan en stuur naar het adres en de
+  poort die er staan (standaard poort 8000, UDP). Vraagt Windows of Sterklicht
+  het netwerk op mag, kies dan **Toestaan**. OSC kent geen wachtwoord: iedereen
+  op het netwerk kan dan cues starten.
+- **MIDI Show Control**: GO (met of zonder cuenummer), STOP (= Pause), RESUME,
+  ALL OFF (= blackout), RESTORE en RESET. Zet hetzelfde apparaatnummer in het
+  andere programma.
+
+| OSC-bericht | Wat er gebeurt |
+| --- | --- |
+| `/sterklicht/go`, `/back`, `/pause` | GO, Back, Pause |
+| `/sterklicht/cue/5` | GO naar cue 5 (of `/sterklicht/cue` met waarde 5) |
+| `/sterklicht/blackout 1` | Blackout aan; `0` is uit |
+| `/sterklicht/grandmaster 0.8` | Grandmaster, 0.0 tot 1.0 |
+| `/sterklicht/sub/3 0.5` | Submaster 3, 0.0 tot 1.0 |
+| `/sterklicht/subgo/3` | GO op cuelijst-fader 3 |
+| `/sterklicht/group/2`, `/preset/4` | Groep selecteren, preset toepassen |
+| `/sterklicht/macro/3`, `/macrostop` | Macro 3 starten (of stoppen als hij loopt), alle macro's stoppen |
+| `/sterklicht/smokeburst`, `/smokestop` | Rookstoot, rook-noodstop aan/uit |
+| `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Eigen tijdcodeklok |
+
+Elk adres begint met `/sterklicht`. Een knop die bij loslaten nog een 0 stuurt,
+werkt gewoon: die 0 telt niet.
 
 **Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
 (er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
