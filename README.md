@@ -74,8 +74,8 @@ Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
 - Een pc of laptop met Windows 10/11 of Linux, 64-bit (zie de systeemeisen hieronder).
 - Een Art-Net- of sACN-node (of lampen met netwerk), via een netwerkkabel, óf
   een USB-DMX-adapter: uDMX (Anyma en klonen), Enttec DMX USB Pro (en
-  compatibel, zoals DMXking ultraDMX), Open DMX / FTDI-kabel of Obsidian
-  NX-DMX / Martin M-DMX (twee universes uit één kastje). Een uDMX heeft
+  compatibel, zoals DMXking ultraDMX), Open DMX / FTDI-kabel, Obsidian
+  NX-DMX / Martin M-DMX of SandBox UMX2 (twee universes uit één kastje). Een uDMX heeft
   op Windows eenmalig de WinUSB-driver nodig (met Zadig); de uitleg staat in
   het programma.
 - Liefst één of meer Full HD-schermen (1920×1080); kleinere schermen werken ook, Sterklicht schaalt mee.

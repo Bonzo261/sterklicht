@@ -1,5 +1,7 @@
-# Sterklicht: toegang tot een uDMX-adapter (Anyma en klonen) en een NX-DMX zonder root.
+# Sterklicht: toegang tot een uDMX-adapter (Anyma en klonen) een NX-DMX en een UMX2 zonder root.
 SUBSYSTEM=="usb", ATTR{idVendor}=="16c0", ATTR{idProduct}=="05dc", MODE="0666", TAG+="uaccess"
 # Obsidian NX-DMX en Martin M-DMX.
 SUBSYSTEM=="usb", ATTR{idVendor}=="11be", ATTR{idProduct}=="e1aa", MODE="0666", TAG+="uaccess"
 SUBSYSTEM=="usb", ATTR{idVendor}=="11be", ATTR{idProduct}=="f0aa", MODE="0666", TAG+="uaccess"
+# SandBox UMX2 (Sand Network Systems).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0547", ATTR{idProduct}=="535a", MODE="0666", TAG+="uaccess"

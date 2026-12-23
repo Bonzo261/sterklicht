@@ -372,3 +372,13 @@ Met andere apparaten of programma's:
 8. **MIDIcon**: leg macro 1 op knop b 1 en druk hem in: de macro start.
 9. **BCF2000**: leg macro 1 op een bovenste knop. Het lampje brandt zolang de macro loopt, en de motorfader van Front beweegt mee.
 10. Zet een tablet op **Alleen afspelen**: de macro's staan boven GO en werken. Met **GO vergrendelen** aan doen ze niets.
+
+## Test voor de SandBox UMX2
+
+1. Sluit de UMX2 aan en open Beheer › Netwerk › Uitgangen instellen…. Bij USB-DMX-adapters staat "Gevonden: UMX2 · DMX 1, UMX2 · DMX 2".
+2. **Adapter toevoegen**: er staat een gele melding dat `sbumx2.bix` nodig is. Kies een willekeurig ander bestand: dat wordt geweigerd.
+3. Kies `sbumx2.bix` uit de SandNet-installatie. De gele melding verdwijnt. Kies **Toepassen en bewaren**.
+4. Hang een lamp aan aansluiting DMX 1 en zet hem aan: hij reageert. Doe hetzelfde op DMX 2 met een tweede universe.
+5. Zet beide universes tegelijk aan het faden: geen geflikker en geen kanalen op de verkeerde aansluiting.
+6. Trek de USB-kabel los en steek hem weer in: binnen enkele seconden is het licht terug.
+7. Sluit Sterklicht af en start het opnieuw: het licht komt terug zonder het kastje los te halen.

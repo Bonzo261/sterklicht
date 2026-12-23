@@ -53,6 +53,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **Eigen MIDI-indeling voor de BCF2000**: stuurt jouw BCF2000 andere
   CC-nummers of een ander kanaal en wil je dat zo houden, vul dan in Beheer ›
   Bediening › BCF2000 › MIDI-indeling in wat hij stuurt.
+- **SandBox UMX2** (Sand Network Systems) als USB-DMX-adapter: twee universes
+  uit één kastje (aansluiting DMX 1 en DMX 2). Kies in Beheer › Netwerk ›
+  Uitgangen instellen… één keer de firmware `sbumx2.bix` uit de
+  SandNet-installatie; Sterklicht laadt die daarna zelf in het kastje.
 
 ### Verbeterd
 

@@ -625,6 +625,11 @@ pub fn router(state: AppState) -> Router {
             "/bibliotheek",
             axum::routing::post(library_upload).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
         )
+        .route(
+            "/umx2-firmware",
+            axum::routing::post(umx2_firmware)
+                .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
+        )
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
@@ -895,6 +900,27 @@ async fn library_upload(
         (StatusCode::OK, String::new())
     } else {
         (StatusCode::BAD_REQUEST, error)
+    }
+}
+
+/// Bewaart de firmware voor een SandBox UMX2 (gekozen in Beheer > Netwerk).
+/// Een ingestelde UMX2 probeert het vanzelf opnieuw en vindt dan het bestand.
+async fn umx2_firmware(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if peer.device.is_some_and(|d| !d.access.is_full()) {
+        return (StatusCode::FORBIDDEN, "deze tablet mag geen instellingen wijzigen")
+            .into_response();
+    }
+    match sterklicht_output::umx2::install_firmware(&body) {
+        Ok(()) => {
+            let _ = state.tx.send(to_json(&network_msg(&state)));
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
     }
 }
 
