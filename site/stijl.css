@@ -55,6 +55,7 @@ pre { background: var(--zwart); color: #fff; padding: 16px 18px; border-radius: 
 .stapel { position: relative; padding-bottom: 6%; } .stapel figure { margin: 0; } .stapel figure:first-child { width: 88%; } .stapel figure + figure { position: absolute; right: 0; top: -18%; width: 25%; } .stapel figure + figure img { box-shadow: 0 14px 34px #0009; border-radius: 16px; } .stapel { min-height: 300px; display: flex; align-items: center; }
 .band.vlakband { background: var(--vlak); } .twee.node { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .nodekop h1 { margin-bottom: .4em; } .nodekop .inleiding { max-width: 62ch; } .keten { display: block; width: 100%; max-width: 1000px; margin: 28px 0 8px; } .nodekop .knoppen { margin-bottom: 0; }
+.metbeeld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; } .metbeeld figure { margin: 0; } .metbeeld .feiten th { width: 9.5em; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } .duo figure { margin-bottom: 14px; } .tekst h3 { margin: 1.3em 0 .35em; } .duo h3, .stappen h3 { margin-top: 0; }
 .slot p { max-width: 62ch; } .slot .knoppen { margin-bottom: 0; }
 figure img { border-radius: 10px; border: 1px solid #2a2d33; background: #0e0f11; width: 100%; }
@@ -91,7 +92,7 @@ table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.
   .stapel { min-height: 0; padding: 0; } .stapel figure:first-child { width: 74%; } .stapel figure + figure { position: static; margin-left: 12px; width: 26%; }
 }
 @media (max-width: 600px) {
-  body { font-size: 16px; } .duo { grid-template-columns: minmax(0, 1fr); } .top nav { gap: 0 8px; } .top nav a { font-size: clamp(12px, 3.4vw, 15px); } .standen { grid-template-columns: minmax(0, 1fr); } .standen .kop { padding: 0; } .speel button { min-width: 66px; } .speel #go { min-width: 88px; } .cue b { width: 22px; }
+  body { font-size: 16px; } .duo, .metbeeld { grid-template-columns: minmax(0, 1fr); } .metbeeld figure { max-width: 300px; margin: 0 auto; } .top nav { gap: 0 8px; } .top nav a { font-size: clamp(12px, 3.4vw, 15px); } .standen { grid-template-columns: minmax(0, 1fr); } .standen .kop { padding: 0; } .speel button { min-width: 66px; } .speel #go { min-width: 88px; } .cue b { width: 22px; }
   .feiten th, .feiten td, .apparaat th, .apparaat td { display: block; width: auto !important; padding-right: 0; } .feiten td, .apparaat td { border: 0; padding-top: 0; } .feiten th, .apparaat tbody th { padding-bottom: 3px; } .apparaat td:nth-child(2) { padding-bottom: 3px; } .apparaat thead { display: none; } .straks { display: inline; margin-left: 8px; }
   .stappen > li { padding-left: 0; } .stappen > li::before { position: static; display: block; margin-bottom: 10px; } .stappen > li::after { display: none; } .merk img { width: 120px; }
 }
