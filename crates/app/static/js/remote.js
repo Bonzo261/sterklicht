@@ -50,7 +50,8 @@ function connect() {
 
 const HANDLERS = {
   you: (m) => applyAccess(m.access || "full"),
-  showdata: (m) => { R.show = m; renderGroups(); renderFixtures(); renderCues(); },
+  showdata: (m) => { R.show = m; renderGroups(); renderFixtures(); renderCues(); renderMacros(); },
+  macros: (m) => { R.macros = m.running; updateMacros(); },
   programmer: (m) => {
     R.prog = m;
     if (m.check) { R.check = m.check; $("c-solo").checked = m.check.fixtures.length ? m.check.solo : $("c-solo").checked; }
@@ -113,6 +114,28 @@ function renderSmoke(s) {
 }
 $("smokestop").onclick = () => cmd("smoke_stop", { on: !(smokeState && smokeState.stop) });
 $("q-burst").onclick = () => cmd("smoke_burst", {});
+
+// ---------------- Macro's ----------------
+R.macros = [];
+function renderMacros() {
+  const list = (R.show && R.show.macros) || [];
+  $("q-macros").hidden = !list.length;
+  $("q-macros").replaceChildren(...list.map((m) => {
+    return el("button", { "data-macro": m.id, onclick: () => {
+      if ($("q-lock").checked) return toast("GO is vergrendeld");
+      buzz(); cmd("macro_run", { id: m.id });
+    } }, el("b", null, m.name), el("span"));
+  }));
+  updateMacros();
+}
+/** Alleen de stand bijwerken; de knoppen blijven staan zodat een tik niet verloren gaat. */
+function updateMacros() {
+  for (const b of $("q-macros").children) {
+    const r = R.macros.find((x) => x.id === Number(b.dataset.macro));
+    b.classList.toggle("on", !!r);
+    b.lastElementChild.textContent = !r ? "" : r.wait === null ? "fader loopt" : "stap " + r.step + "/" + r.steps + (r.wait ? " · " + r.wait + " s" : "");
+  }
+}
 
 // ---------------- Rechten ----------------
 // Een tablet kan op de lichttafel beperkt zijn tot afspelen of meekijken.
