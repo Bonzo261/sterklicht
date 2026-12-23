@@ -51,6 +51,8 @@ pub enum Action {
     TcStart,
     /// Eigen tijdcodeklok terug naar het begin.
     TcReset,
+    /// Meetikken met de muziek (de eerste tik is de 1).
+    BeatTap,
     /// Macro starten, of stoppen als hij loopt.
     Macro(u32),
     /// Alle lopende macro's stoppen.
@@ -94,6 +96,7 @@ impl Action {
             Action::Cue(n) => format!("GO naar cue {n}"),
             Action::TcStart => "Tijdcode start/stop".into(),
             Action::TcReset => "Tijdcode naar begin".into(),
+            Action::BeatTap => "Maat tikken".into(),
             Action::Macro(id) => format!("Macro {id}"),
             Action::MacroStop => "Macro's stoppen".into(),
         }
@@ -151,6 +154,7 @@ pub fn try_run(
         Action::Cue(n) => ShowCmd::GoTo { number: n.to_string() },
         Action::TcStart => ShowCmd::TcRun { on: None },
         Action::TcReset => ShowCmd::TcLocate { at: TimeCode::default() },
+        Action::BeatTap => ShowCmd::BeatTap,
         Action::Macro(id) => ShowCmd::MacroRun { id },
         Action::MacroStop => ShowCmd::MacroStop { id: None },
     };

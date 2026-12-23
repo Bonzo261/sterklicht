@@ -78,15 +78,15 @@ function fxTapTablet(e) {
 let fxShownTablet = "";
 function renderFx() {
   const list = (R.prog && R.prog.effects) || [];
-  const key = JSON.stringify(list.map((e) => [e.id, e.name, Math.round(e.bpm)]));
+  const key = JSON.stringify(list.map((e) => [e.id, e.name, Math.round(e.bpm), e.beats]));
   if (key === fxShownTablet) return;
   fxShownTablet = key;
   $("k-fxblock").hidden = !list.length;
   const box = $("k-fx"); box.replaceChildren();
   for (const e of list) {
     const row = document.createElement("div"); row.className = "fxrow";
-    const name = document.createElement("span"); name.textContent = e.name + " · " + Math.round(e.bpm) + " BPM";
-    const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => fxTapTablet(e);
+    const name = document.createElement("span"); name.textContent = e.name + " · " + (e.beats ? "op de maat" : Math.round(e.bpm) + " BPM");
+    const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => (e.beats ? cmd("beat_tap") : fxTapTablet(e));
     const stop = document.createElement("button"); stop.textContent = "Stop"; stop.className = "danger";
     stop.onclick = () => cmd("effect_stop", { id: e.id });
     row.append(name, tap, stop); box.append(row);

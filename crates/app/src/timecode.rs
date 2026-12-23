@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::ltc::LtcMsg;
-use sterklicht_control::ltc_input::{self, AudioInput, LtcInput};
 use sterklicht_control::msc::{self, MscCmd};
 use sterklicht_control::mtc::{MtcMsg, MtcReader, QUARTERS};
 use sterklicht_control::osc::{self, OscArg, OscMsg};
+use sterklicht_control::sound_input::AudioInput;
 use sterklicht_output::timecode::TimecodeListener;
 use sterklicht_show::{Chase, ClockChase, CueNumber, Rate, TimeCode, Trigger};
 use tokio::sync::broadcast;
@@ -29,8 +29,6 @@ use crate::web::{show_msgs, to_json, ServerMsg};
 const TICK: Duration = Duration::from_millis(10);
 /// Zo lang loopt de tijd door als er even niets binnenkomt.
 const HOLD: Duration = Duration::from_millis(300);
-/// Zo lang na het laatste geluid tellen we een ingang als stil.
-const SOUND_HOLD: Duration = Duration::from_secs(1);
 /// Zo lang blijft de MIDI-tijdcode van één apparaat gelden boven die van een ander.
 const PORT_HOLD: Duration = Duration::from_secs(1);
 
@@ -280,6 +278,28 @@ impl TimeCtl {
         i.settings.clone()
     }
 
+    /// De geluidsingang waar we LTC op verwachten.
+    pub fn ltc_input(&self) -> Option<String> {
+        let i = self.lock();
+        (i.settings.source == Source::Ltc).then(|| i.settings.ltc_input.clone())
+    }
+
+    /// Moeten de ingangen opnieuw worden opgezocht? Geeft dat één keer door.
+    pub fn take_scan(&self) -> bool {
+        std::mem::take(&mut self.lock().ltc.scan)
+    }
+
+    pub fn set_inputs(&self, inputs: Vec<AudioInput>) {
+        self.lock().ltc.inputs = inputs;
+    }
+
+    /// Hoe het met de LTC-ingang gaat.
+    pub fn ltc_state(&self, sound: bool, error: Option<String>) {
+        let mut i = self.lock();
+        i.ltc.sound = sound;
+        i.ltc.error = error;
+    }
+
     /// Zoekt de geluidsingangen opnieuw op.
     pub fn scan_inputs(&self) {
         self.lock().ltc.scan = true;
@@ -429,7 +449,7 @@ impl TimeCtl {
     }
 
     /// Een LTC-beeld dat op `end` afgelopen was.
-    fn ltc(&self, m: LtcMsg, end: Instant, now: Instant) {
+    pub fn ltc(&self, m: LtcMsg, end: Instant, now: Instant) {
         let (LtcMsg::Running(t) | LtcMsg::Still(t)) = m;
         let running = matches!(m, LtcMsg::Running(_));
         let Some(code) = TimeCode::new(t.h, t.m, t.s, t.f) else { return };
@@ -603,8 +623,6 @@ pub fn spawn(ctl: TimeCtl, screens: broadcast::Sender<String>) {
     start("tijd", Box::new(move || run_clock(c, tx)));
     let c = ctl.clone();
     start("artnet-tijd", Box::new(move || run_artnet(c)));
-    let c = ctl.clone();
-    start("ltc", Box::new(move || run_ltc(c)));
     start("osc", Box::new(move || run_osc(ctl, screens)));
 }
 
@@ -644,66 +662,6 @@ fn run_artnet(ctl: TimeCtl) {
         let failed = error.is_some();
         ctl.lock().artnet_error = error;
         if failed {
-            thread::sleep(Duration::from_secs(2));
-        }
-    }
-}
-
-fn run_ltc(ctl: TimeCtl) {
-    // De open ingang, met de naam waarmee hij gekozen is.
-    let mut input: Option<(String, LtcInput)> = None;
-    let mut heard: Option<Instant> = None;
-    loop {
-        let (s, scan) = {
-            let mut i = ctl.lock();
-            let on = i.settings.source == Source::Ltc;
-            (i.settings.clone(), on && std::mem::take(&mut i.ltc.scan))
-        };
-        if s.source != Source::Ltc {
-            (input, heard) = (None, None);
-            thread::sleep(Duration::from_millis(300));
-            continue;
-        }
-        if scan {
-            let found = ltc_input::inputs();
-            ctl.lock().ltc.inputs = found;
-        }
-        if input.as_ref().is_some_and(|(id, _)| *id != s.ltc_input) {
-            (input, heard) = (None, None);
-        }
-        let result = match &input {
-            Some((_, open)) => open.poll(Duration::from_millis(200)),
-            None => LtcInput::open(&s.ltc_input).map(|open| {
-                log::info!(
-                    "LTC luistert op {}",
-                    if s.ltc_input.is_empty() { "de standaardingang" } else { &s.ltc_input }
-                );
-                input = Some((s.ltc_input.clone(), open));
-                None
-            }),
-        };
-        let now = Instant::now();
-        if input.as_ref().is_some_and(|(_, open)| open.heard()) {
-            heard = Some(now);
-        }
-        let error = match result {
-            Ok(got) => {
-                if let Some((m, end)) = got {
-                    ctl.ltc(m, end, now);
-                }
-                None
-            }
-            Err(e) => Some(e),
-        };
-        let failed = error.is_some();
-        {
-            let mut i = ctl.lock();
-            i.ltc.sound = !failed && heard.is_some_and(|h| now - h < SOUND_HOLD);
-            i.ltc.error = error;
-        }
-        if failed {
-            // Misschien is het kabeltje eruit: straks opnieuw proberen.
-            input = None;
             thread::sleep(Duration::from_secs(2));
         }
     }

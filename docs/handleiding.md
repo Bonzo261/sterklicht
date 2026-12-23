@@ -560,7 +560,8 @@ gekozen cue. Preview geldt alleen voor het scherm waarop je hem aanzet.
 Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
 tik op een effect. Het loopt meteen en zwelt in een seconde aan.
 
-- **Intensiteit**: Puls, Looplicht, Knipper, Flikker, Bliksem, Zaagtand.
+- **Intensiteit**: Puls, Looplicht, Knipper, Klap (fel en dan uitdoven),
+  Flikker, Bliksem, Zaagtand.
 - **Kleur**: Regenboog, Kleurwissel (springt tussen 2 tot 4 kleuren) en
   Kleurgolf (vloeiend). Tik op een kleurvakje om de kleur te kiezen, met **+**
   en **−** voeg je kleuren toe of haal je ze weg. Werkt op RGB(W)- en
@@ -607,6 +608,47 @@ fader op: de fader is dan de sterkte van het effect.
 
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op.
+
+### Effecten op muziek
+
+Sterklicht kan meeluisteren met de muziek en effecten op de maat laten lopen.
+
+1. Sluit het geluid aan. Een lijnkabel vanaf de mixer naar een lijningang of
+   USB-geluidskaart werkt het best. Een microfoon bij een speaker kan ook.
+2. Kies in **Beheer › Muziek** de **Geluidsingang** en zet **Meeluisteren** aan.
+   De balk laat zien of er geluid binnenkomt. Na een seconde of vijf muziek staat er
+   "maat gevonden" met het tempo.
+3. Zet op **Programmeren** bij een lopend effect **Op de maat** aan en kies
+   hoeveel tellen **Eén rondje** duurt. Bij een looplicht over vier lampen gaat
+   met 4 tellen elke tel de volgende lamp aan. Bij een stappen-chase kies je
+   hoelang **Eén stap** duurt.
+
+Zo'n effect neem je gewoon op in een cue of zet je op een fader. Klap met 1 tel
+en Kleurwissel met 2 of 4 tellen doen het op een paar ledparren al goed.
+
+Bovenaan bij Effecten, en op **Afspelen**, staat een balk met de vier tellen
+van de maat, het tempo, **Meeluisteren** en **Tik mee**.
+
+**Tik mee.** Sterklicht hoort de tellen, maar niet welke de 1 is. Tik één keer
+op de 1 en alle effecten beginnen daar. Tik vier keer of vaker mee en je geeft
+ook het tempo aan. Dat helpt als het licht half of dubbel zo snel gaat als je
+wilt, of precies tussen de tellen valt. Het werkt ook zonder geluidsingang. De
+functie **Maat tikken** kun je op een knop van je paneel leggen.
+
+**Stopt de muziek**, dan loopt het licht door op het laatste tempo. Een nieuw
+nummer pakt Sterklicht na een paar seconden vanzelf op.
+
+**Komt het licht te laat of te vroeg?** Vul bij **Licht eerder** een aantal
+milliseconden in, bijvoorbeeld 40.
+
+**Waar het minder goed gaat.** Muziek met een duidelijke drum of bas gaat het
+best. Rustige of klassieke muziek, een wisselend tempo en veel stemmen door een
+microfoon maken het lastig. Tik dan zelf mee, of gebruik cues.
+
+**Samen met LTC.** Tijdcode en muziek mogen op dezelfde ingang staan, op
+verschillende kanalen. Kies dan bij **Kanaal** het kanaal met de muziek. De
+snelheidsfaders werken bij effecten op de maat in stappen: half, gewoon of
+dubbel zo snel.
 
 ### Pixels: ledstrips en ledbars
 
@@ -1096,6 +1138,7 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 | `/sterklicht/macro/3`, `/macrostop` | Macro 3 starten (of stoppen als hij loopt), alle macro's stoppen |
 | `/sterklicht/smokeburst`, `/smokestop` | Rookstoot, rook-noodstop aan/uit |
 | `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Eigen tijdcodeklok |
+| `/sterklicht/beattap` | Maat tikken, zie [Effecten op muziek](#effecten-op-muziek) |
 
 Elk adres begint met `/sterklicht`. Een knop die bij loslaten nog een 0 stuurt,
 werkt gewoon: die 0 telt niet.

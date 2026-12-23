@@ -122,6 +122,7 @@
       </div>
       <p class="muted small" id="tc-note"></p>
     </div>
+    <div class="card beatcard" id="pl-music" hidden><div class="beatbar"></div></div>
     <button type="button" class="go" id="pl-go">GO</button>
     <div class="row2">
       <button type="button" id="pl-back">Back</button>
@@ -216,6 +217,7 @@
           <span class="spacer"></span>
           <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
         </div>
+        <div class="beatbar" id="fx-music"></div>
         <div class="chips" id="fx-waves"></div>
         <div class="fxgroup" id="fx-mediagroup">
           <span class="muted small">Beeld</span>
@@ -529,6 +531,7 @@
     <button type="button" data-group="rdm"><b>RDM-lampen</b><span>Lampen op afstand vinden en instellen</span></button>
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
     <button type="button" data-group="time"><b>Tijdcode en triggers</b><span>Cues starten op tijd of van buitenaf</span></button>
+    <button type="button" data-group="music"><b>Muziek</b><span>Effecten op de maat laten lopen</span></button>
     <button type="button" data-group="reserve"><b>Reservecomputer</b><span>Tweede computer die het licht overneemt</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
@@ -776,10 +779,30 @@ sudo udevadm control --reload-rules</pre>
             <tr><td><code>/sterklicht/group/2</code></td><td>Groep 2 selecteren; <code>preset/4</code> past preset 4 toe</td></tr>
             <tr><td><code>/sterklicht/macro/3</code></td><td>Macro 3 starten, of stoppen als hij loopt</td></tr>
             <tr><td><code>/sterklicht/smokeburst</code></td><td>Rookstoot; <code>smokestop</code> is de noodstop aan/uit</td></tr>
+            <tr><td><code>/sterklicht/beattap</code></td><td>Maat tikken, voor effecten op muziek</td></tr>
             <tr><td><code>/sterklicht/tijdcode/start</code></td><td>Eigen klok; ook <code>stop</code> en <code>begin</code></td></tr>
           </tbody></table>
           <p>Een knop die bij loslaten nog een 0 stuurt (zoals TouchOSC) werkt gewoon: de 0 telt niet.</p>
         </details>
+      </div>
+    </div>
+    <div class="admgroup" data-group="music" hidden>
+      <div class="card form">
+        <h2>Meeluisteren met de muziek</h2>
+        <label class="row"><input type="checkbox" id="mu-on"> Meeluisteren via een geluidsingang</label>
+        <label>Geluidsingang <select id="mu-input"></select></label>
+        <button type="button" id="mu-scan">Ingangen opnieuw zoeken</button>
+        <label>Kanaal
+          <select id="mu-channel">
+            <option value="0">Alles samen</option>
+            <option value="1">1 (links)</option>
+            <option value="2">2 (rechts)</option>
+          </select></label>
+        <div class="mulevel" aria-hidden="true"><div id="mu-level"></div></div>
+        <p class="small" id="mu-state"></p>
+        <label>Licht eerder, in milliseconden (min is later) <input type="number" id="mu-early" min="-500" max="500" step="10"></label>
+        <p class="muted small">Een lijnkabel vanaf de mixer werkt het best; een microfoon bij een speaker kan ook. Komt het licht steeds iets te laat, zet hem dan eerder, bijvoorbeeld 40.</p>
+        <p class="muted small">Zet daarna op <b>Programmeren</b> bij een effect <b>Op de maat</b> aan. Zonder geluidsingang kun je ook zelf meetikken met <b>Tik mee</b>.</p>
       </div>
     </div>
     <div class="admgroup" data-group="reserve" hidden>
@@ -1127,6 +1150,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/channels.js"></script>
 <script src="/js/playback.js"></script>
 <script src="/js/timecode.js"></script>
+<script src="/js/music.js"></script>
 <script src="/js/tracking.js"></script>
 <script src="/js/programmer.js"></script>
 <script src="/js/effects.js"></script>

@@ -8,6 +8,11 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Effecten op muziek**: Sterklicht luistert mee via een lijningang of
+  microfoon, vindt het tempo en laat effecten op de maat lopen. Per effect kies
+  je hoeveel tellen een rondje duurt. Meetikken kan ook, op het scherm of met een
+  knop op je paneel. Instellen in Beheer › Muziek.
+- Nieuw effect **Klap**: fel op de tel en dan uitdoven.
 - **Pixels**: bij ledstrips, ledbars, pixelbuizen en pixelparren heeft elke
   pixel een eigen kleur en intensiteit. Kies ze op Programmeren met tikken of
   slepen. Regenboog, looplicht en andere effecten op kleur en intensiteit

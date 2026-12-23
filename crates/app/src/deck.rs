@@ -304,7 +304,7 @@ fn default_color(f: DeckFn) -> DeckColor {
             }
             Action::Group(_) => DeckColor::Blauw,
             Action::Preset(_) => DeckColor::Paars,
-            Action::TcStart | Action::TcReset => DeckColor::Grijs,
+            Action::TcStart | Action::TcReset | Action::BeatTap => DeckColor::Grijs,
             Action::SmokeBurst | Action::SmokeHold | Action::HazeTimer => DeckColor::Grijs,
         },
     }
@@ -425,6 +425,7 @@ fn describe(
         }
         Action::TcStart => ("Tijdcode".into(), if lit { "Loopt" } else { "Start" }.into(), lit),
         Action::TcReset => ("Tijdcode".into(), "Naar begin".into(), false),
+        Action::BeatTap => ("Maat".into(), format!("{:.0} BPM", core.beat.bpm()), false),
         Action::FxStop => ("Effecten stop".into(), String::new(), false),
         Action::FxSpeed => ("Snelheid".into(), "Effecten".into(), false),
         Action::SubSpeed(id) => ("Snelheid".into(), format!("Sub {id}"), false),

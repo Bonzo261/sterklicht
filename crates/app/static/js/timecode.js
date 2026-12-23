@@ -96,9 +96,8 @@ $("tc-record").onclick = () => send({ type: "time_record", on: !S.time.recording
 
 // --- Beheer ----------------------------------------------------------------------
 /** Lijst van geluidsingangen; een gekozen ingang die er niet is, blijft staan. */
-function renderLtcInputs(t) {
-  const sel = $("ts-ltc"), cur = t.settings.ltc_input;
-  const list = [{ id: "", name: "Standaardingang van de computer" }, ...t.ltc.inputs];
+function fillInputs(sel, inputs, cur) {
+  const list = [{ id: "", name: "Standaardingang van de computer" }, ...inputs];
   if (!list.some((i) => i.id === cur)) list.push({ id: cur, name: cur + " (niet gevonden)" });
   const key = JSON.stringify(list);
   if (sel.dataset.key !== key) {
@@ -120,7 +119,7 @@ function renderTimeAdmin() {
   $("ts-osc").checked = s.osc;
   $("ts-msc").checked = s.msc;
   $("ts-ltc-row").hidden = s.source !== "ltc";
-  renderLtcInputs(t);
+  fillInputs($("ts-ltc"), t.ltc.inputs, s.ltc_input);
   $("ts-rate-row").hidden = s.source !== "intern";
   $("ts-port-row").hidden = !s.osc;
   $("ts-device-row").hidden = !s.msc;

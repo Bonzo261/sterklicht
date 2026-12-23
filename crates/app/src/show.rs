@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use crate::macros::{self, Fade, Fader, Runner};
+use crate::music::BeatClock;
 use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
@@ -63,6 +64,8 @@ pub struct Core {
     pub sub_play: BTreeMap<u32, ListPlayback>,
     /// De eigen tijdcodeklok.
     pub clock: crate::timecode::Clock,
+    /// De maat van de muziek.
+    pub beat: BeatClock,
     /// Lopende macro's.
     pub macros: Runner,
     /// Ongedaan maken en opnieuw doen.
@@ -202,6 +205,41 @@ pub struct EffectRun {
     pub stopping: bool,
     /// Extra schaal (de stand van een submasterfader).
     scale: f64,
+    /// Loopt op de maat; sinds welke tel, als hij niet op de 1 begint.
+    #[serde(default)]
+    synced: bool,
+    #[serde(default)]
+    start: Option<BeatStart>,
+}
+
+/// Een stappen-chase begint bij zijn eerste stap, ook halverwege de maat.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct BeatStart {
+    at: f64,
+    /// De 1 die toen gold.
+    one: u64,
+}
+
+impl EffectRun {
+    /// Zet het rondje op de plek die bij de maat hoort. `pos` is het aantal
+    /// tellen tot nu.
+    fn on_beat(&mut self, beats: f64, beat: &BeatClock, pos: f64, speed: f64) {
+        // Anders dan op de maat kan niet: alleen half zo snel, dubbel, enzovoort.
+        let beats = beats / speed.log2().round().exp2();
+        let once = self.effect.once();
+        if !self.synced {
+            self.synced = true;
+            let every = if once { 1.0 } else { beats };
+            self.start = matches!(self.effect.kind, effect::Kind::Steps { .. }).then(|| {
+                let from = pos - beat.one();
+                BeatStart { at: beat.one() + (from / every).round() * every, one: beat.ones() }
+            });
+        }
+        // Tikt iemand de 1, dan begint alles daar opnieuw.
+        let start = self.start.filter(|s| once || s.one == beat.ones());
+        let from = start.map_or(beat.one(), |s| s.at);
+        self.phase = (pos - from) / beats + self.effect.beat_offset();
+    }
 }
 
 /// Alle lopende effecten.
@@ -225,7 +263,15 @@ impl Effects {
 
     fn push(&mut self, effect: Effect, instant: bool) {
         let amount = if instant || effect.fade <= 0.0 { 1.0 } else { 0.0 };
-        self.runs.push(EffectRun { effect, phase: 0.0, amount, stopping: false, scale: 1.0 });
+        self.runs.push(EffectRun {
+            effect,
+            phase: 0.0,
+            amount,
+            stopping: false,
+            scale: 1.0,
+            synced: false,
+            start: None,
+        });
     }
 
     /// Laat de lopende effecten een lijst volgen (op id): nieuwe beginnen,
@@ -281,6 +327,11 @@ impl Effects {
         Ok(())
     }
 
+    /// Loopt er een effect op de maat?
+    pub fn on_beat(&self) -> bool {
+        self.runs.iter().any(|r| r.effect.beats.is_some())
+    }
+
     pub fn stop(&mut self, id: u32) {
         for r in self.runs.iter_mut().filter(|r| r.effect.id == id) {
             r.stopping = true;
@@ -295,7 +346,8 @@ impl Effects {
 
     /// Klok vooruit: fase en aanzwellen/wegzakken. `speed` geeft per effect-id
     /// een extra snelheid (fader of draaiknop).
-    fn advance(&mut self, now: Instant, speed: &dyn Fn(u32) -> f64) {
+    fn advance(&mut self, now: Instant, beat: &BeatClock, speed: &dyn Fn(u32) -> f64) {
+        let pos = beat.position(now);
         let dt = match self.last {
             Some(t) if now > t => (now - t).min(Duration::from_secs(1)).as_secs_f64(),
             Some(_) => 0.0,
@@ -305,7 +357,14 @@ impl Effects {
             self.last = Some(now);
         }
         for r in &mut self.runs {
-            r.phase += dt * r.effect.bpm / 60.0 * speed(r.effect.id);
+            let speed = speed(r.effect.id);
+            match r.effect.beats {
+                Some(b) => r.on_beat(b, beat, pos, speed),
+                None => {
+                    r.synced = false;
+                    r.phase += dt * r.effect.bpm / 60.0 * speed;
+                }
+            }
             let target = if r.stopping { 0.0 } else { 1.0 };
             let step = if r.effect.fade > 0.0 { dt / r.effect.fade } else { 1.0 };
             r.amount = if r.amount < target {
@@ -349,6 +408,7 @@ pub struct Live {
     sub_speed: BTreeMap<u32, f64>,
     sub_play: BTreeMap<u32, ListPlayback>,
     clock: crate::timecode::Clock,
+    beat: Option<BeatClock>,
     macros: Runner,
 }
 
@@ -426,6 +486,7 @@ impl Core {
             sub_speed: BTreeMap::new(),
             sub_play: BTreeMap::new(),
             clock: Default::default(),
+            beat: BeatClock::new(Instant::now()),
             macros: Runner::default(),
             history: History::default(),
         };
@@ -456,6 +517,7 @@ impl Core {
             sub_speed: self.sub_speed.clone(),
             sub_play: self.sub_play.clone(),
             clock: self.clock.snapshot(now),
+            beat: Some(self.beat.snapshot(now)),
             macros: self.macros.clone(),
         }
     }
@@ -477,6 +539,9 @@ impl Core {
         self.sub_speed = live.sub_speed;
         self.sub_play = live.sub_play;
         self.clock = live.clock;
+        if let Some(b) = live.beat {
+            self.beat.adopt(b);
+        }
         self.macros = live.macros;
         self.show.active_cue = self.playback.status(&self.show, Instant::now()).current;
     }
@@ -502,6 +567,7 @@ impl Core {
             fx_speed,
             sub_speed,
             sub_play,
+            beat,
             ..
         } = self;
         let fx_speed = *fx_speed;
@@ -520,7 +586,7 @@ impl Core {
             cue_fx.follow(&wanted, false);
             *cue_fx_for = Some(at);
         }
-        cue_fx.advance(now, &|_| fx_speed);
+        cue_fx.advance(now, beat, &|_| fx_speed);
         effect::apply(show, &mut pb, &cue_fx.running());
         apply_submasters(
             &mut pb,
@@ -565,10 +631,12 @@ impl Core {
                 r.scale = *v;
             }
         }
-        sub_fx.advance(now, &|id| fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0));
+        sub_fx.advance(now, beat, &|id| {
+            fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0)
+        });
         effect::apply(show, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
-        effects.advance(now, &|_| fx_speed);
+        effects.advance(now, beat, &|_| fx_speed);
         // Blind: programmer, zijn effecten en highlight blijven van het toneel af.
         let mut out = if *blind { pb } else { combine(&pb, &prog) };
         if !*blind {
@@ -1032,6 +1100,9 @@ pub enum ShowCmd {
     TcLocate {
         at: sterklicht_show::TimeCode,
     },
+    /// Meetikken met de muziek. De eerste tik is de 1 van de maat, vanaf vier
+    /// tikken geldt ook het tempo.
+    BeatTap,
     /// Move in Black aan of uit, met wachttijd en duur (seconden).
     MoveInBlack {
         on: bool,
@@ -1595,6 +1666,7 @@ impl ShowControl {
             sub_speed,
             sub_play,
             clock,
+            beat,
             macros,
             history: _,
         } = core;
@@ -2399,6 +2471,10 @@ impl ShowControl {
                 clock.locate(at, now);
                 NONE
             }
+            ShowCmd::BeatTap => {
+                beat.tap(now);
+                NONE
+            }
             ShowCmd::Reset => {
                 playback.reset(show, *rev, now, 2.0);
                 smoke.armed = true;
@@ -2937,10 +3013,12 @@ pub struct CueInfo {
 pub struct EffectTag {
     pub id: u32,
     pub name: String,
+    /// Loopt op de maat: zoveel tellen per rondje.
+    pub beats: Option<f64>,
 }
 
 fn effect_tags(list: &[Effect]) -> Vec<EffectTag> {
-    list.iter().map(|e| EffectTag { id: e.id, name: e.name.clone() }).collect()
+    list.iter().map(|e| EffectTag { id: e.id, name: e.name.clone(), beats: e.beats }).collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3500,6 +3578,57 @@ mod tests {
         let l = core.levels(t0 + Duration::from_millis(2500));
         assert!((1..=4).all(|f| dim(&l, f) == 0));
         assert!(core.effects.runs.is_empty());
+    }
+
+    #[test]
+    fn effect_op_de_maat() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).unwrap();
+        let mut e = c.programmer().effects[0].clone();
+        (e.beats, e.fade) = (Some(4.0), 0.0);
+        c.apply(ShowCmd::EffectEdit { effect: e.clone() }).unwrap();
+        let ms = Duration::from_millis;
+        let mut core = c.lock();
+        let t0 = Instant::now() + ms(1000);
+        // Vier tikken op 100 BPM: elke tel een lamp verder, te beginnen bij de 1.
+        (0..4).for_each(|i| core.beat.tap(t0 + ms(600 * i)));
+        let lit = |core: &mut Core, at: u64| -> Vec<u32> {
+            let l = core.levels(t0 + ms(at));
+            (1..=4).filter(|f| l.get(f).is_some_and(|a| a[&Attribute::Dimmer] > 0)).collect()
+        };
+        core.levels(t0 + ms(1900));
+        for beat in 4..12u64 {
+            assert_eq!(lit(&mut core, 600 * beat + 20), [beat as u32 % 4 + 1], "tel {beat}");
+            assert_eq!(lit(&mut core, 600 * beat + 580), [beat as u32 % 4 + 1], "tel {beat}");
+        }
+        // Dubbel zo snel met de snelheidsfader blijft op de maat.
+        core.fx_speed = 1.9;
+        assert_eq!(lit(&mut core, 600 * 12 + 20), [1]);
+        assert_eq!(lit(&mut core, 600 * 12 + 320), [2]);
+        core.fx_speed = 1.0;
+        // Een nieuwe 1.
+        core.beat.tap(t0 + ms(600 * 14));
+        assert_eq!(lit(&mut core, 600 * 14 + 20), [1]);
+        // Een stappen-chase begint bij stap 1, waar in de maat hij ook start.
+        drop(core);
+        e.kind = effect::Kind::Steps {
+            steps: Vec::new(),
+            mode: effect::StepMode::Forward,
+            once: true,
+            crossfade: 0.0,
+        };
+        e.beats = Some(1.0);
+        let mut fx = Effects::default();
+        fx.start(e, 1);
+        let core = c.lock();
+        let phase = |fx: &mut Effects, at: u64| {
+            fx.advance(t0 + ms(600 * 14 + at), &core.beat, &|_| 1.0);
+            fx.runs[0].phase
+        };
+        assert!((phase(&mut fx, 600 * 7 + 60) - 0.1).abs() < 1e-6);
+        assert!((phase(&mut fx, 600 * 9) - 2.0).abs() < 1e-6);
     }
 
     #[test]
