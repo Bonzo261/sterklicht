@@ -9,7 +9,7 @@ FailureAction=reboot
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/sterklicht-os/gezond
-TimeoutStartSec=300
+TimeoutStartSec=180
 
 [Install]
 RequiredBy=boot-complete.target

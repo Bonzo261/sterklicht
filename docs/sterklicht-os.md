@@ -79,6 +79,8 @@ Sterklicht). Een update komt op de kopie die niet draait.
 
 Start de nieuwe versie niet goed, dan probeert de lichttafel het nog één keer en
 start daarna vanzelf weer de vorige versie. Beheer › Programma meldt dat dan.
+Dat kan bij elkaar een minuut of vijf duren, dus werk niet bij vlak voor een
+voorstelling.
 "Goed" betekent: Sterklicht antwoordt en blijft 20 seconden zonder herstart
 draaien. Hangt de computer helemaal, zet hem dan uit en weer aan; ook dat telt
 als poging.
