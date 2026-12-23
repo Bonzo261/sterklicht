@@ -47,6 +47,7 @@ module.exports = [
   { groep: "Settings", lijst: [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"]),
     h("schermen", "screens", "Multiple screens", ["Multiple screens"]),
+    h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"]),
     h("updates", "updates", "Settings and updates", ["Settings", "Updates"]),
     h("opties", "options", "Start-up options", ["Options"]),
   ] },
