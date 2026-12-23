@@ -149,6 +149,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         Command { .. } => ("commando", None),
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
+        Aim { .. } => ("richten", Some("aim".into())),
         Release { .. } => ("loslaten", None),
         MoveInBlack { .. } => ("move in black", Some("mib".into())),
         Step { .. } => ("volgende lamp", Some("select".into())),
@@ -618,6 +619,13 @@ impl Renderer for ShowRenderer {
 
 /// Een lamp met zijn plek op het toneel.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct FixtureAim {
+    pub fixture: u32,
+    pub pan: u16,
+    pub tilt: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct FixturePlace {
     pub fixture: u32,
     pub place: sterklicht_show::Place,
@@ -750,6 +758,10 @@ pub enum ShowCmd {
         fixture: u32,
         attr: Attribute,
         value: u16,
+    },
+    /// Moving heads richten (3D-weergave): pan en tilt per lamp, alles of niets.
+    Aim {
+        aims: Vec<FixtureAim>,
     },
     Release {
         attr: Option<Attribute>,
@@ -1716,6 +1728,22 @@ impl ShowControl {
                         "armatuur {fixture} heeft geen {}",
                         attr.label().to_lowercase()
                     ));
+                }
+                PROG
+            }
+            ShowCmd::Aim { aims } => {
+                let moves = |n: u32| {
+                    show.patch.get(n).is_some_and(|r| {
+                        let c = r.mode.controls();
+                        c.contains(&Attribute::Pan) && c.contains(&Attribute::Tilt)
+                    })
+                };
+                if let Some(a) = aims.iter().find(|a| !moves(a.fixture)) {
+                    return Err(format!("armatuur {} heeft geen pan en tilt", a.fixture));
+                }
+                for a in aims {
+                    programmer.set_one(show, a.fixture, &Attribute::Pan, Value::Raw(a.pan));
+                    programmer.set_one(show, a.fixture, &Attribute::Tilt, Value::Raw(a.tilt));
                 }
                 PROG
             }
