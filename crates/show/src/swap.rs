@@ -135,7 +135,11 @@ pub fn convert<T: Slot>(map: &mut BTreeMap<Attribute, T>, old: &Mode, new: &Mode
     }
 
     let controls = new.controls();
-    stats.unused += map.keys().filter(|a| !controls.contains(a)).count();
+    let pixels = new.pixel_count();
+    stats.unused += map
+        .keys()
+        .filter(|a| !controls.contains(a.base()) || a.pixel().is_some_and(|n| n > pixels))
+        .count();
     stats
 }
 
@@ -212,7 +216,7 @@ mod tests {
     }
 
     fn mode(attrs: Vec<Attribute>) -> Mode {
-        Mode { name: "m".into(), channels: attrs.into_iter().map(ch).collect() }
+        Mode::new("m", attrs.into_iter().map(ch).collect())
     }
 
     fn wheel(names: &[(&str, u8)]) -> Mode {
@@ -221,7 +225,7 @@ mod tests {
             .iter()
             .map(|(n, v)| Range { name: n.to_string(), value: *v, color: None })
             .collect();
-        Mode { name: "w".into(), channels: vec![ch(Attribute::Dimmer), c] }
+        Mode::new("w", vec![ch(Attribute::Dimmer), c])
     }
 
     #[test]

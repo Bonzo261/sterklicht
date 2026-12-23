@@ -24,6 +24,7 @@ module.exports = [
     { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
+    { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
     { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
   ] },
   { groep: "Spelen", lijst: [

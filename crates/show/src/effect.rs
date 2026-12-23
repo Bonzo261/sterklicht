@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::file::Show;
 use crate::fixture::{Attribute, FULL};
-use crate::values::{Levels, Values};
+use crate::values::{align_pixels, level_of, put, Levels, Values};
 
 /// De vorm van de beweging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -233,7 +233,14 @@ pub struct Effect {
     /// Aanzwellen en wegzakken bij starten en stoppen, in seconden.
     #[serde(default = "default_fade")]
     pub fade: f64,
+    /// Lampen met pixels als één lamp behandelen. Anders loopt een effect op
+    /// kleur of intensiteit over de pixels.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
 }
+
+/// Een plek in de rij van een effect: een lamp, of één pixel daarvan (vanaf 1).
+type Spot = (u32, Option<u16>);
 
 fn default_fade() -> f64 {
     1.0
@@ -295,7 +302,18 @@ impl Effect {
             order: Order::Selection,
             groups: 0,
             fade: default_fade(),
+            whole: false,
         }
+    }
+
+    /// Kan dit effect over losse pixels lopen (kleur en intensiteit)?
+    fn on_pixels(&self) -> bool {
+        !self.whole
+            && match &self.kind {
+                Kind::Level { attribute, .. } => *attribute == Attribute::Dimmer,
+                Kind::Rainbow | Kind::Colors { .. } => true,
+                _ => false,
+            }
     }
 
     /// Met welke attributen een lamp mee kan doen.
@@ -345,7 +363,7 @@ impl Effect {
 
     /// Per lamp: hoeveel later hij is dan de eerste (0..1 van een rondje),
     /// en het aantal "plekken" in de rij (voor het looplicht).
-    fn offsets(&self, show: &Show) -> (BTreeMap<u32, f64>, usize) {
+    fn offsets(&self, show: &Show) -> (BTreeMap<Spot, f64>, usize) {
         let ordered = self.ordered(show);
         let n = ordered.len();
         let slots = if self.groups > 1 { (self.groups as usize).min(n.max(1)) } else { n };
@@ -361,23 +379,40 @@ impl Effect {
     }
 
     /// De lampen met hun plek in de rij (0, 1, 2 …; gelijke plekken mogen).
-    fn ordered(&self, show: &Show) -> Vec<(u32, f64)> {
-        let list: Vec<u32> = self.fixtures.clone();
+    fn ordered(&self, show: &Show) -> Vec<(Spot, f64)> {
+        // De x op het toneel per plek (alleen nodig bij een volgorde op het toneel).
+        let stage = &show.stage;
+        let by_x = !matches!(self.order, Order::Selection | Order::Reverse);
+        let mut list: Vec<Spot> = Vec::new();
+        let mut xs: Vec<Option<f32>> = Vec::new();
+        for f in &self.fixtures {
+            let place = stage.places.get(f);
+            let mode = if self.on_pixels() { show.patch.get(*f).map(|r| r.mode) } else { None };
+            match mode.map_or(0, |m| m.pixel_count()) {
+                0 => {
+                    list.push((*f, None));
+                    xs.push(place.map(|p| p.x));
+                }
+                n => {
+                    list.extend((1..=n).map(|i| (*f, Some(i))));
+                    if by_x {
+                        let offsets = mode.map(|m| m.pixel_offsets()).unwrap_or_default();
+                        xs.extend(offsets.iter().map(|o| place.map(|p| p.at_offset(*o).0)));
+                    }
+                }
+            }
+        }
         let n = list.len();
-        let by_index = |rev: bool| -> Vec<(u32, f64)> {
+        let by_index = |rev: bool| -> Vec<(Spot, f64)> {
             list.iter()
                 .enumerate()
                 .map(|(i, f)| (*f, if rev { (n - 1 - i) as f64 } else { i as f64 }))
                 .collect()
         };
-        let stage = &show.stage;
         // Sorteersleutel per lamp; lampen zonder plek komen achteraan op volgorde.
-        let keyed = |key: &dyn Fn(f32) -> f32| -> Vec<(u32, f64)> {
-            let mut v: Vec<(usize, u32, Option<f32>)> = list
-                .iter()
-                .enumerate()
-                .map(|(i, f)| (i, *f, stage.places.get(f).map(|p| key(p.x))))
-                .collect();
+        let keyed = |key: &dyn Fn(f32) -> f32| -> Vec<(Spot, f64)> {
+            let mut v: Vec<(usize, Spot, Option<f32>)> =
+                list.iter().enumerate().map(|(i, f)| (i, *f, xs[i].map(key))).collect();
             v.sort_by(|a, b| match (a.2, b.2) {
                 (Some(x), Some(y)) => x.total_cmp(&y).then(a.0.cmp(&b.0)),
                 (Some(_), None) => std::cmp::Ordering::Less,
@@ -388,14 +423,18 @@ impl Effect {
             let mut out = Vec::new();
             let mut pos = 0.0;
             let mut last: Option<f32> = None;
+            let mut last_pixel = false;
             for (k, (_, f, x)) in v.iter().enumerate() {
+                // Pixels in een strip zitten vlak naast elkaar.
+                let near = if last_pixel && f.1.is_some() { 0.001 } else { 0.05 };
                 if k > 0 {
-                    let same = matches!((last, x), (Some(a), Some(b)) if (a - b).abs() < 0.05);
+                    let same = matches!((last, x), (Some(a), Some(b)) if (a - b).abs() < near);
                     if !same {
                         pos += 1.0;
                     }
                 }
                 last = *x;
+                last_pixel = f.1.is_some();
                 out.push((*f, pos));
             }
             out
@@ -539,22 +578,52 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
             continue;
         }
         let (offsets, slots) = e.offsets(show);
-        for (f, off) in offsets {
-            let Some(patched) = show.patch.get(f) else { continue };
-            let controls = patched.mode.controls();
-            if !e.fits(&controls) {
+        // Per lamp opzoeken: pixels van dezelfde lamp staan achter elkaar.
+        let mut lamp = None;
+        for ((f, pixel), off) in offsets {
+            if lamp.as_ref().is_none_or(|(n, _, _, _)| *n != f) {
+                let Some(patched) = show.patch.get(f) else { continue };
+                let controls = patched.mode.controls();
+                let dark =
+                    out.get(&f).and_then(|a| a.get(&Attribute::Dimmer)).is_none_or(|v| *v == 0);
+                lamp = Some((f, patched, controls, dark));
+            }
+            let Some((_, patched, controls, dark)) = &lamp else { continue };
+            if !e.fits(controls) {
                 continue;
             }
             let p = r.phase - off;
             let cycle = p.floor() as i64;
             let attrs = out.entry(f).or_default();
+            if let Some(n) = pixel {
+                let k = f as u64 * 7919 + n as u64 * 104_729 + e.id as u64;
+                match &e.kind {
+                    Kind::Level { wave, .. } => {
+                        let w = wave.value(
+                            p,
+                            slots,
+                            if wave.random() { k } else { e.id as u64 },
+                            cycle,
+                        );
+                        pixel_intensity(attrs, n, w, depth, *dark);
+                    }
+                    Kind::Rainbow => {
+                        blend_color(attrs, controls, hue(p.rem_euclid(1.0)), depth, Some(n))
+                    }
+                    Kind::Colors { colors, smooth } => {
+                        blend_color(attrs, controls, color_at(colors, p, *smooth), depth, Some(n))
+                    }
+                    _ => {}
+                }
+                continue;
+            }
             let base = |attrs: &BTreeMap<Attribute, u16>, a: &Attribute| -> Option<u16> {
                 attrs.get(a).copied().or_else(|| {
                     patched
                         .mode
                         .channels
                         .iter()
-                        .find(|c| &c.attribute == a && !c.fine)
+                        .find(|c| c.attribute.base() == a && !c.fine)
                         .map(|c| c.default)
                 })
             };
@@ -568,11 +637,11 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
                 }
                 Kind::Rainbow => {
                     let rgb = hue(p.rem_euclid(1.0));
-                    blend_color(attrs, &controls, rgb, depth);
+                    blend_color(attrs, controls, rgb, depth, None);
                 }
                 Kind::Colors { colors, smooth } => {
                     let rgb = color_at(colors, p, *smooth);
-                    blend_color(attrs, &controls, rgb, depth);
+                    blend_color(attrs, controls, rgb, depth, None);
                 }
                 Kind::Steps { .. } => {}
                 Kind::Circle | Kind::Eight | Kind::PanSwing | Kind::TiltSwing => {
@@ -624,8 +693,8 @@ fn apply_steps(
     let prev = if k > 0 { mode.index(k - 1, n, once, seed) } else { cur };
     let frac = phase - phase.floor();
     let t = if crossfade > 0.0 { (frac / (crossfade / 100.0)).clamp(0.0, 1.0) } else { 1.0 };
-    let cur_v = show.palettes.resolve_all(&steps[cur].values);
-    let prev_v = show.palettes.resolve_all(&steps[prev].values);
+    let mut cur_v = show.palettes.resolve_all(&steps[cur].values);
+    let mut prev_v = show.palettes.resolve_all(&steps[prev].values);
     let has_dimmer: Vec<u32> = e
         .fixtures
         .iter()
@@ -638,6 +707,9 @@ fn apply_steps(
         .collect();
     for &f in &e.fixtures {
         let Some(patched) = show.patch.get(f) else { continue };
+        if let (Some(x), Some(y)) = (cur_v.get_mut(&f), prev_v.get_mut(&f)) {
+            align_pixels(x, y);
+        }
         let mut attrs_used: Vec<Attribute> = Vec::new();
         for v in [&cur_v, &prev_v] {
             if let Some(a) = v.get(&f) {
@@ -652,22 +724,28 @@ fn apply_steps(
             attrs_used.push(Attribute::Dimmer);
         }
         let attrs = out.entry(f).or_default();
+        // Pixels die al een eigen kleur hebben, gaan mee met de kleur van de stap.
+        for a in attrs.keys().filter(|a| a.pixel().is_some() && a.is_color_mix()) {
+            if attrs_used.contains(a.base()) && !attrs_used.contains(a) {
+                attrs_used.push(a.clone());
+            }
+        }
+        // Pixels eerst: de kleur van de lamp is hun uitgangspunt.
+        attrs_used.sort_by_key(|a| a.pixel().is_none());
         for a in attrs_used {
-            let base = attrs
-                .get(&a)
-                .copied()
+            let base = level_of(attrs, &a)
                 .or_else(|| {
                     patched
                         .mode
                         .channels
                         .iter()
-                        .find(|c| c.attribute == a && !c.fine)
+                        .find(|c| c.attribute.base() == a.base() && !c.fine)
                         .map(|c| c.default)
                 })
                 .unwrap_or(0) as f64;
             let in_step = |v: &Levels| -> f64 {
-                match v.get(&f).and_then(|x| x.get(&a)) {
-                    Some(x) => *x as f64,
+                match v.get(&f).and_then(|x| level_of(x, &a)) {
+                    Some(x) => x as f64,
                     None if a == Attribute::Dimmer => 0.0,
                     None => base,
                 }
@@ -713,15 +791,17 @@ fn blend_color(
     controls: &[Attribute],
     rgb: [f64; 3],
     depth: f64,
+    pixel: Option<u16>,
 ) {
     let full = FULL as f64;
     let mut set = |a: Attribute, target: f64| {
         if !controls.contains(&a) {
             return;
         }
-        let b = attrs.get(&a).copied().unwrap_or(0) as f64;
+        let a = pixel.map_or(a.clone(), |n| a.at_pixel(n));
+        let b = level_of(attrs, &a).unwrap_or(0) as f64;
         let v = b + (target * full - b) * depth;
-        attrs.insert(a, v.round().clamp(0.0, full) as u16);
+        put(attrs, a, v.round().clamp(0.0, full) as u16);
     };
     if controls.contains(&Attribute::Red) {
         set(Attribute::Red, rgb[0]);
@@ -735,6 +815,21 @@ fn blend_color(
         set(Attribute::Magenta, 1.0 - rgb[1]);
         set(Attribute::Yellow, 1.0 - rgb[2]);
     }
+}
+
+/// Intensiteit van één pixel, binnen die van de lamp. Staat de lamp uit, dan
+/// gaat hij aan tot de sterkte van het effect.
+fn pixel_intensity(attrs: &mut BTreeMap<Attribute, u16>, n: u16, w: f64, depth: f64, dark: bool) {
+    let key = Attribute::Dimmer.at_pixel(n);
+    let (w, depth) = (w.clamp(0.0, 1.0), depth.clamp(0.0, 1.0));
+    let own = level_of(attrs, &key).unwrap_or(FULL) as f64;
+    let v = if dark {
+        attrs.insert(Attribute::Dimmer, intensity(None, 1.0, depth));
+        own * w
+    } else {
+        own * (1.0 - depth * (1.0 - w))
+    };
+    attrs.insert(key, v.round().clamp(0.0, FULL as f64) as u16);
 }
 
 /// Intensiteit. Met een basiswaarde zakt de golf daar `depth` (0..=1) onder;
@@ -839,6 +934,73 @@ mod tests {
         assert_eq!(dim(&l, 3), FULL);
         assert_eq!(dim(&l, 2), 0);
         assert_eq!(dim(&l, 4), 0);
+    }
+
+    /// Twee strips van 4 pixels: 7 (x = 2) en 8 (x = 5, andersom gehangen).
+    fn strip_show() -> Show {
+        let mut show = test_show();
+        let t = crate::fixture::strip_type(4, "RGB", 100).unwrap();
+        for (number, x, rotation) in [(7u32, 2.0, 0.0), (8, 5.0, 180.0)] {
+            let _ = show.patch.add_type(t.clone());
+            let strip = crate::patch::PatchedFixture {
+                options: Default::default(),
+                number,
+                label: String::new(),
+                type_key: t.key.clone(),
+                mode: t.modes[0].name.clone(),
+                universe: 1,
+                address: 100 + number as u16 * 12,
+            };
+            show.patch.add(strip, 1).unwrap();
+            let place = serde_json::json!({ "x": x, "y": 1.0, "rotation": rotation });
+            show.stage.place(number, serde_json::from_value(place).unwrap()).unwrap();
+        }
+        show
+    }
+
+    #[test]
+    fn looplicht_over_de_pixels() {
+        let show = strip_show();
+        let lit = |e: &Effect, phase: f64| -> Vec<(u32, u16)> {
+            let mut out = Levels::new();
+            apply(&show, &mut out, &[Running { effect: e, phase, amount: 1.0 }]);
+            let mut lit = Vec::new();
+            for (f, attrs) in &out {
+                assert_eq!(attrs[&Attribute::Dimmer], FULL, "de lamp zelf gaat aan");
+                for (a, v) in attrs.iter().filter(|(a, _)| a.pixel().is_some()) {
+                    if *v > 0 {
+                        lit.push((*f, a.pixel().unwrap()));
+                    }
+                }
+            }
+            lit
+        };
+        let mut e = Effect::new(1, vec![7, 8], Preset::Chase);
+        assert_eq!(lit(&e, 0.01), [(7, 1)]);
+        assert_eq!(lit(&e, 0.51), [(8, 1)], "na strip 7 komt strip 8");
+        // Op het toneel: strip 8 hangt andersom, dus links zit pixel 4.
+        e.order = Order::LeftRight;
+        assert_eq!(lit(&e, 0.51), [(8, 4)]);
+        assert_eq!(lit(&e, 0.99), [(8, 1)]);
+        // Als hele lamp: geen losse pixels.
+        e.whole = true;
+        let mut out = Levels::new();
+        apply(&show, &mut out, &[Running { effect: &e, phase: 0.01, amount: 1.0 }]);
+        assert_eq!((out[&7][&Attribute::Dimmer], out[&8][&Attribute::Dimmer]), (FULL, 0));
+        assert!(!crate::values::has_pixels(&out[&7]));
+    }
+
+    #[test]
+    fn kleureffect_per_pixel() {
+        let show = strip_show();
+        let e = Effect::new(1, vec![7], Preset::Rainbow);
+        let mut out = Levels::new();
+        out.entry(7).or_default().insert(Attribute::Dimmer, FULL / 2);
+        apply(&show, &mut out, &[Running { effect: &e, phase: 0.0, amount: 1.0 }]);
+        let red = |n: u16| out[&7][&Attribute::Red.at_pixel(n)];
+        assert_eq!(red(1), FULL);
+        assert!(red(2) != red(1) && red(3) != red(1), "elke pixel een andere kleur");
+        assert_eq!(out[&7][&Attribute::Dimmer], FULL / 2, "de intensiteit blijft");
     }
 
     #[test]

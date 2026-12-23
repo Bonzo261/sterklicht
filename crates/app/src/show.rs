@@ -141,6 +141,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         PlaceMany { .. } => ("lampen verplaatsen", Some("placemany".into())),
         Unplace { .. } => ("lampen van het toneel halen", None),
         Select { .. } | Toggle { .. } | SelectGroup { .. } => ("selectie", Some("select".into())),
+        SelectPixels { .. } => ("pixels kiezen", Some("select".into())),
+        AddStrip { .. } => ("ledstrip maken", None),
         Command { .. } => ("commando", None),
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
@@ -348,16 +350,18 @@ fn apply_check(out: &mut Levels, show: &Show, prog: &Levels, check: &Check) {
         }
         let mut v: BTreeMap<Attribute, u16> = BTreeMap::new();
         for ch in r.mode.channels.iter().filter(|c| !c.fine) {
-            let level = match ch.attribute {
+            let level = match ch.attribute.base() {
                 Attribute::Red | Attribute::Green | Attribute::Blue | Attribute::White => FULL,
                 Attribute::Cyan | Attribute::Magenta | Attribute::Yellow => 0,
                 Attribute::Pan | Attribute::Tilt => FULL / 2 + 1,
                 _ => continue,
             };
-            v.insert(ch.attribute.clone(), level);
+            v.insert(ch.attribute.base().clone(), level);
         }
         if let Some(p) = prog.get(&n) {
             v.extend(p.iter().map(|(a, x)| (a.clone(), *x)));
+            // Ook pixels die in de programmer uit staan gaan aan.
+            v.retain(|a, _| a.pixel().is_none() || a.is_color_mix());
         }
         v.insert(Attribute::Dimmer, FULL);
         // Stellen raakt rook nooit.
@@ -629,6 +633,12 @@ pub enum ShowCmd {
         filename: String,
         text: String,
     },
+    /// Profiel voor een ledstrip of pixelbar maken, bijv. 60 pixels "GRB".
+    AddStrip {
+        pixels: u16,
+        order: String,
+        length_cm: u16,
+    },
     /// Profiel uit de ingebouwde bibliotheek (de kern vult het in, niet de schermen).
     #[serde(skip_deserializing)]
     AddLibraryType {
@@ -713,6 +723,10 @@ pub enum ShowCmd {
     },
     Toggle {
         fixture: u32,
+    },
+    /// Alleen deze pixels (vanaf 1) van de selectie; leeg = de hele lamp.
+    SelectPixels {
+        pixels: Vec<u16>,
     },
     Command {
         text: String,
@@ -1445,6 +1459,11 @@ impl ShowControl {
                 add_type_checked(show, fixture_type, universes, message)?;
                 SHOW
             }
+            ShowCmd::AddStrip { pixels, order, length_cm } => {
+                let t = sterklicht_show::fixture::strip_type(pixels, &order, length_cm)?;
+                add_type_checked(show, t, universes, message)?;
+                SHOW
+            }
             ShowCmd::SaveType { key, fixture_type } => {
                 let mut t = fixture_type;
                 t.name = t.name.trim().to_string();
@@ -1652,6 +1671,10 @@ impl ShowControl {
             }
             ShowCmd::Toggle { fixture } => {
                 programmer.toggle(show, fixture);
+                PROG
+            }
+            ShowCmd::SelectPixels { pixels } => {
+                programmer.select_pixels(pixels);
                 PROG
             }
             ShowCmd::Command { text } => {
@@ -2330,6 +2353,7 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
             highlight: core.programmer.highlight,
+            pixels: core.programmer.pixels.clone(),
             blind: core.blind,
             message,
             check: core.check.clone(),
@@ -2379,6 +2403,21 @@ impl ShowControl {
         self.lock().levels(Instant::now())
     }
 
+    /// De uitvoer voor de schermen: waarden per lamp, en apart de kleuren van
+    /// losse pixels (dat scheelt veel tekst bij lange strips).
+    pub fn screen(&self, mut levels: Levels) -> (Levels, PixelColors) {
+        let core = self.lock();
+        let mut pixels = PixelColors::new();
+        for r in core.show.patch.resolved().filter(|r| r.mode.pixel_count() > 0) {
+            let Some(attrs) = levels.get_mut(&r.fixture.number) else { continue };
+            if let Some(c) = sterklicht_show::render::pixel_colors(r.mode, attrs) {
+                pixels.insert(r.fixture.number, c);
+                attrs.retain(|a, _| a.pixel().is_none());
+            }
+        }
+        (levels, pixels)
+    }
+
     /// Preview: hoe een cue eruitziet, zonder hem af te spelen. Staat Blind
     /// aan, dan ligt de programmer eroverheen (waar je blind aan werkt).
     pub fn preview(&self, number: &str) -> Result<Levels, String> {
@@ -2393,6 +2432,9 @@ impl ShowControl {
         Ok(out)
     }
 }
+
+/// Per lamp de kleur van elke pixel ("#rrggbb").
+pub type PixelColors = BTreeMap<u32, Vec<String>>;
 
 /// Laat een fader in `seconds` naar `percent` lopen.
 fn start_fade(
@@ -2644,6 +2686,10 @@ pub struct FixtureInfo {
     /// Hoeken en standen uit het profiel, voor de 3D-weergave.
     pub optics: sterklicht_show::Optics,
     pub controls: Vec<ControlInfo>,
+    /// Lampen met pixels: plek van elke pixel in meters vanaf het midden
+    /// (naar rechts, naar achteren) bij draaiing 0.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pixels: Vec<[f32; 2]>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2711,6 +2757,8 @@ pub struct ProgrammerData {
     /// Volgende/vorige: de ene lamp waar je nu aan werkt.
     pub single: Option<u32>,
     pub highlight: bool,
+    /// Gekozen pixels (leeg = de hele lamp).
+    pub pixels: Vec<u16>,
     /// Blind: de programmer komt niet op het toneel.
     pub blind: bool,
     pub message: Option<String>,
@@ -2724,7 +2772,11 @@ pub struct ProgrammerData {
 
 fn swatch(values: &Levels) -> Option<String> {
     let attrs = values.values().next()?;
-    let get = |a: Attribute| attrs.get(&a).map(|v| (*v >> 8) as f64);
+    let get = |a: Attribute| {
+        // Een preset met alleen losse pixels: de kleur van de eerste pixel.
+        let v = attrs.get(&a).or_else(|| attrs.iter().find(|(k, _)| *k.base() == a).map(|x| x.1));
+        v.map(|v| (*v >> 8) as f64)
+    };
     let (r, g, b) = (get(Attribute::Red), get(Attribute::Green), get(Attribute::Blue));
     let (c, m, y) = (get(Attribute::Cyan), get(Attribute::Magenta), get(Attribute::Yellow));
     let w = get(Attribute::White).unwrap_or(0.0);
@@ -2771,6 +2823,7 @@ pub fn show_data(show: &Show) -> ShowData {
             type_name: r.kind.name.clone(),
             footprint: r.mode.footprint(),
             moving_head: r.kind.is_moving_head(),
+            pixels: r.mode.pixel_offsets(),
             optics: r.kind.optics.clone(),
             controls: r
                 .mode
@@ -3295,6 +3348,34 @@ mod tests {
         assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(500));
         assert_eq!(p.values[&3][&Attribute::Dimmer], Value::Raw(1000));
         assert!(c.apply(cmd(r#"{"op":"fan","attr":"pan","from":0,"to":1}"#)).is_err());
+    }
+
+    #[test]
+    fn ledstrip_met_losse_pixels() {
+        let c = ShowControl::new(Show::default(), None, 1);
+        let run = |j: &str| c.apply(serde_json::from_str(j).unwrap());
+        run(r#"{"op":"add_strip","pixels":4,"order":"GRB","length_cm":100}"#).unwrap();
+        assert!(run(r#"{"op":"add_strip","pixels":200,"order":"RGB","length_cm":100}"#).is_err());
+        run(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"strip/4-grb-100",
+            "mode":"12-kanaals","universe":1,"address":1}}"#)
+        .unwrap();
+        let f = &c.data().fixtures[0];
+        assert_eq!((f.pixels.len(), f.controls.len()), (4, 4), "bediening van de hele lamp");
+        run(r#"{"op":"select","fixtures":[1]}"#).unwrap();
+        run(r#"{"op":"set","attr":"dimmer","value":65535}"#).unwrap();
+        run(r#"{"op":"select_pixels","pixels":[2]}"#).unwrap();
+        run(r#"{"op":"set","attr":"red","value":0}"#).unwrap();
+        run(r#"{"op":"record","number":"1","mode":"track"}"#).unwrap();
+        run(r#"{"op":"goto","number":"1","snap":true}"#).unwrap();
+        // De schermen krijgen de pixels als kleuren, niet als losse waarden.
+        let (levels, pixels) = c.screen(c.output());
+        assert_eq!(pixels[&1], ["#ffffff", "#00ffff", "#ffffff", "#ffffff"]);
+        assert!(!pixels.contains_key(&2));
+        assert!(levels[&1].keys().all(|a| a.pixel().is_none()));
+        // En de show komt heel terug uit het bestand.
+        let show = c.lock().show.clone();
+        assert_eq!(Show::from_json(&show.to_json()).unwrap(), show);
+        assert!(show.to_json().contains("px2:red"));
     }
 
     #[test]
