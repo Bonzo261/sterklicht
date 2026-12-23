@@ -539,8 +539,7 @@ fader op: de fader is dan de sterkte van het effect.
   stoppen** (op Afspelen) stoppen alles.
 
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
-gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
-stap.
+gewoon op.
 
 ### Rook en haze
 
@@ -753,6 +752,11 @@ back-up, en gaat na een herstart verder bij de cue waar hij was:
 Onder **Beheer** › **Showbestand** kun je de show downloaden (bijv. voor een
 andere computer), een show openen of een nieuwe beginnen.
 
+Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
+minuten als er iets is veranderd, en vóór een show wordt geopend of
+teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
+Onder **Beheer** › **Back-ups** zet je er een terug.
+
 ### Testshow
 
 Wil je Sterklicht proberen zonder eigen lampen, kies dan **Testshow** op het
@@ -773,11 +777,6 @@ huidige show gaat eerst in een back-up. De testshow is een klein theater van
 
 Zet op **Toneel** **Live licht** aan en druk GO: je ziet de kleuren en bundels
 meteen op de tekening.
-
-Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
-minuten als er iets is veranderd, en vóór een show wordt geopend of
-teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
-Onder **Beheer** › **Back-ups** zet je er een terug.
 
 ### Meerdere schermen
 
@@ -810,7 +809,9 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
 
-**Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
+### Andere MIDI-apparaten
+
+Bij een ander MIDI-apparaat leer je Sterklicht zelf wat elke knop doet (een keyboard, padcontroller of faderbox). Sluit het
 apparaat aan, kies bij **MIDI-apparaten** een functie, druk op **Leren** en
 beweeg de knop of fader. De koppeling wordt bewaard. Functies: GO, Back,
 Pause, Blackout, Grandmaster, een submaster, **Effecten stoppen**, **Snelheid
@@ -819,15 +820,19 @@ alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
 **Rookstoot**, **Rook (vasthouden)** (rook zolang de knop ingedrukt is) en
 **Haze-timer aan/uit**.
 
-**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+### Updates
+
+Sterklicht zoekt kort na het starten of er een nieuwe versie is
 (er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
 kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
 installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
 Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
 opent de downloadpagina. Werk niet bij tijdens een voorstelling.
 
-**Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
-**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
+### Tablet of telefoon
+
+Zet in **Beheer** › **Tablet** het vinkje aan en start Sterklicht opnieuw. Daarna staan daar
+de adressen die je op de tablet opent (zelfde wifi/netwerk).
 Het makkelijkste is `http://sterklicht.local:8080`: dat blijft hetzelfde, ook
 als de computer een ander IP-adres krijgt (iPad, iPhone, Windows, macOS en de
 meeste Android-toestellen kennen zulke `.local`-namen). Lukt dat niet, gebruik
@@ -938,6 +943,39 @@ Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
 **Linux:** werkt de BCF2000 niet, controleer dan dat je gebruiker in de groep
 `audio` zit.
+
+## Elation MIDIcon
+
+Sluit de MIDIcon met USB aan. Sterklicht herkent hem vanzelf en gebruikt de
+vaste MIDI-indeling uit de handleiding van Elation; op het paneel zelf hoef je
+niets in te stellen. Het gaat om de eerste MIDIcon, met 8 faders, 32 knoppen en
+12 pads.
+
+De standaardindeling:
+
+| Op de MIDIcon | Wat het doet |
+| --- | --- |
+| Fader 1–8 | Submaster 1–8 (per pagina 8 verder) |
+| Master | Grandmaster |
+| Blackout | Blackout (lampje = blackout) |
+| Bovenste knop (a) onder een playback | Submaster aan/uit; bij een cuelijst-fader GO |
+| Onderste knop (c) onder een playback | Submaster vol zolang je drukt (flash) |
+| Knoppen 1–16 rechts | Groep 1–16 |
+| Knoppen 17–32 rechts | Preset 1–16 |
+| S1, S2, S3, S4 | GO, Back, Pause, programmer wissen |
+| Pads 1–5 | Rookstoot, rook (vasthouden), haze-timer, rook-noodstop, effecten stoppen |
+| Wiel 1 | Snelheid van alle effecten |
+
+De paginaknoppen links bladeren door de submasters, die rechts door de groepen
+en presets, allebei 16 pagina's. De lampjes en de displays doen mee.
+
+**Zelf indelen** gaat in **Beheer** › **Bediening** › **Elation MIDIcon**. Tik op
+de tekening op een element (of druk de knop op het paneel in) en kies een andere
+functie. Een eigen keuze staat in geel en geldt op elke pagina.
+
+**Wordt hij niet gevonden?** Sterklicht zoekt een MIDI-poort met "MIDIcon" in de
+naam. Op sommige computers heet hij anders, bijvoorbeeld "USB Audio Device".
+Vul dan onder **MIDIcon wordt niet gevonden?** een deel van die naam in.
 
 ## Elgato Stream Deck
 
