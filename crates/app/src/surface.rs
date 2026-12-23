@@ -642,6 +642,8 @@ pub(crate) fn action_lit(
         Action::SubGo(id) => core.sub_play.get(&id).is_some_and(|lp| lp.current().is_some()),
         Action::SmokeStop => smoke.stop,
         Action::HazeTimer => smoke.timer.is_some(),
+        Action::Macro(id) => core.macros.running(id),
+        Action::MacroStop => core.macros.busy(),
         Action::Group(id) => core.show.palettes.group(id).is_some_and(|g| {
             let mut a = g.fixtures.clone();
             let mut b = core.programmer.selection.clone();

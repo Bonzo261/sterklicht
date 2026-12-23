@@ -71,6 +71,11 @@
       <p class="empty" id="trackempty">Nog geen cues of lampen om te tonen.</p>
       <div class="legend small"><i class="st-changed">verandert</i><i class="st-block">blok (zelfde waarde)</i><i class="st-tracked">getrackt</i><i class="st-changed off">gaat uit</i></div>
     </div>
+    <div class="macrobar" id="pl-macros" hidden>
+      <span class="label muted small">MACRO'S</span>
+      <div class="macrolist" id="pl-macrolist"></div>
+      <button type="button" id="pl-macrostop" class="danger" hidden title="Alle lopende macro's stoppen; faders blijven staan waar ze zijn">Stoppen</button>
+    </div>
     <form class="cueedit" id="cueedit" hidden>
       <span class="cesel" id="ce-title"></span>
       <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug · Start: GO, Volgt (zodra de vorige klaar is) of Na … s (na het begin van de vorige)</span>
@@ -128,7 +133,7 @@
       <div class="cardhead">
         <div class="pooltabs" id="pooltabs" role="tablist" aria-label="Pools"></div>
         <span class="spacer"></span>
-        <span class="muted small uitleg">Tik = toepassen · rechts klikken of lang drukken = verwijderen</span>
+        <span class="muted small uitleg" id="poolhint"></span>
       </div>
       <div class="pool" id="pool"></div>
     </div>
@@ -821,6 +826,31 @@ sudo udevadm control --reload-rules</pre>
   </div>
 </dialog>
 
+<dialog id="macrodlg" aria-labelledby="mac-title">
+  <div class="fb">
+    <h2 id="mac-title">Macro</h2>
+    <label class="field">Naam <input type="text" id="mac-name" maxlength="40" placeholder="bijv. Pauze"></label>
+    <div class="tablewrap">
+      <table class="mactable">
+        <thead><tr><th></th><th title="Seconden wachten vóór deze stap, vanaf het begin van de vorige stap">Eerst wachten</th><th>Handeling</th><th></th><th></th></tr></thead>
+        <tbody id="mac-rows"></tbody>
+      </table>
+    </div>
+    <div class="actions wrap">
+      <button type="button" id="mac-add">+ Stap</button>
+      <span class="muted small grow">De wachttijd telt vanaf het begin van de vorige stap. Een stap wacht niet tot een fade klaar is.</span>
+    </div>
+    <p id="mac-err" class="warn" role="alert"></p>
+    <div class="actions wrap">
+      <button type="button" id="mac-delete" class="danger">Verwijderen</button>
+      <button type="button" id="mac-copy">Kopie bewaren</button>
+      <span class="spacer"></span>
+      <button type="button" id="mac-cancel">Annuleren</button>
+      <button type="button" id="mac-save" class="primary">Opslaan</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="welcome" aria-labelledby="wl-title">
   <div class="wl">
     <img class="wllogo" src="/logo.png" alt="Sterklicht">
@@ -920,6 +950,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/patch.js"></script>
 <script src="/js/faders.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/macros.js"></script>
 <script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>
 <script src="/js/midicon.js"></script>
