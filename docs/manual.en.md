@@ -988,6 +988,39 @@ first. The test show is a small theatre of 12 x 8 m with:
 On **Stage**, turn on **Live light** and press GO: you see the colours and beams on the
 plan at once.
 
+### Showcase
+
+The **showcase** shows everything Sterklicht can do. Choose **Showcase** on the welcome
+screen or **Settings** › **Show file** › **Load showcase**; the current show goes into a
+backup first. You get a concert stage of 14 x 9 m with a band, spots, washes, pars on two
+towers, a hazer and an LED wall of 8 strips with 32 pixels each. It all fits in 2
+universes.
+
+Open **Stage**, turn on **Live light** or choose **3D**, and press GO:
+
+| Cues | What you see |
+| --- | --- |
+| 1–2 Doors open | A photo slides across the LED wall; the haze timer runs |
+| 3–7 On the beat | Effects on the beat, a GIF of fire, a burst of smoke and a cue that follows by itself |
+| 8–9 Ballad | Two spots on the singer, already turned in the dark by Move in Black |
+| 10–17 Light show | A cue every 8 seconds, on timecode |
+| 18–19 Finish | Applause and end |
+
+- **Light show on timecode:** on **Playback**, press **Timecode** and then **Start**. Cues
+  10 to 17 run by themselves, in just under a minute. GO works too.
+- **On the beat:** without music the effects run at 120 beats per minute. Turn on
+  **Listen** in **Settings** › **Music**, or tap along.
+- **Faders:** an ordinary submaster, a group master (the LED wall), a cue list fader and
+  faders with an image or effect on them.
+- **Macros:** four examples, including a blinder and smoke with moving spots.
+- **Aiming:** in 3D, choose the spots, turn on **Aim** and tap someone in the band.
+
+On the plan you see the LED wall pixel by pixel. In 3D each strip has one colour, the
+average of its pixels.
+
+> Do you have lights connected? Turn the outputs off or the grandmaster down first. The
+> showcase has its own patch and also sends smoke, bright flashes and fast movements.
+
 ### Multiple screens
 
 Each browser window is a **screen** with its own tabs. By default:

@@ -11,6 +11,7 @@ module.exports = [
     { slug: "installeren", titel: "Installeren", koppen: ["Installeren"] },
     { slug: "starten", titel: "Starten en stoppen", koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
     { slug: "testshow", titel: "De testshow", koppen: ["Testshow"], beeld: "toneel-3", alt: "De testshow op het tabblad Toneel, met Live licht aan" },
+    { slug: "demoshow", titel: "De demoshow", koppen: ["Demoshow"], na: "0.8.0" },
     { slug: "scherm", titel: "Het scherm", koppen: ["De indeling van het scherm"] },
   ] },
   { groep: "DMX aansluiten", lijst: [
