@@ -12,6 +12,7 @@
 //! - [`master`]: submasters, grandmaster en blackout;
 //! - [`render`]: van attributen naar DMX-kanalen;
 //! - [`stage`]: het toneel van bovenaf, met de plek van elke lamp;
+//! - [`timecode`]: cues op tijdcode of op een tijdstip;
 //! - [`file`]: het show-bestand opslaan en openen.
 
 pub mod command;
@@ -31,6 +32,7 @@ pub mod render;
 pub mod smoke;
 pub mod stage;
 pub mod swap;
+pub mod timecode;
 pub mod values;
 
 pub use cue::{Cue, CueList, CueNumber, GroupTimes, Part, RecordMode, Timing, Trigger};
@@ -47,4 +49,5 @@ pub use playback::{ListPlayback, ListStatus, MoveInBlack, Playback, PlaybackStat
 pub use programmer::Programmer;
 pub use stage::{Place, RigKind, RigPosition, Stage};
 pub use swap::SwapStats;
+pub use timecode::{Chase, ClockChase, DayTime, Rate, TimeCode};
 pub use values::{Levels, Value, Values};

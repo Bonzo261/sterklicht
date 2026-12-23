@@ -96,7 +96,7 @@ pub struct PlaybackStatus {
     pub progress: f64,
     pub fading: bool,
     pub paused: bool,
-    /// De volgende cue start vanzelf (Follow of Wait).
+    /// De volgende cue start vanzelf (Follow, Wait, tijdcode of tijdstip).
     pub auto: Option<Trigger>,
     /// Bij Wait: nog zoveel seconden (afgerond op 0,1).
     pub auto_in: Option<f64>,
@@ -320,7 +320,7 @@ impl Playback {
         let since =
             self.started.map_or(f64::MAX, |s| now.saturating_duration_since(s).as_secs_f64());
         let due = match cue.trigger {
-            Trigger::Go => return false,
+            Trigger::Go | Trigger::Timecode { .. } | Trigger::Clock { .. } => return false,
             Trigger::Wait { seconds } => since >= seconds,
             Trigger::Follow => self.fade.as_ref().is_none_or(|f| f.elapsed(now) >= f.total()),
         };
@@ -339,11 +339,12 @@ impl Playback {
         true
     }
 
-    /// Wacht de volgende cue om vanzelf te starten? Voor het scherm.
+    /// Start de volgende cue vanzelf (na de vorige, op tijdcode of op een
+    /// tijdstip)? Voor het scherm.
     pub fn waiting(&self, show: &Show) -> Option<Trigger> {
         let next = self.current.map_or(0, |i| i + 1);
         let t = show.cues.cues.get(next)?.trigger;
-        (self.chain && !t.is_go()).then_some(t)
+        (t.is_timed() || (self.chain && !t.is_go())).then_some(t)
     }
 
     /// Volgende cue. Staat er een pauze, dan gaat de fade eerst verder.
@@ -412,6 +413,20 @@ impl Playback {
         } else {
             self.start(show, rev, now, Some(i), Self::times(show, i), &show.cues.cues[i].parts);
         }
+        Ok(())
+    }
+
+    /// GO naar een bepaalde cue (tijdcode, tijdstip of van buitenaf). Anders dan
+    /// bij [`Self::goto`] starten Follow- en Wait-cues erna gewoon vanzelf.
+    pub fn go_to(
+        &mut self,
+        show: &Show,
+        rev: u64,
+        now: Instant,
+        number: CueNumber,
+    ) -> Result<(), String> {
+        self.goto(show, rev, now, number, false)?;
+        self.chain = true;
         Ok(())
     }
 
@@ -674,7 +689,7 @@ impl ListPlayback {
         let since =
             self.started.map_or(f64::MAX, |s| now.saturating_duration_since(s).as_secs_f64());
         let due = match cue.trigger {
-            Trigger::Go => false,
+            Trigger::Go | Trigger::Timecode { .. } | Trigger::Clock { .. } => false,
             Trigger::Wait { seconds } => since >= seconds,
             Trigger::Follow => self.fade.as_ref().is_none_or(|f| since >= f.total()),
         };

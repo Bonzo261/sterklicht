@@ -28,6 +28,7 @@ module.exports = [
   ] },
   { groep: "Spelen", lijst: [
     { slug: "afspelen", titel: "Afspelen en cues", koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
+    { slug: "tijdcode", titel: "Tijdcode en tijdstip", koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
     { slug: "macros", titel: "Macro's", koppen: ["Macro's"], beeld: "macro-maken", alt: "Een macro met drie stappen", na: "0.7.2" },
     { slug: "faders", titel: "Faders en submasters", koppen: ["Faders"], beeld: "faders", alt: "Het tabblad Faders met submasters en de grandmaster" },
     { slug: "uitvoer", titel: "Uitvoer en kanalen", koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
@@ -37,6 +38,7 @@ module.exports = [
     { slug: "midicon", titel: "Elation MIDIcon", koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
     { slug: "stream-deck", titel: "Elgato Stream Deck", koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
+    { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers"], na: "0.7.2" },
     { slug: "tablet", titel: "Tablet of telefoon", koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
   ] },
   { groep: "Beheer", lijst: [

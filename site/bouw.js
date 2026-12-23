@@ -135,12 +135,18 @@ if (over.length) {
 }
 const alle = groepen.flatMap((g) => g.lijst);
 const zoek = [];
+const SITE = "https://bonzo261.github.io/sterklicht/";
+/** Kop in de handleiding -> pagina op de site, met een anker als het niet de eerste kop is. */
+const kopLink = new Map(alle.flatMap((p) => p.koppen.map((k, n) => [slug(k), `${p.slug}.html${n ? "#" + slug(k) : ""}`])));
 
 const render = new marked.Renderer();
 const standaard = new marked.Renderer();
 render.table = function (t) { standaard.parser = this.parser; return `<div class="scroll">${standaard.table.call(this, t)}</div>`; };
 render.link = function ({ href, tokens }) {
-  if (!/^(https?:|#|mailto:)/.test(href)) href = `${REPO}/blob/main/docs/${href}`.replace("/docs/../", "/");
+  // Een link naar een andere kop in de handleiding, of naar een pagina van deze site.
+  if (href[0] === "#") href = kopLink.get(href.slice(1)) || href;
+  else if (href.startsWith(SITE)) href = "../" + href.slice(SITE.length);
+  else if (!/^(https?:|mailto:)/.test(href)) href = `${REPO}/blob/main/docs/${href}`.replace("/docs/../", "/");
   return `<a href="${esc(href)}">${this.parser.parseInline(tokens)}</a>`;
 };
 const beeld = (naam, alt, smal, diep) => {

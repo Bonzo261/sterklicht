@@ -8,6 +8,18 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Cues op tijdcode**: zet de Start van een cue op Tijdcode en hij start
+  vanzelf als de tijd voorbijkomt. De tijd komt van de eigen klok van
+  Sterklicht, van MIDI-tijdcode (MTC), van Art-Net-tijdcode of als geluid
+  (LTC) via een geluidsingang. Spoel je, dan
+  gaat de cuelijst mee. Met **Tijden opnemen** druk je één keer mee op GO en
+  staan alle tijden erin.
+- **Cues op een tijdstip**: een cue start elke dag op bijvoorbeeld 19:45.
+- **Triggers van buitenaf**: andere programma's en apparaten starten cues via
+  **OSC** (netwerk) of **MIDI Show Control**. Staat standaard uit; aanzetten in
+  Beheer › Tijdcode en triggers.
+- Nieuwe functies voor elk paneel: **GO naar cue**, **Tijdcode start/stop** en
+  **Tijdcode naar begin**. MIDI **Program Change** kun je nu ook leren.
 - **Macro's**: meerdere handelingen onder één knop, met wachttijden ertussen.
   Een macro kan cues starten, submasters en de grandmaster in een aantal
   seconden naar een stand laten lopen, groepen, presets en commando's
