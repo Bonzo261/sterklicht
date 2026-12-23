@@ -4,17 +4,20 @@ set -eu
 
 # Gebruiker zonder wachtwoord; alleen Sterklicht draait als deze gebruiker.
 if ! id sterklicht >/dev/null 2>&1; then
-    useradd --create-home --shell /usr/sbin/nologin --comment "Sterklicht" sterklicht
+    # Vast nummer: de bestanden op de datapartitie blijven na een update van hem.
+    useradd --uid 1000 --no-create-home --home-dir /var/lib/sterklicht --shell /usr/sbin/nologin --comment "Sterklicht" sterklicht
 fi
 for g in video render input audio plugdev dialout; do
     getent group "$g" >/dev/null && usermod -aG "$g" sterklicht
 done
-install -d -o sterklicht -g sterklicht -m 0755 /var/lib/sterklicht-os/bijwerken
 
 # Opstarten: grafisch, direct Sterklicht; geen inlogscherm op het scherm.
 systemctl set-default graphical.target
 # (Welke diensten aan staan: usr/lib/systemd/system-preset/10-sterklicht-os.preset.)
 systemctl mask getty@tty1.service systemd-networkd-wait-online.service
+# Updates gaan alleen via Beheer. Ook de bootloader blijft zoals hij is: die is
+# het enige onderdeel dat beide systeemkopieën delen.
+systemctl mask systemd-sysupdate.timer systemd-sysupdate-reboot.timer systemd-boot-update.service
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 
 # Opstartlogo.
@@ -25,5 +28,6 @@ fi
 # Versie, zodat Sterklicht weet dat het op Sterklicht OS draait.
 cat >/etc/sterklicht-os-release <<EOT
 NAME="Sterklicht OS"
-VERSION="${IMAGE_VERSION:-ontwikkel}"
+VERSION="${IMAGE_VERSION%%-*}"
+BUILD="${IMAGE_VERSION}"
 EOT

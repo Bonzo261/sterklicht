@@ -1,0 +1,214 @@
+#!/bin/sh
+# Sterklicht OS: systeemupdates met twee kopieën (A/B).
+#
+#   systeem status               stand naar /run/sterklicht-os/systeem
+#   systeem installeer <bestand> update naar de kopie die niet draait
+#   systeem usb                  idem, met de nieuwste update op een USB-stick
+#   systeem terug                volgende keer met de vorige versie starten
+#
+# Op de opstartpartitie staat per versie één bestand:
+#   sterklicht-os_<versie>.efi        goed bevonden
+#   sterklicht-os_<versie>+2.efi      nieuw, mag nog 2 keer proberen
+#   sterklicht-os_<versie>+0-2.efi    proberen mislukt
+#   sterklicht-os_<versie>+0.efi      met de hand teruggezet
+# systemd-boot telt zelf af en start een versie met +0 alleen als er niets
+# anders is. Start alles goed (zie `gezond`), dan haalt systemd de teller weg.
+#
+# Zolang een update bezig is blijft de draaiende versie onaangeroerd: stroom
+# eraf kan op elk moment.
+set -eu
+
+RUN=/run/sterklicht-os
+STAND=$RUN/systeem
+ESP=$RUN/opstart
+STICK=$RUN/stick
+POGINGEN=2
+TYPE_ROOT=4f68bce3-e8cd-4db1-96e7-fbcaf984b709
+TYPE_ESP=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+
+mkdir -p "$RUN"
+exec 9>"$RUN/slot"
+flock 9
+
+ACTIEF=$(sed -n 's/^BUILD="\(.*\)"$/\1/p' /etc/sterklicht-os-release)
+BEZIG=""
+FOUT=""
+
+stand() {
+    vorige="" klaar="" mislukt=""
+    if [ -d "$ESP/EFI/Linux" ]; then
+        for f in "$ESP"/EFI/Linux/sterklicht-os_*.efi; do
+            [ -e "$f" ] || continue
+            n=${f##*/sterklicht-os_}
+            n=${n%.efi}
+            v=${n%%+*}
+            [ "$v" != "$ACTIEF" ] || continue
+            case "$n" in
+                *+0-*) mislukt=$v ;;
+                *+0 | "$v") vorige=$v ;;
+                *) klaar=$v ;;
+            esac
+        done
+    fi
+    {
+        echo "actief=$ACTIEF"
+        echo "vorige=$vorige"
+        echo "klaar=$klaar"
+        echo "mislukt=$mislukt"
+        echo "bezig=$BEZIG"
+        echo "fout=$FOUT"
+    } >"$STAND.nieuw"
+    chmod 0644 "$STAND.nieuw"
+    mv "$STAND.nieuw" "$STAND"
+}
+
+meld() {
+    echo "$1"
+    BEZIG=$1
+    stand
+}
+
+stop() {
+    echo "Fout: $1" >&2
+    BEZIG=""
+    FOUT=$1
+    stand
+    exit 1
+}
+
+# Onverwacht gestopt (volle schijf, leesfout): ook dan een melding op het scherm.
+trap 'rc=$?; if [ "$rc" != 0 ] && [ -z "$FOUT" ]; then BEZIG=""; FOUT="onverwachte fout; de huidige versie blijft staan"; stand; fi' EXIT
+
+# De eigen schijf zoeken via het draaiende systeem, niet via labels: op een
+# aangesloten USB-stick kan ook Sterklicht OS staan.
+WORTEL=$(findmnt -nro SOURCE /)
+SCHIJF=/dev/$(lsblk -nro PKNAME "$WORTEL" | head -n1)
+ESP_DEEL="" ANDER="" ANDER_NR=""
+while read -r naam nr type; do
+    case "$type" in
+        "$TYPE_ESP") ESP_DEEL=$naam ;;
+        "$TYPE_ROOT") [ "$naam" = "$WORTEL" ] || { ANDER=$naam ANDER_NR=$nr; } ;;
+    esac
+done <<EOT
+$(lsblk -nrpo NAME,PARTN,PARTTYPE "$SCHIJF")
+EOT
+mkdir -p "$ESP"
+[ -n "$ESP_DEEL" ] || stop "de opstartpartitie is niet gevonden"
+# Alleen zichtbaar voor deze dienst (PrivateMounts=yes in de unit).
+mount -t vfat -o umask=0077 "$ESP_DEEL" "$ESP" || stop "de opstartpartitie is niet leesbaar"
+
+label() {
+    sfdisk -q --no-reread --no-tell-kernel --part-label "$SCHIJF" "$ANDER_NR" "$1"
+    udevadm trigger --settle --action=change "$ANDER"
+}
+
+uit_bundel() { tar --occurrence=1 -xOf "$1" "$2"; }
+
+veld() { printf '%s\n' "$INHOUD" | sed -n "s/^$1=\([0-9A-Za-z.-]*\)$/\1/p" | head -n1; }
+
+versie_van() {
+    INHOUD=$(uit_bundel "$1" inhoud 2>/dev/null | head -c 4096) || return 1
+    VERSIE=$(veld versie)
+    printf '%s\n' "$VERSIE" | grep -Eqx '[0-9]+\.[0-9]+-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?'
+}
+
+# Is $1 nieuwer dan $2?
+nieuwer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ]; }
+
+som() { sha256sum | cut -d' ' -f1; }
+
+installeer() {
+    bundel=$1
+    [ -n "$ANDER" ] || stop "er is geen tweede systeemkopie op deze schijf"
+    [ -e "$ESP/EFI/Linux/sterklicht-os_$ACTIEF.efi" ] ||
+        stop "de huidige versie wordt nog gecontroleerd; probeer het over een paar minuten opnieuw"
+    versie_van "$bundel" || stop "dit is geen geldige update voor Sterklicht OS"
+    nieuwer "$VERSIE" "$ACTIEF" || stop "deze update ($VERSIE) is niet nieuwer dan wat er draait"
+    grootte=$(veld root_grootte)
+    root_som=$(veld root_sha256)
+    efi_som=$(veld efi_sha256)
+    [ -n "$grootte" ] && [ -n "$root_som" ] && [ -n "$efi_som" ] || stop "de update is beschadigd"
+    [ "$grootte" -le "$(blockdev --getsize64 "$ANDER")" ] || stop "de update is te groot voor deze schijf"
+
+    meld "Update $VERSIE controleren…"
+    [ "$(uit_bundel "$bundel" systeem.squashfs | som)" = "$root_som" ] &&
+        [ "$(uit_bundel "$bundel" systeem.efi | som)" = "$efi_som" ] ||
+        stop "de update is beschadigd; download hem opnieuw"
+
+    # Eerst de oude inhoud van de andere kopie onstartbaar maken.
+    meld "Update $VERSIE schrijven…"
+    for f in "$ESP"/EFI/Linux/*; do
+        [ "${f##*/}" = "sterklicht-os_$ACTIEF.efi" ] || rm -f "$f"
+    done
+    sync -f "$ESP"
+    label leeg
+    uit_bundel "$bundel" systeem.squashfs | dd of="$ANDER" bs=4M iflag=fullblock conv=fsync status=none
+
+    # Teruglezen van de schijf zelf, niet uit het geheugen.
+    meld "Update $VERSIE nakijken…"
+    blockdev --flushbufs "$ANDER"
+    [ "$(head -c "$grootte" "$ANDER" | som)" = "$root_som" ] ||
+        stop "de update staat niet goed op de schijf; de huidige versie blijft staan"
+    label "sterklicht-os_$VERSIE"
+
+    # Pas als laatste het opstartbestand: vanaf dan telt de update mee.
+    uit_bundel "$bundel" systeem.efi >"$ESP/EFI/Linux/nieuw.tmp"
+    sync -f "$ESP"
+    [ "$(som <"$ESP/EFI/Linux/nieuw.tmp")" = "$efi_som" ] ||
+        stop "het opstartbestand staat niet goed op de schijf; de huidige versie blijft staan"
+    mv "$ESP/EFI/Linux/nieuw.tmp" "$ESP/EFI/Linux/sterklicht-os_$VERSIE+$POGINGEN.efi"
+    sync -f "$ESP"
+    BEZIG=""
+    stand
+    echo "Update $VERSIE staat klaar voor de volgende start."
+}
+
+usb() {
+    meld "USB-stick zoeken…"
+    mkdir -p "$STICK"
+    beste="" beste_deel="" beste_naam="" gezien=""
+    for deel in $(lsblk -nrpo NAME,TYPE,RM,TRAN | awk -v eigen="$SCHIJF" '
+        $2 == "disk" { ok = ($1 != eigen && ($3 == 1 || $4 == "usb")); if (ok) print $1; next }
+        $2 == "part" && ok { print $1 }'); do
+        mount -o ro,nosuid,nodev,noexec "$deel" "$STICK" 2>/dev/null || continue
+        gezien=ja
+        for f in "$STICK"/*.update; do
+            [ -f "$f" ] && versie_van "$f" || continue
+            if [ -z "$beste" ] || nieuwer "$VERSIE" "$beste"; then
+                beste=$VERSIE beste_deel=$deel beste_naam=${f##*/}
+            fi
+        done
+        umount "$STICK"
+    done
+    [ -n "$gezien" ] || stop "er is geen leesbare USB-stick gevonden"
+    [ -n "$beste" ] || stop "er staat geen update (.update) op de USB-stick; zet hem in de hoofdmap"
+    mount -o ro,nosuid,nodev,noexec "$beste_deel" "$STICK"
+    installeer "$STICK/$beste_naam"
+    umount "$STICK"
+}
+
+terug() {
+    stand
+    [ -n "$vorige" ] || stop "er is geen vorige versie om naar terug te gaan"
+    [ -n "$ANDER" ] && [ "$(blkid -p -s PART_ENTRY_NAME -o value "$ANDER")" = "sterklicht-os_$vorige" ] ||
+        stop "de vorige versie staat niet meer op de schijf"
+    # Eerst de vorige goed zetten, dan pas deze opzij: zo is er altijd een
+    # versie die start, ook als de stroom hier uitvalt.
+    for f in "$ESP/EFI/Linux/sterklicht-os_$vorige"+*.efi; do
+        [ ! -e "$f" ] || mv "$f" "$ESP/EFI/Linux/sterklicht-os_$vorige.efi"
+    done
+    sync -f "$ESP"
+    for f in "$ESP/EFI/Linux/sterklicht-os_$ACTIEF".efi "$ESP/EFI/Linux/sterklicht-os_$ACTIEF"+*.efi; do
+        [ ! -e "$f" ] || mv "$f" "$ESP/EFI/Linux/sterklicht-os_$ACTIEF+0.efi"
+    done
+    sync -f "$ESP"
+    stand
+}
+
+case "${1:-}" in
+    status) stand ;;
+    installeer) installeer "$2"; rm -f "$2" ;;
+    usb) usb ;;
+    terug) terug ;;
+    *) echo "gebruik: systeem status|installeer <bestand>|usb|terug" >&2; exit 2 ;;
+esac

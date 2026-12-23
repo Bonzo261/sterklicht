@@ -1,0 +1,9 @@
+[Unit]
+Description=Sterklicht OS bijwerken vanaf een USB-stick
+
+[Service]
+Type=oneshot
+PrivateMounts=yes
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/lib/sterklicht-os/systeem usb

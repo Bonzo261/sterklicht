@@ -1,0 +1,13 @@
+[Unit]
+Description=Vaste IP-adressen uit Beheer
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/sterklicht-os
+Before=systemd-networkd.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sterklicht-os/netwerk
+
+[Install]
+WantedBy=multi-user.target

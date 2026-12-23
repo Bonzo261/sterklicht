@@ -1,6 +1,6 @@
 //! DMX rechtstreeks uit de computer via een USB-DMX-adapter, zonder node.
 //!
-//! Vier soorten adapters:
+//! Vijf soorten adapters:
 //!
 //! - **uDMX** (Anyma en de vele klonen, USB 16c0:05dc): de adapter krijgt de
 //!   waarden via een USB-"control transfer" en maakt zelf het DMX-signaal.
@@ -21,6 +21,9 @@
 //!   pakketjes van 64 bytes, elk met het eerste kanaal (2 bytes, LSB eerst) en
 //!   62 kanalen. Aansluiting 1 is endpoint 0x04, aansluiting 2 is 0x02. In
 //!   Sterklicht heet een aansluiting `mdmx:1` of `mdmx:2`.
+//!
+//! - **SandBox UMX2** (USB 0547:535a): ook twee aansluitingen, zie
+//!   [`crate::umx2`].
 //!
 //! Elke adapter heeft een eigen thread, zodat een trage of losgetrokken adapter
 //! de uitvoerlus (en dus Art-Net en sACN) nooit ophoudt. Valt de adapter weg,
@@ -50,6 +53,8 @@ pub enum UsbKind {
     Open,
     /// Obsidian NX-DMX en Martin M-DMX: twee aansluitingen per kastje.
     Mdmx,
+    /// SandBox UMX2: twee aansluitingen per kastje, firmware nodig.
+    Umx2,
 }
 
 impl UsbKind {
@@ -59,6 +64,7 @@ impl UsbKind {
             UsbKind::Pro => "DMX USB Pro",
             UsbKind::Open => "Open DMX",
             UsbKind::Mdmx => "NX-DMX",
+            UsbKind::Umx2 => "UMX2",
         }
     }
 
@@ -74,7 +80,7 @@ pub struct UsbPort {
     /// Waarmee de adapter wordt geopend: `COM3` of `/dev/ttyUSB0` voor een
     /// seriële adapter; voor een uDMX `udmx` of `udmx:<serienummer>`; voor
     /// een aansluiting van een NX-DMX `mdmx:1` of `mdmx:2` (bij meer kastjes
-    /// `mdmx#2:1` enz.).
+    /// `mdmx#2:1` enz.) en net zo `umx2:1` of `umx2:2` voor een UMX2.
     pub port: String,
     /// Wat de adapter over zichzelf zegt, bijv. "ENTTEC · DMX USB PRO".
     pub description: String,
@@ -116,6 +122,7 @@ pub fn guess_kind(vid: u16, manufacturer: &str, product: &str) -> Option<UsbKind
 pub fn list_ports() -> Vec<UsbPort> {
     let mut list = list_udmx();
     list.extend(list_mdmx());
+    list.extend(crate::umx2::list());
     list.extend(list_serial());
     list
 }
@@ -210,7 +217,7 @@ fn list_mdmx() -> Vec<UsbPort> {
         let product = d.product_string().unwrap_or("NX-DMX");
         for connector in 1..=2 {
             list.push(UsbPort {
-                port: mdmx_port_name(i, connector),
+                port: box_port_name(MDMX_PREFIX, i, connector),
                 description: format!("{} · DMX {connector}", describe(d.manufacturer_string().unwrap_or(""), product, d.vendor_id(), d.product_id())),
                 vid: d.vendor_id(),
                 pid: d.product_id(),
@@ -225,18 +232,21 @@ fn list_mdmx() -> Vec<UsbPort> {
     list
 }
 
+const MDMX_PREFIX: &str = "mdmx";
+
+/// Naam van een aansluiting van een kastje met twee aansluitingen:
 /// `mdmx:1` voor het eerste kastje, `mdmx#2:1` voor het tweede.
-fn mdmx_port_name(index: usize, connector: u8) -> String {
+pub(crate) fn box_port_name(prefix: &str, index: usize, connector: u8) -> String {
     if index == 0 {
-        format!("mdmx:{connector}")
+        format!("{prefix}:{connector}")
     } else {
-        format!("mdmx#{}:{connector}", index + 1)
+        format!("{prefix}#{}:{connector}", index + 1)
     }
 }
 
 /// Uit `mdmx:2` of `mdmx#3:1`: (kastje vanaf 0, aansluiting 1 of 2).
-fn parse_mdmx_port(port: &str) -> Option<(usize, u8)> {
-    let rest = port.strip_prefix("mdmx")?;
+pub(crate) fn parse_box_port(prefix: &str, port: &str) -> Option<(usize, u8)> {
+    let rest = port.strip_prefix(prefix)?;
     let (index, connector) = match rest.strip_prefix('#') {
         Some(r) => {
             let (n, c) = r.split_once(':')?;
@@ -252,7 +262,7 @@ fn parse_mdmx_port(port: &str) -> Option<(usize, u8)> {
 }
 
 #[cfg(target_os = "windows")]
-fn driver_problem(d: &nusb::DeviceInfo) -> Option<String> {
+pub(crate) fn driver_problem(d: &nusb::DeviceInfo) -> Option<String> {
     match d.driver() {
         Some(drv) if drv.eq_ignore_ascii_case("winusb") => None,
         Some(drv) => Some(format!(
@@ -265,7 +275,7 @@ fn driver_problem(d: &nusb::DeviceInfo) -> Option<String> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn driver_problem(_d: &nusb::DeviceInfo) -> Option<String> {
+pub(crate) fn driver_problem(_d: &nusb::DeviceInfo) -> Option<String> {
     None
 }
 
@@ -332,7 +342,7 @@ pub const UDMX_SET_CHANNEL_RANGE: u8 = 2;
 // --- Verbindingen ----------------------------------------------------------------
 
 /// Een geopende adapter.
-trait Link: Send {
+pub(crate) trait Link: Send {
     fn write_frame(&mut self, data: &[u8; CHANNELS]) -> Result<(), String>;
 
     /// Een RDM-vraag over deze adapter. Alleen de Enttec RDM USB Pro (en
@@ -596,8 +606,8 @@ fn mdmx_init(i: &nusb::Interface) {
 }
 
 fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
-    let (index, connector) =
-        parse_mdmx_port(port).ok_or_else(|| format!("onbekende NX-DMX-aansluiting \"{port}\""))?;
+    let (index, connector) = parse_box_port(MDMX_PREFIX, port)
+        .ok_or_else(|| format!("onbekende NX-DMX-aansluiting \"{port}\""))?;
     let devices =
         nusb::list_devices().wait().map_err(|e| format!("USB-apparaten niet te lezen ({e})"))?;
     let found: Vec<nusb::DeviceInfo> =
@@ -728,6 +738,7 @@ fn open(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
     match kind {
         UsbKind::Udmx => open_udmx(port),
         UsbKind::Mdmx => open_mdmx(port),
+        UsbKind::Umx2 => crate::umx2::open(port),
         _ => open_serial(port, kind),
     }
 }
@@ -1112,14 +1123,14 @@ mod tests {
 
     #[test]
     fn nx_dmx_aansluitingen() {
-        assert_eq!(parse_mdmx_port("mdmx:1"), Some((0, 1)));
-        assert_eq!(parse_mdmx_port("mdmx:2"), Some((0, 2)));
-        assert_eq!(parse_mdmx_port("mdmx"), Some((0, 1)));
-        assert_eq!(parse_mdmx_port("mdmx#2:2"), Some((1, 2)));
-        assert_eq!(parse_mdmx_port("mdmx:3"), None);
-        assert_eq!(parse_mdmx_port("udmx"), None);
-        assert_eq!(mdmx_port_name(0, 2), "mdmx:2");
-        assert_eq!(mdmx_port_name(1, 1), "mdmx#2:1");
+        assert_eq!(parse_box_port("mdmx", "mdmx:1"), Some((0, 1)));
+        assert_eq!(parse_box_port("mdmx", "mdmx:2"), Some((0, 2)));
+        assert_eq!(parse_box_port("mdmx", "mdmx"), Some((0, 1)));
+        assert_eq!(parse_box_port("mdmx", "mdmx#2:2"), Some((1, 2)));
+        assert_eq!(parse_box_port("mdmx", "mdmx:3"), None);
+        assert_eq!(parse_box_port("mdmx", "udmx"), None);
+        assert_eq!(box_port_name("mdmx", 0, 2), "mdmx:2");
+        assert_eq!(box_port_name("mdmx", 1, 1), "mdmx#2:1");
         assert!(is_mdmx(0x11be, 0xe1aa));
         assert!(is_mdmx(0x11be, 0xf0aa));
         assert!(!is_mdmx(0x11be, 0x0001));
@@ -1130,6 +1141,14 @@ mod tests {
         let mut out = UsbDmxOutput::new("mdmx#9:1", UsbKind::Mdmx, 1).unwrap();
         let err = first_error(&mut out);
         assert!(err.to_string().contains("NX-DMX"), "{err}");
+    }
+
+    #[test]
+    fn ontbrekende_umx2_geeft_melding() {
+        assert_eq!(parse_box_port("umx2", "umx2#2:1"), Some((1, 1)));
+        let mut out = UsbDmxOutput::new("umx2#9:2", UsbKind::Umx2, 1).unwrap();
+        let err = first_error(&mut out);
+        assert!(err.to_string().contains("UMX2 op umx2#9:2"), "{err}");
     }
 
     #[test]

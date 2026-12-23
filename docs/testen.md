@@ -342,6 +342,18 @@ Met de eigen hardware:
 4. Fader 1 tot 8 bewegen de faders op het scherm; GO, Back en Pause werken bij elke druk (niet om de keer). Het bolletje is groen.
 5. Trek de USB-kabel los en steek hem weer in: de melding "Klaar" is weg en alles werkt nog.
 
+## Test voor Sterklicht OS: IP-adres en updates
+
+Voor een mini-pc met Sterklicht OS (zie [sterklicht-os.md](sterklicht-os.md)):
+
+1. Zet het image op de SSD, haal de stick eruit en start de mini-pc. Na het logo verschijnt Sterklicht.
+2. Kies bij **Beheer › Netwerk** een vast adres in het netwerk van je node. Het adres staat er binnen een paar seconden en de node krijgt DMX.
+3. Trek de netwerkkabel los, start opnieuw op en steek de kabel er pas daarna in: het adres klopt nog en de node krijgt weer DMX.
+4. Zet een nieuwer `.update`-bestand op een USB-stick en kies **Beheer › Programma › Bijwerken vanaf USB-stick…**. Het licht blijft aan zonder haperen.
+5. Kies **Opnieuw opstarten…**. De nieuwe versie draait; show, instellingen en IP-adres staan er nog.
+6. Kies **Terug naar vorige versie…**. De oude versie draait weer, met dezelfde show.
+7. Trek tijdens een update de stekker eruit. De lichttafel start gewoon met de huidige versie.
+
 ## Test voor tijdcode en triggers
 
 1. Laad de testshow, ga naar **Spelen › Afspelen** en druk op **Tijdcode** boven de lijst. Er verschijnt een vak met de tijd.
@@ -372,3 +384,13 @@ Met andere apparaten of programma's:
 8. **MIDIcon**: leg macro 1 op knop b 1 en druk hem in: de macro start.
 9. **BCF2000**: leg macro 1 op een bovenste knop. Het lampje brandt zolang de macro loopt, en de motorfader van Front beweegt mee.
 10. Zet een tablet op **Alleen afspelen**: de macro's staan boven GO en werken. Met **GO vergrendelen** aan doen ze niets.
+
+## Test voor de SandBox UMX2
+
+1. Sluit de UMX2 aan en open Beheer › Netwerk › Uitgangen instellen…. Bij USB-DMX-adapters staat "Gevonden: UMX2 · DMX 1, UMX2 · DMX 2".
+2. **Adapter toevoegen**: er staat een gele melding dat `sbumx2.bix` nodig is. Kies een willekeurig ander bestand: dat wordt geweigerd.
+3. Kies `sbumx2.bix` uit de SandNet-installatie. De gele melding verdwijnt. Kies **Toepassen en bewaren**.
+4. Hang een lamp aan aansluiting DMX 1 en zet hem aan: hij reageert. Doe hetzelfde op DMX 2 met een tweede universe.
+5. Zet beide universes tegelijk aan het faden: geen geflikker en geen kanalen op de verkeerde aansluiting.
+6. Trek de USB-kabel los en steek hem weer in: binnen enkele seconden is het licht terug.
+7. Sluit Sterklicht af en start het opnieuw: het licht komt terug zonder het kastje los te halen.
