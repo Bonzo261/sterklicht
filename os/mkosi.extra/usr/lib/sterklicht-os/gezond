@@ -1,0 +1,28 @@
+#!/bin/bash
+# Sterklicht OS: start deze versie goed? Alleen gebruikt bij de eerste
+# start(s) na een update. Sterklicht moet antwoorden en daarna 20 seconden
+# zonder herstart blijven draaien. Zo niet, dan herstart de computer; na
+# twee mislukte pogingen kiest systemd-boot vanzelf de vorige versie.
+stand() { systemctl show -P ActiveState -P MainPID -P NRestarts sterklicht.service | tr '\n' ' '; }
+
+antwoord() {
+    exec 3<>/dev/tcp/127.0.0.1/8080 || return 1
+    printf 'GET / HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+    read -r -t 5 regel <&3
+    exec 3>&-
+    [[ $regel == *" 200 "* ]]
+}
+
+for _ in $(seq 120); do
+    if antwoord 2>/dev/null; then
+        voor=$(stand)
+        sleep 20
+        if [[ $voor == *active* && $voor == "$(stand)" ]] && antwoord 2>/dev/null; then
+            echo "Sterklicht draait goed; deze versie wordt de vaste versie."
+            exit 0
+        fi
+    fi
+    sleep 2
+done
+echo "Sterklicht start niet goed in deze versie." >&2
+exit 1

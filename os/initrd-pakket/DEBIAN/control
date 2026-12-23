@@ -1,0 +1,7 @@
+Package: sterklicht-os-initrd
+Version: 1
+Section: misc
+Priority: optional
+Architecture: all
+Maintainer: Sterklicht <noreply@github.com>
+Description: Sterklicht OS: gedrag van de initrd bij een mislukte start

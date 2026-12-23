@@ -21,6 +21,7 @@ on("tab", (tab) => {
   document.querySelector(".adminbody").scrollTop = 0;
   send({ type: "get_admin" });
   send({ type: "getbackups" });
+  if (UPD && UPD.os) send({ type: "osnet_get" });
   renderScreens();
   renderNetSummary();
 });
@@ -502,12 +503,19 @@ $("rebootbtn").onclick = async () => {
 
 // --- Updates ----------------------------------------------------------------------
 let UPD = null;
+/** "2026.1-0.8.0" naar "Sterklicht 0.8.0, OS 2026.1". */
+function osVersion(v) {
+  const [os, sw] = v.split("-");
+  return "Sterklicht " + sw + ", OS " + os;
+}
 function renderUpdate() {
   const u = UPD; if (!u) return;
+  const sys = u.system || {}, ready = sys.ready;
   let text = "Je hebt versie " + u.current + ".";
   if (u.busy) text += " " + u.busy;
-  else if (u.error) text += " Zoeken mislukt: " + u.error + ".";
+  else if (u.error) text += " Mislukt: " + u.error + ".";
   else if (u.restart) text += " Versie " + u.latest + " staat klaar: start Sterklicht opnieuw om hem te gebruiken.";
+  else if (ready) text += " De nieuwe versie (" + osVersion(ready) + ") staat klaar. Hij wordt gebruikt zodra je de lichttafel opnieuw opstart.";
   else if (u.newer) text += " Versie " + u.latest + " is beschikbaar.";
   else if (u.latest) text += " Dat is de nieuwste versie.";
   $("up-info").textContent = text;
@@ -517,10 +525,18 @@ function renderUpdate() {
   notes.textContent = u.notes ? u.notes.slice(0, 600) : "";
   $("up-check").disabled = !!u.busy;
   const inst = $("up-install");
-  inst.hidden = !u.newer || u.restart;
+  // Sterklicht OS: deze versie staat al klaar op de andere systeemkopie.
+  inst.hidden = !u.newer || u.restart || (!!ready && ready.endsWith("-" + u.latest));
   inst.disabled = !!u.busy;
   inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
-  $("up-restart").hidden = !u.restart;
+  $("up-restart").hidden = !u.restart && !ready;
+  $("up-restart").disabled = !!u.busy;
+  $("up-restart").textContent = ready ? "Opnieuw opstarten…" : "Opnieuw starten";
+  $("up-usb").hidden = $("up-oshelp").hidden = !u.os;
+  $("up-usb").disabled = $("up-back").disabled = !!u.busy;
+  $("up-back").hidden = !sys.previous;
+  $("up-failed").hidden = !sys.failed;
+  $("up-failed").textContent = sys.failed ? "De update naar " + osVersion(sys.failed) + " startte niet goed. De lichttafel is daarom vanzelf teruggegaan naar de versie die je nu gebruikt." : "";
   $("adminbtn").classList.toggle("newer", !!u.newer && !u.restart);
   document.querySelector('#adminnav [data-group="app"]').classList.toggle("newer", !!u.newer || !!u.restart);
   $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
@@ -545,13 +561,92 @@ $("up-install").onclick = async () => {
   const text = UPD.how === "installer"
     ? "De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
     : UPD.how === "os"
-    ? "De nieuwe versie wordt gedownload en geïnstalleerd. Sterklicht start daarna vanzelf opnieuw (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
+    ? "De nieuwe versie wordt gedownload (een paar honderd MB) en naast de huidige gezet. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart."
     : "De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.";
   if (await ask("Bijwerken naar versie " + UPD.latest + "?", [{ text }], "Bijwerken")) send({ type: "update_install" });
 };
 $("up-restart").onclick = async () => {
+  if (UPD && UPD.system && UPD.system.ready) { $("rebootbtn").onclick(); return; }
   if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
 };
+
+$("up-usb").onclick = async () => {
+  if (await ask("Bijwerken vanaf USB-stick?", [{ text: "Steek de stick met het updatebestand (.update) in de lichttafel. De nieuwste versie op de stick komt naast de huidige te staan. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart." }], "Bijwerken")) send({ type: "update_usb" });
+};
+$("up-back").onclick = async () => {
+  if (!UPD || !UPD.system || !UPD.system.previous) return;
+  if (await ask("Terug naar " + osVersion(UPD.system.previous) + "?", [{ text: "De lichttafel start meteen opnieuw op met de vorige versie. Je shows en instellingen blijven staan. Het licht kan even wegvallen, dus doe dit niet tijdens een voorstelling." }], "Terug en opnieuw opstarten")) send({ type: "update_back" });
+};
+
+// --- Sterklicht OS: IP-adres van de lichttafel zelf ---------------------------------
+let osnetKey = "";
+/** Subnetmasker als 255.255.255.0 of als aantal bits (24 of /24). */
+function readMask(text) {
+  const t = text.trim().replace(/^\//, "");
+  if (!/^\d{1,2}$/.test(t)) return t;
+  const n = Number(t);
+  if (n < 1 || n > 32) return t;
+  const m = (0xffffffff << (32 - n)) >>> 0;
+  return [24, 16, 8, 0].map((s) => (m >>> s) & 255).join(".");
+}
+function osnetRow(p, single) {
+  const f = p.fixed;
+  const field = (label, value, hint) => {
+    const input = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", placeholder: hint, value: value || "" });
+    return [el("label", {}, label + " ", input), input];
+  };
+  const mode = el("select", {}, el("option", { value: "auto" }, "Automatisch"), el("option", { value: "fixed" }, "Vast adres"));
+  mode.value = f ? "fixed" : "auto";
+  const [lip, ip] = field("IP-adres", f && f.ip, "2.0.0.1");
+  const [lmask, mask] = field("Subnetmasker", f && f.mask, "255.0.0.0");
+  const [lgw, gw] = field("Router (mag leeg)", f && f.gateway, "");
+  const [ldns, dns] = field("DNS (mag leeg)", f && f.dns, "");
+  const fields = el("div", { class: "osnetfields" }, lip, lmask, lgw, ldns);
+  // Cijfertoetsen: op een lichttafel met alleen een aanraakscherm is er geen toetsenbord.
+  let target = ip;
+  for (const i of [ip, mask, gw, dns]) i.onfocus = () => { target = i; };
+  const press = (k) => {
+    target.focus();
+    const a = target.selectionStart, b = target.selectionEnd;
+    if (k === "⌫") target.setRangeText("", a === b ? Math.max(0, a - 1) : a, b, "end");
+    else target.setRangeText(k, a, b, "end");
+  };
+  const keys = el("div", { class: "osnetkeys", role: "group", "aria-label": "Cijfertoetsen" },
+    [..."1234567890.⌫"].map((k) => el("button", { type: "button", "aria-label": k === "⌫" ? "Wissen" : k === "." ? "Punt" : k,
+      onpointerdown: (e) => e.preventDefault(), onclick: () => press(k) }, k)));
+  const show = () => { fields.hidden = keys.hidden = mode.value !== "fixed"; };
+  mode.onchange = show; show();
+  const save = el("button", { type: "button", class: "primary", onclick: async () => {
+    let fixed = null;
+    if (mode.value === "fixed") {
+      fixed = { ip: ip.value.trim(), mask: readMask(mask.value), gateway: gw.value.trim() || null, dns: dns.value.trim() || null };
+      const ok = (a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a) && a.split(".").every((n) => Number(n) <= 255 && String(Number(n)) === n);
+      for (const [name, a] of [["IP-adres", fixed.ip], ["subnetmasker", fixed.mask], ["adres van de router", fixed.gateway], ["DNS-adres", fixed.dns]]) {
+        if (a !== null && !ok(a)) { message("Het " + name + " klopt niet. Schrijf het als vier getallen, bijv. 192.168.1.20.", true); return; }
+      }
+    }
+    const text = (fixed ? "De lichttafel krijgt het adres " + fixed.ip + "." : "De lichttafel vraagt een adres aan de router.") + " Het licht kan heel even haperen en tablets moeten misschien opnieuw verbinden. Doe dit niet tijdens een voorstelling.";
+    if (await ask("IP-adres wijzigen?", [{ text }], "Wijzigen")) send({ type: "osnet_set", mac: p.mac, fixed });
+  } }, "Bewaren");
+  const now = !p.link ? "geen kabel of de andere kant staat uit" : p.addresses.length ? "nu " + p.addresses.join(" en ") : "nog geen adres";
+  return el("div", { class: "osnetport" },
+    el("div", { class: "osnethead" }, el("b", {}, single ? "Netwerkpoort" : "Poort " + p.name), el("span", { class: "muted small" }, now + " · " + p.mac)),
+    el("label", {}, "Adres ", mode), fields, keys, el("div", { class: "actions" }, save));
+}
+on("osnet", (m) => {
+  $("osnetcard").hidden = !m.ports.length;
+  const info = $("osnet-info");
+  info.hidden = !(m.busy || m.error || m.done);
+  info.classList.toggle("bad", !!m.error);
+  info.textContent = m.busy ? "Bezig met instellen…" : m.error ? "Niet gelukt: " + m.error + "." : m.done ? "Het adres is ingesteld." : "";
+  // Alleen opnieuw opbouwen als er iets veranderd is: anders verlies je wat je typt.
+  const key = JSON.stringify(m.ports);
+  if (key !== osnetKey || m.done && !m.error) {
+    osnetKey = key;
+    $("osnet").replaceChildren(...m.ports.map((p) => osnetRow(p, m.ports.length === 1)));
+  }
+  for (const b of $("osnet").querySelectorAll("button")) b.disabled = m.busy;
+});
 
 // --- Kaarten van panelen inklappen ("In gebruik") ---------------------------------
 // Onthouden per scherm (localStorage): een paneel dat je niet gebruikt, neemt
