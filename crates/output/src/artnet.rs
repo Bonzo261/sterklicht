@@ -6,6 +6,7 @@
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use sterklicht_lang::tr;
 
 use sterklicht_core::{DmxOutput, CHANNELS};
 
@@ -67,7 +68,7 @@ impl ArtNetOutput {
 
 impl DmxOutput for ArtNetOutput {
     fn name(&self) -> String {
-        format!("Art-Net naar {}", self.target.ip())
+        tr!("Art-Net naar {}" => "Art-Net to {}", self.target.ip())
     }
 
     fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {

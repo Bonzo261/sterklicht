@@ -23,15 +23,15 @@ function mcName(e) {
   const n = (e.index ?? 0) + 1;
   switch (e.kind) {
     case "fader": return `Fader ${n}`;
-    case "master": return "Masterfader";
-    case "a": return `Knop a ${n}`;
-    case "b": return `Knop b ${n}`;
-    case "c": return `Knop c ${n}`;
-    case "memory": return `Knop ${n} (rechts)`;
+    case "master": return tx("Masterfader");
+    case "a": return tx`Knop a ${n}`;
+    case "b": return tx`Knop b ${n}`;
+    case "c": return tx`Knop c ${n}`;
+    case "memory": return tx`Knop ${n} (rechts)`;
     case "pad": return `Pad ${n}`;
-    case "shortcut": return `Knop S${n}`;
-    case "wheel": return `Wiel ${n} (draaien)`;
-    case "wheelpush": return `Wiel ${n} (indrukken)`;
+    case "shortcut": return tx`Knop S${n}`;
+    case "wheel": return tx`Wiel ${n} (draaien)`;
+    case "wheelpush": return tx`Wiel ${n} (indrukken)`;
     case "blackout": return "Blackout";
   }
   return e.kind;
@@ -61,8 +61,8 @@ function renderMidicon() {
     mcLastPressed = pk;
   }
   $("mc-status").textContent = info.name
-    ? `Aangesloten: ${info.name}. Playbackpagina ${info.page + 1}, geheugenpagina ${info.memory_page + 1}.`
-    : "Niet aangesloten. Sluit de MIDIcon aan met USB; Sterklicht ziet hem binnen een paar seconden. Je kunt de indeling toch al aanpassen.";
+    ? tx`Aangesloten: ${info.name}. Playbackpagina ${info.page + 1}, geheugenpagina ${info.memory_page + 1}.`
+    : tx("Niet aangesloten. Sluit de MIDIcon aan met USB; Sterklicht ziet hem binnen een paar seconden. Je kunt de indeling toch al aanpassen.");
   const port = $("mc-port");
   if (document.activeElement !== port) port.value = info.port || "";
   $("mc-ports").replaceChildren(...((S.midi && S.midi.ports) || []).map((p) => new Option(p)));
@@ -74,22 +74,22 @@ function renderMidicon() {
     const sel = mcSame(mcSel, e);
     return el("button", {
       type: "button", class: `bcf-el mc-el ${cls}${f.custom ? " custom" : ""}${sel ? " sel" : ""}`,
-      title: mcName(e) + (sticker ? ` (sticker ${sticker})` : "") + ": " + (f.action ? mcLabel(f.action, e) : "niets")
-        + (f.custom ? ` (standaard: ${f.default ? mcLabel(f.default, e) : "niets"})` : ""),
+      title: mcName(e) + (sticker ? ` (sticker ${sticker})` : "") + ": " + (f.action ? mcLabel(f.action, e) : tx("niets"))
+        + (f.custom ? tx` (standaard: ${f.default ? mcLabel(f.default, e) : tx("niets")})` : ""),
       onclick: () => { mcSel = e; renderMidicon(); },
     }, sticker ? el("span", { class: "stk" }, sticker) : null, ...shape, el("span", { class: "lbl" }, label));
   };
-  const fixed = (sticker, label) => el("button", { type: "button", class: "bcf-el mc-el key fixed", disabled: true, title: label + " (ligt vast)" },
+  const fixed = (sticker, label) => el("button", { type: "button", class: "bcf-el mc-el key fixed", disabled: true, title: tx`${label} (ligt vast)` },
     el("span", { class: "stk" }, sticker), el("span", { class: "lbl" }, label));
   const display = (n) => el("div", { class: "mc-disp", "aria-hidden": "true" }, el("small", null, "page"), el("b", null, String(n + 1).padStart(2, "0")));
   const E = (kind, index) => (index === undefined ? { kind } : { kind, index });
 
   // Links: pagina, S1–S6, knoppen a/b/c, faders.
   const top = el("div", { class: "mc-top" },
-    el("div", { class: "mc-pg" }, fixed("PAGE UP", "Pagina +"), fixed("PAGE DOWN", "Pagina −")),
+    el("div", { class: "mc-pg" }, fixed("PAGE UP", tx("Pagina +")), fixed("PAGE DOWN", tx("Pagina −"))),
     display(info.page),
     ...[0, 1, 2, 3, 4, 5].map((i) => item(E("shortcut", i), "key")),
-    el("div", { class: "mc-pg" }, fixed("EXIT", "Pagina + (rechts)"), fixed("CLEAR", "Pagina − (rechts)")));
+    el("div", { class: "mc-pg" }, fixed("EXIT", tx("Pagina + (rechts)")), fixed("CLEAR", tx("Pagina − (rechts)"))));
   const rows = el("div", { class: "mc-grid8" });
   for (const r of ["a", "b", "c"]) for (let i = 0; i < 8; i++) rows.append(item(E(r, i), "key"));
   const faders = el("div", { class: "mc-faders" });
@@ -106,7 +106,7 @@ function renderMidicon() {
   for (let i = 0; i < 3; i++) {
     wheels.append(el("div", { class: "bcf-col" },
       item(E("wheel", i), "knob", el("span", { class: "dial" })),
-      item(E("wheelpush", i), "push", el("span", { class: "tag" }, "druk"))));
+      item(E("wheelpush", i), "push", el("span", { class: "tag" }, tx("druk")))));
   }
   const pads = el("div", { class: "mc-pads" });
   for (let i = 0; i < 12; i++) pads.append(item(E("pad", i), "pad"));
@@ -124,13 +124,13 @@ function renderMidiconEdit(info) {
   const f = mcFn(info, mcSel) || {};
   const sticker = MC_STICKERS[mcKey(mcSel)];
   $("mc-edit-name").textContent = mcName(mcSel) + (sticker ? ` · ${sticker}` : "");
-  const defText = f.default ? mcLabel(f.default, mcSel) : "niets";
+  const defText = f.default ? mcLabel(f.default, mcSel) : tx("niets");
   const paged = ["fader", "a", "b", "c", "memory"].includes(mcSel.kind);
-  $("mc-edit-default").textContent = "Standaardfunctie: " + defText + (paged ? " (op deze pagina)" : "");
+  $("mc-edit-default").textContent = tx`Standaardfunctie: ${defText}${paged ? tx(" (op deze pagina)") : ""}`;
   const sel = $("mc-fn");
   const isButton = !["fader", "master", "wheel"].includes(mcSel.kind);
-  sel.replaceChildren(new Option("Standaard (" + defText + ")", "default"), new Option("Niets", "none"),
-    ...mcFnsFor(mcSel).map(([v, l]) => new Option(isButton && v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
+  sel.replaceChildren(new Option(tx`Standaard (${defText})`, "default"), new Option(tx("Niets"), "none"),
+    ...mcFnsFor(mcSel).map(([v, l]) => new Option(isButton && v === "sub" ? tx("Submaster (vol zolang ingedrukt)") : l, v)));
   sel.value = !f.custom ? "default" : !f.action ? "none" : f.action.fn;
   if (f.custom && f.action && f.action.id) $("mc-id").value = f.action.id;
   syncMcId();
@@ -149,7 +149,7 @@ $("mc-apply").onclick = () => {
 $("mc-close").onclick = () => { mcSel = null; renderMidicon(); };
 $("mc-port-save").onclick = () => send({ type: "midicon_port", port: $("mc-port").value });
 $("mc-reset").onclick = async () => {
-  if (await ask("MIDIcon terug naar standaard?", [{ text: "Alle eigen functies op de knoppen, faders, pads en wielen gaan weg." }], "Terugzetten")) {
+  if (await ask(tx("MIDIcon terug naar standaard?"), [{ text: tx("Alle eigen functies op de knoppen, faders, pads en wielen gaan weg.") }], tx("Terugzetten"))) {
     mcSel = null; send({ type: "midicon_reset" });
   }
 };

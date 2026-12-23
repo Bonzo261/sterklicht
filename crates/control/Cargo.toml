@@ -8,6 +8,7 @@ authors.workspace = true
 publish.workspace = true
 
 [dependencies]
+sterklicht-lang.workspace = true
 midir = "0.10"
 elgato-streamdeck = "0.14"
 image = { version = "0.25", default-features = false }

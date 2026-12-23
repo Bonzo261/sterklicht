@@ -1,6 +1,7 @@
 //! Netwerkkaarten opzoeken en de uitgangen opbouwen uit de instellingen.
 
 use std::net::Ipv4Addr;
+use sterklicht_lang::tr;
 
 use serde::Serialize;
 use sterklicht_core::DmxOutput;
@@ -62,8 +63,8 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
     let chosen = settings.interface.and_then(|ip| {
         let found = interfaces.iter().find(|i| i.ip == ip).cloned();
         if found.is_none() {
-            warnings.push(format!(
-                "Netwerkkaart {ip} niet gevonden (kabel los?). Er is automatisch een kaart gekozen."
+            warnings.push(tr!(
+                "Netwerkkaart {ip} niet gevonden (kabel los?). Er is automatisch een kaart gekozen." => "Network card {ip} not found (cable unplugged?). A card was chosen automatically."
             ));
         }
         found
@@ -81,8 +82,8 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
             continue;
         }
         if usb.iter().any(|o| o.port == u.port) {
-            warnings.push(format!(
-                "USB-DMX-adapter {} staat er twee keer in; de tweede is genegeerd.",
+            warnings.push(tr!(
+                "USB-DMX-adapter {} staat er twee keer in; de tweede is genegeerd." => "USB DMX adapter {} is listed twice; the second one is ignored.",
                 u.port
             ));
             continue;
@@ -91,7 +92,11 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
     }
     if artnet.is_none() && sacn.is_none() && usb.is_empty() {
         warnings.push(
-            "Art-Net, sACN en USB-DMX staan allemaal uit: er gaat geen DMX naar buiten.".into(),
+            tr(
+                "Art-Net, sACN en USB-DMX staan allemaal uit: er gaat geen DMX naar buiten.",
+                "Art-Net, sACN and USB DMX are all off: no DMX is being sent.",
+            )
+            .into(),
         );
     }
     Plan { bind: chosen.map(|i| i.ip), artnet, sacn, usb, warnings }
@@ -103,19 +108,23 @@ pub fn build_outputs(plan: &mut Plan) -> Vec<Box<dyn DmxOutput>> {
     if let Some(target) = plan.artnet {
         match ArtNetOutput::new(target, plan.bind) {
             Ok(o) => outputs.push(Box::new(o)),
-            Err(e) => plan.warnings.push(format!("Art-Net kan niet starten: {e}")),
+            Err(e) => plan
+                .warnings
+                .push(tr!("Art-Net kan niet starten: {e}" => "Art-Net cannot start: {e}")),
         }
     }
     if let Some(unicast) = plan.sacn {
         match SacnOutput::new(unicast, plan.bind, 100) {
             Ok(o) => outputs.push(Box::new(o)),
-            Err(e) => plan.warnings.push(format!("sACN kan niet starten: {e}")),
+            Err(e) => {
+                plan.warnings.push(tr!("sACN kan niet starten: {e}" => "sACN cannot start: {e}"))
+            }
         }
     }
     for u in &plan.usb {
         match UsbDmxOutput::new(&u.port, u.kind, u.universe) {
             Ok(o) => outputs.push(Box::new(o)),
-            Err(e) => plan.warnings.push(format!("USB-DMX op {} kan niet starten: {e}", u.port)),
+            Err(e) => plan.warnings.push(tr!("USB-DMX op {} kan niet starten: {e}" => "USB DMX on {} cannot start: {e}", u.port)),
         }
     }
     for w in &plan.warnings {

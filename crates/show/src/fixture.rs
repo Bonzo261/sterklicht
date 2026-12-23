@@ -7,6 +7,7 @@
 
 use std::fmt;
 use std::str::FromStr;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -64,30 +65,30 @@ pub enum Group {
     Other,
 }
 
-const NAMED: &[(Attribute, &str, &str)] = &[
-    (Attribute::Dimmer, "dimmer", "Intensiteit"),
-    (Attribute::Red, "red", "Rood"),
-    (Attribute::Green, "green", "Groen"),
-    (Attribute::Blue, "blue", "Blauw"),
-    (Attribute::White, "white", "Wit"),
-    (Attribute::Amber, "amber", "Amber"),
-    (Attribute::Uv, "uv", "UV"),
-    (Attribute::Cyan, "cyan", "Cyaan"),
-    (Attribute::Magenta, "magenta", "Magenta"),
-    (Attribute::Yellow, "yellow", "Geel"),
-    (Attribute::ColorWheel, "color_wheel", "Kleurenwiel"),
-    (Attribute::Pan, "pan", "Pan"),
-    (Attribute::Tilt, "tilt", "Tilt"),
-    (Attribute::Gobo, "gobo", "Gobo"),
-    (Attribute::GoboRotation, "gobo_rotation", "Gobo draaien"),
-    (Attribute::Shutter, "shutter", "Shutter/strobe"),
-    (Attribute::Zoom, "zoom", "Zoom"),
-    (Attribute::Focus, "focus", "Focus"),
-    (Attribute::Iris, "iris", "Iris"),
-    (Attribute::Prism, "prism", "Prisma"),
-    (Attribute::Speed, "speed", "Snelheid"),
-    (Attribute::Fog, "fog", "Rook"),
-    (Attribute::Fan, "fan", "Ventilator"),
+const NAMED: &[(Attribute, &str, &str, &str)] = &[
+    (Attribute::Dimmer, "dimmer", "Intensiteit", "Intensity"),
+    (Attribute::Red, "red", "Rood", "Red"),
+    (Attribute::Green, "green", "Groen", "Green"),
+    (Attribute::Blue, "blue", "Blauw", "Blue"),
+    (Attribute::White, "white", "Wit", "White"),
+    (Attribute::Amber, "amber", "Amber", "Amber"),
+    (Attribute::Uv, "uv", "UV", "UV"),
+    (Attribute::Cyan, "cyan", "Cyaan", "Cyan"),
+    (Attribute::Magenta, "magenta", "Magenta", "Magenta"),
+    (Attribute::Yellow, "yellow", "Geel", "Yellow"),
+    (Attribute::ColorWheel, "color_wheel", "Kleurenwiel", "Colour wheel"),
+    (Attribute::Pan, "pan", "Pan", "Pan"),
+    (Attribute::Tilt, "tilt", "Tilt", "Tilt"),
+    (Attribute::Gobo, "gobo", "Gobo", "Gobo"),
+    (Attribute::GoboRotation, "gobo_rotation", "Gobo draaien", "Gobo rotation"),
+    (Attribute::Shutter, "shutter", "Shutter/strobe", "Shutter/strobe"),
+    (Attribute::Zoom, "zoom", "Zoom", "Zoom"),
+    (Attribute::Focus, "focus", "Focus", "Focus"),
+    (Attribute::Iris, "iris", "Iris", "Iris"),
+    (Attribute::Prism, "prism", "Prisma", "Prism"),
+    (Attribute::Speed, "speed", "Snelheid", "Speed"),
+    (Attribute::Fog, "fog", "Rook", "Smoke"),
+    (Attribute::Fan, "fan", "Ventilator", "Fan speed"),
 ];
 
 impl Attribute {
@@ -96,7 +97,7 @@ impl Attribute {
         match self {
             Attribute::Other(name) => format!("other:{name}"),
             Attribute::Pixel(n, a) => format!("px{n}:{}", a.key()),
-            a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, k, _)| k.to_string()).unwrap(),
+            a => NAMED.iter().find(|(x, ..)| x == a).map(|(_, k, ..)| k.to_string()).unwrap(),
         }
     }
 
@@ -105,7 +106,11 @@ impl Attribute {
         match self {
             Attribute::Other(name) => name.clone(),
             Attribute::Pixel(n, a) => format!("{} pixel {n}", a.label()),
-            a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, _, l)| l.to_string()).unwrap(),
+            a => NAMED
+                .iter()
+                .find(|(x, ..)| x == a)
+                .map(|(_, _, nl, en)| tr(nl, en).to_string())
+                .unwrap(),
         }
     }
 
@@ -171,18 +176,20 @@ impl FromStr for Attribute {
             return Ok(Attribute::Other(name.to_string()));
         }
         if let Some((n, a)) = s.strip_prefix("px").and_then(|r| r.split_once(':')) {
-            let n: u16 = n.parse().map_err(|_| format!("onbekend attribuut: {s}"))?;
+            let n: u16 = n
+                .parse()
+                .map_err(|_| tr!("onbekend attribuut: {s}" => "unknown attribute: {s}"))?;
             let a: Attribute = a.parse()?;
             if n == 0 || a.pixel().is_some() || !a.per_pixel() {
-                return Err(format!("onbekend attribuut: {s}"));
+                return Err(tr!("onbekend attribuut: {s}" => "unknown attribute: {s}"));
             }
             return Ok(a.at_pixel(n));
         }
         NAMED
             .iter()
-            .find(|(_, k, _)| *k == s)
-            .map(|(a, _, _)| a.clone())
-            .ok_or_else(|| format!("onbekend attribuut: {s}"))
+            .find(|(_, k, ..)| *k == s)
+            .map(|(a, ..)| a.clone())
+            .ok_or_else(|| tr!("onbekend attribuut: {s}" => "unknown attribute: {s}"))
     }
 }
 
@@ -471,54 +478,69 @@ impl FixtureType {
     /// Controleert een zelfgemaakt (of gewijzigd) type. Geeft een uitleg bij een fout.
     pub fn check(&self) -> Result<(), String> {
         if self.name.trim().is_empty() {
-            return Err("geef het armatuur een naam".into());
+            return Err(tr("geef het armatuur een naam", "give the fixture a name").into());
         }
         if self.modes.is_empty() {
-            return Err("een armatuur heeft minstens één modus nodig".into());
+            return Err(tr(
+                "een armatuur heeft minstens één modus nodig",
+                "a fixture needs at least one mode",
+            )
+            .into());
         }
         for (i, m) in self.modes.iter().enumerate() {
-            let mname =
-                if m.name.trim().is_empty() { format!("modus {}", i + 1) } else { m.name.clone() };
+            let mname = if m.name.trim().is_empty() {
+                tr!("modus {}" => "mode {}", i + 1)
+            } else {
+                m.name.clone()
+            };
             if m.name.trim().is_empty() {
-                return Err(format!("{mname} heeft geen naam"));
+                return Err(tr!("{mname} heeft geen naam" => "{mname} has no name"));
             }
             if self.modes[..i].iter().any(|x| x.name == m.name) {
-                return Err(format!("er zijn twee modi met de naam \"{}\"", m.name));
+                return Err(
+                    tr!("er zijn twee modi met de naam \"{}\"" => "there are two modes named \"{}\"", m.name),
+                );
             }
             if m.channels.is_empty() {
-                return Err(format!("modus \"{mname}\" heeft nog geen kanalen"));
+                return Err(
+                    tr!("modus \"{mname}\" heeft nog geen kanalen" => "mode \"{mname}\" has no channels yet"),
+                );
             }
             if m.channels.len() > 512 {
-                return Err(format!("modus \"{mname}\" heeft meer dan 512 kanalen"));
+                return Err(
+                    tr!("modus \"{mname}\" heeft meer dan 512 kanalen" => "mode \"{mname}\" has more than 512 channels"),
+                );
             }
             for (k, c) in m.channels.iter().enumerate() {
-                let label = format!("kanaal {} van \"{mname}\"", k + 1);
+                let label = tr!("kanaal {} van \"{mname}\"" => "channel {} of \"{mname}\"", k + 1);
                 if c.name.trim().is_empty() {
-                    return Err(format!("{label} heeft geen naam"));
+                    return Err(tr!("{label} heeft geen naam" => "{label} has no name"));
                 }
                 if let Attribute::Other(n) = &c.attribute {
                     if n.trim().is_empty() {
-                        return Err(format!("{label}: geef de functie een naam"));
+                        return Err(
+                            tr!("{label}: geef de functie een naam" => "{label}: give the function a name"),
+                        );
                     }
                 }
                 let earlier = &m.channels[..k];
                 let same = |x: &&Channel| x.attribute == c.attribute;
                 if c.fine {
                     if !earlier.iter().any(|x| same(&x) && !x.fine) {
-                        return Err(format!(
-                            "{label} is een fijn-kanaal, maar er staat geen grof kanaal voor {} vóór",
+                        return Err(tr!(
+                            "{label} is een fijn-kanaal, maar er staat geen grof kanaal voor {} vóór" => "{label} is a fine channel, but there is no coarse channel for {} before it",
                             c.attribute.label()
                         ));
                     }
                     if earlier.iter().any(|x| same(&x) && x.fine) {
-                        return Err(format!(
-                            "{label}: {} heeft al een fijn-kanaal",
+                        return Err(tr!(
+                            "{label}: {} heeft al een fijn-kanaal" => "{label}: {} already has a fine channel",
                             c.attribute.label()
                         ));
                     }
                 } else if earlier.iter().any(|x| same(&x) && !x.fine) {
-                    return Err(format!(
-                        "{label}: {} komt twee keer voor (maak er een fijn-kanaal van, of kies een andere functie)",
+                    return Err(tr!(
+                        "{label}: {} komt twee keer voor (maak er een fijn-kanaal van, of kies een andere functie)" => "{label}: {} appears twice (make it a fine channel, or choose another function)",
                         c.attribute.label()
                     ));
                 }
@@ -549,7 +571,7 @@ fn ch(name: &str, attribute: Attribute, default: u16) -> Channel {
 fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> FixtureType {
     FixtureType {
         key: format!("sterklicht/{key}"),
-        manufacturer: "Algemeen".into(),
+        manufacturer: tr("Algemeen", "Generic").into(),
         name: name.into(),
         optics: Optics::default(),
         categories: vec![category.into()],
@@ -564,37 +586,41 @@ pub const STRIP_ORDERS: [&str; 8] = ["RGB", "GRB", "BRG", "RBG", "GBR", "BGR", "
 /// zoals "GRB", `length_cm` lang.
 pub fn strip_type(pixels: u16, order: &str, length_cm: u16) -> Result<FixtureType, String> {
     if !STRIP_ORDERS.contains(&order) {
-        return Err(format!("onbekende kleurvolgorde \"{order}\""));
+        return Err(
+            tr!("onbekende kleurvolgorde \"{order}\"" => "unknown colour order \"{order}\""),
+        );
     }
     let max = 512 / order.len() as u16;
     if !(2..=max).contains(&pixels) {
-        return Err(format!(
-            "een strip met {order} heeft 2 tot {max} pixels per universe; is hij langer, patch dan meer stukken"
+        return Err(tr!(
+            "een strip met {order} heeft 2 tot {max} pixels per universe; is hij langer, patch dan meer stukken" => "a strip with {order} has 2 to {max} pixels per universe; if it is longer, patch more sections"
         ));
     }
     if !(1..=10_000).contains(&length_cm) {
-        return Err("de lengte gaat van 1 cm tot 100 m".into());
+        return Err(
+            tr("de lengte gaat van 1 cm tot 100 m", "the length goes from 1 cm to 100 m").into()
+        );
     }
     let mut channels = Vec::new();
     for n in 1..=pixels {
         for c in order.chars() {
             let (a, name) = match c {
-                'R' => (Attribute::Red, "Rood"),
-                'G' => (Attribute::Green, "Groen"),
-                'B' => (Attribute::Blue, "Blauw"),
-                _ => (Attribute::White, "Wit"),
+                'R' => (Attribute::Red, tr("Rood", "Red")),
+                'G' => (Attribute::Green, tr("Groen", "Green")),
+                'B' => (Attribute::Blue, tr("Blauw", "Blue")),
+                _ => (Attribute::White, tr("Wit", "White")),
             };
             channels.push(ch(&format!("{name} {n}"), a.at_pixel(n), FULL));
         }
     }
-    let meters = format!("{}", length_cm as f32 / 100.0).replace('.', ",");
+    let meters = format!("{}", length_cm as f32 / 100.0).replace('.', tr(",", "."));
     let mut mode = Mode::new(format!("{}-kanaals", channels.len()), channels);
     mode.width_cm = length_cm;
     Ok(FixtureType {
         optics: Default::default(),
         key: format!("strip/{pixels}-{}-{length_cm}", order.to_lowercase()),
-        manufacturer: "Ledstrip".into(),
-        name: format!("Ledstrip {pixels} px {order}, {meters} m"),
+        manufacturer: tr("Ledstrip", "LED strip").into(),
+        name: tr!("Ledstrip {pixels} px {order}, {meters} m" => "LED strip {pixels} px {order}, {meters} m"),
         categories: vec!["Pixel Bar".into()],
         modes: vec![mode],
     })
@@ -609,17 +635,21 @@ pub fn builtin_types() -> Vec<FixtureType> {
             "rgb",
             "LED RGB",
             "Color Changer",
-            vec![ch("Rood", Red, FULL), ch("Groen", Green, FULL), ch("Blauw", Blue, FULL)],
+            vec![
+                ch(tr("Rood", "Red"), Red, FULL),
+                ch(tr("Groen", "Green"), Green, FULL),
+                ch(tr("Blauw", "Blue"), Blue, FULL),
+            ],
         ),
         builtin(
             "rgbw",
             "LED RGBW",
             "Color Changer",
             vec![
-                ch("Rood", Red, FULL),
-                ch("Groen", Green, FULL),
-                ch("Blauw", Blue, FULL),
-                ch("Wit", White, FULL),
+                ch(tr("Rood", "Red"), Red, FULL),
+                ch(tr("Groen", "Green"), Green, FULL),
+                ch(tr("Blauw", "Blue"), Blue, FULL),
+                ch(tr("Wit", "White"), White, FULL),
             ],
         ),
         builtin(
@@ -628,19 +658,29 @@ pub fn builtin_types() -> Vec<FixtureType> {
             "Color Changer",
             vec![
                 ch("Dimmer", Dimmer, 0),
-                ch("Rood", Red, FULL),
-                ch("Groen", Green, FULL),
-                ch("Blauw", Blue, FULL),
+                ch(tr("Rood", "Red"), Red, FULL),
+                ch(tr("Groen", "Green"), Green, FULL),
+                ch(tr("Blauw", "Blue"), Blue, FULL),
             ],
         ),
-        builtin("rook-1", "Rookmachine", "Smoke", vec![ch("Rook", Fog, 0)]),
+        builtin(
+            "rook-1",
+            tr("Rookmachine", "Smoke machine"),
+            "Smoke",
+            vec![ch(tr("Rook", "Smoke"), Fog, 0)],
+        ),
         builtin(
             "rook-2",
-            "Rookmachine met ventilator",
+            tr("Rookmachine met ventilator", "Smoke machine with fan"),
             "Smoke",
-            vec![ch("Rook", Fog, 0), ch("Ventilator", Fan, 0)],
+            vec![ch(tr("Rook", "Smoke"), Fog, 0), ch(tr("Ventilator", "Fan speed"), Fan, 0)],
         ),
-        builtin("hazer-2", "Hazer", "Hazer", vec![ch("Haze", Fog, 0), ch("Ventilator", Fan, 0)]),
+        builtin(
+            "hazer-2",
+            "Hazer",
+            "Hazer",
+            vec![ch("Haze", Fog, 0), ch(tr("Ventilator", "Fan speed"), Fan, 0)],
+        ),
     ]
 }
 
@@ -650,7 +690,7 @@ mod tests {
 
     #[test]
     fn attribuutsleutels_heen_en_terug() {
-        for (a, _, _) in NAMED {
+        for (a, ..) in NAMED {
             assert_eq!(a.key().parse::<Attribute>().unwrap(), *a);
         }
         let o = Attribute::Other("Macro".into());

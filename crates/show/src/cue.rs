@@ -8,6 +8,7 @@
 use std::cmp::Ordering;
 use std::fmt;
 use std::str::FromStr;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -47,7 +48,7 @@ impl FromStr for CueNumber {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, String> {
         let s = s.trim().replace(',', ".");
-        let err = || format!("\"{s}\" is geen geldig cuenummer (bijv. 5 of 2.5)");
+        let err = || tr!("\"{s}\" is geen geldig cuenummer (bijv. 5 of 2.5)" => "\"{s}\" is not a valid cue number (e.g. 5 or 2.5)");
         let (w, f) = s.split_once('.').unwrap_or((&s, ""));
         if w.is_empty()
             || f.len() > 3
@@ -60,7 +61,11 @@ impl FromStr for CueNumber {
         let frac: u32 =
             if f.is_empty() { 0 } else { format!("{f:0<3}").parse().map_err(|_| err())? };
         if whole > 99_999 || (whole == 0 && frac == 0) {
-            return Err("cuenummers gaan van 0.001 tot 99999".into());
+            return Err(tr(
+                "cuenummers gaan van 0.001 tot 99999",
+                "cue numbers go from 0.001 to 99999",
+            )
+            .into());
         }
         Ok(CueNumber(whole * 1000 + frac))
     }
@@ -142,16 +147,20 @@ pub fn check_parts(parts: &[Part]) -> Result<(), String> {
     let mut seen = std::collections::BTreeSet::new();
     for (i, p) in parts.iter().enumerate() {
         if p.fixtures.is_empty() {
-            return Err(format!("deel {} heeft geen lampen", i + 1));
+            return Err(tr!("deel {} heeft geen lampen" => "part {} has no fixtures", i + 1));
         }
         for x in [p.fade_in, p.fade_out, p.delay] {
             if !(0.0..=3600.0).contains(&x) || x.is_nan() {
-                return Err("tijden gaan van 0 tot 3600 seconden".into());
+                return Err(tr(
+                    "tijden gaan van 0 tot 3600 seconden",
+                    "times go from 0 to 3600 seconds",
+                )
+                .into());
             }
         }
         for f in &p.fixtures {
             if !seen.insert(*f) {
-                return Err(format!("lamp {f} staat in twee delen"));
+                return Err(tr!("lamp {f} staat in twee delen" => "fixture {f} is in two parts"));
             }
         }
     }
@@ -225,7 +234,11 @@ impl GroupTimes {
         for t in [self.color, self.position, self.beam].into_iter().flatten() {
             for x in [t.fade, t.delay] {
                 if !(0.0..=3600.0).contains(&x) || x.is_nan() {
-                    return Err("tijden gaan van 0 tot 3600 seconden".into());
+                    return Err(tr(
+                        "tijden gaan van 0 tot 3600 seconden",
+                        "times go from 0 to 3600 seconds",
+                    )
+                    .into());
                 }
             }
         }
@@ -356,7 +369,9 @@ impl CueList {
         default: &dyn Fn(u32, &Attribute) -> u16,
     ) -> Result<usize, String> {
         if self.index_of(number).is_some() {
-            return Err(format!("cue {number} bestaat al; kies Bijwerken of een ander nummer"));
+            return Err(
+                tr!("cue {number} bestaat al; kies Bijwerken of een ander nummer" => "cue {number} already exists; choose Update or another number"),
+            );
         }
         let index = self.cues.iter().position(|c| c.number > number).unwrap_or(self.cues.len());
         let mut cue = Cue::new(number);
@@ -379,7 +394,9 @@ impl CueList {
         to: CueNumber,
         default: &dyn Fn(u32, &Attribute) -> u16,
     ) -> Result<usize, String> {
-        let src = self.index_of(from).ok_or_else(|| format!("cue {from} bestaat niet"))?;
+        let src = self
+            .index_of(from)
+            .ok_or_else(|| tr!("cue {from} bestaat niet" => "cue {from} does not exist"))?;
         let (label, times) = {
             let c = &self.cues[src];
             (c.label.clone(), (c.fade_in, c.fade_out, c.delay))
@@ -417,7 +434,9 @@ impl CueList {
         mode: RecordMode,
         default: &dyn Fn(u32, &Attribute) -> u16,
     ) -> Result<usize, String> {
-        let index = self.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let index = self
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         self.write(index, values, mode, default);
         Ok(index)
     }
@@ -467,7 +486,9 @@ impl CueList {
     }
 
     pub fn delete(&mut self, number: CueNumber) -> Result<(), String> {
-        let index = self.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let index = self
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         // Wat deze cue veranderde en de volgende niet, loopt nu niet meer door;
         // dat is bij tracking de bedoeling.
         self.cues.remove(index);
@@ -482,15 +503,21 @@ impl CueList {
         label: Option<String>,
         times: (Option<f64>, Option<f64>, Option<f64>),
     ) -> Result<(), String> {
-        let index = self.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let index = self
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         for t in [times.0, times.1, times.2].into_iter().flatten() {
             if !(0.0..=3600.0).contains(&t) || t.is_nan() {
-                return Err("tijden gaan van 0 tot 3600 seconden".into());
+                return Err(tr(
+                    "tijden gaan van 0 tot 3600 seconden",
+                    "times go from 0 to 3600 seconds",
+                )
+                .into());
             }
         }
         if let Some(n) = new_number {
             if n != number && self.index_of(n).is_some() {
-                return Err(format!("cue {n} bestaat al"));
+                return Err(tr!("cue {n} bestaat al" => "cue {n} already exists"));
             }
         }
         let c = &mut self.cues[index];

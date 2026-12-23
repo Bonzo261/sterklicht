@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::Serialize;
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
@@ -124,7 +125,11 @@ impl Smoke {
 
     fn check_stop(&self) -> Result<(), String> {
         if self.stop {
-            Err("de noodstop voor rook staat aan; zet hem eerst uit".into())
+            Err(tr(
+                "de noodstop voor rook staat aan; zet hem eerst uit",
+                "the smoke emergency stop is on; turn it off first",
+            )
+            .into())
         } else {
             Ok(())
         }
@@ -160,8 +165,8 @@ impl Smoke {
                 self.hold = None;
             } else if now.saturating_duration_since(since) > max_on {
                 self.hold = None;
-                self.note = Some(format!(
-                    "Rook na {} s vanzelf uit (maximale duur)",
+                self.note = Some(tr!(
+                    "Rook na {} s vanzelf uit (maximale duur)" => "Smoke switched off after {} s (maximum time)",
                     show.smoke.max_on.round()
                 ));
             }
@@ -182,8 +187,8 @@ impl Smoke {
             if kind == SmokeKind::Smoke && base > 0 {
                 let since = *self.since.entry(n).or_insert(now);
                 if now.saturating_duration_since(since) > max_on && self.cut.insert(n) {
-                    self.note = Some(format!(
-                        "Rook van {n} na {} s vanzelf uit (maximale duur)",
+                    self.note = Some(tr!(
+                        "Rook van {n} na {} s vanzelf uit (maximale duur)" => "Smoke from {n} switched off after {} s (maximum time)",
                         show.smoke.max_on.round()
                     ));
                 }

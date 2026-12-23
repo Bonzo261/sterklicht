@@ -16,6 +16,7 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 sterklicht = { path = "../app" }
+sterklicht-lang.workspace = true
 tauri = { version = "2.13", features = ["devtools"] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-single-instance = "2.5"

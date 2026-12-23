@@ -35,6 +35,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use nusb::MaybeFuture;
 use serde::{Deserialize, Serialize};
@@ -224,7 +225,7 @@ fn list_mdmx() -> Vec<UsbPort> {
                 serial: d.serial_number().map(str::to_string),
                 guess: Some(UsbKind::Mdmx),
                 problem: driver_problem(d).map(|_| {
-                    "Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.".to_string()
+                    tr("Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.", "Windows has no usable driver yet. Install Onyx (with the NX-DMX driver) or use Zadig to install the WinUSB driver.").to_string()
                 }),
             });
         }
@@ -265,11 +266,11 @@ pub(crate) fn parse_box_port(prefix: &str, port: &str) -> Option<(usize, u8)> {
 pub(crate) fn driver_problem(d: &nusb::DeviceInfo) -> Option<String> {
     match d.driver() {
         Some(drv) if drv.eq_ignore_ascii_case("winusb") => None,
-        Some(drv) => Some(format!(
-            "Windows gebruikt nu de driver \"{drv}\". Zet er met Zadig de WinUSB-driver op (zie de uitleg hieronder)."
+        Some(drv) => Some(tr!(
+            "Windows gebruikt nu de driver \"{drv}\". Zet er met Zadig de WinUSB-driver op (zie de uitleg hieronder)." => "Windows is now using the driver \"{drv}\". Use Zadig to install the WinUSB driver (see the explanation below)."
         )),
         None => Some(
-            "Er staat nog geen driver op. Zet er met Zadig de WinUSB-driver op (zie de uitleg hieronder).".into(),
+            tr("Er staat nog geen driver op. Zet er met Zadig de WinUSB-driver op (zie de uitleg hieronder).", "No driver is installed yet. Use Zadig to install the WinUSB driver (see the explanation below).").into(),
         ),
     }
 }
@@ -348,7 +349,7 @@ pub(crate) trait Link: Send {
     /// Een RDM-vraag over deze adapter. Alleen de Enttec RDM USB Pro (en
     /// adapters die hetzelfde protocol spreken) kunnen dat.
     fn rdm(&mut self, _job: &RdmJob) -> Result<Option<Vec<u8>>, String> {
-        Err(NO_RDM.into())
+        Err(no_rdm().into())
     }
 
     /// Serienummer van de adapter, als hij dat vertelt.
@@ -357,7 +358,9 @@ pub(crate) trait Link: Send {
     }
 }
 
-const NO_RDM: &str = "deze adapter kan alleen DMX zenden, geen RDM";
+fn no_rdm() -> &'static str {
+    tr("deze adapter kan alleen DMX zenden, geen RDM", "this adapter can only send DMX, not RDM")
+}
 
 // Labels van het Enttec-Pro-protocol voor RDM.
 const PRO_RECEIVED: u8 = 5;
@@ -524,7 +527,9 @@ impl Link for UdmxLink {
             )
             .wait()
             .map_err(|e| match e {
-                nusb::transfer::TransferError::Disconnected => "adapter losgekoppeld".to_string(),
+                nusb::transfer::TransferError::Disconnected => {
+                    tr("adapter losgekoppeld", "adapter unplugged").to_string()
+                }
                 e => e.to_string(),
             })
     }
@@ -543,7 +548,9 @@ impl Link for MdmxLink {
         done.status.map_err(|e| {
             let _ = self.ep.clear_halt().wait();
             match e {
-                nusb::transfer::TransferError::Disconnected => "adapter losgekoppeld".to_string(),
+                nusb::transfer::TransferError::Disconnected => {
+                    tr("adapter losgekoppeld", "adapter unplugged").to_string()
+                }
                 e => e.to_string(),
             }
         })
@@ -606,21 +613,28 @@ fn mdmx_init(i: &nusb::Interface) {
 }
 
 fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
-    let (index, connector) = parse_box_port(MDMX_PREFIX, port)
-        .ok_or_else(|| format!("onbekende NX-DMX-aansluiting \"{port}\""))?;
-    let devices =
-        nusb::list_devices().wait().map_err(|e| format!("USB-apparaten niet te lezen ({e})"))?;
+    let (index, connector) = parse_box_port(MDMX_PREFIX, port).ok_or_else(
+        || tr!("onbekende NX-DMX-aansluiting \"{port}\"" => "unknown NX-DMX connector \"{port}\""),
+    )?;
+    let devices = nusb::list_devices()
+        .wait()
+        .map_err(|e| tr!("USB-apparaten niet te lezen ({e})" => "cannot read USB devices ({e})"))?;
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_mdmx(d.vendor_id(), d.product_id())).collect();
-    let info = found
-        .get(index)
-        .ok_or_else(|| "geen NX-DMX gevonden. Is het kastje aangesloten?".to_string())?;
+    let info = found.get(index).ok_or_else(|| {
+        tr(
+            "geen NX-DMX gevonden. Is het kastje aangesloten?",
+            "no NX-DMX found. Is the box connected?",
+        )
+        .to_string()
+    })?;
     if driver_problem(info).is_some() {
-        return Err("Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.".into());
+        return Err(tr("Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.", "Windows has no usable driver yet. Install Onyx (with the NX-DMX driver) or use Zadig to install the WinUSB driver.").into());
     }
     let key = format!("{}-{:?}", info.bus_id(), info.port_chain());
     let iface = {
-        let mut open = MDMX_OPEN.lock().map_err(|_| "intern probleem".to_string())?;
+        let mut open =
+            MDMX_OPEN.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;
         open.retain(|(_, w)| w.strong_count() > 0);
         match open.iter().find(|(k, _)| *k == key).and_then(|(_, w)| w.upgrade()) {
             Some(i) => i,
@@ -628,9 +642,9 @@ fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
                 let explain = |e: nusb::Error| {
                     let hint = match e.kind() {
                         nusb::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
-                            " Geen toegang: zet de udev-regel voor de NX-DMX erop en steek het kastje opnieuw in."
+                            tr(" Geen toegang: zet de udev-regel voor de NX-DMX erop en steek het kastje opnieuw in.", " No access: install the udev rule for the NX-DMX and replug the box.")
                         }
-                        nusb::ErrorKind::Busy => " Is het in gebruik door een ander programma (bijv. Onyx)?",
+                        nusb::ErrorKind::Busy => tr(" Is het in gebruik door een ander programma (bijv. Onyx)?", " Is another program using it (e.g. Onyx)?"),
                         _ => "",
                     };
                     format!("{e}.{hint}")
@@ -648,7 +662,7 @@ fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
     let address = if connector == 1 { 0x04 } else { 0x02 };
     let ep = iface
         .endpoint::<nusb::transfer::Bulk, nusb::transfer::Out>(address)
-        .map_err(|e| format!("aansluiting {connector} niet te openen ({e})"))?;
+        .map_err(|e| tr!("aansluiting {connector} niet te openen ({e})" => "cannot open connector {connector} ({e})"))?;
     Ok(Box::new(MdmxLink { _iface: iface, ep }))
 }
 
@@ -677,15 +691,15 @@ fn open_serial(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
             let hint = match e.kind() {
                 serialport::ErrorKind::NoDevice
                 | serialport::ErrorKind::Io(io::ErrorKind::NotFound) => {
-                    " Is de adapter aangesloten?"
+                    tr(" Is de adapter aangesloten?", " Is the adapter connected?")
                 }
                 serialport::ErrorKind::Io(io::ErrorKind::PermissionDenied)
                     if cfg!(target_os = "linux") =>
                 {
-                    " Geen toegang: zet je gebruiker in de groep dialout (sudo usermod -aG dialout $USER) en log opnieuw in."
+                    tr(" Geen toegang: zet je gebruiker in de groep dialout (sudo usermod -aG dialout $USER) en log opnieuw in.", " No access: add your user to the dialout group (sudo usermod -aG dialout $USER) and log in again.")
                 }
                 serialport::ErrorKind::Io(io::ErrorKind::PermissionDenied) => {
-                    " De poort is in gebruik door een ander programma."
+                    tr(" De poort is in gebruik door een ander programma.", " The port is in use by another program.")
                 }
                 _ => "",
             };
@@ -701,8 +715,9 @@ fn open_serial(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
 }
 
 fn open_udmx(port: &str) -> Result<Box<dyn Link>, String> {
-    let devices =
-        nusb::list_devices().wait().map_err(|e| format!("USB-apparaten niet te lezen ({e})"))?;
+    let devices = nusb::list_devices()
+        .wait()
+        .map_err(|e| tr!("USB-apparaten niet te lezen ({e})" => "cannot read USB devices ({e})"))?;
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_udmx(d.vendor_id(), d.product_id(), d.product_string())).collect();
     let info = if let Some(serial) = port.strip_prefix("udmx:") {
@@ -712,18 +727,24 @@ fn open_udmx(port: &str) -> Result<Box<dyn Link>, String> {
     } else {
         found.first()
     };
-    let info = info.ok_or_else(|| "geen uDMX gevonden. Is de adapter aangesloten?".to_string())?;
+    let info = info.ok_or_else(|| {
+        tr(
+            "geen uDMX gevonden. Is de adapter aangesloten?",
+            "no uDMX found. Is the adapter connected?",
+        )
+        .to_string()
+    })?;
     if let Some(problem) = driver_problem(info) {
         return Err(problem);
     }
     let explain = |e: nusb::Error| {
         let hint = match e.kind() {
             nusb::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
-                " Geen toegang: zet de udev-regel voor de uDMX erop (zie Beheer > Netwerk) en steek de adapter opnieuw in."
+                tr(" Geen toegang: zet de udev-regel voor de uDMX erop (zie Beheer > Netwerk) en steek de adapter opnieuw in.", " No access: install the udev rule for the uDMX (see Settings > Network) and replug the adapter.")
             }
-            nusb::ErrorKind::Busy => " Is hij in gebruik door een ander programma (bijv. QLC+)?",
+            nusb::ErrorKind::Busy => tr(" Is hij in gebruik door een ander programma (bijv. QLC+)?", " Is another program using it (e.g. QLC+)?"),
             nusb::ErrorKind::Unsupported if cfg!(target_os = "windows") => {
-                " Zet er met Zadig de WinUSB-driver op."
+                tr(" Zet er met Zadig de WinUSB-driver op.", " Use Zadig to install the WinUSB driver.")
             }
             _ => "",
         };
@@ -799,15 +820,16 @@ pub fn rdm_lines() -> Vec<UsbRdmLine> {
 
 /// RDM via de draaiende uitgang op `port`, als [`crate::rdm::Transport`].
 pub fn rdm_link(port: &str) -> Result<UsbRdmLink, String> {
-    let reg = REGISTRY.lock().map_err(|_| "intern probleem".to_string())?;
-    let (_, kind, _, w) = reg
-        .iter()
-        .find(|(p, _, _, w)| p == port && alive(w))
-        .ok_or_else(|| format!("USB-uitgang {port} staat niet aan"))?;
+    let reg = REGISTRY.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;
+    let (_, kind, _, w) = reg.iter().find(|(p, _, _, w)| p == port && alive(w)).ok_or_else(
+        || tr!("USB-uitgang {port} staat niet aan" => "USB output {port} is not enabled"),
+    )?;
     if *kind != UsbKind::Pro {
-        return Err(format!("{}: {NO_RDM}", kind.label()));
+        return Err(format!("{}: {}", kind.label(), no_rdm()));
     }
-    let shared = w.upgrade().ok_or_else(|| format!("USB-uitgang {port} staat niet aan"))?;
+    let shared = w.upgrade().ok_or_else(
+        || tr!("USB-uitgang {port} staat niet aan" => "USB output {port} is not enabled"),
+    )?;
     Ok(UsbRdmLink { shared })
 }
 
@@ -826,12 +848,17 @@ impl UsbRdmLink {
     ) -> Result<Option<Vec<u8>>, String> {
         let (tx, rx) = mpsc::channel();
         let job = RdmJob { packet: packet.to_vec(), discovery, broadcast, reply: tx };
-        self.shared.jobs.lock().map_err(|_| "intern probleem".to_string())?.push_back(job);
+        self.shared
+            .jobs
+            .lock()
+            .map_err(|_| tr("intern probleem", "internal problem").to_string())?
+            .push_back(job);
         // Onder het slot van het frame waarschuwen, anders kan de thread het missen.
         drop(self.shared.frame.lock());
         self.shared.wake.notify_all();
-        rx.recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "de USB-adapter reageert niet".to_string())?
+        rx.recv_timeout(Duration::from_secs(5)).map_err(|_| {
+            tr("de USB-adapter reageert niet", "the USB adapter does not respond").to_string()
+        })?
     }
 
     /// UID waarmee Sterklicht zich via deze adapter meldt: de Enttec-code met
@@ -922,7 +949,7 @@ impl DmxOutput for UsbDmxOutput {
     fn name(&self) -> String {
         let port =
             if self.kind == UsbKind::Udmx && self.port == "udmx" { "USB" } else { &self.port };
-        format!("{} op {port}, universe {}", self.kind.label(), self.universe)
+        tr!("{} op {port}, universe {}" => "{} on {port}, universe {}", self.kind.label(), self.universe)
     }
 
     fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
@@ -957,7 +984,7 @@ const STARTUP_RETRY: Duration = Duration::from_millis(100);
 fn set_error(shared: &Shared, port: &str, kind: UsbKind, e: Option<String>) {
     let e = e.map(|msg| match port {
         "udmx" => format!("{}: {msg}", kind.label()),
-        _ => format!("{} op {port}: {msg}", kind.label()),
+        _ => tr!("{} op {port}: {msg}" => "{} on {port}: {msg}", kind.label()),
     });
     if let Ok(mut slot) = shared.error.lock() {
         if *slot != e {
@@ -1047,7 +1074,10 @@ fn run_jobs(shared: &Shared, mut link: Option<&mut (dyn Link + 'static)>) {
         let Some(job) = shared.jobs.lock().ok().and_then(|mut j| j.pop_front()) else { return };
         let result = match link.as_deref_mut() {
             Some(l) => l.rdm(&job),
-            None => Err("de USB-adapter is niet verbonden".into()),
+            None => {
+                Err(tr("de USB-adapter is niet verbonden", "the USB adapter is not connected")
+                    .into())
+            }
         };
         let _ = job.reply.send(result);
     }

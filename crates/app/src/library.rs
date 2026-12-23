@@ -10,6 +10,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
+use sterklicht_lang::tr;
 
 use serde::Serialize;
 use sterklicht_show::library::Library;
@@ -111,7 +112,7 @@ impl LibraryCtl {
             let tmp = p.with_extension("tmp");
             std::fs::write(&tmp, lib.to_bundle())
                 .and_then(|_| std::fs::rename(&tmp, p))
-                .map_err(|e| format!("kon de bibliotheek niet bewaren: {e}"))?;
+                .map_err(|e| tr!("kon de bibliotheek niet bewaren: {e}" => "could not save the library: {e}"))?;
         }
         log::info!("bibliotheek bijgewerkt: {} profielen", lib.index().entries.len());
         *self.current.write().unwrap_or_else(|e| e.into_inner()) = Loaded::new(lib, true);
@@ -142,13 +143,13 @@ impl LibraryCtl {
 pub fn download() -> Result<Vec<u8>, String> {
     let resp =
         ureq::get(DOWNLOAD_URL).timeout(std::time::Duration::from_secs(120)).call().map_err(
-            |e| format!("downloaden mislukt ({e}). Is deze computer verbonden met internet?"),
+            |e| tr!("downloaden mislukt ({e}). Is deze computer verbonden met internet?" => "download failed ({e}). Is this computer connected to the internet?"),
         )?;
     let mut bytes = Vec::new();
     resp.into_reader()
         .take(MAX_DOWNLOAD)
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("downloaden afgebroken: {e}"))?;
+        .map_err(|e| tr!("downloaden afgebroken: {e}" => "download interrupted: {e}"))?;
     Ok(bytes)
 }
 

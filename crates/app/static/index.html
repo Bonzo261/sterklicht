@@ -528,7 +528,7 @@
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
     <button type="button" data-group="time"><b>Tijdcode en triggers</b><span>Cues starten op tijd of van buitenaf</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
-    <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
+    <button type="button" data-group="app"><b>Programma</b><span>Taal, updates en afsluiten</span></button>
   </nav>
   <div class="adminbody">
     <div class="admgroup" data-group="show" hidden>
@@ -794,6 +794,14 @@ sudo udevadm control --reload-rules</pre>
     </div>
     <div class="admgroup" data-group="app" hidden>
       <div class="card form">
+        <h2>Taal</h2>
+        <div class="seg2" data-langpick>
+          <button type="button" data-lang="nl" lang="nl">Nederlands</button>
+          <button type="button" data-lang="en" lang="en">English</button>
+        </div>
+        <p class="muted small">Taal van alle schermen, tablets en meldingen. De lichttafel schakelt meteen om; het licht en je show veranderen niet. Namen die al in je show staan, blijven zoals ze zijn.</p>
+      </div>
+      <div class="card form">
         <h2>Updates</h2>
         <p class="muted small" id="up-info">Versie …</p>
         <p class="small" id="up-notes" hidden></p>
@@ -991,7 +999,11 @@ sudo udevadm control --reload-rules</pre>
   <div class="wl">
     <img class="wllogo" src="/logo.png" alt="Sterklicht">
     <h2 id="wl-title">Welkom</h2>
-    <button type="button" class="wlbig primary" id="wl-continue">
+    <div class="seg2" data-langpick>
+      <button type="button" data-lang="nl" lang="nl">Nederlands</button>
+      <button type="button" data-lang="en" lang="en">English</button>
+    </div>
+    <button type="button" class="wlbig primary" id="wl-continue" autofocus>
       <span class="t">Verder met <b id="wl-name"></b></span>
       <span class="s" id="wl-info"></span>
     </button>
@@ -1076,6 +1088,9 @@ sudo udevadm control --reload-rules</pre>
   <div class="pool" id="viewlist"></div>
 </div>
 
+<script src="/js/taal.js"></script>
+<script src="/js/en.js"></script>
+<script src="/js/lang.js"></script>
 <script src="/js/core.js"></script>
 <script src="/js/channels.js"></script>
 <script src="/js/playback.js"></script>

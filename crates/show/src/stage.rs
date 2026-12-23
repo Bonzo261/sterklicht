@@ -8,6 +8,7 @@
 //! de richting van de bundel en de 3D-weergave.
 
 use std::collections::BTreeMap;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -158,7 +159,7 @@ fn finite(vals: &[f32]) -> Result<(), String> {
     if vals.iter().all(|v| v.is_finite()) {
         Ok(())
     } else {
-        Err("ongeldige plek".into())
+        Err(tr("ongeldige plek", "invalid position").into())
     }
 }
 
@@ -178,12 +179,16 @@ impl Stage {
     ) -> Result<(), String> {
         for v in [width, depth] {
             if !v.is_finite() || !(1.0..=MAX_SIZE).contains(&v) {
-                return Err(format!("het toneel moet tussen 1 en {MAX_SIZE} meter zijn"));
+                return Err(
+                    tr!("het toneel moet tussen 1 en {MAX_SIZE} meter zijn" => "the stage must be between 1 and {MAX_SIZE} metres"),
+                );
             }
         }
         for v in [audience, wings].into_iter().flatten() {
             if !v.is_finite() || !(0.0..=MAX_SIZE).contains(&v) {
-                return Err(format!("zaal en coulissen moeten tussen 0 en {MAX_SIZE} meter zijn"));
+                return Err(
+                    tr!("zaal en coulissen moeten tussen 0 en {MAX_SIZE} meter zijn" => "house and wings must be between 0 and {MAX_SIZE} metres"),
+                );
             }
         }
         self.width = width;
@@ -245,7 +250,9 @@ impl Stage {
         finite(&[r.x1, r.y1, r.x2, r.y2, r.height])?;
         r.name = r.name.trim().to_string();
         if r.name.is_empty() {
-            return Err("geef het ophangpunt een naam".into());
+            return Err(
+                tr("geef het ophangpunt een naam", "give the hanging position a name").into()
+            );
         }
         (r.x1, r.y1) = self.clamp_xy(r.x1, r.y1);
         (r.x2, r.y2) = self.clamp_xy(r.x2, r.y2);
@@ -270,7 +277,9 @@ impl Stage {
     pub fn update_position(&mut self, mut r: RigPosition) -> Result<(), String> {
         self.check_position(&mut r)?;
         let Some(i) = self.positions.iter().position(|p| p.id == r.id) else {
-            return Err(format!("ophangpunt {} bestaat niet", r.id));
+            return Err(
+                tr!("ophangpunt {} bestaat niet" => "hanging position {} does not exist", r.id),
+            );
         };
         let old = self.positions[i].clone();
         let (dx, dy) = (r.x1 - old.x1, r.y1 - old.y1);
@@ -291,11 +300,11 @@ impl Stage {
         finite(&[d.x, d.y, d.z, d.width, d.depth, d.height, d.rotation])?;
         d.name = d.name.trim().to_string();
         if d.name.is_empty() {
-            return Err("geef het decorstuk een naam".into());
+            return Err(tr("geef het decorstuk een naam", "give the scenery piece a name").into());
         }
         let hex = d.color.strip_prefix('#').unwrap_or("");
         if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Err("ongeldige kleur".into());
+            return Err(tr("ongeldige kleur", "invalid colour").into());
         }
         (d.x, d.y) = self.clamp_xy(d.x, d.y);
         d.z = d.z.clamp(0.0, 30.0);
@@ -309,7 +318,9 @@ impl Stage {
     /// Voegt een decorstuk toe en geeft het nummer.
     pub fn add_decor(&mut self, mut d: Decor) -> Result<u32, String> {
         if self.decor.len() >= MAX_DECOR {
-            return Err(format!("er kunnen hooguit {MAX_DECOR} decorstukken op het toneel"));
+            return Err(
+                tr!("er kunnen hooguit {MAX_DECOR} decorstukken op het toneel" => "there can be at most {MAX_DECOR} scenery pieces on the stage"),
+            );
         }
         self.check_decor(&mut d)?;
         d.id = self.decor.iter().map(|p| p.id).max().unwrap_or(0) + 1;
@@ -321,7 +332,9 @@ impl Stage {
     pub fn update_decor(&mut self, mut d: Decor) -> Result<(), String> {
         self.check_decor(&mut d)?;
         let Some(old) = self.decor.iter_mut().find(|p| p.id == d.id) else {
-            return Err(format!("decorstuk {} bestaat niet", d.id));
+            return Err(
+                tr!("decorstuk {} bestaat niet" => "scenery piece {} does not exist", d.id),
+            );
         };
         *old = d;
         Ok(())

@@ -6,6 +6,7 @@
 //! zodat hij altijd past bij de huidige versie van het showbestand.
 
 use serde_json::{json, Value as Json};
+use sterklicht_lang::tr;
 use sterklicht_show::{FixtureType, Show};
 
 use crate::show::{ShowCmd, ShowControl};
@@ -55,7 +56,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     for key in [SPOT, WASH] {
         c.apply(ShowCmd::AddLibraryType { fixture_type: fixture(key)? })?;
     }
-    run(json!({"op": "rename", "name": "Testshow"}))?;
+    run(json!({"op": "rename", "name": tr("Testshow", "Test show")}))?;
 
     // Patch: alles op universe 1.
     let patch = |first: u32, count: u32, label: &str, key: &str, mode: &str, address: u16| {
@@ -75,9 +76,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "rig_add", "position": {"name": name, "kind": kind,
             "x1": 0.5, "y1": y, "x2": 11.5, "y2": y, "height": height}}))
     };
-    rig("Zaalbrug", "bridge", -4.0, 6.0)?; // 1
-    rig("Trek 1", "bar", 2.0, 7.0)?; // 2
-    rig("Trek 2", "bar", 5.0, 7.0)?; // 3
+    rig(tr("Zaalbrug", "FOH bridge"), "bridge", -4.0, 6.0)?; // 1
+    rig(tr("Trek 1", "Bar 1"), "bar", 2.0, 7.0)?; // 2
+    rig(tr("Trek 2", "Bar 2"), "bar", 5.0, 7.0)?; // 3
     let place = |n: u32, x: f64, y: f64, height: f64, rotation: f64, on: Option<u32>| {
         run(json!({"op": "place", "fixture": n,
             "place": {"x": x, "y": y, "height": height, "rotation": rotation, "on": on}}))
@@ -105,11 +106,23 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
             "x": at[0], "y": at[1], "z": at[2], "rotation": at[3],
             "width": size[0], "depth": size[1], "height": size[2], "color": color}}))
     };
-    decor("Praktikabel", "block", [9.0, 4.2, 0.0, 0.0], [3.0, 2.0, 0.4], "#8a7f72")?;
-    decor("Wand", "block", [2.2, 5.6, 0.0, 340.0], [2.4, 0.1, 2.6], "#b9b2a4")?;
-    decor("Zuil", "column", [4.4, 4.0, 0.0, 0.0], [0.5, 0.5, 2.2], "#c8c4ba")?;
-    decor("Poppetje 1", "person", [6.0, 2.0, 0.0, 0.0], [0.5, 0.4, 1.75], "#8d8f99")?;
-    decor("Poppetje 2", "person", [9.0, 4.2, 0.4, 0.0], [0.5, 0.4, 1.7], "#8d8f99")?;
+    decor(tr("Praktikabel", "Riser"), "block", [9.0, 4.2, 0.0, 0.0], [3.0, 2.0, 0.4], "#8a7f72")?;
+    decor(tr("Wand", "Wall"), "block", [2.2, 5.6, 0.0, 340.0], [2.4, 0.1, 2.6], "#b9b2a4")?;
+    decor(tr("Zuil", "Column"), "column", [4.4, 4.0, 0.0, 0.0], [0.5, 0.5, 2.2], "#c8c4ba")?;
+    decor(
+        tr("Poppetje 1", "Figure 1"),
+        "person",
+        [6.0, 2.0, 0.0, 0.0],
+        [0.5, 0.4, 1.75],
+        "#8d8f99",
+    )?;
+    decor(
+        tr("Poppetje 2", "Figure 2"),
+        "person",
+        [9.0, 4.2, 0.4, 0.0],
+        [0.5, 0.4, 1.7],
+        "#8d8f99",
+    )?;
 
     // Groepen.
     let group = |id: u32, name: &str, list: &[u32]| -> Result<(), String> {
@@ -123,7 +136,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     let movers: Vec<u32> = SPOTS.iter().chain(&WASHES).copied().collect();
     group(5, "Moving heads", &movers)?;
     let even: Vec<u32> = PARS.iter().copied().filter(|n| n % 2 == 0).collect();
-    group(6, "Pars even", &even)?;
+    group(6, tr("Pars even", "Pars even"), &even)?;
     run(json!({"op": "clear"}))?;
 
     // Kleurpresets: washes en pars mengen, spots pakken het vak van het wiel.
@@ -131,12 +144,12 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "store_preset", "id": id, "name": name, "kind": kind, "merge": false}))
     };
     let colors: [(&str, [f64; 4], u16); 6] = [
-        ("Wit", [0.0, 0.0, 0.0, 100.0], 5),
-        ("Rood", [100.0, 0.0, 0.0, 0.0], 16),
+        (tr("Wit", "White"), [0.0, 0.0, 0.0, 100.0], 5),
+        (tr("Rood", "Red"), [100.0, 0.0, 0.0, 0.0], 16),
         ("Amber", [100.0, 45.0, 0.0, 20.0], 27),
-        ("Blauw", [0.0, 10.0, 100.0, 0.0], 60),
-        ("Groen", [0.0, 100.0, 10.0, 0.0], 49),
-        ("Paars", [60.0, 0.0, 100.0, 0.0], 82),
+        (tr("Blauw", "Blue"), [0.0, 10.0, 100.0, 0.0], 60),
+        (tr("Groen", "Green"), [0.0, 100.0, 10.0, 0.0], 49),
+        (tr("Paars", "Purple"), [60.0, 0.0, 100.0, 0.0], 82),
     ];
     for (i, (name, [r, g, b, w], wheel)) in colors.iter().enumerate() {
         let washes_pars: Vec<u32> = WASHES.iter().chain(&PARS).copied().collect();
@@ -150,8 +163,11 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "clear"}))?;
     }
     // Positiepresets voor de moving heads.
-    let positions: [(&str, f64, f64); 3] =
-        [("Midden", 50.0, 50.0), ("Publiek", 50.0, 70.0), ("Achterdoek", 50.0, 30.0)];
+    let positions: [(&str, f64, f64); 3] = [
+        (tr("Midden", "Centre"), 50.0, 50.0),
+        (tr("Publiek", "Audience"), 50.0, 70.0),
+        (tr("Achterdoek", "Backdrop"), 50.0, 30.0),
+    ];
     for (i, (name, pan, tilt)) in positions.iter().enumerate() {
         sel(&movers)?;
         set("pan", pct(*pan))?;
@@ -166,7 +182,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     set("zoom", pct(10.0))?; // dit profiel loopt van breed (0) naar smal
     set("shutter", OPEN)?;
     sel(&movers)?;
-    preset(21, "Gobo en breed", "beam")?;
+    preset(21, tr("Gobo en breed", "Gobo and wide"), "beam")?;
     run(json!({"op": "clear"}))?;
 
     // Cues. Na opnemen is de programmer weer leeg.
@@ -182,21 +198,21 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     apply(4)?;
     cmdline("g 2")?;
     set("shutter", OPEN)?;
-    record("1", "Vooraf", 3.0)?;
+    record("1", tr("Vooraf", "Preshow"), 3.0)?;
     // 2: opkomst, front en amber washes.
     cmdline("g 4 @ 80")?;
     cmdline("g 2 @ 70")?;
     apply(3)?;
     apply(11)?;
     apply(21)?;
-    record("2", "Opkomst", 4.0)?;
+    record("2", tr("Opkomst", "Entrance"), 4.0)?;
     // 3: dialoog, spots met gobo, washes zakken. De spots komen 1 s later.
     cmdline("g 1 @ vol")?;
     apply(1)?;
     apply(11)?;
     apply(21)?;
     cmdline("g 2 @ 40")?;
-    record("3", "Dialoog", 3.0)?;
+    record("3", tr("Dialoog", "Dialogue"), 3.0)?;
     run(json!({"op": "edit_cue", "number": "3",
         "parts": [{"fixtures": SPOTS, "fade_in": 3.0, "fade_out": 3.0, "delay": 1.0}]}))?;
     // 4: alles rood in 2 s.
@@ -204,7 +220,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     sel(&warm)?;
     apply(2)?;
     cmdline("g 4 @ 50")?;
-    record("4", "Rood", 2.0)?;
+    record("4", tr("Rood", "Red"), 2.0)?;
     // 5: feest met effecten; start vanzelf 4 s na cue 4.
     sel(&PARS)?;
     cmdline("g 3 @ vol")?;
@@ -214,11 +230,11 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     sel(&WASHES)?;
     run(json!({"op": "effect_start", "preset": "chase"}))?;
     cmdline("g 4 @ 20")?;
-    record("5", "Feest", 1.0)?;
+    record("5", tr("Feest", "Party"), 1.0)?;
     run(json!({"op": "edit_cue", "number": "5", "trigger": {"kind": "wait", "seconds": 4.0}}))?;
     // 6: alles uit, effecten stoppen.
     cmdline("g 1 + g 2 + g 3 + g 4 @ 0")?;
-    record("6", "Einde", 3.0)?;
+    record("6", tr("Einde", "End"), 3.0)?;
     run(json!({"op": "edit_cue", "number": "6", "effects_off": true}))?;
 
     // Submasters.
@@ -230,22 +246,22 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     sub(1, "Front")?;
     cmdline("g 3 @ vol")?;
     apply(4)?;
-    sub(2, "Pars blauw")?;
+    sub(2, tr("Pars blauw", "Pars blue"))?;
     cmdline("g 1 @ vol")?;
     apply(6)?;
     apply(12)?;
-    sub(3, "Spots paars")?;
+    sub(3, tr("Spots paars", "Spots purple"))?;
     sel(&PARS)?;
     cmdline("g 3 @ vol")?;
     run(json!({"op": "effect_start", "preset": "color_wave"}))?;
-    sub(4, "Pars golf")?;
+    sub(4, tr("Pars golf", "Pars wave"))?;
 
     // Macro's.
-    run(json!({"op": "macro_store", "id": 1, "name": "Pauze", "steps": [
+    run(json!({"op": "macro_store", "id": 1, "name": tr("Pauze", "Interval"), "steps": [
         {"do": "goto", "cue": "6"},
         {"wait": 3.0, "do": "goto", "cue": "1"},
         {"do": "sub", "id": 1, "level": 50, "fade": 5.0}]}))?;
-    run(json!({"op": "macro_store", "id": 2, "name": "Applaus", "steps": [
+    run(json!({"op": "macro_store", "id": 2, "name": tr("Applaus", "Applause"), "steps": [
         {"do": "sub", "id": 1, "level": 100, "fade": 1.0},
         {"do": "sub", "id": 4, "level": 100, "fade": 1.0},
         {"wait": 8.0, "do": "sub", "id": 4, "level": 0, "fade": 4.0},

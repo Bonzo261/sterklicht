@@ -24,16 +24,20 @@ mod smoke;
 mod surface;
 mod testshow;
 mod timecode;
+#[cfg(test)]
+mod translations;
 pub mod update;
 mod web;
 
 #[cfg(test)]
 mod soak;
 
+pub use settings::load_language;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use clap::Parser;
 use settings::NetworkSettings;
@@ -201,15 +205,16 @@ impl Running {
 /// voor de gebruiker als het niet lukt (bijv. de poort is bezet).
 pub async fn start(args: &Args) -> Result<Running, String> {
     let settings_path0 = settings::default_path();
-    let remote = args.network
-        || settings_path0.as_deref().map(settings::load).map(|s| s.remote).unwrap_or(false);
+    let early = settings_path0.as_deref().map(settings::load).unwrap_or_default();
+    early.language.activate();
+    let remote = args.network || early.remote;
     let host = if remote { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
     // Eerst de poort, pas daarna DMX: zo stuurt een mislukte start nooit licht.
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((host, args.port)))
         .await
         .map_err(|e| {
-            format!(
-                "Poort {} is bezet door een ander programma ({e}). Sluit dat programma, of start Sterklicht met bijv. --port 8090.",
+            tr!(
+                "Poort {} is bezet door een ander programma ({e}). Sluit dat programma, of start Sterklicht met bijv. --port 8090." => "Port {} is in use by another program ({e}). Close that program, or start Sterklicht with e.g. --port 8090.",
                 args.port
             )
         })?;

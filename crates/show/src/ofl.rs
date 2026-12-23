@@ -8,6 +8,7 @@
 //! krijgt zijn eigen kleur en plek.
 
 use std::collections::HashMap;
+use sterklicht_lang::tr;
 
 use serde_json::Value;
 
@@ -16,13 +17,26 @@ use crate::fixture::{Attribute, Channel, FixtureType, Mode, Optics, Range, Zone,
 /// Lees een OFL-profiel. `fallback_key` wordt gebruikt als het bestand zelf
 /// geen fabrikant/naam-sleutel heeft (bijv. de bestandsnaam).
 pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
-    let v: Value =
-        serde_json::from_str(json).map_err(|e| format!("geen geldig JSON-bestand: {e}"))?;
-    let name = v["name"].as_str().ok_or("dit is geen OFL-profiel (naam ontbreekt)")?.to_string();
+    let v: Value = serde_json::from_str(json)
+        .map_err(|e| tr!("geen geldig JSON-bestand: {e}" => "not a valid JSON file: {e}"))?;
+    let name = v["name"]
+        .as_str()
+        .ok_or(tr(
+            "dit is geen OFL-profiel (naam ontbreekt)",
+            "this is not an OFL profile (name missing)",
+        ))?
+        .to_string();
     if !v["availableChannels"].is_object() && !v["templateChannels"].is_object() {
-        return Err("dit is geen OFL-profiel (kanalen ontbreken)".into());
+        return Err(tr(
+            "dit is geen OFL-profiel (kanalen ontbreken)",
+            "this is not an OFL profile (channels missing)",
+        )
+        .into());
     }
-    let modes_json = v["modes"].as_array().ok_or("dit is geen OFL-profiel (modi ontbreken)")?;
+    let modes_json = v["modes"].as_array().ok_or(tr(
+        "dit is geen OFL-profiel (modi ontbreken)",
+        "this is not an OFL profile (modes missing)",
+    ))?;
     let matrix = Matrix::of(&v);
     let all_channels = expand_channels(&v, &matrix);
     let channels = &all_channels;
@@ -114,8 +128,8 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                 continue;
             }
             let Some(ch) = channels.get(ch_name) else {
-                return Err(format!(
-                    "modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\""
+                return Err(tr!(
+                    "modus \"{mode_name}\" gebruikt onbekend kanaal \"{ch_name}\"" => "mode \"{mode_name}\" uses unknown channel \"{ch_name}\""
                 ));
             };
             let mut attribute = attribute_of(ch_name, ch, wheels, smoke);
@@ -163,7 +177,7 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         modes.push(mode);
     }
     if modes.is_empty() {
-        return Err("het profiel heeft geen modi".into());
+        return Err(tr("het profiel heeft geen modi", "the profile has no modes").into());
     }
     let optics = optics(&v, channels, wheels, smoke);
     Ok(FixtureType { key, manufacturer, name, categories, modes, optics })
@@ -765,9 +779,12 @@ fn preset_name(
                 Some(s) => s["name"]
                     .as_str()
                     .map(str::to_string)
-                    .or_else(|| s["colors"].as_array().map(|_| format!("Kleur {n}")))
+                    .or_else(|| s["colors"].as_array().map(|_| tr!("Kleur {n}" => "Colour {n}")))
                     .unwrap_or_else(|| {
-                        format!("{} {n}", if s["type"] == "Gobo" { "Gobo" } else { "Positie" })
+                        format!(
+                            "{} {n}",
+                            if s["type"] == "Gobo" { "Gobo" } else { tr("Positie", "Position") }
+                        )
                     }),
                 None if n.fract() != 0.0 => return None, // tussen twee slots in
                 None => comment.map(str::to_string).unwrap_or_else(|| format!("Slot {n}")),
@@ -775,24 +792,26 @@ fn preset_name(
         }
         "ShutterStrobe" => match cap["shutterEffect"].as_str().unwrap_or("") {
             "Open" => "Open".into(),
-            "Closed" => "Dicht".into(),
-            "Strobe" if cap["randomTiming"] == true => "Strobe willekeurig".into(),
+            "Closed" => tr("Dicht", "Closed").into(),
+            "Strobe" if cap["randomTiming"] == true => {
+                tr("Strobe willekeurig", "Random strobe").into()
+            }
             "Strobe" => "Strobe".into(),
-            "Pulse" => "Puls".into(),
-            "RampUp" => "Oplopend".into(),
-            "RampDown" => "Aflopend".into(),
-            "Lightning" => "Bliksem".into(),
+            "Pulse" => tr("Puls", "Pulse").into(),
+            "RampUp" => tr("Oplopend", "Ramp up").into(),
+            "RampDown" => tr("Aflopend", "Ramp down").into(),
+            "Lightning" => tr("Bliksem", "Lightning").into(),
             other => other.to_string(),
         },
         _ => comment.map(str::to_string).unwrap_or_else(|| {
             match t {
-                "WheelRotation" | "WheelSlotRotation" => "Draaien",
-                "WheelShake" => "Schudden",
+                "WheelRotation" | "WheelSlotRotation" => tr("Draaien", "Rotation"),
+                "WheelShake" => tr("Schudden", "Shake"),
                 "Effect" => "Effect",
-                "EffectSpeed" => "Effectsnelheid",
-                "Maintenance" => "Onderhoud",
-                "Prism" => "Prisma",
-                "ColorPreset" => "Kleur",
+                "EffectSpeed" => tr("Effectsnelheid", "Effect speed"),
+                "Maintenance" => tr("Onderhoud", "Maintenance"),
+                "Prism" => tr("Prisma", "Prism"),
+                "ColorPreset" => tr("Kleur", "Colour"),
                 other => other,
             }
             .to_string()

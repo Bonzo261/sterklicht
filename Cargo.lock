@@ -4110,6 +4110,7 @@ dependencies = [
  "serde_json",
  "sterklicht-control",
  "sterklicht-core",
+ "sterklicht-lang",
  "sterklicht-output",
  "sterklicht-show",
  "tokio",
@@ -4130,6 +4131,7 @@ dependencies = [
  "midir",
  "serde",
  "serde_json",
+ "sterklicht-lang",
 ]
 
 [[package]]
@@ -4137,6 +4139,7 @@ name = "sterklicht-core"
 version = "0.1.0"
 dependencies = [
  "log",
+ "sterklicht-lang",
 ]
 
 [[package]]
@@ -4148,6 +4151,7 @@ dependencies = [
  "env_logger",
  "log",
  "sterklicht",
+ "sterklicht-lang",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -4156,6 +4160,10 @@ dependencies = [
  "tokio",
  "webbrowser",
 ]
+
+[[package]]
+name = "sterklicht-lang"
+version = "0.1.0"
 
 [[package]]
 name = "sterklicht-output"
@@ -4167,6 +4175,7 @@ dependencies = [
  "serialport",
  "socket2 0.5.10",
  "sterklicht-core",
+ "sterklicht-lang",
 ]
 
 [[package]]
@@ -4180,6 +4189,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sterklicht-core",
+ "sterklicht-lang",
  "zip",
 ]
 

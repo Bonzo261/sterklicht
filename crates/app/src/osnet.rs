@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::path::Path;
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -60,26 +61,38 @@ impl Fixed {
     /// Klopt dit adres? Anders een melding voor op het scherm.
     pub fn check(&self) -> Result<(), String> {
         let Some(b) = bits(self.mask).filter(|b| (1..=30).contains(b)) else {
-            return Err(format!("{} is geen geldig subnetmasker", self.mask));
+            return Err(
+                tr!("{} is geen geldig subnetmasker" => "{} is not a valid subnet mask", self.mask),
+            );
         };
         let ip = self.ip;
         if ip.is_loopback() || ip.is_multicast() || ip.octets()[0] == 0 || ip.octets()[0] >= 240 {
-            return Err(format!("{ip} kan geen adres van een computer zijn"));
+            return Err(
+                tr!("{ip} kan geen adres van een computer zijn" => "{ip} cannot be the address of a computer"),
+            );
         }
         let host = u32::from(ip) & !u32::from(self.mask);
         if host == 0 || host == !u32::from(self.mask) {
-            return Err(format!("{ip} is bij dit subnetmasker geen adres voor een computer"));
+            return Err(
+                tr!("{ip} is bij dit subnetmasker geen adres voor een computer" => "with this subnet mask, {ip} is not an address for a computer"),
+            );
         }
         if let Some(g) = self.gateway {
             if g == ip {
-                return Err("de router kan niet hetzelfde adres hebben als de lichttafel".into());
+                return Err(tr(
+                    "de router kan niet hetzelfde adres hebben als de lichttafel",
+                    "the router cannot have the same address as the desk",
+                )
+                .into());
             }
             if !same_net(g, ip, self.mask) {
-                return Err(format!("router {g} ligt niet in hetzelfde netwerk als {ip}/{b}"));
+                return Err(
+                    tr!("router {g} ligt niet in hetzelfde netwerk als {ip}/{b}" => "router {g} is not on the same network as {ip}/{b}"),
+                );
             }
         }
         if self.dns.is_some_and(|d| d.is_unspecified() || d.is_multicast() || d.is_broadcast()) {
-            return Err("het DNS-adres klopt niet".into());
+            return Err(tr("het DNS-adres klopt niet", "the DNS address is not valid").into());
         }
         Ok(())
     }
@@ -120,8 +133,8 @@ fn change(mut config: Config, mac: &str, fixed: Option<Fixed>) -> Result<Config,
         f.check()?;
         let overlap = |o: &Fixed| same_net(o.ip, f.ip, o.mask) || same_net(o.ip, f.ip, f.mask);
         if let Some(o) = config.values().find(|o| overlap(o)) {
-            return Err(format!(
-                "een andere netwerkpoort zit al in dit netwerk ({}); geef elke poort een eigen netwerk",
+            return Err(tr!(
+                "een andere netwerkpoort zit al in dit netwerk ({}); geef elke poort een eigen netwerk" => "another network port is already on this network ({}); give each port its own network",
                 o.ip
             ));
         }
@@ -173,15 +186,19 @@ pub fn ports() -> Vec<Port> {
 /// nieuwe adres er is (blokkeert: roep aan vanuit een thread). Geeft de oude
 /// adressen en het nieuwe adres, zodat de DMX-uitgang mee kan verhuizen.
 pub fn apply(mac: &str, fixed: Option<Fixed>) -> Result<(Vec<Ipv4Addr>, Option<Ipv4Addr>), String> {
-    let before =
-        ports().into_iter().find(|p| p.mac == mac).ok_or("deze netwerkpoort is er niet (meer)")?;
+    let before = ports().into_iter().find(|p| p.mac == mac).ok_or(tr(
+        "deze netwerkpoort is er niet (meer)",
+        "this network port does not exist (any more)",
+    ))?;
     let old = load();
     let new = change(old.clone(), mac, fixed.clone())?;
     write(&new)?;
     if let Err(e) = crate::update::run_unit(UNIT) {
         // Niet gelukt: ook bij de volgende start niet alsnog doorvoeren.
         let _ = write(&old);
-        return Err(format!("het netwerk kan niet worden ingesteld: {e}"));
+        return Err(
+            tr!("het netwerk kan niet worden ingesteld: {e}" => "the network cannot be set up: {e}"),
+        );
     }
     let current =
         || ports().into_iter().find(|p| p.mac == mac).map(|p| p.addresses).unwrap_or_default();
@@ -202,7 +219,9 @@ pub fn apply(mac: &str, fixed: Option<Fixed>) -> Result<(Vec<Ipv4Addr>, Option<I
         }
     }
     match fixed {
-        Some(f) => Err(format!("het adres {} is ingesteld, maar nog niet actief", f.ip)),
+        Some(f) => Err(
+            tr!("het adres {} is ingesteld, maar nog niet actief" => "the address {} has been set, but is not active yet", f.ip),
+        ),
         None => Ok((before.addresses, current().first().copied())),
     }
 }
@@ -212,7 +231,9 @@ fn write(config: &Config) -> Result<(), String> {
     let tmp = path.with_extension("nieuw");
     sterklicht_show::file::write_synced(&tmp, format(config).as_bytes())
         .and_then(|_| std::fs::rename(&tmp, path))
-        .map_err(|e| format!("kan de instelling niet bewaren: {e}"))?;
+        .map_err(
+            |e| tr!("kan de instelling niet bewaren: {e}" => "cannot save the setting: {e}"),
+        )?;
     sterklicht_show::file::sync_dir(path);
     Ok(())
 }

@@ -9,6 +9,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 
@@ -92,7 +93,9 @@ impl Surface for Bcf2000 {
             thread::sleep(Duration::from_millis(300));
             match self.bcl_errors.load(Ordering::Relaxed) {
                 0 => Ok(()),
-                n => Err(io::Error::other(format!("het paneel keurde {n} regels af"))),
+                n => Err(io::Error::other(
+                    tr!("het paneel keurde {n} regels af" => "the panel rejected {n} lines"),
+                )),
             }
         })();
         let _ =
