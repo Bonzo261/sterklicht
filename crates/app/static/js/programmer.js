@@ -48,8 +48,31 @@ function selection() { return S.prog ? S.prog.selection : []; }
 function active() { return S.prog && S.prog.single ? [S.prog.single] : selection(); }
 function progValues(n) { return (S.prog && S.prog.values[n]) || {}; }
 
-/** Huidige waarde van een attribuut van een armatuur: uit de programmer of de uitvoer. */
-function valueOf(n, attr) {
+/** Gekozen pixels van lamp `n` (leeg = de hele lamp). */
+function chosenPixels(n) {
+  const f = fixture(n), max = f && f.pixels ? f.pixels.length : 0;
+  return ((S.prog && S.prog.pixels) || []).filter((p) => p <= max);
+}
+const perPixel = (attr) => attr === "dimmer" || COLOR_MIX.includes(attr);
+/** Attribuut zonder pixelnummer: "px3:red" wordt "red". */
+const baseAttr = (a) => a.replace(/^px\d+:/, "");
+/** Waarde in een lijst waarden, of die van een van de pixels. */
+function ownOrPixel(map, attr) {
+  if (!map) return undefined;
+  if (map[attr] !== undefined || !perPixel(attr)) return map[attr];
+  const k = Object.keys(map).find((x) => x.startsWith("px") && baseAttr(x) === attr);
+  return k && map[k];
+}
+
+/** Huidige waarde van een attribuut van een armatuur: uit de programmer of de uitvoer.
+ *  Zijn er pixels gekozen, dan die van de eerste gekozen pixel. */
+function valueOf(n, attr, pixel) {
+  const px = perPixel(attr) ? pixel || chosenPixels(n)[0] : 0;
+  if (px) {
+    const v = progValues(n)["px" + px + ":" + attr];
+    if (typeof v === "number") return v;
+    if (attr === "dimmer") return FULL;
+  }
   const p = progValues(n)[attr];
   if (typeof p === "number") return p;
   const o = S.output[n];
@@ -59,6 +82,7 @@ function valueOf(n, attr) {
 // --- Tegels ----------------------------------------------------------------
 function tileColor(n) {
   const o = S.output[n]; if (!o) return null;
+  if (S.pixels[n]) return meanColor(S.pixels[n]);
   const c = (a) => (o[a] || 0) / FULL;
   const has = (a) => o[a] !== undefined;
   if (!COLOR_MIX.some(has)) return wheelColor(n, o);
@@ -68,6 +92,13 @@ function tileColor(n) {
   r = Math.min(1, r + w); g = Math.min(1, g + w * 0.9); b = Math.min(1, b + w * 0.7);
   const hex = (x) => Math.round(x * 255).toString(16).padStart(2, "0");
   return "#" + hex(r) + hex(g) + hex(b);
+}
+
+/** Gemiddelde van een rij kleuren (#rrggbb). */
+function meanColor(list) {
+  const sum = [0, 0, 0];
+  for (const c of list) { const v = parseInt(c.slice(1), 16); sum[0] += v >> 16; sum[1] += (v >> 8) & 255; sum[2] += v & 255; }
+  return "#" + sum.map((x) => Math.round(x / Math.max(1, list.length)).toString(16).padStart(2, "0")).join("");
 }
 
 /** Kleur van een kleurenwiel, als het profiel de kleur van het huidige vak kent. */
@@ -139,9 +170,9 @@ function cueState() {
 }
 
 function attrState(n, attr, st) {
-  if (progValues(n)[attr] !== undefined) return "prog";
-  const own = st.own[n] && st.own[n][attr];
-  const prev = st.before[n] && st.before[n][attr];
+  if (ownOrPixel(progValues(n), attr) !== undefined) return "prog";
+  const own = ownOrPixel(st.own[n], attr);
+  const prev = ownOrPixel(st.before[n], attr);
   if (own !== undefined) return prev !== undefined && JSON.stringify(prev) === JSON.stringify(own) ? "cue" : "changed";
   return prev !== undefined ? "tracked" : "none";
 }
@@ -571,7 +602,7 @@ let changedKey = "";
 /** Attributen die bij de geselecteerde armaturen in de programmer staan. */
 function changedAttrs() {
   const out = new Set();
-  for (const n of active()) for (const a of Object.keys(progValues(n))) out.add(a);
+  for (const n of active()) for (const a of Object.keys(progValues(n))) out.add(baseAttr(a));
   return out;
 }
 
@@ -645,6 +676,7 @@ function renderAttrs() {
   $("attr-compact").checked = attrPrefs.compact;
   box.classList.toggle("compact", attrPrefs.compact);
   $("fx-card").hidden = tab !== "fx";
+  renderPixels();
   box.hidden = tab === "fx";
   $("attrcard").querySelector(".attropts").hidden = tab === "fx" || !selection().length;
   if (tab === "fx") return;
@@ -680,7 +712,7 @@ function updateAttrs() {
   updateWheel();
   for (const [attr, s] of sliderEls) {
     const val = valueOf(s.fixture, attr);
-    const inProg = active().some((n) => progValues(n)[attr] !== undefined);
+    const inProg = active().some((n) => ownOrPixel(progValues(n), attr) !== undefined);
     s.name.classList.toggle("prog", inProg);
     if (draggingAttr === attr) continue;
     if (val !== null) { s.input.value = Math.round(val / FULL * 1000); s.v.textContent = pct16(val) + "%"; }
@@ -691,6 +723,93 @@ function updateAttrs() {
     if (pan !== null && tilt !== null) xyEl.place(pan, tilt);
   }
 }
+
+// --- Pixels --------------------------------------------------------------------
+// Ledbars, strips en pixelparren: kies met tikken of slepen welke pixels je
+// kleurt. Niets gekozen = de hele lamp.
+let pxKey = "", pxDrag = null;
+
+/** De geselecteerde lamp met de meeste pixels: die staat model. */
+function pixelModel() {
+  return active().map(fixture).filter((f) => f && f.pixels).sort((a, b) => b.pixels.length - a.pixels.length)[0];
+}
+
+function renderPixels() {
+  const f = pixelModel(), box = $("pixelgrid");
+  // Alleen waar het iets doet: bij intensiteit en kleur.
+  $("pixelbar").hidden = !f || !["intensity", "color", "all"].includes(shownTab);
+  if (!f) { pxKey = ""; box.replaceChildren(); return; }
+  const key = f.number + ":" + f.pixels.length;
+  if (key !== pxKey) {
+    pxKey = key; box.replaceChildren();
+    // Meer rijen (een paneel): in dezelfde vorm. Anders gewoon achter elkaar.
+    const rank = (k, dir) => {
+      const vals = [...new Set(f.pixels.map((p) => Math.round(p[k] * 1000)))].sort((a, b) => dir * (a - b));
+      return [vals.length, (p) => vals.indexOf(Math.round(p[k] * 1000)) + 1];
+    };
+    const [cols, col] = rank(0, 1), [rows, row] = rank(1, -1);
+    const panel = rows > 1 && cols <= 32 && cols * rows <= 2 * f.pixels.length;
+    box.classList.toggle("panel", panel);
+    box.style.gridTemplateColumns = panel ? "repeat(" + cols + ", minmax(0, 34px))" : "";
+    f.pixels.forEach((p, i) => box.append(el("span", { class: "px", dataset: { p: i + 1 }, title: "Pixel " + (i + 1),
+      style: panel ? "grid-column:" + col(p) + ";grid-row:" + row(p) : null }, f.pixels.length <= 64 ? String(i + 1) : "")));
+  }
+  updatePixels();
+}
+
+function updatePixels() {
+  const f = pixelModel(); if (!f) return;
+  const chosen = new Set(pxDrag ? pxDrag.set : (S.prog && S.prog.pixels) || []);
+  const colors = S.pixels[f.number], all = tileColor(f.number) || "#000";
+  for (const e of $("pixelgrid").children) {
+    const p = Number(e.dataset.p);
+    e.style.backgroundColor = colors ? colors[p - 1] : all;
+    e.classList.toggle("on", chosen.has(p));
+  }
+  $("pixelinfo").textContent = chosen.size ? (chosen.size === 1 ? "Pixel " + [...chosen][0] : chosen.size + " pixels") + ": kleur en intensiteit gaan alleen daarheen" : "Tik of sleep om losse pixels te kiezen";
+  $("px-all").classList.toggle("on", !chosen.size);
+}
+{
+  const box = $("pixelgrid");
+  const at = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); const x = t && t.closest("#pixelgrid .px"); return x ? Number(x.dataset.p) : 0; };
+  box.addEventListener("pointerdown", (e) => {
+    const p = at(e); if (!p) return;
+    e.preventDefault(); box.setPointerCapture(e.pointerId);
+    const had = new Set((S.prog && S.prog.pixels) || []);
+    // Begin je op een gekozen pixel, dan haal je weg; anders komt erbij.
+    pxDrag = { from: p, add: !had.has(p), had, set: had };
+    move(p);
+  });
+  const move = (p) => {
+    const d = pxDrag, set = new Set(d.had);
+    for (let i = Math.min(d.from, p); i <= Math.max(d.from, p); i++) if (d.add) set.add(i); else set.delete(i);
+    d.set = set; updatePixels();
+  };
+  box.addEventListener("pointermove", (e) => { if (pxDrag) { const p = at(e); if (p) move(p); } });
+  const end = () => {
+    if (!pxDrag) return;
+    const list = [...pxDrag.set]; pxDrag = null;
+    choosePixels(list);
+  };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", () => { pxDrag = null; updatePixels(); });
+}
+function choosePixels(list) {
+  // Meteen tonen; het antwoord van de lichttafel volgt.
+  if (S.prog) S.prog.pixels = list.sort((a, b) => a - b);
+  updatePixels();
+  cmd("select_pixels", { pixels: list });
+}
+$("px-all").onclick = () => choosePixels([]);
+$("px-odd").onclick = () => { const f = pixelModel(); if (f) choosePixels(f.pixels.map((_, i) => i + 1).filter((i) => i % 2)); };
+$("px-swap").onclick = () => {
+  const f = pixelModel(); if (!f) return;
+  const had = new Set((S.prog && S.prog.pixels) || []);
+  choosePixels(f.pixels.map((_, i) => i + 1).filter((i) => !had.has(i)));
+};
+on("showdata", () => { pxKey = ""; renderPixels(); });
+on("programmer", () => { if (!pxDrag) renderPixels(); });
+on("output", updatePixels);
 
 // --- Opnemen ---------------------------------------------------------------
 function recordMode() { return $("rec-cueonly").checked ? "cue_only" : "track"; }
@@ -780,7 +899,7 @@ function drawEnc(attr, v) {
   e.val.textContent = encLabel(attr, v, e.ranges);
   const ends = fanOn ? fanEnds(attr) : null;
   if (ends) e.val.textContent = pct16(ends[0]) + "–" + pct16(ends[1]) + "%";
-  e.box.classList.toggle("prog", active().some((n) => progValues(n)[attr] !== undefined));
+  e.box.classList.toggle("prog", active().some((n) => ownOrPixel(progValues(n), attr) !== undefined));
 }
 
 // --- Fan ---------------------------------------------------------------------
@@ -793,9 +912,15 @@ function withAttr(attr) {
   return active().filter((n) => { const f = fixture(n); return f && f.controls.some((c) => c.attr === attr); });
 }
 
-/** Waarde van de eerste en de laatste lamp (alleen bij twee of meer lampen). */
+/** Waarde van de eerste en de laatste lamp (alleen bij twee of meer lampen), of
+ *  van de eerste en laatste gekozen pixel. */
 function fanEnds(attr) {
   const list = withAttr(attr);
+  if (perPixel(attr) && S.prog && S.prog.pixels.length) {
+    const px = list.flatMap((n) => chosenPixels(n).map((p) => [n, p]));
+    if (px.length < 2) return null;
+    return [px[0], px[px.length - 1]].map(([n, p]) => valueOf(n, attr, p) || 0);
+  }
   if (list.length < 2) return null;
   return [valueOf(list[0], attr) || 0, valueOf(list[list.length - 1], attr) || 0];
 }

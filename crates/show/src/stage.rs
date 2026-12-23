@@ -24,6 +24,15 @@ pub struct Place {
     pub on: Option<u32>,
 }
 
+impl Place {
+    /// Plek op het toneel van een punt in het armatuur (naar rechts en naar
+    /// boven, zie `Mode::pixel_offsets`), met de draaiing meegerekend.
+    pub fn at_offset(&self, o: [f32; 2]) -> (f32, f32) {
+        let (sin, cos) = self.rotation.to_radians().sin_cos();
+        (self.x + o[0] * cos - o[1] * sin, self.y + o[0] * sin + o[1] * cos)
+    }
+}
+
 fn default_height() -> f32 {
     5.0
 }

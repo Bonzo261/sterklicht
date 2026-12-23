@@ -6,18 +6,57 @@ use sterklicht_core::CHANNELS;
 
 use crate::file::Show;
 use crate::fixture::{Attribute, Mode, FULL};
-use crate::values::Levels;
+use crate::values::{has_pixels, level_of, overlay, Levels};
 
 /// De DMX-bytes van één armatuur, in de volgorde van de kanalen.
 pub fn fixture_dmx(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Vec<u8> {
     let virtual_dim = mode.virtual_dimmer();
     let dim = attrs.get(&Attribute::Dimmer).copied().unwrap_or(0) as u32;
+    // Intensiteit van losse pixels, binnen die van de lamp.
+    let pixels = has_pixels(attrs);
+    let pixel_dim = |c: &Attribute| -> u32 {
+        c.pixel()
+            .filter(|_| pixels)
+            .and_then(|n| attrs.get(&Attribute::Dimmer.at_pixel(n)))
+            .copied()
+            .unwrap_or(FULL) as u32
+    };
+    let scale = |v: u32, by: u32| (v * by + FULL as u32 / 2) / FULL as u32;
+    let own_dimmers: Vec<u16> = mode
+        .channels
+        .iter()
+        .filter(|c| pixels && *c.attribute.base() == Attribute::Dimmer)
+        .filter_map(|c| c.attribute.pixel())
+        .collect();
+    // Naast dimmers per pixel ook een hoofddimmer: die regelt de hele lamp al.
+    let master = mode.channels.iter().any(|c| c.attribute == Attribute::Dimmer);
     mode.channels
         .iter()
         .map(|c| {
-            let mut v = attrs.get(&c.attribute).copied().unwrap_or(c.default) as u32;
+            let a = &c.attribute;
+            let mut v = match a {
+                Attribute::Pixel(_, b) if **b == Attribute::Dimmer => {
+                    let p = pixel_dim(a);
+                    if master {
+                        p
+                    } else {
+                        scale(p, dim)
+                    }
+                }
+                Attribute::Pixel(n, b) => {
+                    let own = if pixels { attrs.get(a) } else { None };
+                    let v = own.or_else(|| attrs.get(b)).copied().unwrap_or(c.default) as u32;
+                    // Een pixel met een eigen dimmerkanaal regelt het daar.
+                    if pixels && !own_dimmers.contains(n) {
+                        scale(v, pixel_dim(a))
+                    } else {
+                        v
+                    }
+                }
+                a => attrs.get(a).copied().unwrap_or(c.default) as u32,
+            };
             if virtual_dim && c.attribute.is_color_mix() {
-                v = (v * dim + FULL as u32 / 2) / FULL as u32;
+                v = scale(v, dim);
             }
             if c.fine {
                 (v & 0xff) as u8
@@ -32,14 +71,47 @@ pub fn fixture_dmx(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Vec<u8> {
         .collect()
 }
 
+/// De kleur van elke pixel (#rrggbb) voor op het scherm, met zijn eigen
+/// intensiteit maar zonder die van de lamp. `None` als er geen losse pixels
+/// zijn gezet: dan heeft de hele lamp één kleur.
+pub fn pixel_colors(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Option<Vec<String>> {
+    if !has_pixels(attrs) {
+        return None;
+    }
+    let controls = mode.controls();
+    let cmy = controls.contains(&Attribute::Cyan) && !controls.contains(&Attribute::Red);
+    let color = |n: u16| {
+        let get = |a: Attribute| {
+            if !controls.contains(&a) {
+                return 0.0;
+            }
+            level_of(attrs, &a.at_pixel(n)).unwrap_or(0) as f64 / FULL as f64
+        };
+        let white = get(Attribute::White) * 0.6 + get(Attribute::Amber) * 0.3;
+        let rgb = if cmy {
+            [
+                1.0 - get(Attribute::Cyan),
+                1.0 - get(Attribute::Magenta),
+                1.0 - get(Attribute::Yellow),
+            ]
+        } else if controls.iter().any(|a| a.is_color_mix()) {
+            [get(Attribute::Red), get(Attribute::Green), get(Attribute::Blue)]
+        } else {
+            [1.0, 0.95, 0.79]
+        };
+        let dim =
+            level_of(attrs, &Attribute::Dimmer.at_pixel(n)).unwrap_or(FULL) as f64 / FULL as f64;
+        let byte = |c: f64, w: f64| ((c + white * w).min(1.0) * dim * 255.0).round() as u8;
+        format!("#{:02x}{:02x}{:02x}", byte(rgb[0], 1.0), byte(rgb[1], 0.9), byte(rgb[2], 0.7))
+    };
+    Some((1..=mode.pixel_count()).map(color).collect())
+}
+
 /// Combineert de cuelijst met de programmer (programmer gaat voor).
 pub fn combine(playback: &Levels, programmer: &Levels) -> Levels {
     let mut out = playback.clone();
     for (f, attrs) in programmer {
-        let entry = out.entry(*f).or_default();
-        for (a, v) in attrs {
-            entry.insert(a.clone(), *v);
-        }
+        overlay(out.entry(*f).or_default(), attrs);
     }
     out
 }
@@ -83,6 +155,32 @@ mod tests {
         a.insert(Attribute::Dimmer, FULL / 2 + 1);
         a.insert(Attribute::Green, 0);
         assert_eq!(fixture_dmx(&rgb, &a), [128, 0, 128]);
+    }
+
+    #[test]
+    fn pixels_volgen_de_lamp_of_hun_eigen_kleur() {
+        let t = crate::fixture::strip_type(3, "RGB", 100).unwrap();
+        let mut a = BTreeMap::new();
+        a.insert(Attribute::Dimmer, FULL);
+        a.insert(Attribute::Red, FULL);
+        a.insert(Attribute::Green, 0);
+        a.insert(Attribute::Blue, 0);
+        assert_eq!(fixture_dmx(&t.modes[0], &a), [255, 0, 0, 255, 0, 0, 255, 0, 0]);
+        a.insert(Attribute::Red.at_pixel(2), 0);
+        a.insert(Attribute::Blue.at_pixel(2), FULL);
+        a.insert(Attribute::Dimmer.at_pixel(3), 0);
+        assert_eq!(fixture_dmx(&t.modes[0], &a), [255, 0, 0, 0, 0, 255, 0, 0, 0]);
+        let colors = pixel_colors(&t.modes[0], &a).unwrap();
+        assert_eq!(colors, ["#ff0000", "#0000ff", "#000000"]);
+        a.insert(Attribute::Dimmer, FULL / 2 + 1);
+        assert_eq!(fixture_dmx(&t.modes[0], &a), [128, 0, 0, 0, 0, 128, 0, 0, 0]);
+        // Een kleur voor de hele lamp wist de eigen kleur, niet de intensiteit.
+        let mut prog = Levels::new();
+        prog.entry(1).or_default().insert(Attribute::Blue, 0);
+        let out = combine(&Levels::from([(1, a)]), &prog);
+        assert!(!out[&1].contains_key(&Attribute::Blue.at_pixel(2)));
+        assert!(out[&1].contains_key(&Attribute::Red.at_pixel(2)));
+        assert_eq!(out[&1][&Attribute::Dimmer.at_pixel(3)], 0);
     }
 
     #[test]

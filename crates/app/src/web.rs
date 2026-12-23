@@ -520,6 +520,8 @@ pub enum ServerMsg {
     Preview {
         cue: String,
         levels: sterklicht_show::Levels,
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        pixels: crate::show::PixelColors,
     },
     /// Gevonden Art-Net-nodes.
     #[serde(rename = "artnet_nodes")]
@@ -544,6 +546,9 @@ pub enum ServerMsg {
     /// Uitvoer per armatuur en attribuut (voor de tegels op het scherm).
     Output {
         levels: sterklicht_show::Levels,
+        /// Kleuren van losse pixels, alleen van lampen waar die gezet zijn.
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        pixels: crate::show::PixelColors,
     },
     /// Wat er echt naar buiten gaat: DMX-waarden per universe, na alles.
     Dmxout {
@@ -803,6 +808,12 @@ fn pairing_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Pairing { requests: state.pairing.waiting(), devices: state.pairing.infos(&devices) }
 }
 
+/// De uitvoer van dit moment, voor de schermen.
+fn output_msg(state: &AppState) -> ServerMsg {
+    let (levels, pixels) = state.show.screen(state.show.output());
+    ServerMsg::Output { levels, pixels }
+}
+
 pub(crate) fn to_json(msg: &ServerMsg) -> String {
     serde_json::to_string(msg).expect("bericht is altijd te serialiseren")
 }
@@ -874,7 +885,7 @@ fn spawn_show_ticker(state: AppState) {
                 let _ = state.tx.send(play.clone());
                 last_play = play;
             }
-            let out = to_json(&ServerMsg::Output { levels: state.show.output() });
+            let out = to_json(&output_msg(&state));
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
@@ -1432,8 +1443,8 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::Preview { cue } => {
-            let levels = state.show.preview(&cue)?;
-            ServerMsg::Preview { cue, levels }
+            let (levels, pixels) = state.show.screen(state.show.preview(&cue)?);
+            ServerMsg::Preview { cue, levels, pixels }
         }
         ClientMsg::ArtnetDiscover => {
             let targets = discover_targets(state);
@@ -1735,7 +1746,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::ShowData(state.show.data())),
             to_json(&ServerMsg::Programmer(state.show.programmer())),
             to_json(&ServerMsg::Playback(state.show.playback())),
-            to_json(&ServerMsg::Output { levels: state.show.output() }),
+            to_json(&output_msg(&state)),
             to_json(&state.midi.msg()),
             to_json(&ServerMsg::Time(state.time.info())),
             to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),

@@ -185,6 +185,22 @@ $("patch-swap").onclick = async () => {
   cmd("patch_swap", { fixtures: nums, type_key: r.type, mode: r.mode, readdress: r.readdress });
 };
 
+$("strip-new").onclick = async () => {
+  const orders = ["RGB", "GRB", "BRG", "RBG", "GBR", "BGR", "RGBW", "GRBW"];
+  const r = await ask("Ledstrip of pixelbar maken", [
+    { text: "Voor strips en bars waarvan elke pixel een eigen kleur krijgt, via een controller die Art-Net, sACN of DMX begrijpt. In één universe passen 170 pixels RGB of 128 pixels RGBW. Is de strip langer, maak dan stukken en patch die achter elkaar." },
+    { id: "pixels", label: "Aantal pixels", value: "60", inputmode: "numeric" },
+    { id: "length", label: "Lengte (m)", value: "1", inputmode: "decimal" },
+    { id: "order", label: "Volgorde van de kleuren", options: orders.map((o) => [o, o]), value: "RGB" },
+  ], "Maken");
+  if (!r) return;
+  const pixels = Math.round(Number(r.pixels)), cm = Math.round(Number(r.length.replace(",", ".")) * 100);
+  if (!(pixels > 0 && pixels <= 512) || !(cm > 0 && cm <= 10000)) { message("Vul een aantal pixels en een lengte in meters in.", true); return; }
+  newStrip = "strip/" + pixels + "-" + r.order.toLowerCase() + "-" + cm;
+  cmd("add_strip", { pixels, order: r.order, length_cm: cm });
+};
+let newStrip = null;
+
 function renderTypes() {
   const ul = $("types"); ul.replaceChildren();
   const used = new Set(fixtures().map((f) => f.type_key));
@@ -289,3 +305,9 @@ $("show-test").onclick = async () => {
 };
 
 on("programmer", (m) => { if (m.message && /Profiel|gewisseld/.test(m.message)) message(m.message); });
+
+// De nieuwe strip staat meteen klaar bij Armaturen toevoegen.
+on("showdata", () => {
+  if (!newStrip || editing || !typeByKey(newStrip)) return;
+  $("pf-type").value = newStrip; newStrip = null; fillModes();
+});

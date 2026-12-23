@@ -43,6 +43,12 @@ pub enum Attribute {
     Fan,
     /// Alle andere functies, met de naam van het kanaal.
     Other(String),
+    /// Kleur of intensiteit van één pixel (vanaf 1) van een ledbar, strip of
+    /// pixelpar, in cues als `"px3:red"`. Heeft een pixel geen eigen kleur, dan
+    /// geldt die van de hele lamp. De intensiteit van een pixel telt binnen die
+    /// van de lamp (zonder eigen waarde vol). Staat bewust als laatste: zo
+    /// staan de pixels in een map achter de gewone waarden.
+    Pixel(u16, Box<Attribute>),
 }
 
 /// Groepen zoals de programmer ze toont.
@@ -89,6 +95,7 @@ impl Attribute {
     pub fn key(&self) -> String {
         match self {
             Attribute::Other(name) => format!("other:{name}"),
+            Attribute::Pixel(n, a) => format!("px{n}:{}", a.key()),
             a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, k, _)| k.to_string()).unwrap(),
         }
     }
@@ -97,6 +104,7 @@ impl Attribute {
     pub fn label(&self) -> String {
         match self {
             Attribute::Other(name) => name.clone(),
+            Attribute::Pixel(n, a) => format!("{} pixel {n}", a.label()),
             a => NAMED.iter().find(|(x, _, _)| x == a).map(|(_, _, l)| l.to_string()).unwrap(),
         }
     }
@@ -112,13 +120,41 @@ impl Attribute {
             Gobo | GoboRotation | Shutter | Zoom | Focus | Iris | Prism => Group::Beam,
             Fog | Fan => Group::Smoke,
             Speed | Other(_) => Group::Other,
+            Pixel(_, a) => a.group(),
         }
     }
 
     /// Kleurmengkanalen die met een "virtuele dimmer" mee worden geschaald.
     pub fn is_color_mix(&self) -> bool {
         use Attribute::*;
-        matches!(self, Red | Green | Blue | White | Amber | Uv | Cyan | Magenta | Yellow)
+        matches!(self.base(), Red | Green | Blue | White | Amber | Uv | Cyan | Magenta | Yellow)
+    }
+
+    /// Het attribuut van de hele lamp waar dit bij hoort (bij een pixel: zonder
+    /// het pixelnummer).
+    pub fn base(&self) -> &Attribute {
+        match self {
+            Attribute::Pixel(_, a) => a,
+            a => a,
+        }
+    }
+
+    /// Het pixelnummer (vanaf 1), als dit een pixel is.
+    pub fn pixel(&self) -> Option<u16> {
+        match self {
+            Attribute::Pixel(n, _) => Some(*n),
+            _ => None,
+        }
+    }
+
+    /// Dit attribuut op één pixel.
+    pub fn at_pixel(&self, n: u16) -> Attribute {
+        Attribute::Pixel(n, Box::new(self.base().clone()))
+    }
+
+    /// Kan een pixel dit zelf hebben (kleur of intensiteit)?
+    pub fn per_pixel(&self) -> bool {
+        self.is_color_mix() || *self.base() == Attribute::Dimmer
     }
 }
 
@@ -133,6 +169,14 @@ impl FromStr for Attribute {
     fn from_str(s: &str) -> Result<Self, String> {
         if let Some(name) = s.strip_prefix("other:") {
             return Ok(Attribute::Other(name.to_string()));
+        }
+        if let Some((n, a)) = s.strip_prefix("px").and_then(|r| r.split_once(':')) {
+            let n: u16 = n.parse().map_err(|_| format!("onbekend attribuut: {s}"))?;
+            let a: Attribute = a.parse()?;
+            if n == 0 || a.pixel().is_some() || !a.per_pixel() {
+                return Err(format!("onbekend attribuut: {s}"));
+            }
+            return Ok(a.at_pixel(n));
         }
         NAMED
             .iter()
@@ -195,6 +239,23 @@ fn is_zero(v: &u8) -> bool {
 pub struct Mode {
     pub name: String,
     pub channels: Vec<Channel>,
+    /// Plek van elke pixel in het armatuur (kolom, rij; rij 0 is boven), in
+    /// tienden van een pixel. Leeg = een gewone lamp, of alles op een rij.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cells: Vec<[u16; 2]>,
+    /// Breedte van het armatuur in centimeters, voor de plek van de pixels op
+    /// het toneel (0 = onbekend, dan rekenen we met een meter).
+    #[serde(default, skip_serializing_if = "is_zero16")]
+    pub width_cm: u16,
+}
+
+fn is_zero16(v: &u16) -> bool {
+    *v == 0
+}
+
+/// Hoogste pixelnummer in een rij kanalen.
+fn count_pixels(channels: &[Channel]) -> u16 {
+    channels.iter().filter_map(|c| c.attribute.pixel()).max().unwrap_or(0)
 }
 
 impl Mode {
@@ -203,20 +264,60 @@ impl Mode {
         self.channels.len() as u16
     }
 
-    /// Alle attributen, in de volgorde van de kanalen, zonder dubbele.
+    /// Een gewone modus zonder pixels.
+    pub fn new(name: impl Into<String>, channels: Vec<Channel>) -> Mode {
+        Mode { name: name.into(), channels, cells: Vec::new(), width_cm: 0 }
+    }
+
+    /// Alle attributen van de lamp, in de volgorde van de kanalen, zonder
+    /// dubbele. Pixels tellen als één: rood van elke pixel is "rood".
     pub fn attributes(&self) -> Vec<Attribute> {
         let mut out: Vec<Attribute> = Vec::new();
         for c in &self.channels {
-            if !out.contains(&c.attribute) {
-                out.push(c.attribute.clone());
+            if !out.contains(c.attribute.base()) {
+                out.push(c.attribute.base().clone());
             }
         }
         out
     }
 
+    /// Aantal pixels met een eigen kleur (0 = een gewone lamp).
+    pub fn pixel_count(&self) -> u16 {
+        count_pixels(&self.channels)
+    }
+
+    /// Kan de lamp dit attribuut hebben, ook als het van één pixel is?
+    pub fn has(&self, a: &Attribute) -> bool {
+        a.pixel().is_none_or(|n| n <= self.pixel_count()) && self.controls().contains(a.base())
+    }
+
+    /// Plek van elke pixel ten opzichte van het midden van het armatuur, in
+    /// meters: naar rechts en naar boven (op de plattegrond: naar achteren),
+    /// bij draaiing 0.
+    pub fn pixel_offsets(&self) -> Vec<[f32; 2]> {
+        let n = self.pixel_count() as usize;
+        let cells: Vec<[f32; 2]> = if self.cells.len() == n {
+            self.cells.iter().map(|c| [c[0] as f32, c[1] as f32]).collect()
+        } else {
+            (0..n).map(|i| [i as f32 * 10.0, 0.0]).collect()
+        };
+        let range = |k: usize| {
+            let it = cells.iter().map(|c| c[k]);
+            (it.clone().fold(f32::MAX, f32::min), it.fold(0.0f32, f32::max))
+        };
+        let ((x0, x1), (y0, y1)) = (range(0), range(1));
+        let width = if self.width_cm == 0 { 1.0 } else { self.width_cm as f32 / 100.0 };
+        // Een pixel is 10 breed; bij een staand armatuur telt de langste kant.
+        let pitch = width / ((x1 - x0).max(if self.width_cm == 0 { y1 - y0 } else { 0.0 }) + 10.0);
+        cells
+            .iter()
+            .map(|c| [(c[0] - (x0 + x1) / 2.0) * pitch, ((y0 + y1) / 2.0 - c[1]) * pitch])
+            .collect()
+    }
+
     /// Heeft deze modus een echt dimmerkanaal?
     pub fn has_dimmer(&self) -> bool {
-        self.channels.iter().any(|c| c.attribute == Attribute::Dimmer)
+        self.channels.iter().any(|c| *c.attribute.base() == Attribute::Dimmer)
     }
 
     /// Zonder dimmerkanaal maar met kleurmenging (zoals een RGB-par) krijgt de
@@ -239,14 +340,20 @@ impl Mode {
         if *attr == Attribute::Dimmer && self.virtual_dimmer() {
             return 0;
         }
-        self.channels.iter().find(|c| &c.attribute == attr && !c.fine).map_or(0, |c| c.default)
+        if attr.pixel().is_some() && *attr.base() == Attribute::Dimmer {
+            return FULL;
+        }
+        self.channels
+            .iter()
+            .find(|c| c.attribute.base() == attr.base() && !c.fine)
+            .map_or(0, |c| c.default)
     }
 
     /// Benoemde bereiken van een attribuut (bijv. de gobo's).
     pub fn ranges_of(&self, attr: &Attribute) -> &[Range] {
         self.channels
             .iter()
-            .find(|c| &c.attribute == attr && !c.fine)
+            .find(|c| c.attribute.base() == attr.base() && !c.fine)
             .map_or(&[], |c| c.ranges.as_slice())
     }
 
@@ -257,7 +364,7 @@ impl Mode {
 
     /// Is dit attribuut 16 bits (heeft het een fijn-kanaal)?
     pub fn is_16bit(&self, attr: &Attribute) -> bool {
-        self.channels.iter().any(|c| &c.attribute == attr && c.fine)
+        self.channels.iter().any(|c| c.attribute.base() == attr.base() && c.fine)
     }
 }
 
@@ -400,8 +507,50 @@ fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> Fix
         manufacturer: "Algemeen".into(),
         name: name.into(),
         categories: vec![category.into()],
-        modes: vec![Mode { name: format!("{}-kanaals", channels.len()), channels }],
+        modes: vec![Mode::new(format!("{}-kanaals", channels.len()), channels)],
     }
+}
+
+/// Volgorde van de kleuren in een ledstrip, zoals op de strip of controller staat.
+pub const STRIP_ORDERS: [&str; 8] = ["RGB", "GRB", "BRG", "RBG", "GBR", "BGR", "RGBW", "GRBW"];
+
+/// Maakt een ledstrip (of pixelbar) van `pixels` pixels met een kleurvolgorde
+/// zoals "GRB", `length_cm` lang.
+pub fn strip_type(pixels: u16, order: &str, length_cm: u16) -> Result<FixtureType, String> {
+    if !STRIP_ORDERS.contains(&order) {
+        return Err(format!("onbekende kleurvolgorde \"{order}\""));
+    }
+    let max = 512 / order.len() as u16;
+    if !(2..=max).contains(&pixels) {
+        return Err(format!(
+            "een strip met {order} heeft 2 tot {max} pixels per universe; is hij langer, patch dan meer stukken"
+        ));
+    }
+    if !(1..=10_000).contains(&length_cm) {
+        return Err("de lengte gaat van 1 cm tot 100 m".into());
+    }
+    let mut channels = Vec::new();
+    for n in 1..=pixels {
+        for c in order.chars() {
+            let (a, name) = match c {
+                'R' => (Attribute::Red, "Rood"),
+                'G' => (Attribute::Green, "Groen"),
+                'B' => (Attribute::Blue, "Blauw"),
+                _ => (Attribute::White, "Wit"),
+            };
+            channels.push(ch(&format!("{name} {n}"), a.at_pixel(n), FULL));
+        }
+    }
+    let meters = format!("{}", length_cm as f32 / 100.0).replace('.', ",");
+    let mut mode = Mode::new(format!("{}-kanaals", channels.len()), channels);
+    mode.width_cm = length_cm;
+    Ok(FixtureType {
+        key: format!("strip/{pixels}-{}-{length_cm}", order.to_lowercase()),
+        manufacturer: "Ledstrip".into(),
+        name: format!("Ledstrip {pixels} px {order}, {meters} m"),
+        categories: vec!["Pixel Bar".into()],
+        modes: vec![mode],
+    })
 }
 
 /// Ingebouwde profielen, voor als er geen OFL-profiel nodig is.
@@ -462,6 +611,28 @@ mod tests {
         assert_eq!("other:Macro".parse::<Attribute>().unwrap(), o);
         assert!("bestaatniet".parse::<Attribute>().is_err());
         assert_eq!(serde_json::to_string(&Attribute::Pan).unwrap(), r#""pan""#);
+    }
+
+    #[test]
+    fn strip_heeft_pixels_met_een_plek() {
+        let t = strip_type(60, "GRB", 200).unwrap();
+        t.check().unwrap();
+        let m = &t.modes[0];
+        assert_eq!((m.footprint(), m.pixel_count()), (180, 60));
+        assert_eq!(m.channels[3].attribute, Attribute::Green.at_pixel(2));
+        assert_eq!(m.channels[3].attribute.key(), "px2:green");
+        assert_eq!("px2:green".parse::<Attribute>().unwrap(), m.channels[3].attribute);
+        for wrong in ["px0:red", "px1:pan", "px1:px2:red", "pxa:red"] {
+            assert!(wrong.parse::<Attribute>().is_err(), "{wrong}");
+        }
+        use Attribute::*;
+        assert_eq!(m.controls(), [Dimmer, Green, Red, Blue], "de lamp als geheel");
+        assert!(m.has(&Red.at_pixel(60)) && !m.has(&Red.at_pixel(61)) && !m.has(&Pan));
+        let o = m.pixel_offsets();
+        assert!((o[0][0] + 0.9833).abs() < 0.001 && (o[59][0] - 0.9833).abs() < 0.001);
+        assert!(strip_type(171, "RGB", 100).is_err());
+        assert!(strip_type(128, "RGBW", 100).is_ok());
+        assert!(strip_type(10, "XYZ", 100).is_err());
     }
 
     #[test]

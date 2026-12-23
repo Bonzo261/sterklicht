@@ -197,7 +197,7 @@ pub fn apply_fader(base: &mut Levels, content: Levels, level: u16) {
     for (f, attrs) in content {
         let Some(entry) = base.get_mut(&f) else { continue };
         for (a, v) in attrs {
-            if !entry.contains_key(&a) {
+            if !entry.contains_key(a.base()) {
                 continue;
             }
             if a == Attribute::Dimmer {
@@ -205,7 +205,7 @@ pub fn apply_fader(base: &mut Levels, content: Levels, level: u16) {
                 let cur = entry.get(&a).copied().unwrap_or(0);
                 entry.insert(a, cur.max(scaled));
             } else {
-                entry.insert(a, v);
+                crate::values::put(entry, a, v);
             }
         }
     }

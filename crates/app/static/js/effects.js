@@ -170,6 +170,18 @@ function fxTap(e) {
   cmd("effect_edit", { effect: e });
 }
 
+/** Kan dit effect over losse pixels lopen (kleur of intensiteit, op een lamp met pixels)? */
+function canPixels(e) {
+  const k = e.kind;
+  return (k.type === "rainbow" || k.type === "colors" || (k.type === "level" && k.attribute === "dimmer"))
+    && e.fixtures.some((n) => { const f = fixture(n); return f && f.pixels; });
+}
+function pixelToggle(e) {
+  const box = el("input", { type: "checkbox", checked: !e.whole });
+  box.onchange = () => { e.whole = !box.checked; cmd("effect_edit", { effect: e }); };
+  return el("label", { class: "row", title: "Aan: het effect loopt over de pixels. Uit: elke bar of strip doet mee als één lamp." }, box, " Per pixel");
+}
+
 function renderEffects() {
   const list = effects();
   const key = JSON.stringify(list);
@@ -197,7 +209,8 @@ function renderEffects() {
         el("div", { class: "fxrow" },
           el("span", null, "Volgorde"),
           fxSelect(ORDERS, e.order, (v) => { e.order = v; cmd("effect_edit", { effect: e }); }),
-          fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }))]));
+          fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }),
+          canPixels(e) ? pixelToggle(e) : null)]));
   }
 }
 

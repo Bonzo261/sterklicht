@@ -54,18 +54,26 @@ function renderBuilder() {
   m.channels.forEach((c, i) => {
     const name = el("input", { type: "text", value: c.name, "aria-label": "Naam kanaal " + (i + 1) });
     name.oninput = () => { c.name = name.value; };
-    const isOther = c.attribute.startsWith("other:");
+    // Pixel van een bar of strip: "px3:red" = functie rood op pixel 3.
+    const px = /^px(\d+):(.*)$/.exec(c.attribute), base = px ? px[2] : c.attribute;
+    const isOther = base.startsWith("other:");
     const func = el("select", { "aria-label": "Functie kanaal " + (i + 1) });
     for (const [v, l] of FUNCS) func.append(new Option(l, v));
-    func.value = isOther ? "other" : c.attribute;
+    func.value = isOther ? "other" : base;
+    const pixel = el("input", { type: "number", min: 0, max: 512, value: px ? px[1] : "", placeholder: "–", "aria-label": "Pixel van kanaal " + (i + 1), title: "Pixelnummer, bij een bar of strip met losse pixels" });
+    const canPixel = () => func.value === "dimmer" || COLOR_MIX.includes(func.value);
+    pixel.disabled = !canPixel();
+    const setPixel = () => { if (func.value === "other") return; const n = Math.round(Number(pixel.value)); c.attribute = (canPixel() && n > 0 ? "px" + n + ":" : "") + func.value; };
+    pixel.oninput = setPixel;
     const other = el("input", { type: "text", class: "other", placeholder: "bijv. Macro", value: isOther ? c.attribute.slice(6) : "", "aria-label": "Eigen functienaam" });
     other.hidden = !isOther;
     other.oninput = () => { c.attribute = "other:" + other.value; };
     func.onchange = () => {
-      const was = c.attribute.startsWith("other:") ? c.attribute.slice(6) : FUNC_NAME[c.attribute];
+      const was = c.attribute.startsWith("other:") ? c.attribute.slice(6) : FUNC_NAME[baseAttr(c.attribute)];
+      pixel.disabled = !canPixel();
       if (func.value === "other") { c.attribute = "other:" + (other.value || name.value); other.value = c.attribute.slice(6); other.hidden = false; }
       else {
-        c.attribute = func.value; other.hidden = true;
+        setPixel(); other.hidden = true;
         // Kleurkanalen staan standaard vol: dan geeft de dimmer wit licht.
         if (COLOR_MIX.includes(func.value) && c.default === 0 && !c.fine) { c.default = 255 * 257; def.value = 255; }
         // Naam volgt de functie zolang je hem niet zelf hebt veranderd.
@@ -89,6 +97,7 @@ function renderBuilder() {
       el("td", { class: "num" }, String(i + 1)),
       el("td", null, name),
       el("td", null, el("div", { class: "row" }, func, other)),
+      el("td", null, pixel),
       el("td", null, fine),
       el("td", null, def),
       el("td", null, ranges),

@@ -31,13 +31,66 @@ pub fn to_percent(v: u16) -> u8 {
     ((v as f64) / FULL as f64 * 100.0).round() as u8
 }
 
+/// Zet waarden van één lamp over andere heen. Een kleur voor de hele lamp wist
+/// de eigen kleur van zijn pixels; de intensiteit van pixels blijft, want die
+/// telt binnen de intensiteit van de lamp.
+pub fn overlay<T: Copy>(base: &mut BTreeMap<Attribute, T>, extra: &BTreeMap<Attribute, T>) {
+    if has_pixels(base) {
+        base.retain(|a, _| {
+            a.pixel().is_none() || !a.is_color_mix() || !extra.contains_key(a.base())
+        });
+    }
+    for (a, v) in extra {
+        base.insert(a.clone(), *v);
+    }
+}
+
+/// Zet één waarde, zoals [`overlay`].
+pub fn put<T: Copy>(base: &mut BTreeMap<Attribute, T>, a: Attribute, v: T) {
+    if a.pixel().is_none() && a.is_color_mix() && has_pixels(base) {
+        base.retain(|k, _| k.pixel().is_none() || *k.base() != a);
+    }
+    base.insert(a, v);
+}
+
+/// Staan er waarden van losse pixels in? (Pixels staan altijd achteraan.)
+pub fn has_pixels<T>(attrs: &BTreeMap<Attribute, T>) -> bool {
+    attrs.last_key_value().is_some_and(|(a, _)| a.pixel().is_some())
+}
+
+/// De waarde van een attribuut; een pixel zonder eigen waarde volgt de lamp
+/// (intensiteit: vol, want die telt binnen de lamp).
+pub fn level_of(attrs: &BTreeMap<Attribute, u16>, a: &Attribute) -> Option<u16> {
+    attrs.get(a).copied().or_else(|| match a.pixel() {
+        Some(_) if *a.base() == Attribute::Dimmer => Some(FULL),
+        Some(_) => attrs.get(a.base()).copied(),
+        None => None,
+    })
+}
+
+/// Geeft twee standen van een lamp dezelfde pixelwaarden, zodat je van de ene
+/// naar de andere kunt overvloeien.
+pub fn align_pixels(x: &mut BTreeMap<Attribute, u16>, y: &mut BTreeMap<Attribute, u16>) {
+    if !has_pixels(x) && !has_pixels(y) {
+        return;
+    }
+    let fill = |from: &BTreeMap<Attribute, u16>, to: &mut BTreeMap<Attribute, u16>| {
+        for a in from.keys().rev().take_while(|a| a.pixel().is_some()) {
+            if !to.contains_key(a) {
+                if let Some(v) = level_of(to, a) {
+                    to.insert(a.clone(), v);
+                }
+            }
+        }
+    };
+    fill(x, y);
+    fill(y, x);
+}
+
 /// Voegt `extra` samen in `base` (latere waarden winnen).
 pub fn merge(base: &mut Values, extra: &Values) {
     for (fixture, attrs) in extra {
-        let entry = base.entry(*fixture).or_default();
-        for (a, v) in attrs {
-            entry.insert(a.clone(), *v);
-        }
+        overlay(base.entry(*fixture).or_default(), attrs);
     }
 }
 

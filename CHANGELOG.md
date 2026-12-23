@@ -6,6 +6,20 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Pixels**: bij ledstrips, ledbars, pixelbuizen en pixelparren heeft elke
+  pixel een eigen kleur en intensiteit. Kies ze op Programmeren met tikken of
+  slepen. Regenboog, looplicht en andere effecten op kleur en intensiteit
+  lopen over de pixels, en op het Toneel zie je elke pixel op zijn plek.
+- **Ledstrip maken…** op Patch: aantal pixels, lengte en kleurvolgorde.
+
+### Verbeterd
+
+- Bars en buizen met pixels uit de armatuurbibliotheek: tot nu toe kreeg
+  alleen de eerste pixel de kleur die je koos. Voeg het profiel opnieuw toe om
+  dit in een bestaande show te krijgen.
+
 ## [0.8.0] - 2026-12-23
 
 ### Nieuw

@@ -285,8 +285,11 @@ bibliotheek…** bij Profielen) en typ een merk of naam, bijvoorbeeld `robe`,
 `par rgbw` of `b117`. Je kunt ook filteren op soort (Moving Head, Color
 Changer, …) en op aantal kanalen: handig voor een lamp zonder merk, waarvan je
 alleen de kanaaltabel in de handleiding hebt. Met **Toevoegen** komt het
-profiel in je show en staat het klaar bij Armaturen toevoegen. LED-bars met
-pixels en kanalen die van functie wisselen worden ook gelezen.
+profiel in je show en staat het klaar bij Armaturen toevoegen. Kanalen
+die van functie wisselen worden ook gelezen, en bij LED-bars, pixelbuizen en
+pixelparren krijgt elke pixel zijn eigen kleur (zie
+[Pixels](#pixels-ledstrips-en-ledbars)). Kies daarvoor de modus met de pixels:
+de korte modus kleurt de hele bar tegelijk.
 
 De bibliotheek bijwerken doe je bij **Beheer** › **Armatuurbibliotheek**:
 **Bijwerken via internet** haalt de nieuwste versie van GitHub. Heeft de
@@ -542,6 +545,45 @@ fader op: de fader is dan de sterkte van het effect.
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
 stap.
+
+### Pixels: ledstrips en ledbars
+
+Van ledstrips, ledbars, pixelbuizen en pixelparren kan elke pixel een eigen
+kleur en intensiteit hebben.
+
+**Patchen.** Een bar of buis zoek je op in de armatuurbibliotheek; kies de
+modus met de pixels. Voor een ledstrip kies je op Patch, bij Profielen,
+**Ledstrip maken…**: vul het aantal pixels, de lengte en de volgorde van de
+kleuren in (staat op de strip of in de controller, vaak GRB). De strip staat
+daarna klaar bij Armaturen toevoegen. Je hebt een controller nodig die Art-Net,
+sACN of DMX begrijpt. In één universe passen 170 pixels RGB of 128 pixels
+RGBW; is de strip langer, patch hem dan in stukken.
+
+Had je zo'n bar al in een show van vóór deze versie? Voeg het profiel dan
+opnieuw toe uit de bibliotheek, dan komen de pixels erin. Waarden die je toen
+per pixel als losse functie had opgenomen, moet je opnieuw maken.
+
+**Kleuren.** Kies je een bar of strip, dan kleur je eerst gewoon de hele lamp.
+Op de tabjes Intensiteit en Kleur staan ook zijn **Pixels**: tik of sleep over
+de vakjes om er een paar te kiezen, en kleur en intensiteit gaan alleen
+daarheen. Met **Fan** loopt een waarde uit over de gekozen pixels. **Hele
+lamp** zet de keuze weer uit. Goed om te weten:
+
+- Geef je daarna de hele lamp een kleur, dan vervallen de losse kleuren.
+- De intensiteit van een pixel telt binnen die van de lamp: staat de lamp op
+  50% en de pixel op 50%, dan brandt de pixel op 25%. Staat de lamp uit, dan
+  zie je niets.
+- Losse pixels gaan gewoon mee in cues, presets en submasters, en faden mee.
+
+**Effecten.** Effecten op kleur en intensiteit (regenboog, looplicht, vuur)
+lopen over de pixels, ook over meer strips heen. Met de volgorde **Links →
+rechts** kijkt Sterklicht waar elke pixel op het toneel zit, dus een strip die
+andersom hangt loopt vanzelf goed mee. Zet **Per pixel** uit om elke bar als
+één lamp te laten meedoen.
+
+**Op het Toneel** staat een strip op ware lengte, met de kleur van elke pixel.
+Draai hem met het hendeltje of het vakje Draaiing: bij 0° ligt hij dwars, met
+pixel 1 links.
 
 ### Rook en haze
 

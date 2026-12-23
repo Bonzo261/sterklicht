@@ -4,7 +4,8 @@
 //! hem als "Open Fixture Library JSON". Dat bestand lees je hier in. We
 //! ondersteunen de gangbare onderdelen: kanalen, fijn-kanalen, modi, wielen
 //! (kleur en gobo), benoemde bereiken, kanalen die van functie wisselen
-//! (`switchChannels`) en matrix-armaturen (pixels per kanaal uitgeschreven).
+//! (`switchChannels`) en matrix-armaturen (ledbars en pixelparren): elke pixel
+//! krijgt zijn eigen kleur en plek.
 
 use std::collections::HashMap;
 
@@ -68,11 +69,20 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
         }
     }
 
+    // Breedte in mm; de plek van de pixels volgt daaruit.
+    let width_cm = v["physical"]["dimensions"][0]
+        .as_f64()
+        .map_or(0, |w| (w / 10.0).round().clamp(0.0, 10_000.0) as u16);
+
     let mut modes = Vec::new();
     for m in modes_json {
         let mode_name = m["name"].as_str().unwrap_or("Modus").to_string();
         let mut out: Vec<Channel> = Vec::new();
-        for entry in matrix.mode_channels(m) {
+        let names = matrix.mode_channels(m);
+        let pixels = Pixels::of(&names, &matrix, &v, &|n| {
+            channels.get(n).map(|ch| attribute_of(n, ch, wheels, smoke))
+        });
+        for entry in &names {
             let Some(ch_name) = entry.as_deref() else {
                 // `null` = ongebruikt kanaal.
                 out.push(Channel {
@@ -109,6 +119,9 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                 ));
             };
             let mut attribute = attribute_of(ch_name, ch, wheels, smoke);
+            if let (Some(n), true) = (pixels.number.get(ch_name), attribute.per_pixel()) {
+                attribute = attribute.at_pixel(*n);
+            }
             // Twee rookkanalen (bijv. aan/uit en hoeveelheid) mogen allebei
             // rook zijn: ze krijgen dezelfde waarde.
             if attribute != Attribute::Fog
@@ -140,12 +153,97 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
                 }
             }
         }
-        modes.push(Mode { name: mode_name, channels: out });
+        let mut mode = Mode::new(mode_name, out);
+        if mode.pixel_count() > 0 {
+            mode.width_cm = width_cm;
+            if mode.pixel_count() as usize == pixels.cells.len() {
+                mode.cells = pixels.cells;
+            }
+        }
+        modes.push(mode);
     }
     if modes.is_empty() {
         return Err("het profiel heeft geen modi".into());
     }
     Ok(FixtureType { key, manufacturer, name, categories, modes })
+}
+
+/// Welke kanalen van een modus bij welke pixel horen, en waar die pixel zit.
+#[derive(Default)]
+struct Pixels {
+    /// Kanaalnaam → pixelnummer (vanaf 1).
+    number: HashMap<String, u16>,
+    /// Per pixel (kolom, rij) in tienden van een pixel; leeg = op een rij.
+    cells: Vec<[u16; 2]>,
+}
+
+impl Pixels {
+    fn of(
+        names: &[Option<String>],
+        matrix: &Matrix,
+        v: &Value,
+        attribute: &dyn Fn(&str) -> Option<Attribute>,
+    ) -> Pixels {
+        let used: Vec<&str> = names.iter().flatten().map(String::as_str).collect();
+        let colors = |n: &str| attribute(n).filter(Attribute::per_pixel).map(|a| a.base().clone());
+        // Matrix: de naam van elk kanaal komt uit een sjabloon met de pixelsleutel.
+        let mut key_of: HashMap<String, &str> = HashMap::new();
+        for t in v["templateChannels"].as_object().into_iter().flat_map(|t| t.keys()) {
+            for k in matrix.pixels.iter().map(|(k, _)| k).chain(&matrix.groups) {
+                key_of.insert(t.replace("$pixelKey", k), k);
+            }
+        }
+        let keys: Vec<&str> = used
+            .iter()
+            .filter(|n| colors(n).is_some())
+            .filter_map(|n| key_of.get(*n).copied())
+            .collect();
+        let mut order: Vec<(&str, [u16; 2])> = matrix
+            .pixels
+            .iter()
+            .filter(|(k, _)| keys.contains(&k.as_str()))
+            .map(|(k, p)| (k.as_str(), [p[0] as u16 * 10, (p[1] + p[2]) as u16 * 10]))
+            .collect();
+        if order.is_empty() {
+            // Alleen groepen van pixels (minder kanalen): elke groep telt als pixel.
+            for (i, g) in matrix.groups.iter().filter(|g| keys.contains(&g.as_str())).enumerate() {
+                let cell = matrix.centre(&v["matrix"]["pixelGroups"][g.as_str()]);
+                order.push((g, cell.unwrap_or([i as u16 * 10, 0])));
+            }
+            order.sort_by_key(|(_, c)| (c[1], c[0]));
+        }
+        if order.len() > 1 {
+            let mut out = Pixels::default();
+            for (i, (k, cell)) in order.iter().enumerate() {
+                out.cells.push(*cell);
+                for n in used.iter().filter(|n| key_of.get(**n) == Some(k)) {
+                    out.number.insert(n.to_string(), i as u16 + 1);
+                }
+            }
+            return out;
+        }
+        // Zonder matrix: kanalen als "Red 1", "Green 1", "Blue 1", "Red 2", …
+        let mut found: std::collections::BTreeMap<u16, Vec<(&str, Attribute)>> = Default::default();
+        for n in &used {
+            let digits = n.trim_end_matches(|c: char| c.is_ascii_digit());
+            if let (Ok(i), Some(a)) = (n[digits.len()..].parse::<u16>(), colors(n)) {
+                found.entry(i).or_default().push((n, a));
+            }
+        }
+        found.retain(|_, l| {
+            let has = |a: Attribute| l.iter().any(|(_, x)| *x == a);
+            has(Attribute::Red) && has(Attribute::Green) && has(Attribute::Blue)
+        });
+        let mut out = Pixels::default();
+        if found.len() > 1 {
+            for (i, list) in found.values().enumerate() {
+                for (n, _) in list {
+                    out.number.insert(n.to_string(), i as u16 + 1);
+                }
+            }
+        }
+        out
+    }
 }
 
 /// De pixels van een matrix-armatuur (LED-bar, pixelpar): sleutel en plek (x, y, z).
@@ -190,6 +288,19 @@ impl Matrix {
         let groups =
             m["pixelGroups"].as_object().map(|g| g.keys().cloned().collect()).unwrap_or_default();
         Self { pixels, groups }
+    }
+
+    /// Het midden van een pixelgroep die als lijst van pixels is beschreven.
+    fn centre(&self, group: &Value) -> Option<[u16; 2]> {
+        let keys: Vec<&str> = group.as_array()?.iter().filter_map(Value::as_str).collect();
+        let cells: Vec<_> = self
+            .pixels
+            .iter()
+            .filter(|(k, _)| keys.contains(&k.as_str()))
+            .map(|(_, p)| p)
+            .collect();
+        let mean = |k: usize| cells.iter().map(|p| p[k] * 10).sum::<usize>() / cells.len();
+        (!cells.is_empty()).then(|| [mean(0) as u16, (mean(1) + mean(2)) as u16])
     }
 
     /// Pixelsleutels in de volgorde van `repeatFor`.
@@ -762,6 +873,37 @@ mod tests {
         assert_eq!(t.modes[0].channels[0].attribute.key(), Attribute::Red.key());
         assert_eq!(names(1), ["Red 1", "Green 1", "Red 2", "Green 2", "Red 3", "Green 3"]);
         assert_eq!(names(2), ["Red 3", "Red 1", "Ongebruikt", "Ongebruikt"]);
+        // Elke pixel zijn eigen kleur, van links naar rechts genummerd.
+        let keys =
+            |i: usize| t.modes[i].channels.iter().map(|c| c.attribute.key()).collect::<Vec<_>>();
+        assert_eq!(
+            keys(1),
+            ["px1:red", "px1:green", "px2:red", "px2:green", "px3:red", "px3:green"]
+        );
+        assert_eq!(keys(2)[..2], ["px2:red", "px1:red"]);
+        assert_eq!(t.modes[2].cells, [[0, 0], [20, 0]]);
+        assert_eq!(t.modes[0].pixel_count(), 0, "alles samen is geen pixel");
+        assert!(t.modes[1].virtual_dimmer());
+    }
+
+    #[test]
+    fn genummerde_kleuren_zonder_matrix() {
+        let ch = |c: &str| format!(r#"{{"capability":{{"type":"ColorIntensity","color":"{c}"}}}}"#);
+        let mut list = vec![r#""Dimmer":{"capability":{"type":"Intensity"}}"#.to_string()];
+        for i in 1..=2 {
+            for c in ["Red", "Green", "Blue"] {
+                list.push(format!(r#""{c} {i}":{}"#, ch(c)));
+            }
+        }
+        let json = format!(
+            r#"{{"name":"Bar","physical":{{"dimensions":[1060,60,60]}},"availableChannels":{{{}}},
+              "modes":[{{"name":"7ch","channels":["Dimmer","Red 1","Green 1","Blue 1","Red 2","Green 2","Blue 2"]}}]}}"#,
+            list.join(",")
+        );
+        let m = &parse(&json, "x/bar").unwrap().modes[0];
+        assert_eq!((m.pixel_count(), m.width_cm), (2, 106));
+        assert_eq!(m.channels[4].attribute.key(), "px2:red");
+        assert_eq!(m.channels[0].attribute, Attribute::Dimmer);
     }
 
     #[test]

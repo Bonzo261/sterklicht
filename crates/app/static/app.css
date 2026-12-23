@@ -124,6 +124,14 @@ button.paused { background: var(--navy); border-color: var(--yellow); }
 .attrs { flex: 1; overflow: hidden; }
 .attrbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .attrbody > * { flex: none; }
+/* Losse pixels kiezen (bars, strips, pixelparren). */
+.pixelbar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
+.pixelbar[hidden] { display: none; }
+.pixelhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pixelgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 2px; max-height: 132px; overflow: auto; touch-action: none; user-select: none; cursor: pointer; }
+.pixelgrid .px { height: 28px; border-radius: 4px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.pixelgrid .px.on { border-color: var(--yellow); box-shadow: inset 0 0 0 1px #000; }
 .attrbar { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .attrtabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .attrtabs button { min-height: 44px; padding: 0 12px; font-size: 14px; }
@@ -463,6 +471,8 @@ svg.stage .num { fill: #fff; font-size: 0.34px; font-weight: 700; paint-order: s
 svg.stage .beam { stroke-width: 0.12; stroke-linecap: round; pointer-events: none; }
 svg.stage .mhmark { fill: none; stroke: #9AA0A6; stroke-width: 0.05; pointer-events: none; }
 svg.stage .halo { pointer-events: none; }
+svg.stage .stripedge { fill: #000; stroke: #555b68; stroke-width: 0.04; }
+svg.stage .fx.sel .stripedge { stroke: var(--yellow); stroke-width: 0.08; }
 svg.stage .fx.prog .lamp { stroke: var(--navy2); stroke-width: 0.1; }
 svg.stage .fx.sel .lamp { stroke: var(--yellow); stroke-width: 0.12; }
 svg.stage .fx.sel .mhmark { stroke: var(--yellow); }

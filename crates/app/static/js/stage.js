@@ -80,7 +80,10 @@ function buildStage() {
     const beam = f.moving_head ? svg("line", { class: "beam", x1: 0, y1: 0, x2: 0, y2: 0 }) : null;
     const body = svg("circle", { class: "lamp", r: 0.32 });
     const label = svg("text", { class: "num", y: 0.12, "text-anchor": "middle" }); label.textContent = String(f.number);
-    const g = svg("g", { class: "fx" + (f.moving_head ? " mh" : ""), transform: "translate(" + x + " " + y + ")", "data-n": f.number }, halo, beam, body, label);
+    // Bar of strip: elke pixel op zijn plek; het bolletje met het nummer staat erachter.
+    const strip = f.pixels ? pixelNodes(f) : null;
+    const tag = svg("g", null, body, label);
+    const g = svg("g", { class: "fx" + (f.moving_head ? " mh" : ""), transform: "translate(" + x + " " + y + ")", "data-n": f.number }, halo, beam, strip && strip.g, tag);
     if (f.moving_head) g.append(svg("rect", { class: "mhmark", x: -0.42, y: -0.42, width: 0.84, height: 0.84, rx: 0.12 }));
     // Draaihendeltje (stand Verplaatsen, geselecteerde lampen): sleep om te draaien.
     const rot = svg("g", { class: "rot" }, svg("line", { x1: 0, y1: 0, x2: 0, y2: 0.95 }), svg("circle", { cx: 0, cy: 0.95, r: 0.2 }));
@@ -88,11 +91,38 @@ function buildStage() {
     g.append(rot);
     g.addEventListener("pointerdown", (e) => fixtureDown(e, f.number, g));
     layer.append(g);
-    st.nodes.set(f.number, { g, halo, beam, body, f, rot, c: {} });
+    st.nodes.set(f.number, { g, halo, beam, body, f, rot, strip, tag, c: {} });
   }
   updateStage();
   renderStageSide();
 }
+
+/** De pixels van een lamp als vakjes, om het midden van de lamp. */
+function pixelNodes(f) {
+  const [w, h] = pixelSize(f);
+  const g = svg("g", { class: "pixels" });
+  const px = f.pixels.map(([x, y]) => svg("rect", { x: x - w / 2, y: -y - h / 2, width: w, height: h }));
+  // Rand om het geheel: makkelijker aan te tikken en te zien als alles uit is.
+  const xs = f.pixels.map((p) => p[0]), ys = f.pixels.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs) - w / 2, Math.max(...xs) + w / 2, Math.min(...ys) - h / 2, Math.max(...ys) + h / 2];
+  g.append(svg("rect", { class: "stripedge", x: x0, y: -y1, width: x1 - x0, height: y1 - y0 }), ...px);
+  return { g, px, back: y1 };
+}
+/** Maat van één pixel op de tekening (meters): zo groot als de afstand tot de buurman. */
+function pixelSize(f) {
+  const gap = (k) => {
+    const v = [...new Set(f.pixels.map((p) => Math.round(p[k] * 10000) / 10000))].sort((a, b) => a - b);
+    let d = Infinity;
+    for (let i = 1; i < v.length; i++) d = Math.min(d, v[i] - v[i - 1]);
+    return d;
+  };
+  const dx = gap(0), dy = gap(1);
+  // Eén rij: minstens 12 cm diep, anders is een strip bijna niet te zien.
+  return [dx === Infinity ? Math.max(0.12, dy) : dx, dy === Infinity ? Math.max(0.12, Math.min(0.3, dx)) : dy];
+}
+/** Kleur van pixel `i` (vanaf 0) en hoe fel de lamp als geheel staat. */
+const pixelColor = (n, i, fallback) => (S.pixels[n] ? S.pixels[n][i] : fallback);
+function shade(hex, dim) { return "rgb(" + hexRgb(hex).map((v) => Math.round(v * dim * 255)).join(",") + ")"; }
 
 /** Attribuut alleen zetten als het anders is dan vorige keer (scheelt veel
  *  werk voor de browser bij honderden lampen). */
@@ -118,6 +148,20 @@ function updateStage() {
     if (o.c.sel !== isSel) { o.c.sel = isSel; o.g.classList.toggle("sel", isSel); }
     if (o.c.prog !== isProg) { o.c.prog = isProg; o.g.classList.toggle("prog", isProg); }
     setA(o, o.rot, "transform", "rotate(" + (-rotOf(n)).toFixed(1) + ")");
+    if (o.strip) {
+      const s = Math.sqrt(dim);  // zwak licht blijft op de tekening zichtbaar
+      const key = dim.toFixed(3) + (S.pixels[n] ? S.pixels[n].join("") : col);
+      if (o.c.px !== key) {
+        o.c.px = key;
+        o.strip.px.forEach((r, i) => r.setAttribute("fill", dim > 0.005 ? shade(pixelColor(n, i, col), s) : "#2a2d33"));
+      }
+      const a = -rotOf(n), rad = a * Math.PI / 180, d = o.strip.back + 0.42;
+      if (o.c.turn !== a) {
+        o.c.turn = a;
+        o.strip.g.setAttribute("transform", "rotate(" + a.toFixed(1) + ")");
+        o.tag.setAttribute("transform", "translate(" + (Math.sin(rad) * d).toFixed(3) + " " + (-Math.cos(rad) * d).toFixed(3) + ")");
+      }
+    }
     if (o.beam && !st.live) {
       // Richting (bij benadering): pan 540°, tilt 270°, midden = recht naar beneden.
       const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
@@ -137,10 +181,15 @@ function updateStage() {
  *  raakt, in zijn kleur en zo fel als de intensiteit. Bij benadering: gewone
  *  lampen schijnen schuin (40°) in hun draairichting, moving heads volgens
  *  pan/tilt (pan 540°, tilt 270°); bundel 30° (moving head 18°, of volgens zoom). */
+const MAX_STRIP_BEAMS = 8;
 let lightBuf = new Float32Array(0);
 function updateLight() {
   const deg = Math.PI / 180;
-  if (lightBuf.length < st.nodes.size * LIGHT_STRIDE) lightBuf = new Float32Array(st.nodes.size * LIGHT_STRIDE);
+  // Een bar of strip krijgt een paar bundels naast elkaar, elk met de kleur van zijn stuk.
+  const parts = (f) => (f.pixels ? Math.min(MAX_STRIP_BEAMS, f.pixels.length) : 1);
+  let need = 0;
+  for (const o of st.nodes.values()) need += parts(o.f);
+  if (lightBuf.length < need * LIGHT_STRIDE) lightBuf = new Float32Array(need * LIGHT_STRIDE);
   let i = 0;
   for (const [n, o] of st.nodes) {
     const out = S.output[n] || {}, p = placeOf(n); if (!p) continue;
@@ -159,12 +208,25 @@ function updateLight() {
     const len = Math.max(0.6, h * Math.tan(t));
     const half = Math.max(0.15, (h / Math.cos(t)) * Math.tan(beamDeg / 2 * deg));
     const [sx, sy] = toSvg(p.x, p.y);
-    const [r, g, b] = hexRgb(tileColor(n) || "#fff1c9");
-    const k = i * LIGHT_STRIDE;
-    lightBuf[k] = sx; lightBuf[k + 1] = sy; lightBuf[k + 2] = -ang / deg; lightBuf[k + 3] = len; lightBuf[k + 4] = half;
-    lightBuf[k + 5] = r; lightBuf[k + 6] = g; lightBuf[k + 7] = b;
-    lightBuf[k + 8] = dim > 0.01 && tilt < 85 ? 0.2 + 0.8 * dim : 0;
-    i++;
+    const col = tileColor(n) || "#fff1c9", on = dim > 0.01 && tilt < 85 ? 0.2 + 0.8 * dim : 0;
+    const count = parts(o.f), rad = rotOf(n) * deg;
+    for (let j = 0; j < count; j++) {
+      let x = sx, y = sy, c = col;
+      if (count > 1) {
+        const a = Math.floor(j * o.f.pixels.length / count), z = Math.floor((j + 1) * o.f.pixels.length / count);
+        const part = o.f.pixels.slice(a, z);
+        const ox = part.reduce((s, q) => s + q[0], 0) / part.length, oy = part.reduce((s, q) => s + q[1], 0) / part.length;
+        x += ox * Math.cos(rad) - oy * Math.sin(rad); y -= ox * Math.sin(rad) + oy * Math.cos(rad);
+        if (S.pixels[n]) c = meanColor(S.pixels[n].slice(a, z));
+      }
+      const [r, g, b] = hexRgb(c);
+      const k = i * LIGHT_STRIDE;
+      lightBuf[k] = x; lightBuf[k + 1] = y; lightBuf[k + 2] = -ang / deg; lightBuf[k + 3] = len; lightBuf[k + 4] = half;
+      lightBuf[k + 5] = r; lightBuf[k + 6] = g; lightBuf[k + 7] = b;
+      // Samen even fel als één lamp.
+      lightBuf[k + 8] = Math.max(r, g, b) > 0.004 ? on / Math.sqrt(count) : 0;
+      i++;
+    }
   }
   liveLight.set(lightBuf, i);
 }

@@ -65,7 +65,8 @@ pub struct Preset {
 impl Preset {
     /// Waarde voor één armatuur en attribuut.
     pub fn get(&self, fixture: u32, a: &Attribute) -> Option<u16> {
-        self.values.get(&fixture)?.get(a).copied()
+        let m = self.values.get(&fixture)?;
+        m.get(a).or_else(|| if a.is_color_mix() { m.get(a.base()) } else { None }).copied()
     }
 
     /// Maakt de waarden voor een preset uit (uitgerekende) programmerwaarden:
@@ -150,7 +151,7 @@ impl Palettes {
             }
             if merge {
                 for (f, attrs) in values {
-                    p.values.entry(f).or_default().extend(attrs);
+                    crate::values::overlay(p.values.entry(f).or_default(), &attrs);
                 }
             } else {
                 p.values = values;
