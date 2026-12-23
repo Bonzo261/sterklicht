@@ -542,3 +542,19 @@ $("netsave").onclick = () => {
     $("neterr").textContent = e.message;
   }
 };
+
+// --- Bovenbalk passend houden --------------------------------------------------
+// Er komen soms knoppen bij (programmer, rook, Blind). Past het dan niet meer,
+// dan wordt de balk krapper, en als het moet twee regels hoog.
+{
+  const bar = document.querySelector("header");
+  const fit = () => {
+    for (let step = 0; step <= 3; step++) {
+      bar.dataset.fit = step;
+      if (bar.scrollWidth <= bar.clientWidth) return;
+    }
+  };
+  const watch = new ResizeObserver(fit);
+  watch.observe(bar);
+  for (const e of bar.children) watch.observe(e);
+}

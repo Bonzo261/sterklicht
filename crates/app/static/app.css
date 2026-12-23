@@ -570,6 +570,19 @@ header > * { flex: none; }
   .playside { width: 360px; }
   .progside { width: 480px; }
 }
+/* Past de bovenbalk niet, dan zet core.js hem stap voor stap krapper (data-fit
+   1 tot 3) en als laatste op twee regels, zodat Beheer altijd in beeld is. */
+header .status { min-width: 24px; }
+header:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) { gap: 8px; }
+header:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .brand img.word { display: none; }
+header:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .tabs { gap: 4px; margin-left: 4px; }
+header:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .tabs button { min-width: 0; padding: 0 12px; }
+header:is([data-fit="2"], [data-fit="3"]) { gap: 6px; padding: 8px 10px; }
+header:is([data-fit="2"], [data-fit="3"]) button { padding: 0 9px; font-size: 14px; }
+header:is([data-fit="2"], [data-fit="3"]) button.helpbtn { min-width: 40px; padding: 0; }
+header:is([data-fit="2"], [data-fit="3"]) #panel { display: none; }
+header[data-fit="3"] { flex-wrap: wrap; row-gap: 6px; }
+header[data-fit="3"] #adminbtn { margin-left: auto; }
 @media (max-width: 1500px) {
   .outgrid { grid-template-columns: repeat(16, minmax(0, 1fr)); }
 }

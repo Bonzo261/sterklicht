@@ -39,6 +39,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- De knop Beheer viel rechts buiten beeld als er iets in de programmer stond.
+  De bovenbalk maakt zich nu smaller, en op een klein scherm twee regels hoog.
 - Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,
   en de washes stonden smal en op strobe in plaats van breed en open.
 
