@@ -14,7 +14,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   lopen over de pixels, en op het Toneel zie je elke pixel op zijn plek.
 - **Ledstrip maken…** op Patch: aantal pixels, lengte en kleurvolgorde.
 - **3D-weergave**: knop **3D** op Toneel laat het toneel in de ruimte zien, met
-  ophangpunten, lampen, bundels en lichtvlekken, live mee met cues en effecten.
+  ophangpunten, lampen, bundels, gobo's en lichtvlekken, live mee met cues en
+  effecten.
+- **Decor** op Toneel: blokken, wanden, zuilen en poppetjes, die in 3D licht
+  vangen en schaduw geven.
+- 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
+  die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
   gebruikt hem ook.
 
@@ -26,7 +31,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
-- Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld.
+- Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,
+  en de washes stonden smal en op strobe in plaats van breed en open.
 
 ## [0.8.0] - 2026-12-23
 

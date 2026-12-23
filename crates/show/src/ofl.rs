@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::fixture::{Attribute, Channel, FixtureType, Mode, Range, FULL};
+use crate::fixture::{Attribute, Channel, FixtureType, Mode, Optics, Range, Zone, ZoneKind, FULL};
 
 /// Lees een OFL-profiel. `fallback_key` wordt gebruikt als het bestand zelf
 /// geen fabrikant/naam-sleutel heeft (bijv. de bestandsnaam).
@@ -165,7 +165,86 @@ pub fn parse(json: &str, fallback_key: &str) -> Result<FixtureType, String> {
     if modes.is_empty() {
         return Err("het profiel heeft geen modi".into());
     }
-    Ok(FixtureType { key, manufacturer, name, categories, modes })
+    let optics = optics(&v, channels, wheels, smoke);
+    Ok(FixtureType { key, manufacturer, name, categories, modes, optics })
+}
+
+/// "530deg" → 530, "59.8deg" → 60; iets anders (percentages, "wide") → None.
+fn degrees(v: &Value) -> Option<u16> {
+    let n: f64 = v.as_str()?.strip_suffix("deg")?.trim().parse().ok()?;
+    Some(n.abs().round().min(3600.0) as u16)
+}
+
+/// Pan-, tilt- en bundelhoeken, en wat de shutter en de goborotatie waar doen.
+fn optics(
+    v: &Value,
+    channels: &serde_json::Map<String, Value>,
+    wheels: Option<&serde_json::Map<String, Value>>,
+    smoke: bool,
+) -> Optics {
+    let mut o = Optics::default();
+    let lens = &v["physical"]["lens"]["degreesMinMax"];
+    if let (Some(a), Some(b)) = (lens[0].as_f64(), lens[1].as_f64()) {
+        o.beam = [a, b].map(|x| x.round().clamp(0.0, 180.0) as u16);
+    }
+    for (name, ch) in channels {
+        let attr = attribute_of(name, ch, wheels, smoke);
+        let bits = resolution(ch);
+        // Bij meer kanalen met dezelfde functie telt het eerste.
+        let (shutter, rotation) = (o.shutter.is_empty(), o.gobo_rotation.is_empty());
+        for cap in capabilities(ch) {
+            let (start, end) = (&cap["angleStart"], &cap["angleEnd"]);
+            // Hele kanaal (geen dmxRange) of een stuk ervan.
+            let (from, to) = match (cap["dmxRange"][0].as_u64(), cap["dmxRange"][1].as_u64()) {
+                (Some(a), Some(b)) => (to8(a, bits), to8(b, bits)),
+                _ => (0, 255),
+            };
+            let speed = cap["speed"].as_str().or(cap["speedStart"].as_str()).unwrap_or("");
+            match (&attr, cap["type"].as_str().unwrap_or("")) {
+                (Attribute::Pan, "Pan") | (Attribute::Tilt, "Tilt") => {
+                    if let (Some(a), Some(b)) = (degrees(start), degrees(end)) {
+                        let old = if attr == Attribute::Pan { &mut o.pan } else { &mut o.tilt };
+                        *old = (*old).max(a.abs_diff(b));
+                    }
+                }
+                (Attribute::Zoom, "Zoom") => {
+                    let angle = |x: &Value| match x.as_str() {
+                        Some("narrow") => Some(o.beam[0]),
+                        Some("wide") => Some(o.beam[1]),
+                        _ => degrees(x),
+                    };
+                    if let (Some(a), Some(b)) = (angle(start), angle(end)) {
+                        // "0 tot 360 graden" is de stand van de zoomring, geen bundel.
+                        if a != b && a.max(b) <= 180 {
+                            o.zoom = [a, b];
+                        }
+                    }
+                }
+                (Attribute::Shutter, "ShutterStrobe") if shutter => {
+                    let what = match cap["shutterEffect"].as_str().unwrap_or("") {
+                        "Open" => ZoneKind::Open,
+                        "Closed" => ZoneKind::Closed,
+                        _ => ZoneKind::Strobe,
+                    };
+                    o.shutter.push(Zone { from, to, what });
+                }
+                (Attribute::GoboRotation, "WheelRotation" | "WheelSlotRotation") if rotation => {
+                    let what = if start.is_string() || cap["angle"].is_string() {
+                        ZoneKind::Index
+                    } else if speed.contains("CCW") {
+                        ZoneKind::Ccw
+                    } else if speed.contains("CW") {
+                        ZoneKind::Cw
+                    } else {
+                        ZoneKind::Stop
+                    };
+                    o.gobo_rotation.push(Zone { from, to, what });
+                }
+                _ => {}
+            }
+        }
+    }
+    o
 }
 
 /// Welke kanalen van een modus bij welke pixel horen, en waar die pixel zit.
@@ -776,6 +855,8 @@ mod tests {
         assert!(m.is_16bit(&Attribute::Pan));
         // Standaardwaarden.
         assert_eq!(m.default_of(&Attribute::Pan), 128 * 257);
+        assert_eq!(t.optics.pan, 540);
+        assert!(t.optics.shutter.iter().any(|z| z.what == ZoneKind::Open));
         assert_eq!(m.default_of(&Attribute::Tilt), 32768);
         assert_eq!(m.default_of(&Attribute::Red), FULL);
         assert_eq!(m.default_of(&Attribute::Shutter), 201 * 257);

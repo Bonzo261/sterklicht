@@ -21,6 +21,9 @@ const PARS: [u32; 8] = [21, 22, 23, 24, 25, 26, 27, 28];
 const FRONT: [u32; 6] = [31, 32, 33, 34, 35, 36];
 const HAZER: u32 = 41;
 
+/// Shutter van de washes open: 0–3 is open, vanaf 4 knippert hij.
+const OPEN: u16 = 2 * 257;
+
 /// Procent naar een 16-bits waarde.
 fn pct(p: f64) -> u16 {
     (p / 100.0 * 65535.0).round() as u16
@@ -96,6 +99,18 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     }
     place(HAZER, -1.5, 7.0, 0.3, 90.0, None)?;
 
+    // Decor: een praktikabel, een wand, een zuil en twee mensen.
+    let decor = |name: &str, kind: &str, at: [f64; 4], size: [f64; 3], color: &str| {
+        run(json!({"op": "decor_add", "decor": {"name": name, "kind": kind,
+            "x": at[0], "y": at[1], "z": at[2], "rotation": at[3],
+            "width": size[0], "depth": size[1], "height": size[2], "color": color}}))
+    };
+    decor("Praktikabel", "block", [9.0, 4.2, 0.0, 0.0], [3.0, 2.0, 0.4], "#8a7f72")?;
+    decor("Wand", "block", [2.2, 5.6, 0.0, 340.0], [2.4, 0.1, 2.6], "#b9b2a4")?;
+    decor("Zuil", "column", [4.4, 4.0, 0.0, 0.0], [0.5, 0.5, 2.2], "#c8c4ba")?;
+    decor("Poppetje 1", "person", [6.0, 2.0, 0.0, 0.0], [0.5, 0.4, 1.75], "#8d8f99")?;
+    decor("Poppetje 2", "person", [9.0, 4.2, 0.4, 0.0], [0.5, 0.4, 1.7], "#8d8f99")?;
+
     // Groepen.
     let group = |id: u32, name: &str, list: &[u32]| -> Result<(), String> {
         sel(list)?;
@@ -148,8 +163,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     sel(&SPOTS)?;
     set("gobo", slot(70))?;
     sel(&WASHES)?;
-    set("zoom", pct(80.0))?;
-    set("shutter", slot(1))?;
+    set("zoom", pct(10.0))?; // dit profiel loopt van breed (0) naar smal
+    set("shutter", OPEN)?;
     sel(&movers)?;
     preset(21, "Gobo en breed", "beam")?;
     run(json!({"op": "clear"}))?;
@@ -166,7 +181,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     cmdline("g 3 @ 40")?;
     apply(4)?;
     cmdline("g 2")?;
-    set("shutter", slot(1))?;
+    set("shutter", OPEN)?;
     record("1", "Vooraf", 3.0)?;
     // 2: opkomst, front en amber washes.
     cmdline("g 4 @ 80")?;
@@ -255,6 +270,9 @@ mod tests {
         assert_eq!(show.name, "Testshow");
         assert_eq!(show.patch.fixtures.len(), 4 + 4 + 8 + 6 + 1);
         assert_eq!(show.stage.places.len(), 23);
+        assert_eq!(show.stage.decor.len(), 5);
+        // De spots kennen hun hoeken uit het profiel.
+        assert!(show.patch.types.iter().any(|t| t.optics.pan > 0));
         assert_eq!(show.cues.cues.len(), 6);
         assert_eq!(show.cues.cues[2].parts.len(), 1);
         assert!(!show.cues.cues[4].effects.is_empty(), "cue 5 heeft effecten");
