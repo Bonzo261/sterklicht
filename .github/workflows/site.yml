@@ -1,14 +1,14 @@
 name: Website
 
-# Bouwt de website (map site/, handleiding uit docs/handleiding.md) en zet hem
+# Bouwt de website (map site/, handleidingen uit docs/) en zet hem
 # op GitHub Pages. Bij een pull request wordt alleen gebouwd en nagekeken.
 # Eenmalig aanzetten: Settings > Pages > Source: GitHub Actions.
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/handleiding.md", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/handleiding.md", "docs/manual.en.md", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", "docs/handleiding.md", ".github/workflows/site.yml"]
+    paths: ["site/**", "docs/handleiding.md", "docs/manual.en.md", ".github/workflows/site.yml"]
   # Na een nieuwe versie: de downloadknoppen bijwerken, zodra de bestanden er staan.
   workflow_run:
     workflows: [CI]
