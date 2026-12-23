@@ -58,6 +58,7 @@ const waarden = {
 const MENU = [
   ["functies.html", "Wat het kan"],
   ["apparatuur.html", "Apparatuur"],
+  ["node.html", "Node"],
   ["eerste-show.html", "Eerste show"],
   ["handleiding/index.html", "Handleiding"],
 ];

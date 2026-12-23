@@ -77,7 +77,7 @@ opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
 
 Heb je nog geen node, dan kun je er zelf een maken van een Raspberry Pi en een
-USB-DMX-adapter, met de [Sterklicht-node](https://github.com/Bonzo261/sterklicht-node).
+USB-DMX-adapter, met de [Sterklicht-node](https://bonzo261.github.io/sterklicht/node.html).
 
 ### USB-DMX-adapter (zonder node)
 
