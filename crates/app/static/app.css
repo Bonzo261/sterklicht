@@ -368,6 +368,7 @@ fieldset.screen legend { font-weight: 700; padding: 0 6px; }
 .tabchecks { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .tabchecks .row { color: var(--text); font-size: 14px; }
 .form label.row { flex-direction: row; align-items: center; color: var(--text); font-size: 15px; }
+#ts-ltc-row button { margin-top: 8px; }
 .tabchecks .row { font-size: 14px !important; }
 
 /* Uitvoer */

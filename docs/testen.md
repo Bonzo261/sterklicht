@@ -357,6 +357,8 @@ Met andere apparaten of programma's:
 8. **OSC**: zet OSC aan en stuur vanaf een ander apparaat `/sterklicht/go` naar het adres dat er staat. Bij **Laatst ontvangen** zie je het bericht.
 9. **MIDI Show Control**: zet het aan met het juiste apparaatnummer en stuur GO voor een cue.
 10. Leer bij Bediening › MIDI-apparaten **GO naar cue** op een knop en druk erop.
+11. **LTC**: kies de bron LTC (geluidssignaal) en de goede geluidsingang. Zonder kabel staat er "geen geluid op de ingang"; met muziek erop "er komt geluid binnen, maar geen LTC". Speel een LTC-bestand af vanaf een telefoon of ander apparaat: de tijd loopt gelijk en stopt als je op pauze drukt.
+12. Trek de USB-geluidskaart eruit terwijl LTC loopt: er komt een melding en het licht blijft staan. Steek hem er weer in: na een paar tellen loopt de tijd verder.
 
 ## Test voor macro's
 

@@ -21,7 +21,7 @@ function parseClock(text) {
   return h < 24 && m < 60 && s < 60 ? [h, m, s].map(pad2).join(":") : null;
 }
 
-const TC_SOURCES = { intern: "eigen klok", mtc: "MIDI-tijdcode", artnet: "Art-Net-tijdcode" };
+const TC_SOURCES = { intern: "eigen klok", mtc: "MIDI-tijdcode", artnet: "Art-Net-tijdcode", ltc: "LTC" };
 const TC_SHOW_KEY = "sterklicht-tijdcode";
 
 function timedCues() {
@@ -38,6 +38,11 @@ function tcVisible() {
 function tcState(t) {
   const src = t.settings.source;
   if (src === "artnet" && t.artnet_error) return [t.artnet_error, true];
+  if (src === "ltc") {
+    if (t.ltc.error) return [t.ltc.error, true];
+    if (!t.ltc.sound) return [(t.seen ? "LTC staat stil" : "wacht op LTC") + ": geen geluid op de ingang", false];
+    if (!t.seen) return ["er komt geluid binnen, maar geen LTC", true];
+  }
   if (!t.seen) return ["wacht op " + TC_SOURCES[src], false];
   return [TC_SOURCES[src] + (t.running ? " loopt" : " staat stil"), false];
 }
@@ -90,6 +95,19 @@ $("tc-follow").onclick = () => send({ type: "time_follow", on: !S.time.settings.
 $("tc-record").onclick = () => send({ type: "time_record", on: !S.time.recording });
 
 // --- Beheer ----------------------------------------------------------------------
+/** Lijst van geluidsingangen; een gekozen ingang die er niet is, blijft staan. */
+function renderLtcInputs(t) {
+  const sel = $("ts-ltc"), cur = t.settings.ltc_input;
+  const list = [{ id: "", name: "Standaardingang van de computer" }, ...t.ltc.inputs];
+  if (!list.some((i) => i.id === cur)) list.push({ id: cur, name: cur + " (niet gevonden)" });
+  const key = JSON.stringify(list);
+  if (sel.dataset.key !== key) {
+    sel.dataset.key = key;
+    sel.replaceChildren(...list.map((i) => new Option(i.name, i.id)));
+    sel.value = cur;
+  }
+  if (document.activeElement !== sel) sel.value = cur;
+}
 function renderTimeAdmin() {
   const t = S.time; if (!t) return;
   const s = t.settings;
@@ -101,6 +119,8 @@ function renderTimeAdmin() {
   $("ts-follow").checked = s.follow;
   $("ts-osc").checked = s.osc;
   $("ts-msc").checked = s.msc;
+  $("ts-ltc-row").hidden = s.source !== "ltc";
+  renderLtcInputs(t);
   $("ts-rate-row").hidden = s.source !== "intern";
   $("ts-port-row").hidden = !s.osc;
   $("ts-device-row").hidden = !s.msc;
@@ -121,6 +141,7 @@ function saveTime() {
     follow: $("ts-follow").checked,
     source: $("ts-source").value,
     rate: $("ts-rate").value,
+    ltc_input: $("ts-ltc").value,
     osc: $("ts-osc").checked,
     osc_port: num("ts-port", old.osc_port),
     msc: $("ts-msc").checked,
@@ -129,5 +150,6 @@ function saveTime() {
   // Keurt de lichttafel iets af, dan weer tonen wat er echt staat.
   setTimeout(renderTimeAdmin, 400);
 }
-for (const id of ["ts-source", "ts-rate", "ts-follow", "ts-osc", "ts-port", "ts-msc", "ts-device"]) $(id).onchange = saveTime;
+for (const id of ["ts-source", "ts-rate", "ts-ltc", "ts-follow", "ts-osc", "ts-port", "ts-msc", "ts-device"]) $(id).onchange = saveTime;
+$("ts-ltc-scan").onclick = () => send({ type: "time_inputs" });
 on("admin", () => renderTimeAdmin());

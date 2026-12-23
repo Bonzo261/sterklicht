@@ -360,6 +360,9 @@ pub enum ClientMsg {
     TimeRecord {
         on: bool,
     },
+    /// Geluidsingangen voor LTC opnieuw opzoeken.
+    #[serde(rename = "time_inputs")]
+    TimeInputs,
     /// Gegevens voor het Beheer-scherm.
     #[serde(rename = "get_admin")]
     GetAdmin,
@@ -1262,6 +1265,10 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             state.time.record(on);
             ServerMsg::Time(state.time.info())
         }
+        ClientMsg::TimeInputs => {
+            state.time.scan_inputs();
+            ServerMsg::Time(state.time.info())
+        }
         ClientMsg::GetAdmin => admin_msg(state),
         ClientMsg::Quit => {
             state.quit.notify_one();
@@ -1511,6 +1518,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::UpdateRestart
             | ClientMsg::Power { .. }
             | ClientMsg::TimeSettings { .. }
+            | ClientMsg::TimeInputs
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }

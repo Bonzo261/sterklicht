@@ -668,7 +668,12 @@ sudo udevadm control --reload-rules</pre>
             <option value="intern">Eigen klok van Sterklicht</option>
             <option value="mtc">MIDI-tijdcode (MTC)</option>
             <option value="artnet">Art-Net-tijdcode</option>
+            <option value="ltc">LTC (geluidssignaal)</option>
           </select></label>
+        <div id="ts-ltc-row">
+          <label>Geluidsingang <select id="ts-ltc"></select></label>
+          <button type="button" id="ts-ltc-scan">Ingangen opnieuw zoeken</button>
+        </div>
         <label id="ts-rate-row">Beelden per seconde
           <select id="ts-rate">
             <option value="24">24 (film)</option>

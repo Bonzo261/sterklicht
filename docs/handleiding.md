@@ -660,10 +660,19 @@ Kies in **Beheer › Tijdcode en triggers** waar de tijd vandaan komt:
 | Eigen klok van Sterklicht | Je start de klok zelf, tegelijk met de muziek |
 | MIDI-tijdcode (MTC) | Een audioprogramma of recorder stuurt MTC via een MIDI-aansluiting |
 | Art-Net-tijdcode | Een mediaserver of ander programma stuurt ArtTimeCode via het netwerk |
+| LTC (geluidssignaal) | De tijdcode staat als geluid op een spoor van een recorder, speler of audioprogramma |
 
-Tijdcode als geluidssignaal (LTC) kan Sterklicht niet lezen; daar is een
-omzetter naar MTC voor nodig. MTC via de aansluiting van de BCF2000 of MIDIcon
-werkt niet: die zijn van hun eigen paneel.
+MTC via de aansluiting van de BCF2000 of MIDIcon werkt niet: die zijn van hun
+eigen paneel.
+
+**LTC aansluiten.** Verbind het tijdcodespoor met een lijningang van de computer
+of van een USB-geluidskaart en kies die bij **Geluidsingang**. Zie je de ingang
+niet, druk dan op **Ingangen opnieuw zoeken**. Links, rechts of een ander kanaal
+maakt niet uit, en de beeldsnelheid herkent Sterklicht zelf. Eronder staat of er
+geluid binnenkomt en of daar tijdcode in zit. Lukt het niet: zet de ingang
+harder of zachter, en zet ruisonderdrukking uit. LTC die achteruit loopt, wordt
+niet gelezen. Stuur LTC nooit naar de zaalspeakers: het klinkt als een harde,
+rauwe pieptoon.
 
 Op **Afspelen** toont de knop **Tijdcode** (boven de cuelijst) een vak met de
 tijd. Staan er cues op tijd in de show, dan staat het er vanzelf.

@@ -9,7 +9,7 @@ Terug naar de [README](../README.md).
 | --- | --- |
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten, en Art-Net-tijdcode ontvangen |
-| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten, MTC, MIDI Show Control en OSC lezen, en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
+| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten, MTC, LTC (geluid, via cpal), MIDI Show Control en OSC lezen, en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
 | `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), patch, groepen, presets, programmer, cuelijst, afspelen en cues op tijdcode |
 | `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
 | `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |

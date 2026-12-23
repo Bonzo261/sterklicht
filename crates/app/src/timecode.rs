@@ -1,6 +1,7 @@
 //! Cues starten op tijdcode, op een tijdstip of met een seintje van buitenaf.
 //!
-//! De tijdcode komt van de eigen klok, van MIDI (MTC) of van Art-Net. Een eigen
+//! De tijdcode komt van de eigen klok, van MIDI (MTC), van Art-Net of als
+//! geluidssignaal (LTC). Een eigen
 //! thread kijkt honderd keer per seconde of er een cue aan de beurt is; welke
 //! dat is, bepaalt [`sterklicht_show::timecode`]. Triggers van buitenaf komen
 //! binnen als OSC (UDP) of als MIDI Show Control.
@@ -11,6 +12,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use sterklicht_control::ltc::LtcMsg;
+use sterklicht_control::ltc_input::{self, AudioInput, LtcInput};
 use sterklicht_control::msc::{self, MscCmd};
 use sterklicht_control::mtc::{MtcMsg, MtcReader, QUARTERS};
 use sterklicht_control::osc::{self, OscArg, OscMsg};
@@ -26,6 +29,8 @@ use crate::web::{show_msgs, to_json, ServerMsg};
 const TICK: Duration = Duration::from_millis(10);
 /// Zo lang loopt de tijd door als er even niets binnenkomt.
 const HOLD: Duration = Duration::from_millis(300);
+/// Zo lang na het laatste geluid tellen we een ingang als stil.
+const SOUND_HOLD: Duration = Duration::from_secs(1);
 /// Zo lang blijft de MIDI-tijdcode van één apparaat gelden boven die van een ander.
 const PORT_HOLD: Duration = Duration::from_secs(1);
 
@@ -39,6 +44,8 @@ pub enum Source {
     /// MIDI Time Code van een MIDI-apparaat.
     Mtc,
     Artnet,
+    /// Tijdcode als geluidssignaal.
+    Ltc,
 }
 
 /// Bewaarde instellingen.
@@ -50,6 +57,8 @@ pub struct TimeSettings {
     pub source: Source,
     /// Beelden per seconde van de eigen klok.
     pub rate: Rate,
+    /// Geluidsingang voor LTC; leeg is de standaardingang.
+    pub ltc_input: String,
     pub osc: bool,
     pub osc_port: u16,
     pub msc: bool,
@@ -63,6 +72,7 @@ impl Default for TimeSettings {
             follow: true,
             source: Source::Intern,
             rate: Rate::Fps25,
+            ltc_input: String::new(),
             osc: false,
             osc_port: 8000,
             msc: false,
@@ -180,6 +190,19 @@ struct Inner {
     last: Option<String>,
     osc_error: Option<String>,
     artnet_error: Option<String>,
+    ltc: LtcState,
+}
+
+/// Hoe het met de geluidsingang gaat.
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+pub struct LtcState {
+    pub inputs: Vec<AudioInput>,
+    /// Komt er geluid binnen?
+    pub sound: bool,
+    pub error: Option<String>,
+    /// De ingangen moeten opnieuw worden opgezocht.
+    #[serde(skip)]
+    scan: bool,
 }
 
 /// Wat de schermen over de tijd weten.
@@ -196,6 +219,7 @@ pub struct TimeInfo {
     pub last: Option<String>,
     pub osc_error: Option<String>,
     pub artnet_error: Option<String>,
+    pub ltc: LtcState,
 }
 
 /// Tijdcode en triggers van buitenaf.
@@ -226,6 +250,7 @@ impl TimeCtl {
         if settings.source != i.settings.source {
             i.external = None;
             i.artnet_error = None;
+            i.ltc = LtcState { scan: true, ..Default::default() };
             i.chase.forget();
             i.record = None;
         }
@@ -241,6 +266,11 @@ impl TimeCtl {
         let mut i = self.lock();
         i.settings.follow = on;
         i.settings.clone()
+    }
+
+    /// Zoekt de geluidsingangen opnieuw op.
+    pub fn scan_inputs(&self) {
+        self.lock().ltc.scan = true;
     }
 
     pub fn record(&self, on: bool) {
@@ -259,6 +289,7 @@ impl TimeCtl {
             last: i.last.clone(),
             osc_error: i.osc_error.clone(),
             artnet_error: i.artnet_error.clone(),
+            ltc: i.ltc.clone(),
             settings: i.settings.clone(),
         }
     }
@@ -368,6 +399,21 @@ impl TimeCtl {
             None => None,
         };
         i.external = Some(External { code, rate: Rate::from_code(t.rate), at: now, moved });
+    }
+
+    /// Een LTC-beeld dat op `end` afgelopen was.
+    fn ltc(&self, m: LtcMsg, end: Instant, now: Instant) {
+        let (LtcMsg::Running(t) | LtcMsg::Still(t)) = m;
+        let running = matches!(m, LtcMsg::Running(_));
+        let Some(code) = TimeCode::new(t.h, t.m, t.s, t.f) else { return };
+        let rate = Rate::from_code(t.rate);
+        // De tijd hoort bij het begin van het beeld.
+        let age = if running { 1.0 / rate.fps() } else { 0.0 };
+        let at = end.checked_sub(Duration::from_secs_f64(age)).unwrap_or(end);
+        let mut i = self.lock();
+        if i.settings.source == Source::Ltc {
+            i.external = Some(External { code, rate, at, moved: running.then_some(now) });
+        }
     }
 
     fn msc(&self, m: msc::Msc) -> Vec<ServerMsg> {
@@ -530,6 +576,8 @@ pub fn spawn(ctl: TimeCtl, screens: broadcast::Sender<String>) {
     start("tijd", Box::new(move || run_clock(c, tx)));
     let c = ctl.clone();
     start("artnet-tijd", Box::new(move || run_artnet(c)));
+    let c = ctl.clone();
+    start("ltc", Box::new(move || run_ltc(c)));
     start("osc", Box::new(move || run_osc(ctl, screens)));
 }
 
@@ -569,6 +617,66 @@ fn run_artnet(ctl: TimeCtl) {
         let failed = error.is_some();
         ctl.lock().artnet_error = error;
         if failed {
+            thread::sleep(Duration::from_secs(2));
+        }
+    }
+}
+
+fn run_ltc(ctl: TimeCtl) {
+    // De open ingang, met de naam waarmee hij gekozen is.
+    let mut input: Option<(String, LtcInput)> = None;
+    let mut heard: Option<Instant> = None;
+    loop {
+        let (s, scan) = {
+            let mut i = ctl.lock();
+            let on = i.settings.source == Source::Ltc;
+            (i.settings.clone(), on && std::mem::take(&mut i.ltc.scan))
+        };
+        if s.source != Source::Ltc {
+            (input, heard) = (None, None);
+            thread::sleep(Duration::from_millis(300));
+            continue;
+        }
+        if scan {
+            let found = ltc_input::inputs();
+            ctl.lock().ltc.inputs = found;
+        }
+        if input.as_ref().is_some_and(|(id, _)| *id != s.ltc_input) {
+            (input, heard) = (None, None);
+        }
+        let result = match &input {
+            Some((_, open)) => open.poll(Duration::from_millis(200)),
+            None => LtcInput::open(&s.ltc_input).map(|open| {
+                log::info!(
+                    "LTC luistert op {}",
+                    if s.ltc_input.is_empty() { "de standaardingang" } else { &s.ltc_input }
+                );
+                input = Some((s.ltc_input.clone(), open));
+                None
+            }),
+        };
+        let now = Instant::now();
+        if input.as_ref().is_some_and(|(_, open)| open.heard()) {
+            heard = Some(now);
+        }
+        let error = match result {
+            Ok(got) => {
+                if let Some((m, end)) = got {
+                    ctl.ltc(m, end, now);
+                }
+                None
+            }
+            Err(e) => Some(e),
+        };
+        let failed = error.is_some();
+        {
+            let mut i = ctl.lock();
+            i.ltc.sound = !failed && heard.is_some_and(|h| now - h < SOUND_HOLD);
+            i.ltc.error = error;
+        }
+        if failed {
+            // Misschien is het kabeltje eruit: straks opnieuw proberen.
+            input = None;
             thread::sleep(Duration::from_secs(2));
         }
     }
@@ -767,6 +875,23 @@ mod tests {
         // Zelfde tijd blijven sturen is stilstaan.
         c.artnet(at(10, 0), t + secs(5.0));
         assert!(!c.now(&c.lock(), t + secs(5.0)).1);
+    }
+
+    #[test]
+    fn ltc_tijdcode() {
+        let c = ctl();
+        let t = Instant::now();
+        let at = |s: u8, f: u8| sterklicht_control::mtc::MtcTime { h: 0, m: 0, s, f, rate: 1 };
+        c.ltc(LtcMsg::Running(at(5, 0)), t, t);
+        assert!(c.lock().external.is_none(), "bron staat nog op de eigen klok");
+        with(&c, |s| s.source = Source::Ltc);
+        c.ltc(LtcMsg::Still(at(6, 0)), t, t);
+        c.tick(t, NOON);
+        assert_eq!((c.info().seen, cue(&c).as_str()), (true, ""));
+        // Beeld 9:24 is net afgelopen: het is nu dus precies 10 seconden.
+        c.ltc(LtcMsg::Running(at(9, 24)), t, t);
+        c.tick(t + secs(0.001), NOON);
+        assert_eq!(cue(&c), "3");
     }
 
     #[test]

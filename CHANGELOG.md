@@ -10,7 +10,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 - **Cues op tijdcode**: zet de Start van een cue op Tijdcode en hij start
   vanzelf als de tijd voorbijkomt. De tijd komt van de eigen klok van
-  Sterklicht, van MIDI-tijdcode (MTC) of van Art-Net-tijdcode. Spoel je, dan
+  Sterklicht, van MIDI-tijdcode (MTC), van Art-Net-tijdcode of als geluid
+  (LTC) via een geluidsingang. Spoel je, dan
   gaat de cuelijst mee. Met **Tijden opnemen** druk je één keer mee op GO en
   staan alle tijden erin.
 - **Cues op een tijdstip**: een cue start elke dag op bijvoorbeeld 19:45.
