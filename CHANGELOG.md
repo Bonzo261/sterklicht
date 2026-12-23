@@ -13,6 +13,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   effecten.
 - **Decor** op Toneel: blokken, wanden, zuilen en poppetjes, die in 3D licht
   vangen en schaduw geven.
+- **Richten** in 3D: tik een plek op het toneel aan en de gekozen moving heads
+  draaien erheen.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht

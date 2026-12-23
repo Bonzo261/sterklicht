@@ -278,6 +278,15 @@ mod tests {
         assert!(!show.cues.cues[4].effects.is_empty(), "cue 5 heeft effecten");
         assert_eq!(show.submasters.list.len(), 4);
         assert_eq!(show.macros.list.len(), 2);
+        // Richten vanuit 3D: alles of niets, en met Oops weer weg.
+        let c = ShowControl::new(show.clone(), None, 1);
+        let aim = |text: &str| c.apply(serde_json::from_str(text).unwrap());
+        assert!(aim(r#"{"op":"aim","aims":[{"fixture":1,"pan":100,"tilt":200},{"fixture":31,"pan":1,"tilt":1}]}"#).is_err());
+        assert!(c.programmer().values.is_empty(), "31 is een dimmer: ook lamp 1 blijft staan");
+        aim(r#"{"op":"aim","aims":[{"fixture":1,"pan":100,"tilt":200},{"fixture":2,"pan":300,"tilt":400}]}"#).unwrap();
+        assert_eq!(c.programmer().values.len(), 2);
+        aim(r#"{"op":"undo"}"#).unwrap();
+        assert!(c.programmer().values.is_empty());
         // Het bestand gaat heen en terug.
         Show::from_json(&show.to_json()).unwrap();
     }
