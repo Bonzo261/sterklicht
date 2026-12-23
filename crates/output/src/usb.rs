@@ -968,6 +968,15 @@ impl DmxOutput for UsbDmxOutput {
             None => Ok(()),
         }
     }
+
+    fn is_own(&self) -> bool {
+        true
+    }
+
+    /// De adapter herhaalt zelf het laatste frame: zet hem dus op nul.
+    fn standby(&mut self, _universes: &[u16]) {
+        let _ = self.send(self.universe, &[0; CHANNELS]);
+    }
 }
 
 /// Hoe vaak een Open-DMX-frame wordt verstuurd (circa 40 Hz).

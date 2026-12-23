@@ -162,6 +162,11 @@ impl DmxOutput for SacnOutput {
         self.send_packet(universe, 0, data)
     }
 
+    /// Meldt de stroom af, zodat ontvangers direct naar de andere computer luisteren.
+    fn standby(&mut self, universes: &[u16]) {
+        self.shutdown(universes);
+    }
+
     /// E1.31 vraagt bij stoppen drie pakketten met "stream terminated".
     fn shutdown(&mut self, universes: &[u16]) {
         let empty = [0u8; CHANNELS];

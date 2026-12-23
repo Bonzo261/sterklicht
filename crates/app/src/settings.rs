@@ -98,6 +98,8 @@ pub struct Settings {
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,
+    /// Reservecomputer: rol en koppeling (Beheer > Reservecomputer).
+    pub reserve: crate::reserve::ReserveSettings,
     /// Goedgekeurde tablets.
     pub devices: Vec<crate::pairing::Device>,
 }

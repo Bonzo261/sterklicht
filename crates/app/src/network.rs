@@ -103,7 +103,8 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
 }
 
 /// Bouwt de uitgangen volgens een plan. Fouten komen bij de meldingen.
-pub fn build_outputs(plan: &mut Plan) -> Vec<Box<dyn DmxOutput>> {
+/// `priority`: prioriteit op sACN.
+pub fn build_outputs(plan: &mut Plan, priority: u8) -> Vec<Box<dyn DmxOutput>> {
     let mut outputs: Vec<Box<dyn DmxOutput>> = Vec::new();
     if let Some(target) = plan.artnet {
         match ArtNetOutput::new(target, plan.bind) {
@@ -114,7 +115,7 @@ pub fn build_outputs(plan: &mut Plan) -> Vec<Box<dyn DmxOutput>> {
         }
     }
     if let Some(unicast) = plan.sacn {
-        match SacnOutput::new(unicast, plan.bind, 100) {
+        match SacnOutput::new(unicast, plan.bind, priority) {
             Ok(o) => outputs.push(Box::new(o)),
             Err(e) => {
                 plan.warnings.push(tr!("sACN kan niet starten: {e}" => "sACN cannot start: {e}"))

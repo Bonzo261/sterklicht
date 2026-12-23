@@ -4,7 +4,7 @@
 //! zet, zie je meteen op het toneel. Met `clear` gaat de programmer leeg en
 //! neemt de cuelijst het weer over.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sterklicht_lang::tr;
 
 use crate::command::{self, Action, Command, Item};
@@ -13,7 +13,8 @@ use crate::fixture::{Attribute, Mode};
 use crate::palette::PresetKind;
 use crate::values::{from_percent, overlay, put, Value, Values};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Programmer {
     /// Geselecteerde armaturen, in de volgorde van selecteren.
     pub selection: Vec<u32>,

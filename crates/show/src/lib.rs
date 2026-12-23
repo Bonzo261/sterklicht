@@ -15,6 +15,7 @@
 //! - [`timecode`]: cues op tijdcode of op een tijdstip;
 //! - [`file`]: het show-bestand opslaan en openen.
 
+pub mod ago;
 pub mod command;
 pub mod cue;
 pub mod effect;

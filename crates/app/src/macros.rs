@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sterklicht_show::macros::{Macro, MacroStep, MAX_SECONDS};
 use sterklicht_show::FULL;
 use tokio::sync::broadcast;
@@ -23,19 +23,20 @@ const TICK: Duration = Duration::from_millis(20);
 const SCREENS: Duration = Duration::from_millis(60);
 
 /// Welke fader een macro beweegt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Fader {
     Sub(u32),
     Grandmaster,
 }
 
 /// Een fader die onderweg is.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Fade {
     /// De macro die hem beweegt.
     pub owner: u32,
     pub from: u16,
     pub to: u16,
+    #[serde(with = "sterklicht_show::ago")]
     pub start: Instant,
     pub seconds: f64,
 }
@@ -53,7 +54,7 @@ impl Fade {
 }
 
 /// Een macro die loopt.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Run {
     id: u32,
     name: String,
@@ -61,6 +62,7 @@ struct Run {
     steps: Vec<MacroStep>,
     next: usize,
     /// Wanneer de volgende stap aan de beurt is.
+    #[serde(with = "sterklicht_show::ago")]
     at: Instant,
 }
 
@@ -73,12 +75,28 @@ pub struct Due {
 }
 
 /// Alle lopende macro's.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Runner {
     runs: Vec<Run>,
+    /// Als lijst: een fader kan geen sleutel in JSON zijn.
+    #[serde(with = "fade_list")]
     pub fades: BTreeMap<Fader, Fade>,
     /// Stappen die niet lukten, voor de schermen.
+    #[serde(skip)]
     pub errors: Vec<String>,
+}
+
+mod fade_list {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(m: &BTreeMap<Fader, Fade>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq(m)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<Fader, Fade>, D::Error> {
+        Ok(Vec::<(Fader, Fade)>::deserialize(d)?.into_iter().collect())
+    }
 }
 
 /// Een lopende macro, voor de schermen.

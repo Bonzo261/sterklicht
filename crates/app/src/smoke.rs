@@ -8,7 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 use sterklicht_lang::tr;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sterklicht_show::ago;
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{Attribute, Levels, Show, SmokeKind, FULL};
 
@@ -17,25 +18,68 @@ use sterklicht_show::{Attribute, Levels, Show, SmokeKind, FULL};
 /// verbinding weg, dan stopt de rook vanzelf.
 const HOLD_TIMEOUT: Duration = Duration::from_millis(1200);
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Smoke {
     /// Noodstop: alle rook op 0 tot je hem weer loslaat.
     pub stop: bool,
     /// Na het starten doen rookwaarden uit de cuelijst pas mee na de eerste GO.
     pub armed: bool,
+    #[serde(with = "timed")]
     burst: Option<(Burst, Instant)>,
+    #[serde(with = "timed")]
     timer: Option<(Timer, Instant)>,
     /// Laatste bericht "vasthouden" en sinds wanneer.
+    /// Gaat niet mee naar een reservecomputer: na het overnemen moet iemand de
+    /// knop daar opnieuw indrukken.
+    #[serde(skip)]
     hold: Option<(Instant, Instant)>,
     /// Vasthouden van een MIDI-knop: blijft aan tot loslaten (of de maximale duur).
+    #[serde(skip)]
     latched: bool,
     /// Sinds wanneer elke rookmachine rook krijgt uit de show.
+    #[serde(with = "since")]
     since: BTreeMap<u32, Instant>,
     /// Afgekapt na de maximale duur, tot de waarde weer 0 is.
     cut: BTreeSet<u32>,
     /// Laatst uitgestuurde rook per machine.
     last: BTreeMap<u32, u16>,
     pub note: Option<String>,
+}
+
+/// Een instelling met zijn begintijd, als "zoveel seconden geleden".
+mod timed {
+    use super::*;
+    use serde::{de::DeserializeOwned, Deserializer, Serializer};
+
+    pub fn serialize<T: Serialize, S: Serializer>(
+        v: &Option<(T, Instant)>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        v.as_ref().map(|(x, t)| (x, ago::seconds(*t))).serialize(s)
+    }
+
+    pub fn deserialize<'de, T: DeserializeOwned, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<(T, Instant)>, D::Error> {
+        Ok(Option::<(T, f64)>::deserialize(d)?.map(|(x, s)| (x, ago::instant(s))))
+    }
+}
+
+/// Begintijden per machine.
+mod since {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(m: &BTreeMap<u32, Instant>, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_map(m.iter().map(|(k, t)| (k, ago::seconds(*t))))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<BTreeMap<u32, Instant>, D::Error> {
+        let m = BTreeMap::<u32, f64>::deserialize(d)?;
+        Ok(m.into_iter().map(|(k, s)| (k, ago::instant(s))).collect())
+    }
 }
 
 /// Wat de schermen over de rook moeten weten.
@@ -69,6 +113,17 @@ pub fn machines(show: &Show) -> Vec<(u32, SmokeKind)> {
 }
 
 impl Smoke {
+    /// Een kopie om te versturen. De timer begint bij zijn laatste rondje, zodat
+    /// hij klopt op een computer die nog niet zo lang aan staat.
+    pub fn snapshot(&self, now: Instant) -> Smoke {
+        let mut s = self.clone();
+        if let Some((t, start)) = &mut s.timer {
+            let past = now.saturating_duration_since(*start).as_secs_f64();
+            *start = ago::instant(past % t.every);
+        }
+        s
+    }
+
     pub fn burst(&mut self, b: Burst, now: Instant) -> Result<(), String> {
         self.check_stop()?;
         self.burst = Some((b.clamp(), now));

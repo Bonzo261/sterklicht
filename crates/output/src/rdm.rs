@@ -112,18 +112,25 @@ impl<'de> Deserialize<'de> for Uid {
     }
 }
 
+/// De naam van deze computer (leeg als die niet te vinden is).
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
 /// UID waarmee Sterklicht zich meldt. 0x7FF0 is door ESTA gereserveerd voor
 /// eigen en proefapparatuur; het apparaatdeel komt uit de computernaam, zodat
 /// twee lichttafels in één netwerk elkaar niet in de weg zitten.
 pub fn controller_uid() -> Uid {
-    let name = std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
-        .unwrap_or_default();
+    let name = host_name();
     // FNV-1a: klein en altijd hetzelfde.
     let mut h: u32 = 0x811c_9dc5;
-    for b in name.trim().bytes() {
+    for b in name.bytes() {
         h ^= b as u32;
         h = h.wrapping_mul(0x0100_0193);
     }

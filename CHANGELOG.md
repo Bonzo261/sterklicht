@@ -26,6 +26,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   vangen en schaduw geven.
 - **Richten** in 3D: tik een plek op het toneel aan en de gekozen moving heads
   draaien erheen.
+- **Reservecomputer**: een tweede computer loopt mee met de show en neemt het
+  licht over als de eerste uitvalt, op hetzelfde punt in de cue, met faders,
+  programmer, effecten en macro's. Koppelen doe je in Beheer ›
+  Reservecomputer. Met een knop geef je het licht zonder sprong over.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht

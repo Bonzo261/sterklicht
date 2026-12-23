@@ -307,8 +307,9 @@ function renderStatus(outputs) {
   const s = $("status"); s.replaceChildren();
   if (!outputs.length) { s.textContent = tx("Geen uitgang actief: er gaat geen DMX naar buiten"); return; }
   for (const o of outputs) {
-    const text = o.name + (o.ok ? "" : ": " + (o.error || tx("fout")));
-    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }), text));
+    // Als reserve stuurt een netwerkuitgang niet: geen groen bolletje.
+    const text = o.name + (o.standby ? tx(" (stuurt nu niet)") : o.ok ? "" : ": " + (o.error || tx("fout")));
+    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.standby ? "" : o.ok ? "ok" : "bad") }), text));
   }
 }
 on("status", (m) => renderStatus(m.outputs));
