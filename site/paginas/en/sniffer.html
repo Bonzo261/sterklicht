@@ -1,0 +1,43 @@
+titel: Art-Net Sniffer
+uitleg: Free Android app that shows whether Art-Net and sACN are arriving: per universe, per channel and with missed packets.
+nl: sniffer.html
+
+<div class="tekst breedtekst">
+<h1>Sterklicht Art-Net Sniffer</h1>
+<p class="inleiding">A free Android app that shows whether the DMX signal is getting onto your network. Useful when a node does nothing and you want to know whether the cause is Sterklicht, the network or the node.</p>
+<p class="knoppen"><a class="knop geel" href="https://github.com/Bonzo261/sterklicht-artnet-sniffer/releases/latest/download/sterklicht-artnet-sniffer.apk">Download for Android</a> <a href="https://github.com/Bonzo261/sterklicht-artnet-sniffer">Source code on GitHub</a></p>
+<p class="let">The app is still in Dutch, but the numbers and channels speak for themselves.</p>
+
+<h2 id="see">What you see</h2>
+<div class="metbeeld"><beeld naam="sniffer" alt="The Art-Net Sniffer on a phone: receiving Art-Net and sACN, 176 packets per second, none missed, with the values per channel">
+<div><div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Is it arriving?</th><td>At the top you see in large print whether the app is receiving Art-Net and sACN, from which computer and how many universes.</td></tr>
+<tr><th scope="row">Missed packets</th><td>Sterklicht sends 44 packets per second per universe. The app counts what arrives, what is missing and what comes in out of order.</td></tr>
+<tr><th scope="row">All channels</th><td>The 512 channels of a universe, in per cent or from 0 to 255. A channel that has just changed gets a yellow outline. <strong>Vastzetten</strong> (hold) freezes the picture.</td></tr>
+<tr><th scope="row">Warnings</th><td>For example when two computers send to the same universe, or when far fewer packets arrive than normal.</td></tr>
+</tbody></table></div>
+<p>The app only listens and never sends DMX itself.</p>
+</div></div>
+
+<h2 id="install">Installing</h2>
+<ol class="stappen">
+<li><h3>Download the app</h3><p>Open this page on your phone or tablet and press <strong>Download for Android</strong>. You need Android 8 or later.</p></li>
+<li><h3>Open the file</h3><p>The app is not in the Play Store. If Android asks whether to allow apps from this source, allow it. You install a new version over the old one.</p></li>
+</ol>
+
+<h2 id="use">Getting a signal</h2>
+<ol class="stappen">
+<li><h3>Use the same network</h3><p>Connect the phone to the network of the computer that runs Sterklicht. If your nodes are on their own network with addresses like 2.x.x.x, the phone has to be on that network too.</p></li>
+<li><h3>Turn on the output</h3><p>In Sterklicht, go to <strong>Settings</strong> › <strong>Network</strong> › <strong>Set up outputs…</strong> and choose the network card of that network. Turn on Art-Net, sACN or both.</p></li>
+<li><h3>Nothing coming in? Send straight to the phone</h3><p>Many Wi-Fi routers handle broadcast and multicast badly. In that case choose <strong>To one node</strong> and enter the IP address shown at the bottom of the app. Change it back after the test, or your nodes will get no signal.</p></li>
+</ol>
+<p>Keep the app in the foreground, because it does not listen in the background. It sees sACN multicast for universes 1 to 16.</p>
+
+<h2 id="result">What the result means</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">The app receives, the light does nothing</th><td>Sterklicht is sending correctly. Look at the node: the universe, the network and the DMX cable.</td></tr>
+<tr><th scope="row">The app receives nothing</th><td>Check that the output is on, that you chose the right network card and that the phone is on the same network.</td></tr>
+<tr><th scope="row">Many packets are missing</th><td>This is often down to the Wi-Fi of the phone. A node with a network cable is not affected.</td></tr>
+</tbody></table></div>
+<p>Something not working? <a href="https://github.com/Bonzo261/sterklicht-artnet-sniffer/issues">Let us know on GitHub</a>.</p>
+</div>
