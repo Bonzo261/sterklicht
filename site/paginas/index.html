@@ -1,0 +1,123 @@
+titel: Sterklicht
+uitleg: Gratis lichttafel-software voor kleine theaters, voor Windows en Linux. Cuelijst, effecten, Live licht en een Nederlandse handleiding.
+klas: thuis
+script: toneel.js
+
+<section class="held">
+  <div class="heldtekst">
+    <h1>Lichttafel-software voor kleine theaters</h1>
+    <p>Sterklicht stuurt je lampen aan vanaf een gewone pc of laptop, met een cuelijst, effecten en een tekening waarop je ziet waar het licht valt. Gratis, open source en helemaal in het Nederlands.</p>
+    <p class="knoppen"><a class="knop geel" href="downloaden.html">Downloaden</a> <a class="knop" href="eerste-show.html">Maak je eerste show</a></p>
+    <p class="stil">{{versieregel}}. Voor Windows en Linux.</p>
+  </div>
+  <div class="heldtoneel">
+<svg id="toneel" viewBox="0 0 900 640" role="img" aria-label="Een toneel met twee trekken lampen, een deur, een tafel en een acteur. De kleuren volgen de cue.">
+<defs>
+<linearGradient id="naarbeneden" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+<linearGradient id="naarboven" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+<linearGradient id="doek" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0d12"/><stop offset="1" stop-color="#1b1e2a"/></linearGradient>
+<linearGradient id="vloer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1c24"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+<radialGradient id="plas"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".6" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="m-neer" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="640"><rect y="60" width="900" height="520" fill="url(#naarbeneden)"/></mask>
+<mask id="m-op" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="640"><rect y="70" width="900" height="360" fill="url(#naarboven)"/></mask>
+<mask id="m-plas" maskUnits="userSpaceOnUse" x="0" y="400" width="900" height="240"><rect y="400" width="900" height="240" fill="url(#plas)"/></mask>
+</defs>
+<rect x="70" y="60" width="760" height="370" fill="url(#doek)"/>
+<g mask="url(#m-op)" class="licht">
+<path class="horizon" style="--i:0" d="M91 430 L29 70 H205 L143 430Z"/>
+<path class="horizon" style="--i:1" d="M186 430 L124 70 H300 L238 430Z"/>
+<path class="horizon" style="--i:2" d="M281 430 L219 70 H395 L333 430Z"/>
+<path class="horizon" style="--i:3" d="M376 430 L314 70 H490 L428 430Z"/>
+<path class="horizon" style="--i:4" d="M471 430 L409 70 H585 L523 430Z"/>
+<path class="horizon" style="--i:5" d="M566 430 L504 70 H680 L618 430Z"/>
+<path class="horizon" style="--i:6" d="M661 430 L599 70 H775 L713 430Z"/>
+<path class="horizon" style="--i:7" d="M756 430 L694 70 H870 L808 430Z"/>
+</g>
+<path d="M70 430H830L900 640H0Z" fill="url(#vloer)"/>
+<g mask="url(#m-plas)" class="licht"><rect class="wash" y="430" width="900" height="210"/></g>
+<g fill="#07080a"><path d="M150 235h112v210H150zm12 12v198h88V247z" fill-rule="evenodd"/><path d="M162 247l58 14v196l-58-12z"/><circle cx="211" cy="358" r="4" fill="#2a2d33"/></g>
+<path d="M90 92H810M90 106H810" stroke="#4a4e59" stroke-width="3"/><path d="M90 92l14 14l14 -14M118 92l14 14l14 -14M146 92l14 14l14 -14M174 92l14 14l14 -14M202 92l14 14l14 -14M230 92l14 14l14 -14M258 92l14 14l14 -14M286 92l14 14l14 -14M314 92l14 14l14 -14M342 92l14 14l14 -14M370 92l14 14l14 -14M398 92l14 14l14 -14M426 92l14 14l14 -14M454 92l14 14l14 -14M482 92l14 14l14 -14M510 92l14 14l14 -14M538 92l14 14l14 -14M566 92l14 14l14 -14M594 92l14 14l14 -14M622 92l14 14l14 -14M650 92l14 14l14 -14M678 92l14 14l14 -14M706 92l14 14l14 -14M734 92l14 14l14 -14M762 92l14 14l14 -14M790 92l14 14l14 -14" stroke="#343842" stroke-width="2" fill="none"/>
+<g mask="url(#m-neer)" class="licht">
+<path class="spot" d="M234 124L144 520H268L246 124Z"/>
+<path class="spot" d="M374 124L408 520H532L386 124Z"/>
+<path class="spot" d="M514 124L408 520H532L526 124Z"/>
+<path class="spot" d="M654 124L578 520H702L666 124Z"/>
+</g>
+<path d="M229 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M369 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M509 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M649 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<g class="licht"><ellipse class="spot" cx="206" cy="520" rx="62" ry="13" fill-opacity=".5"/><ellipse class="spot" cx="470" cy="520" rx="62" ry="13" fill-opacity=".5"/><ellipse class="spot" cx="640" cy="520" rx="62" ry="13" fill-opacity=".5"/></g>
+<g class="decor"><path d="M560 470h170v9H560zM574 479h9v74h-9zM707 479h9v74h-9zM752 420h8v133h-8zM752 494h56v8h-56zM800 502h8v51h-8z" fill="#0a0b0e"/><path d="M618 470c0-24 6-30 6-44h14c0 14 6 20 6 44z" fill="#0a0b0e"/>
+<path d="M470 344c-12 0-20 9-20 21 0 8 3 15 8 19v7c-17 4-26 13-28 29l-7 62c-1 7 9 9 11 2l7-38 2 40-5 72h20l9-66h6l9 66h20l-5-72 1-47 13 20c3 4 7 6 12 5l38-8c7-2 5-11-2-10l-34 4-20-41c-5-10-13-14-23-16v-7c5-4 8-11 8-19 0-12-8-23-20-23z" fill="#0a0b0e"/></g>
+<g class="licht front" style="mix-blend-mode:normal"><path d="M559 469h172M752 419h8M753 493h55" stroke="currentColor" stroke-width="2"/><path d="M450 366c0-13 8-22 20-22s20 9 20 22M430 421c2-17 11-26 28-30M482 391c11 2 18 7 23 16l20 41" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M150 235h112" stroke="currentColor" stroke-width="2"/></g>
+<g mask="url(#m-neer)" class="licht">
+<path class="wash" d="M140 88L15 590H285L160 88Z"/>
+<path class="wash" d="M340 88L215 590H485L360 88Z"/>
+<path class="wash" d="M540 88L415 590H685L560 88Z"/>
+<path class="wash" d="M740 88L615 590H885L760 88Z"/>
+</g>
+<path d="M40 48H860M40 64H860" stroke="#4a4e59" stroke-width="3"/><path d="M40 48l16 16l16 -16M72 48l16 16l16 -16M104 48l16 16l16 -16M136 48l16 16l16 -16M168 48l16 16l16 -16M200 48l16 16l16 -16M232 48l16 16l16 -16M264 48l16 16l16 -16M296 48l16 16l16 -16M328 48l16 16l16 -16M360 48l16 16l16 -16M392 48l16 16l16 -16M424 48l16 16l16 -16M456 48l16 16l16 -16M488 48l16 16l16 -16M520 48l16 16l16 -16M552 48l16 16l16 -16M584 48l16 16l16 -16M616 48l16 16l16 -16M648 48l16 16l16 -16M680 48l16 16l16 -16M712 48l16 16l16 -16M744 48l16 16l16 -16M776 48l16 16l16 -16M808 48l16 16l16 -16M840 48l16 16l16 -16" stroke="#343842" stroke-width="2" fill="none"/>
+<path d="M133 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M333 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M533 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M733 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<g mask="url(#m-plas)" class="licht"><ellipse class="front" cx="450" cy="560" rx="400" ry="70" fill-opacity=".55"/></g>
+<path d="M0 0H64C52 170 60 400 40 640H0ZM900 0H836C848 170 840 400 860 640H900Z" fill="#070809"/><path d="M22 0C16 200 24 420 14 640M44 0C36 200 42 420 28 640M878 0C884 200 876 420 886 640M856 0C864 200 858 420 872 640" stroke="#16181d" stroke-width="3" fill="none"/><path d="M0 0H900V30Q450 46 0 30Z" fill="#070809"/>
+</svg>
+    <div class="speel" role="group" aria-label="Probeer de cuelijst">
+      <div class="cue" aria-live="polite"><b id="cuenr">3</b><span><strong id="cuenaam">Dialoog</strong><i><i id="cuebalk"></i></i><small id="cuevolg">Volgende: 4 Rood</small></span></div>
+      <button type="button" id="back">Back</button>
+      <button type="button" id="go">GO</button>
+    </div>
+  </div>
+</section>
+
+<section class="band wit">
+  <div class="breed standen">
+    <div class="kop"><h2>Van lege patch tot voorstelling</h2><p>Sterklicht werkt zoals een grote lichttafel, met een commandoregel, een programmer en een cuelijst met tracking. Je wisselt tussen drie standen, en elke stand toont alleen wat je dan nodig hebt.</p></div>
+    <article><beeld naam="ophangpunten" alt="Toneel in Sterklicht: trekken en zaalbrug van bovenaf, met de bundels van de lampen in kleur">
+      <h3>Opbouwen</h3><p>Zoek je lampen op tussen honderden armaturen en teken je trekken, bruggen en torens. Met Live licht zie je op de tekening waar elke bundel valt.</p></article>
+    <article><beeld naam="programmeren" alt="Programmeren in Sterklicht: lampen als tegels, groepen, kleurpresets en een kleurenwiel">
+      <h3>Programmeren</h3><p>Tik lampen aan of typ <code>1 thru 4 @ 70</code>. Pas je later een preset aan, dan veranderen alle cues die hem gebruiken mee.</p></article>
+    <article><beeld naam="afspelen" alt="Afspelen in Sterklicht: de cuelijst met een grote GO-knop, rook en macro's">
+      <h3>Spelen</h3><p>Eén grote GO, je notities per cue in beeld en submasters bij de hand. Na een herstart gaat Sterklicht verder bij de cue waar hij was.</p></article>
+  </div>
+</section>
+
+<section class="band navy">
+  <div class="breed twee">
+    <div><h2>Bediening met echte knoppen</h2>
+      <p>Sluit een Behringer BCF2000 met motorfaders aan, een Elgato Stream Deck of een Elation MIDIcon. Sterklicht herkent ze zelf en laat op een tekening zien wat elke knop doet.</p>
+      <p>Met je telefoon loop je het toneel op om lampen te stellen. Een inspeciënt krijgt desgewenst alleen de cuelijst.</p>
+      <p class="knoppen"><a class="knop" href="apparatuur.html">Welke apparatuur werkt</a></p></div>
+    <div class="stapel"><beeld naam="bcf2000" alt="De BCF2000 in Sterklicht, met bij elke fader en knop de functie"><beeld naam="tablet-cues" alt="De cuelijst op een telefoon, met GO, Back en Pause"></div>
+  </div>
+</section>
+
+<section class="band vlakband">
+  <div class="breed twee node">
+    <div class="stapel"><beeld naam="node-kanalen" alt="De webpagina van de Sterklicht-node, met alle DMX-kanalen live"><beeld naam="node-tel" alt="De Sterklicht-node op een telefoon: twee universes ontvangen Art-Net"></div>
+    <div><h2>Maak je eigen Art-Net-node</h2>
+      <p>Met een Raspberry Pi en een USB-DMX-adapter breng je DMX naar het toneel, terwijl je laptop in de regie blijft. Sterklicht vindt de node zelf in je netwerk.</p>
+      <p>Op je telefoon zie je of er signaal binnenkomt en zet je kanalen open om lampen te testen.</p>
+      <p class="knoppen"><a class="knop" href="node.html">De Sterklicht-node</a> <a href="sniffer.html">Controleer je netwerk met de Android-app</a></p></div>
+  </div>
+</section>
+
+<section class="band wit">
+  <div class="breed twee gelijk">
+    <div><h2>Wat het nog niet kan</h2>
+      <p>Sterklicht is jong en wordt getest in een klein theater. Er is geen versie voor de Mac. Een deel van de apparatuur is wel ingebouwd, maar nog niet op het echte apparaat getest.</p>
+      <p><a href="functies.html#niet">Bekijk wat er ontbreekt</a></p></div>
+    <div><h2>Proberen zonder lampen</h2>
+      <p>In het programma zit een testshow: een klein theater met spots, washes, LED-pars en zes cues. Het zijn dezelfde cues als hierboven. Laad hem, zet Live licht aan en druk op GO.</p>
+      <p><a href="handleiding/testshow.html">Zo werkt de testshow</a></p></div>
+  </div>
+</section>
+
+<section class="band geelvlak">
+  <div class="breed slot"><h2>Sterklicht downloaden</h2>
+    <p>Je hebt een pc of laptop nodig met Windows 10, Windows 11 of Linux, en een Art-Net-node, sACN-node of USB-DMX-adapter.</p>
+    <p class="knoppen"><a class="knop donker" href="{{win}}">Voor Windows</a> <a class="knop donker" href="downloaden.html#linux">Voor Linux</a> <a href="downloaden.html">Systeemeisen en uitleg</a></p></div>
+</section>

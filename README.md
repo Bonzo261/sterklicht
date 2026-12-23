@@ -70,7 +70,7 @@ wat een knop doet.
 5. Ga naar **Programmeren**, tik lampen aan, zet ze klaar en druk op **Opnemen**.
 6. Ga naar **Spelen** en druk op **GO** (of de spatiebalk).
 
-Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
+Uitgebreide uitleg staat in de [handleiding](https://bonzo261.github.io/sterklicht/handleiding/) op de website, of [hier in de repo](docs/handleiding.md).
 
 ## Wat je nodig hebt
 
@@ -116,10 +116,10 @@ in [Systeemeisen: hoe ze gemeten zijn](docs/systeemeisen.md).
 
 ## Status
 
-Sterklicht is nog in ontwikkeling en wordt getest in een klein theater. Wat er
-nog komt staat in het plan: onder andere cues die vanzelf lopen (follow en
-wait), tijden per soort, Move in Black, Blind en
-meerdere cuelijsten. Vind je een fout of mis je iets, maak dan een
+Sterklicht is nog in ontwikkeling en wordt getest in een klein theater. Wat het
+kan, wat het (nog) niet kan en welke apparatuur getest is, staat op de
+[website](https://bonzo261.github.io/sterklicht/functies.html). Vind je een
+fout of mis je iets, maak dan een
 [issue](https://github.com/Bonzo261/sterklicht/issues) aan.
 
 ## Documentatie

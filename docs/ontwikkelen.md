@@ -24,6 +24,24 @@ Op Linux zijn `libasound2-dev`, `libudev-dev` (Stream Deck) en `libwebkit2gtk-4.
 - De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
 - De meting voor de systeemeisen (meetshows van 2, 4 en 8 universes en `tools/meten.js`): zie [Systeemeisen](systeemeisen.md).
 
+## De website
+
+De website staat in `site/` en komt op GitHub Pages
+(<https://bonzo261.github.io/sterklicht/>) zodra een wijziging op `main` staat.
+
+- `cd site && npm ci && node bouw.js` bouwt hem in `site/uit/` en controleert
+  alle links binnen de site. Bekijken: `npx serve uit`.
+- De handleiding op de site komt uit [handleiding.md](handleiding.md); pas die
+  aan, niet de site. `hoofdstukken.js` verdeelt de koppen over de pagina's. Een
+  kop die daar niet in staat, komt vanzelf onder "Meer".
+- De andere pagina's staan in `site/paginas/`. Werk bij een nieuwe functie
+  `functies.html` bij, en bij apparatuur `apparatuur.html`.
+- Zit iets nog niet in de nieuwste release, zet er dan `{{straks 0.7.2}}` bij
+  (of `na: "0.7.2"` in `hoofdstukken.js`), met de laatste versie zonder die
+  functie. Het label verdwijnt vanzelf na de volgende release.
+- De versie en de downloadknoppen komen van GitHub en worden na elke release
+  bijgewerkt.
+
 ## Een nieuwe versie uitbrengen
 
 Een nieuwe versie maak je op GitHub: **Releases → Draft a new release**, tik

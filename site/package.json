@@ -1,0 +1,8 @@
+{
+  "name": "sterklicht-site",
+  "private": true,
+  "description": "De website van Sterklicht: node bouw.js zet hem in uit/",
+  "license": "GPL-3.0-or-later",
+  "scripts": { "build": "node bouw.js" },
+  "devDependencies": { "marked": "15.0.12" }
+}

@@ -1,0 +1,50 @@
+// Verdeelt docs/handleiding.md over de pagina's van de website.
+//
+// `koppen` zijn de koppen (## of ###) uit de handleiding die samen één pagina
+// vormen; de eerste bepaalt de plek, `titel` is de naam op de site. Een nieuwe
+// kop die hier niet staat, komt vanzelf als eigen pagina onder "Meer".
+//
+// `na`: deze functie kwam na die versie. Zolang dat de nieuwste release is,
+// staat er "vanaf de volgende versie" bij.
+module.exports = [
+  { groep: "Beginnen", lijst: [
+    { slug: "installeren", titel: "Installeren", koppen: ["Installeren"] },
+    { slug: "starten", titel: "Starten en stoppen", koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
+    { slug: "testshow", titel: "De testshow", koppen: ["Testshow"], beeld: "toneel-3", alt: "De testshow op het tabblad Toneel, met Live licht aan" },
+    { slug: "scherm", titel: "Het scherm", koppen: ["De indeling van het scherm"] },
+  ] },
+  { groep: "DMX aansluiten", lijst: [
+    { slug: "netwerk", titel: "Art-Net en sACN", koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
+    { slug: "usb-dmx", titel: "USB-DMX-adapter", koppen: ["USB-DMX-adapter (zonder node)"] },
+    { slug: "nodes", titel: "Art-Net-nodes instellen", koppen: ["Art-Net-nodes vinden en instellen"] },
+    { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
+  ] },
+  { groep: "Show maken", lijst: [
+    { slug: "patch", titel: "Patch", koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
+    { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
+    { slug: "programmeren", titel: "Programmeren", koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
+    { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
+    { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
+  ] },
+  { groep: "Spelen", lijst: [
+    { slug: "afspelen", titel: "Afspelen en cues", koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
+    { slug: "tijdcode", titel: "Tijdcode en tijdstip", koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
+    { slug: "macros", titel: "Macro's", koppen: ["Macro's"], beeld: "macro-maken", alt: "Een macro met drie stappen", na: "0.7.2" },
+    { slug: "faders", titel: "Faders en submasters", koppen: ["Faders"], beeld: "faders", alt: "Het tabblad Faders met submasters en de grandmaster" },
+    { slug: "uitvoer", titel: "Uitvoer en kanalen", koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
+  ] },
+  { groep: "Panelen en tablet", lijst: [
+    { slug: "bcf2000", titel: "Behringer BCF2000", koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
+    { slug: "midicon", titel: "Elation MIDIcon", koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
+    { slug: "stream-deck", titel: "Elgato Stream Deck", koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
+    { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
+    { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers"], na: "0.7.2" },
+    { slug: "tablet", titel: "Tablet of telefoon", koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
+  ] },
+  { groep: "Beheer", lijst: [
+    { slug: "bewaren", titel: "Show bewaren en back-ups", koppen: ["De show bewaren"] },
+    { slug: "schermen", titel: "Meerdere schermen", koppen: ["Meerdere schermen"] },
+    { slug: "updates", titel: "Beheer en updates", koppen: ["Beheer", "Updates"] },
+    { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
+  ] },
+];
