@@ -5,7 +5,7 @@
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const st = { mode: localStorage.getItem("sterklicht-stage-mode") || "select", nodes: new Map(), placing: null, drag: null, built: null,
-  live: localStorage.getItem("sterklicht-stage-live") === "1", rot: null, v3d: false };
+  live: localStorage.getItem("sterklicht-stage-live") === "1", rot: null, v3d: false, decorSel: null };
 /** Kanteling van een gewone lamp als er niets is ingesteld (graden). */
 const TILT_DEFAULT = 40;
 /** Draaiing van een lamp, ook tijdens het draaien met het hendeltje. */
@@ -70,6 +70,17 @@ function buildStage() {
     g.addEventListener("pointerdown", (e) => rigDown(e, r.id, g));
     rig.append(g);
     st.rigNodes.set(r.id, g);
+  }
+  // Decor: omtrek van bovenaf.
+  for (const d of sd.decor || []) {
+    const [x, y] = toSvg(d.x, d.y), w = d.kind === "person" ? 0.45 : d.width, h = d.kind === "person" ? 0.35 : d.depth;
+    const g = svg("g", { class: "decor" + (st.decorSel === d.id ? " sel" : ""), "data-id": d.id });
+    const turn = svg("g", { transform: "translate(" + x + " " + y + ") rotate(" + -d.rotation + ")" },
+      d.kind === "block" ? svg("rect", { x: -w / 2, y: -h / 2, width: w, height: h, fill: d.color }) : svg("ellipse", { rx: w / 2, ry: h / 2, fill: d.color }));
+    const t = svg("title"); t.textContent = d.name;
+    g.append(turn, t);
+    g.addEventListener("pointerdown", (e) => decorDown(e, d.id, g));
+    rig.before(g);
   }
   // Live licht staat op een canvas onder deze SVG (livelight.js).
   const layer = svg("g", { id: "st-fixtures" });
@@ -169,7 +180,7 @@ function updateStage() {
     if (o.beam && !st.live) {
       // Richting (bij benadering): pan 540°, tilt 270°, midden = recht naar beneden.
       const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
-      const ang = (rotOf(n) + (pan - 0.5) * 540) * Math.PI / 180;
+      const ang = (rotOf(n) + (pan - 0.5) * panRange(o.f)) * Math.PI / 180;
       let len = (tilt - 0.5) * 2 * 3;
       setA(o, o.beam, "x2", (Math.sin(ang) * len).toFixed(2));
       setA(o, o.beam, "y2", (Math.cos(ang) * len).toFixed(2));
@@ -184,10 +195,18 @@ function updateStage() {
 /** Live licht: per lamp een bundel (driehoek) vanaf de lamp tot waar hij de vloer
  *  raakt, in zijn kleur en zo fel als de intensiteit. Bij benadering: gewone
  *  lampen schijnen schuin (40°) in hun draairichting, moving heads volgens
- *  pan/tilt (pan 540°, tilt 270°); bundel 30° (moving head 18°, of volgens zoom). */
+ *  pan/tilt; hoeken uit het profiel, of anders pan 540°, tilt 270° en een
+ *  bundel van 30° (moving head 18°, of volgens zoom). */
 const MAX_STRIP_BEAMS = 8;
-/** Halve openingshoek van de bundel (graden). */
-const beamAngle = (f, out) => (out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : f.moving_head ? 18 : 30);
+/** Openingshoek van de bundel (graden): uit het profiel, anders een schatting. */
+function beamAngle(f, out) {
+  const o = f.optics || {}, [lo, hi] = o.beam || [0, 0], [z0, z1] = o.zoom || [0, 0];
+  if (out.zoom !== undefined) return z0 || z1 ? z0 + (out.zoom / FULL) * (z1 - z0) : 8 + (out.zoom / FULL) * 37;
+  return Math.min(120, lo && hi ? (lo + hi) / 2 : f.moving_head ? 18 : 30);
+}
+/** Bereik van pan en tilt in graden. */
+const panRange = (f) => (f.optics && f.optics.pan) || 540;
+const tiltRange = (f) => (f.optics && f.optics.tilt) || 270;
 let lightBuf = new Float32Array(0);
 function updateLight() {
   const deg = Math.PI / 180;
@@ -205,8 +224,8 @@ function updateLight() {
     let tilt = p.tilt ?? TILT_DEFAULT, ang = rotOf(n) * deg;
     if (o.f.moving_head) {
       const pan = (out.pan ?? FULL / 2) / FULL, tl = (out.tilt ?? FULL / 2) / FULL;
-      tilt = (tl - 0.5) * 270;
-      ang = (rotOf(n) + (pan - 0.5) * 540) * deg;
+      tilt = (tl - 0.5) * tiltRange(o.f);
+      ang = (rotOf(n) + (pan - 0.5) * panRange(o.f)) * deg;
       if (tilt < 0) { tilt = -tilt; ang += Math.PI; }  // de andere kant op
     }
     const t = Math.min(75, tilt) * deg;
@@ -243,8 +262,29 @@ function updateLight() {
 /** Lampgegevens voor de 3D-weergave (zie V3_STRIDE in view3d.js). Een moving
  *  head die laag en los staat, staat op de vloer: die schijnt in het midden
  *  recht omhoog in plaats van recht naar beneden. */
-let buf3d = new Float32Array(0);
+let buf3d = new Float32Array(0), anim3d = 0;
+/** Wat een kanaal nu doet volgens het profiel ("open", "strobe", "cw" …), of null. */
+function zoneAt(zones, value) {
+  const v = Math.floor((value || 0) / 256), z = (zones || []).find((x) => v >= x.from && v <= x.to);
+  return z ? z.what : null;
+}
+/** Gobo van een lamp: [vorm, draaiing in rad, draait hij door?]. */
+function gobo3d(f, out, now) {
+  const c = out.gobo === undefined ? null : f.controls.find((x) => x.attr === "gobo");
+  if (!c || !c.ranges.length) return [0, 0, false];
+  const v = out.gobo / 257;
+  let i = 0;
+  c.ranges.forEach((r, j) => { if (Math.abs(r.value - v) < Math.abs(c.ranges[i].value - v)) i = j; });
+  const name = c.ranges[i].name;
+  if (/^(open|dicht|geen|no gobo)/i.test(name)) return [0, 0, false];
+  const zone = out.gobo_rotation === undefined ? null : zoneAt(f.optics && f.optics.gobo_rotation, out.gobo_rotation);
+  const spin = zone === "cw" ? -1 : zone === "ccw" ? 1 : 0;
+  const angle = spin ? spin * (now / 1000) * 0.8 % (2 * Math.PI) : zone === "index" ? out.gobo_rotation / FULL * 2 * Math.PI : 0;
+  return [goboShape(name, i), angle, spin !== 0];
+}
 function update3d() {
+  const now = performance.now();
+  let moving = false;
   const sel = new Set(selection()), list = fixtures().filter((f) => placeOf(f.number));
   if (buf3d.length < list.length * V3_STRIDE) buf3d = new Float32Array(list.length * V3_STRIDE);
   list.forEach((f, i) => {
@@ -254,15 +294,25 @@ function update3d() {
     if (f.moving_head) {
       const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
       // Ondersteboven draait pan de andere kant op.
-      dir = aimDir(p.rotation + (standing ? -1 : 1) * (pan - 0.5) * 540, (tilt - 0.5) * 270);
+      dir = aimDir(p.rotation + (standing ? -1 : 1) * (pan - 0.5) * panRange(f), (tilt - 0.5) * tiltRange(f));
       if (standing) dir[2] = -dir[2];
     } else dir = aimDir(p.rotation, p.tilt ?? TILT_DEFAULT);
+    let dim = Math.min(1, (out.dimmer ?? 0) / FULL);
+    const shutter = out.shutter === undefined ? null : zoneAt(f.optics && f.optics.shutter, out.shutter);
+    if (shutter === "closed") dim = 0;
+    // Rustig knipperen (2,5 keer per seconde), hoe snel de echte strobe ook gaat.
+    if (shutter === "strobe" && dim > 0.01) { moving = true; if (now % 400 > 160) dim = 0; }
+    const [gobo, angle, spins] = gobo3d(f, out, now);
+    if (spins && dim > 0.01) moving = true;
     const kind = (f.moving_head ? V3.mover : 0) | (standing ? V3.standing : 0) | (sel.has(n) ? V3.sel : 0)
       | (p.on && (rigOf(p.on) || {}).kind !== "tower" ? V3.hung : 0);
     buf3d.set([n, p.x, p.y, p.height, ...dir, beamAngle(f, out) / 2 * Math.PI / 180,
-      Math.min(1, (out.dimmer ?? 0) / FULL), ...hexRgb(tileColor(n) || "#fff1c9"), kind], i * V3_STRIDE);
+      dim, ...hexRgb(tileColor(n) || "#fff1c9"), kind, gobo, angle], i * V3_STRIDE);
   });
   view3d.set(buf3d, list.length);
+  // Knipperen en draaiende gobo's lopen door, ook als de uitvoer stilstaat.
+  clearTimeout(anim3d);
+  if (moving) anim3d = setTimeout(() => { if (st.v3d && currentTab === "stage" && !document.hidden) update3d(); }, 40);
 }
 
 /** "#rrggbb" (of "#rgb", "rgb(…)") naar r, g, b van 0 tot 1. */
@@ -297,7 +347,13 @@ setLive(st.live);
 
 // --- 3D-weergave ---------------------------------------------------------------
 view3d.init($("stage").parentNode);
-view3d.onPick = (n) => cmd(n === null ? "select" : "toggle", n === null ? { fixtures: [] } : { fixture: n });
+view3d.onPick = (n, decor) => {
+  if (n !== null) { cmd("toggle", { fixture: n }); return; }
+  if (decor === null && selection().length) cmd("select", { fixtures: [] });
+  selectDecor(decor);
+};
+view3d.onMove = (d) => cmd("decor_update", { decor: d });
+document.addEventListener("visibilitychange", () => { if (st.v3d && currentTab === "stage" && !document.hidden) update3d(); });
 const key3d = () => "sterklicht-stage-3d-" + screenNo;
 /** Wisselen tussen het bovenaanzicht en 3D. Per scherm onthouden. */
 function set3d(on) {
@@ -318,12 +374,10 @@ for (const b of document.querySelectorAll("#st3d-cams button")) b.onclick = () =
 function render3dOpts() {
   $("st3d-haze").value = view3d.opts.haze;
   $("st3d-num").classList.toggle("on", view3d.opts.numbers);
-  $("st3d-pop").classList.toggle("on", view3d.opts.person);
 }
 const opt3d = (key, v) => { view3d.opts[key] = v; view3d.saveOpts(); view3d.lightDirty = true; view3d.request(); render3dOpts(); };
 $("st3d-haze").oninput = (e) => opt3d("haze", Number(e.target.value));
 $("st3d-num").onclick = () => opt3d("numbers", !view3d.opts.numbers);
-$("st3d-pop").onclick = () => opt3d("person", !view3d.opts.person);
 render3dOpts();
 
 // --- Bediening ---------------------------------------------------------------
@@ -453,6 +507,81 @@ function rigDown(e, id, g) {
   g.addEventListener("pointercancel", up, { once: true });
 }
 
+// --- Decor (stand Decor, en in 3D) ---------------------------------------------------
+const decorOf = (id) => (stageData().decor || []).find((d) => d.id === id);
+/** Decorstuk kiezen (null = geen). */
+function selectDecor(id) {
+  st.decorSel = id;
+  view3d.decorSel = id; view3d.lightDirty = true; view3d.request();
+  renderDecorCard();
+  for (const g of document.querySelectorAll("#stage .decor")) g.classList.toggle("sel", Number(g.dataset.id) === id);
+}
+function decorDown(e, id, g) {
+  if (st.mode !== "decor") return;
+  e.stopPropagation();
+  const d = decorOf(id); if (!d) return;
+  g.setPointerCapture(e.pointerId);
+  const start = fromEvent(e);
+  let to = null;
+  const move = (ev) => {
+    const [x, y] = fromEvent(ev), dx = x - start[0], dy = y - start[1];
+    if (!to && Math.hypot(dx, dy) < 0.15) return;
+    const r1 = (v) => Math.round(v * 10) / 10;
+    to = clampPlace(r1(d.x + dx), r1(d.y + dy));
+    g.setAttribute("transform", "translate(" + (to[0] - d.x) + " " + (d.y - to[1]) + ")");
+  };
+  const up = (ev) => {
+    g.removeEventListener("pointermove", move);
+    if (to && ev.type === "pointerup") cmd("decor_update", { decor: Object.assign({}, d, { x: to[0], y: to[1] }) });
+    else g.removeAttribute("transform");
+    selectDecor(id);
+  };
+  g.addEventListener("pointermove", move);
+  g.addEventListener("pointerup", up, { once: true });
+  g.addEventListener("pointercancel", up, { once: true });
+}
+const DECOR_NEW = {
+  block: { base: "Praktikabel", width: 2, depth: 1, height: 0.4, color: "#8a7f72" },
+  wall: { base: "Wand", kind: "block", width: 3, depth: 0.1, height: 3, color: "#b9b2a4" },
+  column: { base: "Zuil", width: 0.5, depth: 0.5, height: 2.5, color: "#c8c4ba" },
+  person: { base: "Poppetje", width: 0.5, depth: 0.4, height: 1.75, color: "#8d8f99" },
+};
+const DECOR_FIELDS = [["dc-x", "x"], ["dc-y", "y"], ["dc-z", "z"], ["dc-w", "width"], ["dc-d", "depth"], ["dc-h", "height"], ["dc-rot", "rotation"]];
+let decorWant = null;  // naam van een net toegevoegd stuk: kiezen zodra het er is
+function addDecor(kind) {
+  const { base, ...rest } = DECOR_NEW[kind], sd = stageData(), names = new Set((sd.decor || []).map((d) => d.name));
+  let i = 1; while (names.has(base + " " + i)) i++;
+  decorWant = base + " " + i;
+  // Midden op het toneel; elk volgend stuk een stukje ernaast.
+  const step = (sd.decor || []).length % 5 - 2;
+  cmd("decor_add", { decor: Object.assign({ kind, name: decorWant, x: sd.width / 2 + step, y: Math.min(3, sd.depth / 2), z: 0, rotation: 0 }, rest) });
+}
+for (const b of document.querySelectorAll("#dc-add button")) b.onclick = () => addDecor(b.dataset.kind);
+function renderDecorCard() {
+  if (decorWant) {
+    const d = (stageData().decor || []).find((x) => x.name === decorWant);
+    if (d) { decorWant = null; selectDecor(d.id); return; }
+  }
+  const d = decorOf(st.decorSel);
+  if (!d && st.decorSel !== null) { selectDecor(null); return; }
+  $("dc-card").hidden = !(st.v3d || st.mode === "decor");
+  $("dc-one").hidden = !d;
+  if (!d) return;
+  $("dc-title").textContent = d.name;
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  set("dc-name", d.name); set("dc-color", d.color);
+  for (const [id, key] of DECOR_FIELDS) set(id, Math.round(d[key] * 100) / 100);
+  $("dc-size").hidden = d.kind === "person";
+}
+const saveDecor = () => {
+  const d = decorOf(st.decorSel); if (!d) return;
+  const v = { name: $("dc-name").value, color: $("dc-color").value };
+  for (const [id, key] of DECOR_FIELDS) v[key] = $(id).value === "" ? d[key] : Number($(id).value);
+  cmd("decor_update", { decor: Object.assign({}, d, v) });
+};
+for (const id of ["dc-name", "dc-color", ...DECOR_FIELDS.map((f) => f[0])]) $(id).onchange = saveDecor;
+$("dc-del").onclick = () => { if (st.decorSel !== null) cmd("decor_remove", { id: st.decorSel }); };
+
 function renderRigCard() {
   const r = st.mode === "rig" ? rigOf(st.rigSel) : null;
   $("st-rigcard").hidden = st.mode !== "rig" || st.v3d;
@@ -557,9 +686,12 @@ function setStageMode(m) {
   for (const b of document.querySelectorAll("#st-mode button")) b.classList.toggle("on", b.dataset.mode === m);
   $("stage").classList.toggle("moving", m === "move");
   $("stage").classList.toggle("rigmode", m === "rig");
-  renderRigCard();
+  $("stage").classList.toggle("decormode", m === "decor");
+  renderRigCard(); renderDecorCard();
   $("st-hint").textContent = st.v3d
-    ? "Sleep om rond te kijken, met de rechtermuisknop of twee vingers om te schuiven, en zoom met het wiel of door te knijpen. Tik een lamp aan om hem te selecteren."
+    ? "Slepen = rondkijken, rechts of twee vingers = schuiven, wiel of knijpen = zoomen. Tik een lamp of decorstuk aan; gekozen decor kun je slepen."
+    : m === "decor"
+    ? "Voeg rechts blokken, wanden, zuilen en poppetjes toe en sleep ze naar hun plek. In 3D vangen ze licht en geven ze schaduw."
     : m === "rig"
     ? "Voeg trekken, bruggen en torens toe en sleep ze naar hun plek. Lampen die je er later op sleept, klikken eraan vast."
     : m === "select"
@@ -669,8 +801,8 @@ $("st-row").onclick = () => {
   if (places.length) cmd("place_many", { places });
 };
 
-on("showdata", () => { if (currentTab === "stage") { buildStage(); renderRigCard(); } else st.built = null; });
-on("tab", (t) => { if (t === "stage") buildStage(); });
+on("showdata", () => { if (currentTab === "stage") { buildStage(); renderRigCard(); renderDecorCard(); } else st.built = null; });
+on("tab", (t) => { if (t === "stage") { buildStage(); renderDecorCard(); } });
 on("programmer", () => {
   if (currentTab !== "stage") return;
   updateStage();

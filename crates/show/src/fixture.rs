@@ -368,6 +368,49 @@ impl Mode {
     }
 }
 
+/// Wat een stuk van een kanaal doet: de shutter of het draaien van de gobo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ZoneKind {
+    Open,
+    Closed,
+    Strobe,
+    /// Stilstaan op een hoek.
+    Index,
+    Stop,
+    Cw,
+    Ccw,
+}
+
+/// Een bereik (8-bits DMX, beide grenzen horen erbij) met wat het doet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Zone {
+    pub from: u8,
+    pub to: u8,
+    pub what: ZoneKind,
+}
+
+/// Hoeken (graden) en standen uit het profiel, voor de 3D-weergave. 0 of leeg
+/// = onbekend.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Optics {
+    pub pan: u16,
+    pub tilt: u16,
+    /// Kleinste en grootste bundelhoek van de lens.
+    pub beam: [u16; 2],
+    /// Bundelhoek bij zoom 0 en bij zoom vol.
+    pub zoom: [u16; 2],
+    pub shutter: Vec<Zone>,
+    pub gobo_rotation: Vec<Zone>,
+}
+
+impl Optics {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Een armatuurtype, met een of meer modi.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixtureType {
@@ -379,6 +422,8 @@ pub struct FixtureType {
     #[serde(default)]
     pub categories: Vec<String>,
     pub modes: Vec<Mode>,
+    #[serde(default, skip_serializing_if = "Optics::is_empty")]
+    pub optics: Optics,
 }
 
 /// Wat voor rookmachine een armatuur is.
@@ -506,6 +551,7 @@ fn builtin(key: &str, name: &str, category: &str, channels: Vec<Channel>) -> Fix
         key: format!("sterklicht/{key}"),
         manufacturer: "Algemeen".into(),
         name: name.into(),
+        optics: Optics::default(),
         categories: vec![category.into()],
         modes: vec![Mode::new(format!("{}-kanaals", channels.len()), channels)],
     }
@@ -545,6 +591,7 @@ pub fn strip_type(pixels: u16, order: &str, length_cm: u16) -> Result<FixtureTyp
     let mut mode = Mode::new(format!("{}-kanaals", channels.len()), channels);
     mode.width_cm = length_cm;
     Ok(FixtureType {
+        optics: Default::default(),
         key: format!("strip/{pixels}-{}-{length_cm}", order.to_lowercase()),
         manufacturer: "Ledstrip".into(),
         name: format!("Ledstrip {pixels} px {order}, {meters} m"),

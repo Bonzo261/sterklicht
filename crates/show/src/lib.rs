@@ -40,7 +40,8 @@ pub use cue::{Cue, CueList, CueNumber, GroupTimes, Part, RecordMode, Timing, Tri
 pub use effect::{Effect, Order, Wave};
 pub use file::Show;
 pub use fixture::{
-    builtin_types, Attribute, Channel, FixtureType, Group, Mode, Range, SmokeKind, FULL,
+    builtin_types, Attribute, Channel, FixtureType, Group, Mode, Optics, Range, SmokeKind, Zone,
+    ZoneKind, FULL,
 };
 pub use macros::{Macro, MacroAction, MacroStep, Macros};
 pub use master::{Submaster, Submasters};
@@ -49,7 +50,7 @@ pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved};
 pub use playback::{ListPlayback, ListStatus, MoveInBlack, Playback, PlaybackStatus};
 pub use programmer::Programmer;
-pub use stage::{Place, RigKind, RigPosition, Stage};
+pub use stage::{Decor, DecorKind, Place, RigKind, RigPosition, Stage};
 pub use swap::SwapStats;
 pub use timecode::{Chase, ClockChase, DayTime, Rate, TimeCode};
 pub use values::{Levels, Value, Values};
