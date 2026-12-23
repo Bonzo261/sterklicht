@@ -33,7 +33,17 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   bureaublad. Het image staat bij elke release. Zie
   [docs/sterklicht-os.md](docs/sterklicht-os.md).
 - Op Sterklicht OS: **Uitzetten** en **Opnieuw opstarten** in Beheer ›
-  Programma, en de Updates-knop installeert een nieuwe versie zelf.
+  Programma.
+- Sterklicht OS: **IP-adres instellen** in Beheer › Netwerk, per netwerkpoort
+  automatisch of vast. De DMX-uitgang verhuist vanzelf mee.
+- Sterklicht OS: **veilige updates**. Een update van het hele systeem komt naast
+  de huidige versie te staan terwijl het licht aan blijft. Start de nieuwe versie
+  niet goed, dan komt de vorige vanzelf terug. Bijwerken kan via internet of
+  vanaf een **USB-stick**, en je kunt zelf **terug naar de vorige versie**.
+- **SandBox UMX2** (Sand Network Systems) als USB-DMX-adapter: twee universes
+  uit één kastje (aansluiting DMX 1 en DMX 2). Kies in Beheer › Netwerk ›
+  Uitgangen instellen… één keer de firmware `sbumx2.bix` uit de
+  SandNet-installatie; Sterklicht laadt die daarna zelf in het kastje.
 
 ### Verbeterd
 
@@ -43,6 +53,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Stroom eraf vlak na het opslaan kost niets meer.
 - Linux: Sterklicht bewaart de show ook als het systeem het programma stopt
   (bijvoorbeeld bij uitzetten).
+- Krijgt de gekozen netwerkkaart pas later een adres (kabel er later in, router
+  start traag), dan gaat de DMX er vanzelf weer via.
 - Het programmavenster is meteen donker in plaats van eerst wit.
 - Het versienummer staat in de titel van het programmavenster, zodat je na een
   update meteen ziet welke versie draait.
