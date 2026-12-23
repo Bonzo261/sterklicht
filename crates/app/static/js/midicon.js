@@ -135,7 +135,7 @@ function renderMidiconEdit(info) {
   if (f.custom && f.action && f.action.id) $("mc-id").value = f.action.id;
   syncMcId();
 }
-const syncMcId = () => { $("mc-id").hidden = !MIDI_WITH_ID.includes($("mc-fn").value); };
+const syncMcId = () => syncFnId($("mc-id"), $("mc-fn").value, 999);
 $("mc-fn").onchange = syncMcId;
 $("mc-apply").onclick = () => {
   if (!mcSel) return;
@@ -143,7 +143,7 @@ $("mc-apply").onclick = () => {
   const msg = { type: "midicon_assign", element: mcSel };
   if (f === "default") msg.reset = true;
   else if (f === "none") msg.action = null;
-  else msg.action = MIDI_WITH_ID.includes(f) ? { fn: f, id: Math.max(1, Math.min(999, Number($("mc-id").value) || 1)) } : { fn: f };
+  else msg.action = fnAction(f, $("mc-id"), 999);
   send(msg);
 };
 $("mc-close").onclick = () => { mcSel = null; renderMidicon(); };

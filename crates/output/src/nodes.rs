@@ -7,6 +7,7 @@
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use socket2::{Domain, Protocol, Socket, Type};
@@ -188,8 +189,50 @@ pub(crate) fn reusable(ip: Ipv4Addr, port: u16) -> io::Result<UdpSocket> {
 /// Luistert op poort 6454 (op alle kaarten: antwoorden kunnen overal
 /// binnenkomen). Houdt een ander programma die poort vast, dan een vrije
 /// poort: veel nodes antwoorden ook naar de poort van de afzender.
-pub(crate) fn listen_socket() -> io::Result<UdpSocket> {
-    reusable(Ipv4Addr::UNSPECIFIED, ARTNET_PORT).or_else(|_| reusable(Ipv4Addr::UNSPECIFIED, 0))
+pub(crate) fn listen_socket() -> io::Result<ReplySocket> {
+    // Eerst melden, dan pas openen: zo laat de tijdcode de poort op tijd los.
+    let user = PortUser::new();
+    let socket = reusable(Ipv4Addr::UNSPECIFIED, ARTNET_PORT)
+        .or_else(|_| reusable(Ipv4Addr::UNSPECIFIED, 0))?;
+    Ok(ReplySocket { socket, _user: user })
+}
+
+/// Hoeveel zoekacties er nu op antwoorden van nodes wachten.
+static PORT_USERS: AtomicUsize = AtomicUsize::new(0);
+
+struct PortUser;
+
+impl PortUser {
+    fn new() -> Self {
+        PORT_USERS.fetch_add(1, Ordering::SeqCst);
+        PortUser
+    }
+}
+
+impl Drop for PortUser {
+    fn drop(&mut self) {
+        PORT_USERS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Wacht er nu iets op antwoorden van nodes? Dan moet de tijdcode-ontvanger
+/// de poort vrijlaten.
+pub(crate) fn port_in_use() -> bool {
+    PORT_USERS.load(Ordering::SeqCst) > 0
+}
+
+/// Een socket voor antwoorden van nodes; de poort telt als bezet zolang hij
+/// bestaat.
+pub(crate) struct ReplySocket {
+    socket: UdpSocket,
+    _user: PortUser,
+}
+
+impl std::ops::Deref for ReplySocket {
+    type Target = UdpSocket;
+    fn deref(&self) -> &UdpSocket {
+        &self.socket
+    }
 }
 
 /// Stuurt een ArtPoll naar `targets` en verzamelt `wait` lang de antwoorden.

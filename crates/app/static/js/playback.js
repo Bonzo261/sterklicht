@@ -7,6 +7,8 @@ let selectedCue = null;
 function triggerLabel(t) {
   if (!t || t.kind === "go") return "GO";
   if (t.kind === "follow") return "Volgt";
+  if (t.kind === "timecode") return t.at;
+  if (t.kind === "clock") return "Om " + clockLabel(t.at);
   return "Na " + secs(t.seconds);
 }
 
@@ -20,8 +22,13 @@ function timesLabel(times) {
 function autoLabel(p) {
   if (!p || !p.auto) return "";
   if (p.auto.kind === "follow") return "volgt vanzelf";
+  if (p.auto.kind === "timecode") return "op tijdcode " + p.auto.at;
+  if (p.auto.kind === "clock") return "om " + clockLabel(p.auto.at);
   return "vanzelf over " + secs(p.auto_in ?? p.auto.seconds);
 }
+
+/** 19:45:00 wordt 19:45; seconden alleen als ze er toe doen. */
+function clockLabel(at) { return at.replace(/^(\d\d:\d\d):00$/, "$1"); }
 
 function secs(t) { return (Math.round(t * 10) / 10).toString().replace(".", ",") + " s"; }
 
@@ -117,15 +124,29 @@ function editCell(c, td) {
   input.addEventListener("blur", () => finish(true));
 }
 
-/** Start van een cue kiezen: GO, Volgt of Na … s. */
+/** Start van een cue kiezen: GO, Volgt, Na … s, op tijdcode of op een tijdstip. */
 function editTrigger(c, td) {
   const t = c.trigger || { kind: "go" };
   const sel = el("select", { class: "cellin", "aria-label": "Start" },
-    new Option("GO", "go"), new Option("Volgt", "follow"), new Option("Na … s", "wait"));
+    new Option("GO", "go"), new Option("Volgt", "follow"), new Option("Na … s", "wait"),
+    new Option("Tijdcode", "timecode"), new Option("Tijdstip", "clock"));
   sel.value = t.kind;
-  const sec = el("input", { type: "text", class: "cellin secs", inputmode: "decimal", value: t.kind === "wait" ? String(t.seconds).replace(".", ",") : "2", "aria-label": "Seconden" });
-  sec.hidden = t.kind !== "wait";
-  td.replaceChildren(el("span", { class: "trigedit" }, sel, sec));
+  const sec = el("input", { type: "text", class: "cellin secs" });
+  const now = el("button", { type: "button", class: "small", title: "De tijdcode van dit moment invullen", onclick: () => { sec.value = S.time.code; sec.focus(); } }, "Nu");
+  // Het invulvak hoort bij de gekozen start: seconden, tijdcode of kloktijd.
+  const fill = () => {
+    const k = sel.value, same = k === t.kind;
+    sec.hidden = k === "go" || k === "follow";
+    sec.classList.toggle("time", k === "timecode" || k === "clock");
+    now.hidden = k !== "timecode";
+    sec.placeholder = k === "clock" ? "19:45" : k === "timecode" ? "00:01:30:00" : "";
+    sec.setAttribute("aria-label", k === "clock" ? "Tijdstip" : k === "timecode" ? "Tijdcode" : "Seconden");
+    sec.value = k === "wait" ? (same ? String(t.seconds).replace(".", ",") : "2")
+      : k === "clock" ? (same ? clockLabel(t.at) : "")
+      : k === "timecode" ? (same ? t.at : S.time ? S.time.code : "") : "";
+  };
+  fill();
+  td.replaceChildren(el("span", { class: "trigedit" }, sel, sec, now));
   editingCell = { td, number: c.number };
   sel.focus();
   let done = false;
@@ -138,14 +159,20 @@ function editTrigger(c, td) {
         const x = Number(sec.value.trim().replace(",", ".").replace(/\s*s$/, ""));
         if (!Number.isFinite(x) || x < 0) { message("Geen geldige tijd: " + sec.value, true); renderCues(); return; }
         trigger = { kind: "wait", seconds: x };
+      } else if (sel.value === "timecode" || sel.value === "clock") {
+        const at = sel.value === "clock" ? parseClock(sec.value) : parseTimecode(sec.value);
+        // Niets ingevuld: laten zoals het was.
+        if (!at && !sec.value.trim()) { renderCues(); return; }
+        if (!at) { message("Geen geldige tijd: " + sec.value + (sel.value === "clock" ? " (bijv. 19:45)" : " (bijv. 00:01:30:00)"), true); renderCues(); return; }
+        trigger = { kind: sel.value, at };
       }
       if (JSON.stringify(trigger) !== JSON.stringify(t)) cmd("edit_cue", { number: c.number, trigger });
     }
     renderCues();
   };
   sel.addEventListener("change", () => {
-    sec.hidden = sel.value !== "wait";
-    if (sel.value === "wait") { sec.focus(); sec.select(); } else finish(true);
+    fill();
+    if (!sec.hidden) { sec.focus(); sec.select(); } else finish(true);
   });
   const keys = (e) => {
     if (e.key === "Enter") { e.preventDefault(); finish(true); }

@@ -169,11 +169,20 @@ pub enum Trigger {
     Follow,
     /// Vanzelf, een aantal seconden nadat de vorige cue begon.
     Wait { seconds: f64 },
+    /// Als de tijdcode dit punt passeert.
+    Timecode { at: crate::timecode::TimeCode },
+    /// Elke dag op dit tijdstip.
+    Clock { at: crate::timecode::DayTime },
 }
 
 impl Trigger {
     pub fn is_go(&self) -> bool {
         *self == Trigger::Go
+    }
+
+    /// Start deze cue door de tijd (tijdcode of klok), los van de vorige cue?
+    pub fn is_timed(&self) -> bool {
+        matches!(self, Trigger::Timecode { .. } | Trigger::Clock { .. })
     }
 }
 
