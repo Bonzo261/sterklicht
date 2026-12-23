@@ -538,7 +538,10 @@ impl FixtureType {
                             c.attribute.label()
                         ));
                     }
-                } else if earlier.iter().any(|x| same(&x) && !x.fine) {
+                } else if earlier.iter().any(|x| same(&x) && !x.fine)
+                    // Deze gaan samen met de lamp mee (zie `gdtf` en `ofl`).
+                    && !matches!(c.attribute, Attribute::Dimmer | Attribute::Fog)
+                {
                     return Err(tr!(
                         "{label}: {} komt twee keer voor (maak er een fijn-kanaal van, of kies een andere functie)" => "{label}: {} appears twice (make it a fine channel, or choose another function)",
                         c.attribute.label()

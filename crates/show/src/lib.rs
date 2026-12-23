@@ -2,6 +2,7 @@
 //!
 //! - [`fixture`]: armatuurtypen en attributen (intensiteit, kleur, positie, …);
 //! - [`ofl`]: profielen importeren uit de Open Fixture Library;
+//! - [`gdtf`] en [`mvr`]: profielen van fabrikanten en complete lichtplannen inlezen;
 //! - [`library`]: de ingebouwde kopie van de Open Fixture Library, om in te zoeken;
 //! - [`patch`]: welke armatuur op welk adres zit;
 //! - [`palette`]: groepen en presets;
@@ -21,10 +22,12 @@ pub mod cue;
 pub mod effect;
 pub mod file;
 pub mod fixture;
+pub mod gdtf;
 pub mod library;
 pub mod macros;
 pub mod master;
 pub mod media;
+pub mod mvr;
 pub mod ofl;
 pub mod palette;
 pub mod patch;

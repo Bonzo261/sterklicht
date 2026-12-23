@@ -26,9 +26,9 @@ use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    media, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
-    PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show,
-    Value, Values, FULL,
+    media, mvr, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
+    MacroStep, PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode,
+    Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -130,6 +130,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         MediaAdd { .. } => (tr("beeld toevoegen", "add image"), None),
         MediaRemove { .. } => (tr("beeld verwijderen", "delete image"), None),
         EffectMedia { .. } => (tr("effect starten", "start effect"), None),
+        ImportPlan { .. } => (tr("lichtplan inlezen", "import lighting plan"), None),
         ImportOfl { .. } | AddLibraryType { .. } => (tr("profiel toevoegen", "add profile"), None),
         RemoveType { .. } => (tr("profiel verwijderen", "delete profile"), None),
         SaveType { .. } => (tr("profiel bewaren", "save profile"), None),
@@ -817,6 +818,12 @@ pub enum ShowCmd {
     AddLibraryType {
         fixture_type: sterklicht_show::FixtureType,
     },
+    /// Een lichtplan (MVR) in de show zetten (de kern leest het bestand).
+    #[serde(skip_deserializing)]
+    ImportPlan {
+        plan: Arc<mvr::Plan>,
+        options: mvr::Options,
+    },
     RemoveType {
         key: String,
     },
@@ -1467,6 +1474,16 @@ impl ShowControl {
         }
     }
 
+    /// Wat er gebeurt als je dit lichtplan inleest, zonder iets te veranderen.
+    pub fn preview_plan(
+        &self,
+        plan: &mvr::Plan,
+        options: mvr::Options,
+    ) -> Result<mvr::Report, String> {
+        let mut copy = self.lock().show.clone();
+        plan.import(&mut copy, options, self.universes)
+    }
+
     /// Voert een commando uit.
     pub fn apply(&self, cmd: ShowCmd) -> Result<Changed, String> {
         self.apply_at(cmd, Instant::now())
@@ -1733,6 +1750,26 @@ impl ShowControl {
             }
             ShowCmd::AddLibraryType { fixture_type } => {
                 add_type_checked(show, fixture_type, universes, message)?;
+                SHOW
+            }
+            ShowCmd::ImportPlan { plan, options } => {
+                let report = plan.import(show, options, universes)?;
+                if report.done == 0 {
+                    return Err(tr(
+                        "geen enkele lamp uit dit plan kon worden ingelezen",
+                        "not a single fixture from this plan could be imported",
+                    )
+                    .into());
+                }
+                for (n, old) in report.swapped {
+                    if let Some(new) = show.patch.get(n).map(|r| r.mode.clone()) {
+                        convert_fixture(show, programmer, n, &old, &new);
+                    }
+                }
+                let n = report.done;
+                *message = Some(
+                    tr!("Lichtplan ingelezen: {n} lampen" => "Lighting plan imported: {n} fixtures"),
+                );
                 SHOW
             }
             ShowCmd::AddStrip { pixels, order, length_cm } => {

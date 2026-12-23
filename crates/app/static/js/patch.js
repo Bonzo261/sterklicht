@@ -213,7 +213,7 @@ function renderTypes() {
       used.has(t.key) ? el("span", { class: "muted small" }, tx("in gebruik"))
         : el("button", { type: "button", class: "danger", onclick: () => cmd("remove_type", { key: t.key }) }, tx("Weg"))));
   }
-  if (!ul.children.length) ul.append(el("li", { class: "muted small" }, tx("Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB. Lees een OFL-profiel in of maak er zelf een.")));
+  if (!ul.children.length) ul.append(el("li", { class: "muted small" }, tx("Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB. Lees een profiel in (GDTF of OFL) of maak er zelf een.")));
 }
 
 on("hello", () => { fillUniverses(); autoFill(); });
@@ -284,8 +284,14 @@ function readFile(file) {
 
 $("ofl-file").onchange = async (e) => {
   for (const f of e.target.files) {
-    try { cmd("import_ofl", { filename: f.name, text: await readFile(f) }); }
-    catch (err) { message(tx`Kon ${f.name} niet lezen: ${err}`, true); }
+    try {
+      if (!/\.gdtf$/i.test(f.name)) { cmd("import_ofl", { filename: f.name, text: await readFile(f) }); continue; }
+      const r = await fetch("/gdtf", { method: "POST", body: f });
+      const text = await r.text();
+      if (!r.ok) throw text;
+      newStrip = text;   // staat zo meteen klaar bij Armaturen toevoegen
+      pickNew();
+    } catch (err) { message(tx`Kon ${f.name} niet lezen: ${err}`, true); }
   }
   e.target.value = "";
 };
@@ -309,8 +315,60 @@ $("show-demo").onclick = async () => {
 
 on("programmer", (m) => { if (m.message && /Profiel|gewisseld/.test(m.message)) message(m.message); });
 
-// De nieuwe strip staat meteen klaar bij Armaturen toevoegen.
-on("showdata", () => {
+// Een nieuwe strip of een ingelezen GDTF-profiel staat meteen klaar bij Armaturen toevoegen.
+function pickNew() {
   if (!newStrip || editing || !typeByKey(newStrip)) return;
   $("pf-type").value = newStrip; newStrip = null; fillModes();
-});
+}
+on("showdata", pickNew);
+
+// ---------- Lichtplan (MVR) ----------
+$("mvr-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  const post = async (opts) => {
+    const q = new URLSearchParams(Object.entries(opts).filter(([, v]) => v !== null && v !== ""));
+    const r = await fetch("/lichtplan?" + q, { method: "POST", body: f });
+    if (!r.ok) throw await r.text();
+    return r.json();
+  };
+  try {
+    message(tx`${f.name} lezen…`);
+    // Eerst kijken wat erin zit; het verslag volgt de keuzes in het venster.
+    let rep = await post({ proef: true, update: true, places: true });
+    message("");
+    const pending = ask(tx`Lichtplan "${f.name}" inlezen`, [
+      { text: rep.lamps === 1 ? tx("1 lamp in het plan.") : tx`${rep.lamps} lampen in het plan.` },
+      ...(rep.known ? [{ id: "update", label: tx`${rep.known} nummers bestaan al in je show`, value: "true", wide: true, options: [
+        ["true", tx("Die lampen bijwerken (cues blijven)")], ["false", tx("Erbij zetten met een nieuw nummer")]] }] : []),
+      { id: "places", label: tx("Ook de plek op het toneel en de ophangpunten"), type: "checkbox", value: true },
+      { id: "origin", label: tx("Nulpunt van het plan"), value: rep.origin, wide: true, options: [
+        ["centre", tx("Midden van de voorrand")], ["corner", tx("Linkerhoek van de voorrand")], ["fit", tx("Onbekend: lampen midden op het toneel")]] },
+    ], tx("Inlezen"));
+    const box = el("div", { class: "planreport" }), ok = $("askok");
+    $("askbody").append(box);
+    const upd = $("ask-update"), places = $("ask-places"), origin = $("ask-origin");
+    const chosen = () => ({ update: !upd || upd.value === "true", places: places.checked, origin: origin.value });
+    const show = () => {
+      box.replaceChildren(
+        el("ul", null, ...rep.lines.map((l) => el("li", null, l))),
+        ...(rep.problems.length ? [el("b", null, tx("Dit lukt niet:")), el("ul", { class: "bad" }, ...rep.problems.map((l) => el("li", null, l)))] : []));
+      ok.disabled = !rep.done;
+      origin.disabled = !places.checked;
+    };
+    let turn = 0;
+    const again = async () => {
+      const mine = ++turn;
+      ok.disabled = true;
+      try { const r = await post({ proef: true, ...chosen() }); if (mine !== turn) return; rep = r; show(); }
+      catch (err) { if (mine === turn) { box.textContent = String(err); ok.disabled = true; } }
+    };
+    for (const i of [upd, places, origin]) if (i) i.onchange = again;
+    show();
+    const r = await pending;
+    turn++; ok.disabled = false;
+    if (!r) return;
+    await post({ update: r.update !== "false", places: r.places, origin: r.origin });
+    message(tx`Lichtplan ingelezen: ${rep.done} lampen.`);
+  } catch (err) { message(tx`Kon ${f.name} niet lezen: ${err}`, true); }
+};

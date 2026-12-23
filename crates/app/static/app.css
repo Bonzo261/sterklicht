@@ -1031,3 +1031,8 @@ table.mactable td.act button { min-width: 44px; padding: 0; margin-left: 4px; }
 .mac-fields .mac-f:has(select), .mac-fields .mac-f:has(.mac-text) { flex: 1; }
 #macrodlg input.mac-num { width: 64px; }
 #macrodlg input.mac-text { width: 100%; }
+
+/* Verslag bij een lichtplan (MVR) */
+.planreport { max-height: 40vh; overflow: auto; }
+.planreport ul { margin: 6px 0; padding-left: 20px; }
+.planreport .bad { color: var(--bad, #ff8a80); }

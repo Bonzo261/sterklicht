@@ -22,6 +22,7 @@ module.exports = [
   ] },
   { groep: "Show maken", lijst: [
     { slug: "patch", titel: "Patch", koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
+    { slug: "gdtf-mvr", titel: "GDTF en MVR", koppen: ["GDTF en MVR"], na: "0.8.0" },
     { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },

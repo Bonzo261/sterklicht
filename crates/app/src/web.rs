@@ -783,6 +783,11 @@ pub fn router(state: AppState) -> Router {
             axum::routing::post(umx2_firmware)
                 .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
         )
+        .route("/gdtf", axum::routing::post(gdtf_upload).layer(DefaultBodyLimit::max(MAX_PLAN)))
+        .route(
+            "/lichtplan",
+            axum::routing::post(plan_upload).layer(DefaultBodyLimit::max(MAX_PLAN)),
+        )
         .route(
             "/beeld",
             axum::routing::post(media_upload)
@@ -1110,6 +1115,90 @@ async fn library_upload(
     } else {
         (StatusCode::BAD_REQUEST, error)
     }
+}
+
+/// Grootste GDTF- of MVR-bestand (er zitten 3D-modellen in).
+const MAX_PLAN: usize = 300 * 1024 * 1024;
+
+/// Een tablet met beperkte rechten mag de show niet wijzigen.
+fn may_edit(peer: &Peer) -> Result<(), (axum::http::StatusCode, String)> {
+    if peer.device.as_ref().is_some_and(|d| !d.access.is_full()) {
+        return Err((
+            axum::http::StatusCode::FORBIDDEN,
+            tr("deze tablet mag de show niet wijzigen", "this tablet may not change the show")
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Leest een bestand in een aparte thread, zodat de uitvoer doorloopt.
+async fn read_upload<T: Send + 'static>(
+    read: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, (axum::http::StatusCode, String)> {
+    tokio::task::spawn_blocking(read)
+        .await
+        .unwrap_or_else(|e| Err(tr!("interne fout: {e}" => "internal error: {e}")))
+        .map_err(|e| (axum::http::StatusCode::BAD_REQUEST, e))
+}
+
+/// Een GDTF-profiel van een fabrikant (uit Patch). Geeft de sleutel van het profiel.
+async fn gdtf_upload(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    body: axum::body::Bytes,
+) -> Result<String, (axum::http::StatusCode, String)> {
+    may_edit(&peer)?;
+    let show = state.show.clone();
+    let (msgs, key) = read_upload(move || {
+        let fixture_type = sterklicht_show::gdtf::parse(&body)?.fixture_type;
+        let key = fixture_type.key.clone();
+        let changed = show.apply(ShowCmd::AddLibraryType { fixture_type })?;
+        Ok((show_msgs(&show, changed), key))
+    })
+    .await?;
+    for m in msgs {
+        let _ = state.tx.send(to_json(&m));
+    }
+    Ok(key)
+}
+
+#[derive(Deserialize)]
+struct PlanQuery {
+    /// Alleen kijken wat er zou gebeuren.
+    #[serde(default)]
+    proef: bool,
+    #[serde(default)]
+    update: bool,
+    #[serde(default)]
+    places: bool,
+    origin: Option<sterklicht_show::mvr::Origin>,
+}
+
+/// Een lichtplan (MVR) inlezen, of met `proef=true` alleen het verslag ervan.
+async fn plan_upload(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    axum::extract::Query(q): axum::extract::Query<PlanQuery>,
+    body: axum::body::Bytes,
+) -> Result<axum::response::Response, (axum::http::StatusCode, String)> {
+    may_edit(&peer)?;
+    let show = state.show.clone();
+    let options =
+        sterklicht_show::mvr::Options { update: q.update, places: q.places, origin: q.origin };
+    let (report, msgs) = read_upload(move || {
+        let plan = Arc::new(sterklicht_show::mvr::parse(&body)?);
+        if q.proef {
+            return Ok((Some(show.preview_plan(&plan, options)?), Vec::new()));
+        }
+        let changed = show.apply(ShowCmd::ImportPlan { plan, options })?;
+        Ok((None, show_msgs(&show, changed)))
+    })
+    .await?;
+    for m in msgs {
+        let _ = state.tx.send(to_json(&m));
+    }
+    Ok(axum::Json(report).into_response())
 }
 
 /// Bewaart de firmware voor een SandBox UMX2 (gekozen in Beheer > Netwerk).

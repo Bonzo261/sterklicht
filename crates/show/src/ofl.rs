@@ -697,6 +697,12 @@ fn ranges(
         let color = range_color(cap, wheels, ch_name);
         out.push(Range { name, value: to8((a + b) / 2, bits), color });
     }
+    unique_names(&mut out);
+    out
+}
+
+/// Geeft elke stand een eigen naam.
+pub(crate) fn unique_names(out: &mut Vec<Range>) {
     // Alleen het eerste "Open" bewaren; andere dubbele namen nummeren: "Strobe", "Strobe 2", ...
     let mut seen_open = false;
     out.retain(|p| p.name != "Open" || !std::mem::replace(&mut seen_open, true));
@@ -707,7 +713,6 @@ fn ranges(
             p.name = format!("{} {}", names[i], n + 1);
         }
     }
-    out
 }
 
 /// De echte kleur van een stand, als het profiel die kent: een kleurvak van een wiel
