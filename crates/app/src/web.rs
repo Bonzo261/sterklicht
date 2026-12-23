@@ -60,6 +60,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/macros.js", "text/javascript; charset=utf-8", include_str!("../static/js/macros.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/timecode.js", "text/javascript; charset=utf-8", include_str!("../static/js/timecode.js")),
     ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
     ("/js/deck.js", "text/javascript; charset=utf-8", include_str!("../static/js/deck.js")),
     ("/js/midicon.js", "text/javascript; charset=utf-8", include_str!("../static/js/midicon.js")),
@@ -105,6 +106,7 @@ pub struct AppState {
     bcf_map: Option<sterklicht_control::SharedMap>,
     show: ShowControl,
     midi: MidiCtx,
+    time: crate::timecode::TimeCtl,
     library: LibraryCtl,
     update: crate::update::UpdateCtl,
     /// Sterklicht OS: er wordt een IP-adres ingesteld.
@@ -132,6 +134,10 @@ impl AppState {
     ) -> Self {
         let (tx, _) = broadcast::channel(1024);
         let midi = MidiCtx::new(show.clone(), net.settings.clone(), net.settings_path.clone());
+        let time = crate::timecode::TimeCtl::new(
+            show.clone(),
+            net.settings.lock().map(|s| s.time.clone()).unwrap_or_default(),
+        );
         let library =
             LibraryCtl::load(net.settings_path.as_ref().and_then(|p| p.parent()).map(Into::into));
         Self {
@@ -148,6 +154,7 @@ impl AppState {
             bcf_map: None,
             show,
             midi,
+            time,
             library,
             update: Default::default(),
             osnet_busy: Default::default(),
@@ -214,6 +221,11 @@ impl AppState {
 
     pub fn midi(&self) -> MidiCtx {
         self.midi.clone()
+    }
+
+    /// Tijdcode en triggers van buitenaf.
+    pub fn time(&self) -> crate::timecode::TimeCtl {
+        self.time.clone()
     }
 
     /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
@@ -336,6 +348,24 @@ pub enum ClientMsg {
     MidiDelete {
         index: usize,
     },
+    /// Tijdcodebron en triggers van buitenaf instellen.
+    #[serde(rename = "time_settings")]
+    TimeSettings {
+        settings: crate::timecode::TimeSettings,
+    },
+    /// Cues wel of niet laten starten door tijdcode en klok.
+    #[serde(rename = "time_follow")]
+    TimeFollow {
+        on: bool,
+    },
+    /// Tijden opnemen: elke GO krijgt de tijdcode van dat moment.
+    #[serde(rename = "time_record")]
+    TimeRecord {
+        on: bool,
+    },
+    /// Geluidsingangen voor LTC opnieuw opzoeken.
+    #[serde(rename = "time_inputs")]
+    TimeInputs,
     /// Gegevens voor het Beheer-scherm.
     #[serde(rename = "get_admin")]
     GetAdmin,
@@ -532,6 +562,8 @@ pub enum ServerMsg {
     },
     /// Andere MIDI-apparaten en hun functies.
     Midi(MidiInfo),
+    /// Tijdcode, en triggers van buitenaf.
+    Time(crate::timecode::TimeInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
     /// Sterklicht stopt.
@@ -1285,6 +1317,25 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         })?,
         ClientMsg::MidiLearn { action } => return Ok(state.midi.learn(action)),
         ClientMsg::MidiDelete { index } => return state.midi.delete(index),
+        ClientMsg::TimeSettings { settings } => {
+            let settings = settings.check()?;
+            state.time.set(settings.clone());
+            save_settings(state, |s| s.time = settings)?;
+            ServerMsg::Time(state.time.info())
+        }
+        ClientMsg::TimeFollow { on } => {
+            let settings = state.time.follow(on);
+            save_settings(state, |s| s.time = settings)?;
+            ServerMsg::Time(state.time.info())
+        }
+        ClientMsg::TimeRecord { on } => {
+            state.time.record(on);
+            ServerMsg::Time(state.time.info())
+        }
+        ClientMsg::TimeInputs => {
+            state.time.scan_inputs();
+            ServerMsg::Time(state.time.info())
+        }
         ClientMsg::GetAdmin => admin_msg(state),
         ClientMsg::Quit => {
             state.quit.notify_one();
@@ -1582,6 +1633,8 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::OsnetSet { .. }
             | ClientMsg::UpdateRestart
             | ClientMsg::Power { .. }
+            | ClientMsg::TimeSettings { .. }
+            | ClientMsg::TimeInputs
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
@@ -1607,6 +1660,7 @@ fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
                     | ShowCmd::Back
                     | ShowCmd::Pause
                     | ShowCmd::Goto { .. }
+                    | ShowCmd::GoTo { .. }
                     | ShowCmd::SubLevel { .. }
                     | ShowCmd::SubGo { .. }
                     | ShowCmd::SubBack { .. }
@@ -1657,6 +1711,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::Playback(state.show.playback())),
             to_json(&ServerMsg::Output { levels: state.show.output() }),
             to_json(&state.midi.msg()),
+            to_json(&ServerMsg::Time(state.time.info())),
             to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
             to_json(&ServerMsg::Masters(state.show.masters())),
             to_json(&ServerMsg::Smoke(state.show.smoke())),

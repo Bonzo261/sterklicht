@@ -18,6 +18,7 @@ use tokio::sync::broadcast;
 use crate::actions::{self, Action};
 use crate::settings::{self, Settings};
 use crate::show::ShowControl;
+use crate::timecode::TimeCtl;
 use crate::web::{to_json, ServerMsg};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -25,6 +26,8 @@ use crate::web::{to_json, ServerMsg};
 pub enum Kind {
     Cc,
     Note,
+    /// Program Change: het nummer is het programma (1–128).
+    Program,
 }
 
 /// Welke knop of fader op welk apparaat.
@@ -42,6 +45,7 @@ impl MidiKey {
         let k = match self.kind {
             Kind::Cc => "CC",
             Kind::Note => "Noot",
+            Kind::Program => "Programma",
         };
         format!("{} · {k} {} (kanaal {})", self.port, self.number, self.channel)
     }
@@ -55,7 +59,16 @@ pub struct Mapping {
 
 /// Een MIDI-bericht ontleed: welke knop, en de stand (0..=127).
 pub fn parse(port: &str, bytes: &[u8]) -> Option<(MidiKey, u8)> {
-    let [status, number, value] = *bytes else { return None };
+    let port = port.to_string();
+    let (status, number, value) = match *bytes {
+        [status, number] if status & 0xf0 == 0xC0 => {
+            let channel = (status & 0x0f) + 1;
+            let key = MidiKey { port, kind: Kind::Program, channel, number: number.min(127) + 1 };
+            return Some((key, 127));
+        }
+        [status, number, value] => (status, number, value),
+        _ => return None,
+    };
     let channel = (status & 0x0f) + 1;
     let (kind, value) = match status & 0xf0 {
         0xB0 => (Kind::Cc, value),
@@ -63,7 +76,7 @@ pub fn parse(port: &str, bytes: &[u8]) -> Option<(MidiKey, u8)> {
         0x80 => (Kind::Note, 0),
         _ => return None,
     };
-    Some((MidiKey { port: port.to_string(), kind, channel, number }, value.min(127)))
+    Some((MidiKey { port, kind, channel, number }, value.min(127)))
 }
 
 #[derive(Debug, Default)]
@@ -196,7 +209,9 @@ impl MidiCtx {
         let actions: Vec<Action> =
             s.mappings.iter().filter(|m| m.key == key).map(|m| m.action).collect();
         let down = value >= 64 || (key.kind == Kind::Note && value > 0);
-        let was_down = s.pressed.insert(key.clone(), down).unwrap_or(false);
+        // Een Program Change kent geen loslaten: elk bericht telt.
+        let was_down =
+            key.kind != Kind::Program && s.pressed.insert(key.clone(), down).unwrap_or(false);
         let label = key.label();
         let show_last = s.last.as_deref() != Some(label.as_str());
         s.last = Some(label);
@@ -206,7 +221,7 @@ impl MidiCtx {
             if a.is_level() {
                 let level = match key.kind {
                     Kind::Cc => from_7bit(value),
-                    Kind::Note => {
+                    Kind::Note | Kind::Program => {
                         if down {
                             255
                         } else {
@@ -227,11 +242,22 @@ impl MidiCtx {
 }
 
 /// Start de thread die MIDI-berichten verwerkt.
-pub fn spawn(ctx: MidiCtx, events: Receiver<MidiInMsg>, screens: broadcast::Sender<String>) {
+/// Tijdcode en MIDI Show Control gaan naar `time`, de rest naar de koppelingen.
+pub fn spawn(
+    ctx: MidiCtx,
+    time: TimeCtl,
+    events: Receiver<MidiInMsg>,
+    screens: broadcast::Sender<String>,
+) {
     thread::Builder::new()
         .name("midi-functies".into())
         .spawn(move || {
             while let Ok(m) = events.recv() {
+                if let MidiInMsg::Message { port, bytes } = &m {
+                    for out in time.midi(port, bytes) {
+                        let _ = screens.send(to_json(&out));
+                    }
+                }
                 for out in ctx.handle(m) {
                     let _ = screens.send(to_json(&out));
                 }
@@ -264,6 +290,8 @@ mod tests {
         let (k, v) = parse("x", &[0x80, 60, 40]).unwrap();
         assert_eq!((k.kind, v), (Kind::Note, 0));
         assert!(parse("x", &[0xF8]).is_none());
+        let (k, v) = parse("x", &[0xC2, 4]).unwrap();
+        assert_eq!((k.kind, k.channel, k.number, v), (Kind::Program, 3, 5, 127));
     }
 
     #[test]
@@ -294,6 +322,17 @@ mod tests {
         c.delete(0).unwrap();
         assert_eq!(c.lock().mappings.len(), 1);
         assert!(c.delete(5).is_err());
+    }
+
+    #[test]
+    fn program_change_werkt_elke_keer() {
+        let c = ctx();
+        c.learn(Some(Action::Blackout));
+        c.handle(msg(&[0xC0, 0]));
+        c.handle(msg(&[0xC0, 0]));
+        assert!(c.show.lock().blackout);
+        c.handle(msg(&[0xC0, 0]));
+        assert!(!c.show.lock().blackout, "ook zonder loslaten ertussen");
     }
 
     #[test]

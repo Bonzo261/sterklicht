@@ -57,6 +57,7 @@
       </div>
       <div class="trackkinds" id="trackkinds" hidden></div>
       <span class="spacer"></span>
+      <button type="button" id="pl-tc" class="small" aria-pressed="false" title="Tijdcode tonen: cues laten starten op tijdcode of op een tijdstip">Tijdcode</button>
       <button type="button" id="pl-mib" class="small" aria-pressed="false" title="Move in Black: lampen die uit zijn en in de volgende cue aangaan, alvast in het donker klaarzetten">Move in Black</button>
     </div>
     <div class="tablewrap">
@@ -78,7 +79,7 @@
     </div>
     <form class="cueedit" id="cueedit" hidden>
       <span class="cesel" id="ce-title"></span>
-      <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug · Start: GO, Volgt (zodra de vorige klaar is) of Na … s (na het begin van de vorige)</span>
+      <span class="muted small uitleg">Tik een vakje van de gekozen cue aan om het te wijzigen · Enter = bewaren · Esc = terug · Start: GO, Volgt (zodra de vorige klaar is), Na … s (na het begin van de vorige), Tijdcode of Tijdstip</span>
       <span class="spacer"></span>
       <label class="check" title="Stopt de effecten die in eerdere cues zijn begonnen"><span><input type="checkbox" id="ce-fxoff"> Effecten uit</span></label>
       <button type="button" id="ce-times" title="Eigen fadetijd en delay voor kleur, positie en beam">Tijden…</button>
@@ -104,6 +105,20 @@
       <div class="cuenote" id="pl-nextnote" hidden></div>
       <div class="autonote" id="pl-auto" hidden></div>
       <div class="autonote" id="pl-mibnote" hidden></div>
+    </div>
+    <div class="card tcbox" id="tc-box" hidden>
+      <div class="tchead"><span class="label">TIJDCODE</span><span class="spacer"></span><span class="small" id="tc-state"></span></div>
+      <div class="tccode" id="tc-code">00:00:00:00</div>
+      <div class="row3" id="tc-own">
+        <button type="button" id="tc-run">Start</button>
+        <button type="button" id="tc-begin">Naar begin</button>
+        <button type="button" id="tc-locate">Naar tijd…</button>
+      </div>
+      <div class="row2">
+        <button type="button" id="tc-follow" title="Aan: tijdcode en klok starten cues. Uit: alleen jij start cues.">Cues volgen</button>
+        <button type="button" id="tc-record" title="Elke GO krijgt de tijdcode van dat moment als starttijd">Tijden opnemen</button>
+      </div>
+      <p class="muted small" id="tc-note"></p>
     </div>
     <button type="button" class="go" id="pl-go">GO</button>
     <div class="row2">
@@ -450,6 +465,7 @@
     <button type="button" data-group="net"><b>Netwerk</b><span>DMX naar buiten (Art-Net / sACN / USB)</span></button>
     <button type="button" data-group="rdm"><b>RDM-lampen</b><span>Lampen op afstand vinden en instellen</span></button>
     <button type="button" data-group="control"><b>Bediening</b><span>MIDI, Stream Deck en tablets</span></button>
+    <button type="button" data-group="time"><b>Tijdcode en triggers</b><span>Cues starten op tijd of van buitenaf</span></button>
     <button type="button" data-group="lib"><b>Bibliotheek</b><span>Armatuurprofielen bijwerken</span></button>
     <button type="button" data-group="app"><b>Programma</b><span>Updates en afsluiten</span></button>
   </nav>
@@ -648,6 +664,58 @@ sudo udevadm control --reload-rules</pre>
         <p class="muted small">Per tablet kies je wat hij mag: <b>Alles</b>, <b>Alleen afspelen</b> (GO, Back, Pause, naar een cue, rookstoot en rook-noodstop) of <b>Meekijken</b>.</p>
         <div class="field">Gekoppelde tablets</div>
         <ul class="types" id="devices"></ul>
+      </div>
+    </div>
+    <div class="admgroup" data-group="time" hidden>
+      <div class="card form">
+        <h2>Tijdcode</h2>
+        <label>Bron
+          <select id="ts-source">
+            <option value="intern">Eigen klok van Sterklicht</option>
+            <option value="mtc">MIDI-tijdcode (MTC)</option>
+            <option value="artnet">Art-Net-tijdcode</option>
+            <option value="ltc">LTC (geluidssignaal)</option>
+          </select></label>
+        <div id="ts-ltc-row">
+          <label>Geluidsingang <select id="ts-ltc"></select></label>
+          <button type="button" id="ts-ltc-scan">Ingangen opnieuw zoeken</button>
+        </div>
+        <label id="ts-rate-row">Beelden per seconde
+          <select id="ts-rate">
+            <option value="24">24 (film)</option>
+            <option value="25">25 (Europa)</option>
+            <option value="29.97">29,97 drop-frame</option>
+            <option value="30">30</option>
+          </select></label>
+        <label class="row"><input type="checkbox" id="ts-follow"> Cues volgen de tijdcode en de klok</label>
+        <p class="small" id="ts-state"></p>
+        <p class="muted small">Zet op <b>Afspelen</b> in de kolom <b>Start</b> een cue op <b>Tijdcode</b> of <b>Tijdstip</b>. Tijdstip gebruikt de klok van deze computer en werkt los van de tijdcode.</p>
+      </div>
+      <div class="card form">
+        <h2>Triggers van buitenaf</h2>
+        <label class="row"><input type="checkbox" id="ts-osc"> OSC ontvangen via het netwerk</label>
+        <label id="ts-port-row">Poort (UDP) <input type="number" id="ts-port" min="1024" max="65535"></label>
+        <p class="small" id="ts-osc-info"></p>
+        <label class="row"><input type="checkbox" id="ts-msc"> MIDI Show Control ontvangen</label>
+        <label id="ts-device-row">Apparaatnummer <input type="number" id="ts-device" min="0" max="111"></label>
+        <p class="small" id="ts-last"></p>
+        <p class="muted small">Een gewone MIDI-noot, CC of Program Change koppel je bij <b>Bediening</b> › <b>MIDI-apparaten</b>, bijvoorbeeld aan <b>GO naar cue</b>.</p>
+        <details class="usbhelp">
+          <summary>Welke OSC-berichten kan ik sturen?</summary>
+          <table class="maps osctable"><tbody>
+            <tr><td><code>/sterklicht/go</code></td><td>GO; ook <code>back</code> en <code>pause</code></td></tr>
+            <tr><td><code>/sterklicht/cue/5</code></td><td>GO naar cue 5 (of <code>/sterklicht/cue</code> met het nummer als waarde)</td></tr>
+            <tr><td><code>/sterklicht/blackout 1</code></td><td>Blackout aan, met <code>0</code> uit</td></tr>
+            <tr><td><code>/sterklicht/grandmaster 0.8</code></td><td>Grandmaster, 0.0 tot 1.0</td></tr>
+            <tr><td><code>/sterklicht/sub/3 0.5</code></td><td>Submaster 3, 0.0 tot 1.0</td></tr>
+            <tr><td><code>/sterklicht/subgo/3</code></td><td>GO op cuelijst-fader 3</td></tr>
+            <tr><td><code>/sterklicht/group/2</code></td><td>Groep 2 selecteren; <code>preset/4</code> past preset 4 toe</td></tr>
+            <tr><td><code>/sterklicht/macro/3</code></td><td>Macro 3 starten, of stoppen als hij loopt</td></tr>
+            <tr><td><code>/sterklicht/smokeburst</code></td><td>Rookstoot; <code>smokestop</code> is de noodstop aan/uit</td></tr>
+            <tr><td><code>/sterklicht/tijdcode/start</code></td><td>Eigen klok; ook <code>stop</code> en <code>begin</code></td></tr>
+          </tbody></table>
+          <p>Een knop die bij loslaten nog een 0 stuurt (zoals TouchOSC) werkt gewoon: de 0 telt niet.</p>
+        </details>
       </div>
     </div>
     <div class="admgroup" data-group="lib" hidden>
@@ -943,6 +1011,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/core.js"></script>
 <script src="/js/channels.js"></script>
 <script src="/js/playback.js"></script>
+<script src="/js/timecode.js"></script>
 <script src="/js/tracking.js"></script>
 <script src="/js/programmer.js"></script>
 <script src="/js/effects.js"></script>

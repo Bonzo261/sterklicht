@@ -60,6 +60,8 @@ pub struct Core {
     pub sub_speed: BTreeMap<u32, f64>,
     /// Afspelen van de cuelijst-faders.
     pub sub_play: BTreeMap<u32, ListPlayback>,
+    /// De eigen tijdcodeklok.
+    pub clock: crate::timecode::Clock,
     /// Lopende macro's.
     pub macros: Runner,
     /// Ongedaan maken en opnieuw doen.
@@ -387,6 +389,7 @@ impl Core {
             fx_speed: 1.0,
             sub_speed: BTreeMap::new(),
             sub_play: BTreeMap::new(),
+            clock: Default::default(),
             macros: Runner::default(),
             history: History::default(),
         };
@@ -886,7 +889,21 @@ pub enum ShowCmd {
     Goto {
         number: String,
     },
+    /// GO naar een bepaalde cue: tijdcode, tijdstip, MIDI, OSC. Cues op Volgt
+    /// of Na … s erna starten gewoon vanzelf.
+    GoTo {
+        number: String,
+    },
     Reset,
+    /// Eigen tijdcodeklok starten, stoppen of (zonder `on`) omzetten.
+    TcRun {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Eigen tijdcodeklok op een tijd zetten.
+    TcLocate {
+        at: sterklicht_show::TimeCode,
+    },
     /// Move in Black aan of uit, met wachttijd en duur (seconden).
     MoveInBlack {
         on: bool,
@@ -1355,6 +1372,7 @@ impl ShowControl {
             fx_speed,
             sub_speed,
             sub_play,
+            clock,
             macros,
             history: _,
         } = core;
@@ -1366,6 +1384,7 @@ impl ShowControl {
             ShowCmd::NewShow => {
                 self.backup(show, "voor-nieuwe-show");
                 *show = Show::default();
+                clock.stop_at_start();
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
@@ -1376,6 +1395,7 @@ impl ShowControl {
                 let new = Show::from_json(&text)?;
                 self.backup(show, "voor-openen");
                 *show = new;
+                clock.stop_at_start();
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
@@ -2106,6 +2126,19 @@ impl ShowControl {
                 playback.goto(show, *rev, now, self::number(&number)?, false)?;
                 cue_smoke(show, playback, smoke, now);
                 PLAY
+            }
+            ShowCmd::GoTo { number } => {
+                playback.go_to(show, *rev, now, self::number(&number)?)?;
+                cue_smoke(show, playback, smoke, now);
+                PLAY
+            }
+            ShowCmd::TcRun { on } => {
+                clock.run(on.unwrap_or(!clock.running()), now);
+                NONE
+            }
+            ShowCmd::TcLocate { at } => {
+                clock.locate(at, now);
+                NONE
             }
             ShowCmd::Reset => {
                 playback.reset(show, *rev, now, 2.0);
