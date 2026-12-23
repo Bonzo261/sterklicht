@@ -1,0 +1,135 @@
+titel: Sterklicht
+uitleg: Free lighting control software for small theatres, for Windows and Linux. Cue list, effects, Live light and a full manual.
+nl: index.html
+klas: thuis
+script: toneel.js
+
+<section class="held">
+  <div class="heldtekst">
+    <h1>Lighting control for small theatres</h1>
+    <p>Sterklicht runs your lights from an ordinary PC or laptop, with a cue list, effects and a stage plan that shows where the light falls. Free and open source.</p>
+    <p class="knoppen"><a class="knop geel" href="download.html">Download</a> <a class="knop" href="first-show.html">Make your first show</a></p>
+    <p class="stil">{{versieregel}}. For Windows and Linux.</p>
+    {{taalnoot}}
+  </div>
+  <div class="heldtoneel">
+<svg id="toneel" viewBox="0 0 900 640" role="img" aria-label="A stage with two bars of lights, a door, a table and an actor. The colours follow the cue.">
+<defs>
+<linearGradient id="naarbeneden" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#fff" stop-opacity=".28"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+<linearGradient id="naarboven" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+<linearGradient id="doek" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c0d12"/><stop offset="1" stop-color="#1b1e2a"/></linearGradient>
+<linearGradient id="vloer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1c24"/><stop offset="1" stop-color="#0b0c0f"/></linearGradient>
+<radialGradient id="plas"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".6" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<mask id="m-neer" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="640"><rect y="60" width="900" height="520" fill="url(#naarbeneden)"/></mask>
+<mask id="m-op" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="640"><rect y="70" width="900" height="360" fill="url(#naarboven)"/></mask>
+<mask id="m-plas" maskUnits="userSpaceOnUse" x="0" y="400" width="900" height="240"><rect y="400" width="900" height="240" fill="url(#plas)"/></mask>
+</defs>
+<rect x="70" y="60" width="760" height="370" fill="url(#doek)"/>
+<g mask="url(#m-op)" class="licht">
+<path class="horizon" style="--i:0" d="M91 430 L29 70 H205 L143 430Z"/>
+<path class="horizon" style="--i:1" d="M186 430 L124 70 H300 L238 430Z"/>
+<path class="horizon" style="--i:2" d="M281 430 L219 70 H395 L333 430Z"/>
+<path class="horizon" style="--i:3" d="M376 430 L314 70 H490 L428 430Z"/>
+<path class="horizon" style="--i:4" d="M471 430 L409 70 H585 L523 430Z"/>
+<path class="horizon" style="--i:5" d="M566 430 L504 70 H680 L618 430Z"/>
+<path class="horizon" style="--i:6" d="M661 430 L599 70 H775 L713 430Z"/>
+<path class="horizon" style="--i:7" d="M756 430 L694 70 H870 L808 430Z"/>
+</g>
+<path d="M70 430H830L900 640H0Z" fill="url(#vloer)"/>
+<g mask="url(#m-plas)" class="licht"><rect class="wash" y="430" width="900" height="210"/></g>
+<g fill="#07080a"><path d="M150 235h112v210H150zm12 12v198h88V247z" fill-rule="evenodd"/><path d="M162 247l58 14v196l-58-12z"/><circle cx="211" cy="358" r="4" fill="#2a2d33"/></g>
+<path d="M90 92H810M90 106H810" stroke="#4a4e59" stroke-width="3"/><path d="M90 92l14 14l14 -14M118 92l14 14l14 -14M146 92l14 14l14 -14M174 92l14 14l14 -14M202 92l14 14l14 -14M230 92l14 14l14 -14M258 92l14 14l14 -14M286 92l14 14l14 -14M314 92l14 14l14 -14M342 92l14 14l14 -14M370 92l14 14l14 -14M398 92l14 14l14 -14M426 92l14 14l14 -14M454 92l14 14l14 -14M482 92l14 14l14 -14M510 92l14 14l14 -14M538 92l14 14l14 -14M566 92l14 14l14 -14M594 92l14 14l14 -14M622 92l14 14l14 -14M650 92l14 14l14 -14M678 92l14 14l14 -14M706 92l14 14l14 -14M734 92l14 14l14 -14M762 92l14 14l14 -14M790 92l14 14l14 -14" stroke="#343842" stroke-width="2" fill="none"/>
+<g mask="url(#m-neer)" class="licht">
+<path class="spot" d="M234 124L144 520H268L246 124Z"/>
+<path class="spot" d="M374 124L408 520H532L386 124Z"/>
+<path class="spot" d="M514 124L408 520H532L526 124Z"/>
+<path class="spot" d="M654 124L578 520H702L666 124Z"/>
+</g>
+<path d="M229 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M369 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M509 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<path d="M649 106h22v10l5 18h-32l5-18z" fill="#22252a" stroke="#555a66"/>
+<g class="licht"><ellipse class="spot" cx="206" cy="520" rx="62" ry="13" fill-opacity=".5"/><ellipse class="spot" cx="470" cy="520" rx="62" ry="13" fill-opacity=".5"/><ellipse class="spot" cx="640" cy="520" rx="62" ry="13" fill-opacity=".5"/></g>
+<g class="decor"><path d="M560 470h170v9H560zM574 479h9v74h-9zM707 479h9v74h-9zM752 420h8v133h-8zM752 494h56v8h-56zM800 502h8v51h-8z" fill="#0a0b0e"/><path d="M618 470c0-24 6-30 6-44h14c0 14 6 20 6 44z" fill="#0a0b0e"/>
+<path d="M470 344c-12 0-20 9-20 21 0 8 3 15 8 19v7c-17 4-26 13-28 29l-7 62c-1 7 9 9 11 2l7-38 2 40-5 72h20l9-66h6l9 66h20l-5-72 1-47 13 20c3 4 7 6 12 5l38-8c7-2 5-11-2-10l-34 4-20-41c-5-10-13-14-23-16v-7c5-4 8-11 8-19 0-12-8-23-20-23z" fill="#0a0b0e"/></g>
+<g class="licht front" style="mix-blend-mode:normal"><path d="M559 469h172M752 419h8M753 493h55" stroke="currentColor" stroke-width="2"/><path d="M450 366c0-13 8-22 20-22s20 9 20 22M430 421c2-17 11-26 28-30M482 391c11 2 18 7 23 16l20 41" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M150 235h112" stroke="currentColor" stroke-width="2"/></g>
+<g mask="url(#m-neer)" class="licht">
+<path class="wash" d="M140 88L15 590H285L160 88Z"/>
+<path class="wash" d="M340 88L215 590H485L360 88Z"/>
+<path class="wash" d="M540 88L415 590H685L560 88Z"/>
+<path class="wash" d="M740 88L615 590H885L760 88Z"/>
+</g>
+<path d="M40 48H860M40 64H860" stroke="#4a4e59" stroke-width="3"/><path d="M40 48l16 16l16 -16M72 48l16 16l16 -16M104 48l16 16l16 -16M136 48l16 16l16 -16M168 48l16 16l16 -16M200 48l16 16l16 -16M232 48l16 16l16 -16M264 48l16 16l16 -16M296 48l16 16l16 -16M328 48l16 16l16 -16M360 48l16 16l16 -16M392 48l16 16l16 -16M424 48l16 16l16 -16M456 48l16 16l16 -16M488 48l16 16l16 -16M520 48l16 16l16 -16M552 48l16 16l16 -16M584 48l16 16l16 -16M616 48l16 16l16 -16M648 48l16 16l16 -16M680 48l16 16l16 -16M712 48l16 16l16 -16M744 48l16 16l16 -16M776 48l16 16l16 -16M808 48l16 16l16 -16M840 48l16 16l16 -16" stroke="#343842" stroke-width="2" fill="none"/>
+<path d="M133 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M333 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M533 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<path d="M733 64h34v12l7 22h-48l7-22z" fill="#2a2d33" stroke="#6b707c"/>
+<g mask="url(#m-plas)" class="licht"><ellipse class="front" cx="450" cy="560" rx="400" ry="70" fill-opacity=".55"/></g>
+<path d="M0 0H64C52 170 60 400 40 640H0ZM900 0H836C848 170 840 400 860 640H900Z" fill="#070809"/><path d="M22 0C16 200 24 420 14 640M44 0C36 200 42 420 28 640M878 0C884 200 876 420 886 640M856 0C864 200 858 420 872 640" stroke="#16181d" stroke-width="3" fill="none"/><path d="M0 0H900V30Q450 46 0 30Z" fill="#070809"/>
+</svg>
+    <div class="speel" role="group" aria-label="Try the cue list">
+      <div class="cue" aria-live="polite"><b id="cuenr">3</b><span><strong id="cuenaam">Dialogue</strong><i><i id="cuebalk"></i></i><small id="cuevolg">Next: 4 Red</small></span></div>
+      <button type="button" id="back">Back</button>
+      <button type="button" id="go">GO</button>
+    </div>
+  </div>
+</section>
+
+<section class="band wit">
+  <div class="breed standen">
+    <div class="kop"><h2>From an empty patch to opening night</h2><p>Sterklicht works like a large lighting desk, with a command line, a programmer and a tracking cue list. You switch between three modes, and each one shows only what you need at that moment.</p></div>
+    <article><beeld naam="ophangpunten" alt="Stage in Sterklicht: bars and FOH bridge from above, with the beams of the fixtures in colour">
+      <h3>Setup</h3><p>Find your fixtures among hundreds of profiles and draw your bars, bridges and towers. Live light shows on the plan where every beam lands.</p></article>
+    <article><beeld naam="programmeren" alt="Programming in Sterklicht: fixtures as tiles, groups, colour presets and a colour wheel">
+      <h3>Programming</h3><p>Tap fixtures or type <code>1 thru 4 @ 70</code>. Change a preset later and every cue that uses it changes too.</p></article>
+    <article><beeld naam="afspelen" alt="Playback in Sterklicht: the cue list with a large GO button, smoke and macros">
+      <h3>Run</h3><p>One big GO, your notes for each cue on screen and submasters within reach. After a restart Sterklicht picks up at the cue where it left off.</p></article>
+  </div>
+</section>
+
+<section class="band navy">
+  <div class="breed twee">
+    <div><h2>Real buttons and faders</h2>
+      <p>Connect a Behringer BCF2000 with motorised faders, an Elgato Stream Deck or an Elation MIDIcon. Sterklicht recognises them by itself and shows on a drawing what each button does.</p>
+      <p>Take your phone on stage to focus the lights. If you like, a stage manager gets only the cue list.</p>
+      <p class="knoppen"><a class="knop" href="hardware.html">See which hardware works</a></p></div>
+    <div class="stapel"><beeld naam="bcf2000" alt="The BCF2000 in Sterklicht, with the function of every fader and button"><beeld naam="tablet-cues" alt="The cue list on a phone, with GO, Back and Pause"></div>
+  </div>
+</section>
+
+<section class="band vlakband">
+  <div class="breed twee node">
+    <div class="stapel"><beeld naam="node-kanalen" alt="The web page of the Sterklicht node, with all DMX channels live"><beeld naam="node-tel" alt="The Sterklicht node on a phone: two universes receiving Art-Net"></div>
+    <div><h2>Build your own Art-Net node</h2>
+      <p>A Raspberry Pi and a USB-DMX adapter take DMX to the stage while your laptop stays in the control room. Sterklicht finds the node on your network by itself.</p>
+      <p>The node has its own web page. It shows whether a signal is coming in, and lets you raise channels to test your lights.</p>
+      <p class="knoppen"><a class="knop" href="node.html">The Sterklicht node</a></p></div>
+  </div>
+</section>
+
+<section class="band wit">
+  <div class="breed twee sniffer">
+    <div><h2>Is your signal arriving?</h2>
+      <p>The <strong>Sterklicht Art-Net Sniffer</strong> is a free Android app that listens in on your network. You see at once whether Art-Net and sACN are arriving, the value of every channel and whether packets are missing.</p>
+      <p>That tells you whether to look for the problem in Sterklicht, the network or the node.</p>
+      <p class="knoppen"><a class="knop" href="sniffer.html">The Art-Net Sniffer</a></p></div>
+    <beeld naam="sniffer-kort" alt="The Art-Net Sniffer on a phone: receiving Art-Net and sACN, no packets missed">
+  </div>
+</section>
+
+<section class="band vlakband">
+  <div class="breed twee gelijk">
+    <div><h2>What it can't do yet</h2>
+      <p>Sterklicht is young and is being tested in a small theatre. There is no Mac version. Some of the hardware support is built in but has not been tested on the real device yet.</p>
+      <p><a href="features.html#missing">See what is missing</a></p></div>
+    <div><h2>Try it without lights</h2>
+      <p>The program comes with a demo show: a small theatre with spots, washes, LED pars and six cues, the same cues as above. Load it, turn on Live light and press GO.</p>
+      <p><a href="manual/demo-show.html">How the demo show works</a></p></div>
+  </div>
+</section>
+
+<section class="band geelvlak">
+  <div class="breed slot"><h2>Download Sterklicht</h2>
+    <p>You need a PC or laptop with Windows 10, Windows 11 or Linux, and an Art-Net node, sACN node or USB-DMX adapter.</p>
+    <p class="knoppen"><a class="knop donker" href="{{win}}">For Windows</a> <a class="knop donker" href="download.html#linux">For Linux</a> <a href="download.html">System requirements and help</a></p></div>
+</section>

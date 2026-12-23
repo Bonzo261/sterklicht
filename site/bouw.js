@@ -3,17 +3,20 @@
 //   cd site && npm ci && node bouw.js
 //
 // De losse pagina's staan in paginas/, de handleiding komt uit
-// docs/handleiding.md (zie hoofdstukken.js). De nieuwste versie en de
+// docs/handleiding.md (zie hoofdstukken.js). De Engelse site komt in uit/en/,
+// uit paginas/en/ en docs/manual.en.md (zie talen.js en hoofdstukken.en.js). De nieuwste versie en de
 // downloads komen van GitHub; lukt dat niet, dan wijzen de knoppen naar de
 // pagina met releases.
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { marked } = require("marked");
+const TALEN = require("./talen.js");
 
 const HIER = __dirname;
 const UIT = path.join(HIER, "uit");
 const REPO = "https://github.com/Bonzo261/sterklicht";
+const SITE = "https://bonzo261.github.io/sterklicht/";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lees = (f) => fs.readFileSync(path.join(HIER, f), "utf8");
 const slug = (s) => s.toLowerCase().normalize("NFD").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -43,73 +46,90 @@ const nieuwer = (a, b) => {
 };
 /** Zit iets dat na versie `na` kwam nog niet in de nieuwste release? */
 const komtNog = (na) => !!na && !(REL && nieuwer(REL.versie, na));
-const LABEL = '<span class="straks">vanaf de volgende versie</span>';
 const mb = (a) => (a && a.size ? Math.round(a.size / 1e6) + " MB" : "");
 const url = (a) => (a && a.browser_download_url) || REPO + "/releases/latest";
-const waarden = {
+/** De velden voor {{naam}} in de pagina's. */
+const waarden = (T) => ({
   repo: REPO,
   versie: REL ? REL.versie : "",
-  versieregel: REL ? `Versie ${REL.versie}, ${new Date(REL.datum).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })}` : "De nieuwste versie staat op GitHub",
+  versieregel: REL ? T.versieregel(REL.versie, new Date(REL.datum).toLocaleDateString(T.datum, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })) : T.geenversie,
   win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb),
   winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb),
-};
+});
+/** Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt. */
+const vul = (T, s) => s.replace(/\{\{straks ([\d.]+)\}\}/g, (_, v) => (komtNog(v) ? `<span class="straks">${T.straks}</span>` : ""))
+  .replace(/\{\{(\w+)\}\}/g, (_, k) => { const w = waarden(T); if (!(k in w)) throw new Error("Onbekend veld: " + k); return esc(w[k]); });
+
+// ---- Taal -------------------------------------------------------------------
+/** Dezelfde pagina in de andere taal, bijv. "functies.html" <-> "en/features.html". */
+const ander = new Map();
+const koppel = (nl, en) => { ander.set(nl, en); ander.set(en, nl); };
+/**
+ * Staat op de Nederlandse pagina's. Wie voor het eerst komt met een browser in
+ * een andere taal, gaat naar het Engels. Wie op de taalknop drukt, houdt die
+ * keuze, en een link naar een Engelse pagina blijft altijd Engels. Zoekmachines
+ * sturen we niet door, anders vinden ze de Nederlandse pagina's niet.
+ */
+const TAALKEUZE = (doel) => `<script>(() => { try {
+  const binnen = document.referrer.startsWith(location.origin + "/") && document.referrer.includes("/sterklicht/");
+  const wil = localStorage.getItem("sterklicht-taal") || (binnen || /^(nl|fy)\\b/i.test(navigator.language) ? "nl" : "en");
+  if (wil === "en" && !/bot|crawl|spider|google|bing|preview/i.test(navigator.userAgent)) location.replace("${doel}");
+} catch { /* zonder opslag blijft de taal van de link */ } })();</script>`;
 
 // ---- Sjabloon ---------------------------------------------------------------
-const MENU = [
-  ["functies.html", "Wat het kan"],
-  ["apparatuur.html", "Apparatuur"],
-  ["node.html", "Node"],
-  ["eerste-show.html", "Eerste show"],
-  ["handleiding/index.html", "Handleiding"],
-];
-function pagina({ bestand, titel, uitleg, inhoud, klas = "", script = "" }) {
-  const diep = bestand.includes("/") ? "../" : "";
-  const hier = bestand.startsWith("handleiding/") ? "handleiding/index.html" : bestand;
-  const kop = bestand === "index.html" ? "Sterklicht: lichttafel-software voor kleine theaters" : `${titel} · Sterklicht`;
+function pagina({ taal, bestand, titel, uitleg, inhoud, klas = "", script = "" }) {
+  const T = TALEN[taal], vol = T.map + bestand;
+  const thuis = "../".repeat(bestand.split("/").length - 1), diep = "../".repeat(vol.split("/").length - 1);
+  const hier = bestand.startsWith(T.boek + "/") ? T.boek + "/index.html" : bestand;
+  const kop = bestand === "index.html" ? T.thuis : `${titel} · Sterklicht`;
+  // Bestaat een hoofdstuk nog niet in de andere taal, ga dan naar die handleiding.
+  const overzicht = taal === "nl" ? TALEN.en.map + TALEN.en.boek : TALEN.nl.boek;
+  const zelfde = ander.get(vol), doel = diep + (zelfde || overzicht + "/index.html");
+  const adres = (f) => SITE + f.replace(/(^|\/)index\.html$/, "$1");
+  const [nl, en] = taal === "nl" ? [vol, zelfde] : [zelfde, vol];
   const html = `<!DOCTYPE html>
-<html lang="nl">
+<html lang="${taal}">
 <head>
 <meta charset="utf-8">
 <title>${esc(kop)}</title>
 <meta name="description" content="${esc(uitleg)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta property="og:title" content="${esc(kop)}">
+${zelfde ? (taal === "nl" ? TAALKEUZE(doel) + "\n" : "") + `<link rel="alternate" hreflang="nl" href="${adres(nl)}">
+<link rel="alternate" hreflang="en" href="${adres(en)}">
+<link rel="alternate" hreflang="x-default" href="${adres(en)}">
+` : ""}<meta property="og:title" content="${esc(kop)}">
 <meta property="og:description" content="${esc(uitleg)}">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="nl_NL">
+<meta property="og:locale" content="${T.locale}">
 <link rel="icon" type="image/png" href="${diep}img/icoon.png">
 <link rel="preload" href="${diep}lettertypen/cabin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${diep}stijl.css">
 </head>
 <body class="${klas}">
-<a class="sla-over" href="#inhoud">Naar de inhoud</a>
+<a class="sla-over" href="#inhoud">${T.overslaan}</a>
 <header class="top">
-  <a class="merk" href="${diep}index.html"><img src="${diep}img/woordmerk.png" alt="Sterklicht" width="567" height="159"></a>
-  <nav aria-label="Hoofdmenu">${MENU.map(([h, t]) => `<a href="${diep}${h}"${h === hier ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
-  <a class="knop geel klein" href="${diep}downloaden.html"${hier === "downloaden.html" ? ' aria-current="page"' : ""}>Downloaden</a>
+  <a class="merk" href="${thuis}index.html"><img src="${diep}img/woordmerk.png" alt="Sterklicht" width="567" height="159"></a>
+  <nav aria-label="${T.hoofdmenu}">${T.menu.map(([h, t]) => `<a href="${thuis}${h}"${h === hier ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+  <a class="taal" href="${doel}" lang="${taal === "nl" ? "en" : "nl"}" hreflang="${taal === "nl" ? "en" : "nl"}" title="${T.anders.uitleg}" onclick="try { localStorage.setItem('sterklicht-taal', this.lang); } catch {}"><span class="lang">${T.anders.lang}</span><span class="kort" aria-hidden="true">${T.anders.kort}</span></a>
+  <a class="knop geel klein" href="${thuis}${T.download[0]}"${hier === T.download[0] ? ' aria-current="page"' : ""}>${T.download[1]}</a>
 </header>
 <main id="inhoud">
 ${inhoud}
 </main>
 <footer class="voet">
   <div>
-    <p>Sterklicht is vrije software onder de <a href="${REPO}/blob/main/LICENSE">GNU GPL 3</a>. De armatuurprofielen komen uit de <a href="https://open-fixture-library.org">Open Fixture Library</a> (MIT).</p>
-    <p><a href="${REPO}">Broncode op GitHub</a> <a href="${REPO}/blob/main/CHANGELOG.md">Wat is er nieuw</a> <a href="${REPO}/issues">Fout melden of iets vragen</a></p>
+    ${T.voet}
   </div>
 </footer>${script ? `\n<script src="${diep}${script}"></script>` : ""}
 </body>
 </html>
 `;
-  const doel = path.join(UIT, bestand);
-  fs.mkdirSync(path.dirname(doel), { recursive: true });
-  fs.writeFileSync(doel, html);
+  const uit = path.join(UIT, vol);
+  fs.mkdirSync(path.dirname(uit), { recursive: true });
+  fs.writeFileSync(uit, html);
 }
-/** Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt. */
-const vul = (s) => s.replace(/\{\{straks ([\d.]+)\}\}/g, (_, v) => (komtNog(v) ? LABEL : ""))
-  .replace(/\{\{(\w+)\}\}/g, (_, k) => { if (!(k in waarden)) throw new Error("Onbekend veld: " + k); return esc(waarden[k]); });
 
 // ---- Handleiding ------------------------------------------------------------
-const BRON = fs.readFileSync(path.join(HIER, "../docs/handleiding.md"), "utf8");
 function koppen(md) {
   const uit = [];
   let code = false, nu = null;
@@ -121,34 +141,39 @@ function koppen(md) {
   }
   return new Map(uit.map((k) => [k.kop, k.regels.join("\n").trim()]));
 }
-const delen = koppen(BRON);
-const groepen = require("./hoofdstukken.js").map((g) => ({ groep: g.groep, lijst: g.lijst.map((p) => ({ ...p })) }));
-const gebruikt = new Set();
-for (const g of groepen) for (const p of g.lijst) for (const k of p.koppen) {
-  if (!delen.has(k)) throw new Error(`Kop "${k}" staat niet (meer) in docs/handleiding.md; pas hoofdstukken.js aan.`);
-  gebruikt.add(k);
+/** Leest de handleiding in één taal en verdeelt hem over de pagina's. */
+function boek(taal) {
+  const T = TALEN[taal], bron = `docs/${T.bron}`;
+  const delen = koppen(fs.readFileSync(path.join(HIER, "..", bron), "utf8"));
+  const groepen = require(T.hoofdstukken).map((g) => ({ groep: g.groep, lijst: g.lijst.map((p) => ({ ...p })) }));
+  const gebruikt = new Set();
+  for (const g of groepen) for (const p of g.lijst) for (const k of p.koppen) {
+    if (!delen.has(k)) throw new Error(`Kop "${k}" staat niet (meer) in ${bron}; pas ${T.hoofdstukken} aan.`);
+    gebruikt.add(k);
+  }
+  const over = [...delen].filter(([k, t]) => !gebruikt.has(k) && t);
+  if (over.length) {
+    console.warn(`Nieuw in ${bron}, staat nu onder ${T.meer}: ${over.map(([k]) => k).join(", ")}`);
+    groepen.push({ groep: T.meer, lijst: over.map(([k]) => ({ slug: slug(k), titel: k, koppen: [k] })) });
+  }
+  const alle = groepen.flatMap((g) => g.lijst);
+  /** Kop in de handleiding -> pagina op de site, met een anker als het niet de eerste kop is. */
+  const kopLink = new Map(alle.flatMap((p) => p.koppen.map((k, n) => [slug(k), `${p.slug}.html${n ? "#" + slug(k) : ""}`])));
+  return { taal, T, delen, groepen, alle, kopLink };
 }
-const over = [...delen].filter(([k, t]) => !gebruikt.has(k) && t);
-if (over.length) {
-  console.warn("Nieuw in de handleiding, staat nu onder Meer: " + over.map(([k]) => k).join(", "));
-  groepen.push({ groep: "Meer", lijst: over.map(([k]) => ({ slug: slug(k), titel: k, koppen: [k] })) });
-}
-const alle = groepen.flatMap((g) => g.lijst);
-const zoek = [];
-const SITE = "https://bonzo261.github.io/sterklicht/";
-/** Kop in de handleiding -> pagina op de site, met een anker als het niet de eerste kop is. */
-const kopLink = new Map(alle.flatMap((p) => p.koppen.map((k, n) => [slug(k), `${p.slug}.html${n ? "#" + slug(k) : ""}`])));
-
-const render = new marked.Renderer();
 const standaard = new marked.Renderer();
-render.table = function (t) { standaard.parser = this.parser; return `<div class="scroll">${standaard.table.call(this, t)}</div>`; };
-render.link = function ({ href, tokens }) {
-  // Een link naar een andere kop in de handleiding, of naar een pagina van deze site.
-  if (href[0] === "#") href = kopLink.get(href.slice(1)) || href;
-  else if (href.startsWith(SITE)) href = "../" + href.slice(SITE.length);
-  else if (!/^(https?:|mailto:)/.test(href)) href = `${REPO}/blob/main/docs/${href}`.replace("/docs/../", "/");
-  return `<a href="${esc(href)}">${this.parser.parseInline(tokens)}</a>`;
-};
+/** Zet markdown om; links naar de handleiding en deze site worden links binnen de site. */
+function tekenaar({ T, kopLink }) {
+  const render = new marked.Renderer();
+  render.table = function (t) { standaard.parser = this.parser; return `<div class="scroll">${standaard.table.call(this, t)}</div>`; };
+  render.link = function ({ href, tokens }) {
+    if (href[0] === "#") href = kopLink.get(href.slice(1)) || href;
+    else if (href.startsWith(SITE)) href = path.posix.relative(T.map + T.boek, href.slice(SITE.length));
+    else if (!/^(https?:|mailto:)/.test(href)) href = `${REPO}/blob/main/docs/${href}`.replace("/docs/../", "/");
+    return `<a href="${esc(href)}">${this.parser.parseInline(tokens)}</a>`;
+  };
+  return render;
+}
 const beeld = (naam, alt, smal, diep) => {
   const [b, h] = webpMaat(path.join(HIER, "img", naam + ".webp"));
   return `<figure${smal ? ' class="smal"' : ""}><a href="${diep}img/${naam}.webp"><img src="${diep}img/${naam}.webp" alt="${esc(alt)}" width="${b}" height="${h}" loading="lazy"></a></figure>`;
@@ -175,11 +200,19 @@ function ankers(html, p) {
 }
 const plat = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 
-function bouwHandleiding() {
-  const zij = (nu) => `<nav class="zij" aria-label="Handleiding">
-<form class="zoek" role="search"><label for="zoek">Zoeken in de handleiding</label><input id="zoek" type="search" autocomplete="off" placeholder="bijv. blackout"></form>
+/** Kop van de pagina die met een beeld van het hele scherm begint. */
+const SCHERM = { nl: "De indeling van het scherm", en: "The screen layout" };
+/** Op de Engelse site: het programma of de schermafbeeldingen zijn nog Nederlands. */
+const taalnoot = (T, metBeeld) => {
+  const t = [T.programmaNa && komtNog(T.programmaNa) && T.nederlands, metBeeld && T.beelden].filter(Boolean).join(" ");
+  return t ? `<p class="noot">${t}</p>` : "";
+};
+function bouwHandleiding(b) {
+  const { taal, T, delen, groepen, alle } = b, render = tekenaar(b), diep = "../" + (T.map ? "../" : ""), zoek = [];
+  const zij = (nu) => `<nav class="zij" aria-label="${T.handleiding}">
+<form class="zoek" role="search"><label for="zoek">${T.zoeken}</label><input id="zoek" type="search" autocomplete="off" placeholder="${T.zoekvoorbeeld}"></form>
 <div id="zoekuit" hidden></div>
-<details id="inhoudsopgave" open><summary>Hoofdstukken</summary>
+<details id="inhoudsopgave" open><summary>${T.inhoud}</summary>
 ${groepen.map((g) => `<h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="${p.slug}.html"${p.slug === nu ? ' aria-current="page"' : ""}>${esc(p.titel)}</a></li>`).join("")}</ul>`).join("\n")}
 </details></nav>`;
   alle.forEach((p, i) => {
@@ -188,21 +221,21 @@ ${groepen.map((g) => `<h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="
       return (n ? `<h2 id="${slug(k)}">${esc(k)}</h2>\n` : "") + marked.parse(md, { renderer: render });
     }).join("\n");
     const a = ankers(html, p); html = a.html;
-    if (p.slug === "scherm") html = beeld("programmeren", "Het scherm Programmeren van Sterklicht", false, "../") + html;
+    if (p.koppen[0] === SCHERM[taal]) html = beeld("programmeren", T.schermbeeld, false, diep) + html;
     if (p.beeld) {
       // Het beeld komt na de eerste alinea.
       const eind = html.indexOf("</p>") + 4;
-      html = html.slice(0, eind) + beeld(p.beeld, p.alt, p.smal, "../") + html.slice(eind);
+      html = html.slice(0, eind) + beeld(p.beeld, p.alt, p.smal, diep) + html.slice(eind);
     }
     const vorige = alle[i - 1], volgende = alle[i + 1];
-    const opPagina = a.rij.length > 2 ? `<nav class="oppagina" aria-label="Op deze pagina">${a.rij.map((x) => `<a href="#${x.id}">${x.naam}</a>`).join("")}</nav>` : "";
+    const opPagina = a.rij.length > 2 ? `<nav class="oppagina" aria-label="${T.oppagina}">${a.rij.map((x) => `<a href="#${x.id}">${x.naam}</a>`).join("")}</nav>` : "";
     pagina({
-      bestand: `handleiding/${p.slug}.html`, titel: p.titel, klas: "boek", script: "zoek.js",
-      uitleg: `Handleiding van Sterklicht: ${p.titel}.`,
+      taal, bestand: `${T.boek}/${p.slug}.html`, titel: p.titel, klas: "boek", script: "zoek.js",
+      uitleg: T.hoofdstuk(p.titel),
       inhoud: `<div class="boekgrid">${zij(p.slug)}
-<article class="tekst"><h1>${esc(p.titel)}</h1>${komtNog(p.na) ? `<p class="let">Dit zit in de volgende versie van Sterklicht. In versie ${esc(REL ? REL.versie : p.na)} vind je het nog niet.</p>` : ""}
+<article class="tekst"><h1>${esc(p.titel)}</h1>${komtNog(p.na) ? `<p class="let">${T.volgendeversie(esc(REL ? REL.versie : p.na))}</p>` : ""}${taalnoot(T, !!p.beeld)}
 ${opPagina}${html}
-<nav class="bladeren" aria-label="Bladeren">${vorige ? `<a href="${vorige.slug}.html"><small>Vorige</small>${esc(vorige.titel)}</a>` : "<span></span>"}${volgende ? `<a href="${volgende.slug}.html"><small>Volgende</small>${esc(volgende.titel)}</a>` : ""}</nav>
+<nav class="bladeren" aria-label="${T.bladeren}">${vorige ? `<a href="${vorige.slug}.html"><small>${T.vorige}</small>${esc(vorige.titel)}</a>` : "<span></span>"}${volgende ? `<a href="${volgende.slug}.html"><small>${T.volgende}</small>${esc(volgende.titel)}</a>` : ""}</nav>
 </article></div>`,
     });
     // Zoeken: per tussenkopje een stukje, zodat je op de goede plek uitkomt.
@@ -214,16 +247,16 @@ ${opPagina}${html}
     }
   });
   pagina({
-    bestand: "handleiding/index.html", titel: "Handleiding", klas: "boek", script: "zoek.js",
-    uitleg: "De handleiding van Sterklicht: installeren, DMX aansluiten, een show maken en spelen.",
+    taal, bestand: `${T.boek}/index.html`, titel: T.handleiding, klas: "boek", script: "zoek.js",
+    uitleg: T.boekuitleg,
     inhoud: `<div class="boekgrid begin">${zij("")}
-<article class="tekst"><h1>Handleiding</h1>
-<p class="inleiding">Nieuw met Sterklicht? Begin met <a href="../eerste-show.html">je eerste show</a>: van een leeg scherm tot twee cues, stap voor stap. Hieronder staat alles per onderdeel.</p>
+<article class="tekst"><h1>${T.handleiding}</h1>${taalnoot(T, false)}
+${T.inleiding}
 <div class="kaartjes">${groepen.map((g) => `<section><h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="${p.slug}.html">${esc(p.titel)}</a></li>`).join("")}</ul></section>`).join("")}</div>
-<p>In het programma zelf zit ook hulp: tik op <strong>?</strong> bovenin en daarna op een knop, dan zie je wat hij doet.</p>
+${T.hulp}
 </article></div>`,
   });
-  fs.writeFileSync(path.join(UIT, "handleiding/zoek.json"), JSON.stringify(zoek));
+  fs.writeFileSync(path.join(UIT, T.map + T.boek, "zoek.json"), JSON.stringify(zoek));
 }
 
 // ---- Bouwen -----------------------------------------------------------------
@@ -231,14 +264,27 @@ fs.rmSync(UIT, { recursive: true, force: true });
 fs.mkdirSync(UIT);
 for (const m of ["img", "lettertypen"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
 for (const f of ["stijl.css", "toneel.js", "zoek.js"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
-for (const f of fs.readdirSync(path.join(HIER, "paginas"))) {
-  // Eerste regels: "titel: …", "uitleg: …" en eventueel "klas:" en "script:", dan een lege regel.
-  const [kop, ...rest] = lees("paginas/" + f).split("\n\n");
+
+/** De losse pagina's van een taal. Eerste regels: "titel: …", "uitleg: …" en eventueel "klas:" en "script:", dan een lege regel. */
+const losse = (taal) => fs.readdirSync(path.join(HIER, TALEN[taal].paginas)).filter((f) => f.endsWith(".html")).map((f) => {
+  const [kop, ...rest] = lees(`${TALEN[taal].paginas}/${f}`).split("\n\n");
   const meta = Object.fromEntries(kop.split("\n").map((r) => [r.slice(0, r.indexOf(":")), r.slice(r.indexOf(":") + 1).trim()]));
-  const inhoud = vul(rest.join("\n\n")).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(n, a, !!s, ""));
-  pagina({ bestand: f, ...meta, inhoud });
+  return { taal, bestand: f, meta, inhoud: rest.join("\n\n") };
+});
+const paginas = [...losse("nl"), ...losse("en")], boeken = { nl: boek("nl"), en: boek("en") };
+// Engelse pagina's en hoofdstukken noemen met "nl" hun Nederlandse versie.
+for (const p of paginas) if (p.meta.nl) koppel(p.meta.nl, TALEN.en.map + p.bestand);
+koppel("handleiding/index.html", "en/manual/index.html");
+for (const p of boeken.en.alle) if (p.nl) koppel(`handleiding/${p.nl}.html`, `en/manual/${p.slug}.html`);
+for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...boeken.nl.alle.map((p) => [`handleiding/${p.slug}.html`])]) {
+  if (!ander.has(f)) console.warn(`Nog niet in de andere taal: ${f}`);
 }
-bouwHandleiding();
+for (const { taal, bestand, meta, inhoud } of paginas) {
+  const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(n, a, !!s, diep)) });
+}
+bouwHandleiding(boeken.nl);
+bouwHandleiding(boeken.en);
 
 // ---- Nakijken: elke link binnen de site moet bestaan --------------------------
 const alleHtml = fs.readdirSync(UIT, { recursive: true }).map(String).filter((f) => f.endsWith(".html"));

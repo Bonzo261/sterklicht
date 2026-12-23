@@ -1,0 +1,39 @@
+titel: Your first show
+uitleg: Step by step with Sterklicht from an empty screen to two cues: connect DMX, patch fixtures, make light, record and play back.
+nl: eerste-show.html
+
+<div class="tekst breedtekst">
+<h1>Your first show</h1>
+<p class="inleiding">From an empty screen to two cues, with four front lights and six LED pars. No lights at hand? You can still follow every step: Sterklicht also works without a DMX adapter.</p>
+{{taalnoot}}
+<ol class="stappen">
+<li><h2 id="start">Start a new show</h2>
+<p><a href="download.html">Install Sterklicht</a> and start it. On the welcome screen, choose <strong>New show</strong>. Everything you do is saved automatically.</p>
+<beeld naam="welkom" alt="The Sterklicht welcome screen"></li>
+<li><h2 id="dmx">Connect DMX</h2>
+<p>At the top right, go to <strong>Settings</strong>, then <strong>Network</strong> and <strong>Set up outputs…</strong>.</p>
+<ul><li><strong>With a node:</strong> choose the network card that the cable to your node is plugged into, and Art-Net or sACN.</li><li><strong>With a USB-DMX adapter:</strong> connect it, click <strong>Search again</strong> and then <strong>Add adapter</strong>.</li></ul>
+<p>Press <strong>Apply and save</strong>. If it doesn't work, see <a href="manual/network.html">Art-Net and sACN</a> or <a href="manual/usb-dmx.html">USB-DMX adapter</a>.</p>
+<beeld naam="es-net" alt="The DMX outputs window" smal></li>
+<li><h2 id="patch">Patch your fixtures</h2>
+<p>At the top left, choose <strong>Setup</strong> and then <strong>Patch</strong>. On the right, say which fixtures you have:</p>
+<ol><li>Type <strong>Dimmer</strong>, quantity 4, name Front. Press <strong>Add</strong>.</li><li>Type <strong>LED RGBW</strong>, quantity 6, name Par. Press <strong>Add</strong> again.</li></ol>
+<p>Sterklicht fills in the number and DMX address itself. Set each fixture to the address in the list, or enter the address your fixtures already have under <strong>Address</strong>. For other fixtures, press <strong>Search…</strong>.</p>
+<beeld naam="es-patch" alt="Patch with four front lights; on the right, six LED pars are ready to be added"></li>
+<li><h2 id="light">Make light</h2>
+<p>Go to <strong>Programming</strong>. Tap the fixtures you want to use and set their level with the <strong>Intensity</strong> slider. Or type it, followed by Enter:</p>
+<pre><code>1 thru 4 @ 60
+5 thru 10 @ 80</code></pre>
+<p>The pars are still selected. On the right, tap <strong>Colour</strong> and pick a warm colour in the wheel. The lights follow at once.</p>
+<beeld naam="es-prog" alt="Programming: front lights at 60% and six pars in warm orange, ready to record"></li>
+<li><h2 id="record">Record two cues</h2>
+<p>Press <strong>Record</strong>. This is cue 1. The light stays as it is.</p>
+<p>Then make the second look: the front lower, the pars full and blue. Press <strong>Record</strong> again for cue 2. A cue stores only what changes; the rest tracks through from the previous cue.</p></li>
+<li><h2 id="play">Play your show</h2>
+<p>Go to <strong>Run</strong>. Tap a cue, and then its label or a time to change it: call them Entrance and Evening, and give cue 2 a fade of 5 seconds.</p>
+<p>Press <strong>Reset all</strong> to start from the beginning. Then press <strong>GO</strong>, or the space bar.</p>
+<beeld naam="es-spelen" alt="Playback with two cues in the cue list"></li>
+</ol>
+<h2>Next steps</h2>
+<ul><li>Draw your venue and see the beams: <a href="manual/stage.html">Stage and Live light</a></li><li>Work faster with <a href="manual/programming.html">groups and presets</a></li><li>Make it move with <a href="manual/effects.html">effects</a></li><li>Look at a bigger show: <a href="manual/demo-show.html">the demo show</a></li></ul>
+</div>
