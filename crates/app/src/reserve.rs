@@ -267,7 +267,8 @@ impl ReserveCtl {
         self.planned.store(true, Ordering::SeqCst);
     }
 
-    /// Het systeem vraagt het programma te stoppen.
+    /// Het systeem vraagt het programma te stoppen (SIGTERM, alleen Linux).
+    #[cfg(unix)]
     pub fn terminate(&self) {
         self.terminated.store(true, Ordering::SeqCst);
     }
