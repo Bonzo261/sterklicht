@@ -127,7 +127,8 @@ shell. Sterklicht weet dat het op Sterklicht OS draait door
 | systeem A en B (elk 2 GB) | squashfs, alleen-lezen; het label draagt de versie |
 | `sterklicht-data` (de rest) | `/var`: shows, instellingen, back-ups, logboeken |
 
-Een versie heet `<os>-<sterklicht>`, bijv. `2026.1-0.8.0`. Het opstartbestand
+Een versie heet `<os>-<sterklicht>`, bijv. `2026.1-0.8.0`
+(testbuild `0.8.0+412`: `2026.1-0.8.0.412`). Het opstartbestand
 zoekt het systeem met hetzelfde label. Een nieuw opstartbestand krijgt `+2` in de
 naam: systemd-boot telt dat bij elke start af en slaat een versie over als hij op
 0 staat. Slaagt `sterklicht-gezond.service`, dan haalt systemd de teller weg.

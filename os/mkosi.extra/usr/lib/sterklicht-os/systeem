@@ -109,7 +109,7 @@ veld() { printf '%s\n' "$INHOUD" | sed -n "s/^$1=\([0-9A-Za-z.-]*\)$/\1/p" | hea
 versie_van() {
     INHOUD=$(uit_bundel "$1" inhoud 2>/dev/null | head -c 4096) || return 1
     VERSIE=$(veld versie)
-    printf '%s\n' "$VERSIE" | grep -Eqx '[0-9]+\.[0-9]+-[0-9]+\.[0-9]+\.[0-9]+'
+    printf '%s\n' "$VERSIE" | grep -Eqx '[0-9]+\.[0-9]+-[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?'
 }
 
 # Is $1 nieuwer dan $2?
