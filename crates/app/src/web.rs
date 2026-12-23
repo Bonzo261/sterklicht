@@ -475,6 +475,9 @@ pub enum ClientMsg {
     /// De ingebouwde testshow laden (de huidige show gaat eerst in een back-up).
     #[serde(rename = "test_show")]
     TestShow,
+    /// De ingebouwde demoshow laden (net als de testshow, met back-up).
+    #[serde(rename = "demo_show")]
+    DemoShow,
     /// Preview: de stand van een cue opvragen, zonder hem af te spelen.
     Preview {
         cue: String,
@@ -1778,6 +1781,11 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
         }
         ClientMsg::TestShow => {
             let show = crate::testshow::build(&|k| state.library.fixture(k))?;
+            let changed = state.show.apply(ShowCmd::OpenShow { text: show.to_json() })?;
+            return Ok(show_msgs(&state.show, changed));
+        }
+        ClientMsg::DemoShow => {
+            let show = crate::demoshow::build(&|k| state.library.fixture(k))?;
             let changed = state.show.apply(ShowCmd::OpenShow { text: show.to_json() })?;
             return Ok(show_msgs(&state.show, changed));
         }
