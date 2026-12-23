@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use crate::macros::{self, Fade, Fader, Runner};
 use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
@@ -22,8 +23,9 @@ use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    ofl, Attribute, CueNumber, Group, Levels, ListPlayback, PatchedFixture, Playback,
-    PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show, Value, Values, FULL,
+    ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
+    PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show,
+    Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -60,6 +62,8 @@ pub struct Core {
     pub sub_play: BTreeMap<u32, ListPlayback>,
     /// De eigen tijdcodeklok.
     pub clock: crate::timecode::Clock,
+    /// Lopende macro's.
+    pub macros: Runner,
     /// Ongedaan maken en opnieuw doen.
     pub history: History,
 }
@@ -169,6 +173,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         EffectRemoveStep { .. } => ("stap weghalen", None),
         SmokeSettings { .. } => ("rookinstellingen", None),
         CueSmoke { .. } => ("rook in cue", None),
+        MacroStore { .. } => ("macro bewaren", None),
+        MacroDelete { .. } => ("macro verwijderen", None),
         _ => return None,
     };
     Some((label.to_string(), key))
@@ -384,6 +390,7 @@ impl Core {
             sub_speed: BTreeMap::new(),
             sub_play: BTreeMap::new(),
             clock: Default::default(),
+            macros: Runner::default(),
             history: History::default(),
         };
         if let Some(n) = core.show.active_cue {
@@ -976,6 +983,27 @@ pub enum ShowCmd {
         number: String,
         smoke: Option<CueSmoke>,
     },
+    // Macro's
+    /// Macro bewaren (zonder `id`: een nieuwe).
+    MacroStore {
+        #[serde(default)]
+        id: Option<u32>,
+        #[serde(default)]
+        name: String,
+        steps: Vec<MacroStep>,
+    },
+    MacroDelete {
+        id: u32,
+    },
+    /// Macro starten, of stoppen als hij al loopt.
+    MacroRun {
+        id: u32,
+    },
+    /// Eén macro of (zonder `id`) alle macro's stoppen.
+    MacroStop {
+        #[serde(default)]
+        id: Option<u32>,
+    },
 }
 
 /// Wat een commando heeft veranderd: daarvan krijgen de schermen een nieuwe versie.
@@ -985,6 +1013,17 @@ pub struct Changed {
     pub programmer: bool,
     pub playback: bool,
     pub masters: bool,
+}
+
+impl Changed {
+    fn or(self, o: Changed) -> Changed {
+        Changed {
+            show: self.show || o.show,
+            programmer: self.programmer || o.programmer,
+            playback: self.playback || o.playback,
+            masters: self.masters || o.masters,
+        }
+    }
 }
 
 const SHOW: Changed = Changed { show: true, programmer: true, playback: true, masters: true };
@@ -1127,14 +1166,36 @@ impl ShowControl {
 
     /// Voert een commando uit.
     pub fn apply(&self, cmd: ShowCmd) -> Result<Changed, String> {
+        self.apply_at(cmd, Instant::now())
+    }
+
+    fn apply_at(&self, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         let mut guard = self.lock();
         let core = &mut *guard;
-        let now = Instant::now();
+        let started = matches!(cmd, ShowCmd::MacroRun { .. });
+        let changed = self.apply_core(core, cmd, now, None)?;
+        // Stappen zonder wachttijd gaan meteen.
+        Ok(if started { changed.or(self.run_macros(core, now)) } else { changed })
+    }
+
+    /// Voert een commando uit. `step`: het is een stap van deze macro (naam);
+    /// die stappen zijn samen één keer ongedaan te maken.
+    fn apply_core(
+        &self,
+        core: &mut Core,
+        cmd: ShowCmd,
+        now: Instant,
+        step: Option<&str>,
+    ) -> Result<Changed, String> {
         let changed = match cmd {
             ShowCmd::Undo => self.step_back(core, now, true)?,
             ShowCmd::Redo => self.step_back(core, now, false)?,
             cmd => {
-                let info = undo_info(&cmd);
+                let mut info = undo_info(&cmd);
+                if let (Some(i), Some(name)) = (&mut info, step) {
+                    let label = format!("macro {name}");
+                    *i = (label.clone(), Some(label));
+                }
                 let snap = match &info {
                     Some((label, key)) if !core.history.merges(key, now) => Some(UndoStep {
                         label: label.clone(),
@@ -1166,6 +1227,97 @@ impl ShowControl {
             self.save(core);
         }
         Ok(changed)
+    }
+
+    /// Macro's bijwerken: stappen die aan de beurt zijn en lopende faders.
+    /// Geeft wat er veranderde, stappen die niet lukten en wat er nog loopt.
+    pub fn macro_tick(&self, now: Instant) -> (Changed, Vec<String>, Vec<macros::RunInfo>) {
+        let mut guard = self.lock();
+        let core = &mut *guard;
+        if !core.macros.busy() {
+            return Default::default();
+        }
+        let changed = self.run_macros(core, now);
+        (changed, std::mem::take(&mut core.macros.errors), core.macros.status(now))
+    }
+
+    fn run_macros(&self, core: &mut Core, now: Instant) -> Changed {
+        let mut changed = Changed::default();
+        while let Some(due) = core.macros.take_due(now) {
+            match self.macro_step(core, &due, now) {
+                Ok(c) => changed = changed.or(c),
+                Err(e) => {
+                    let text = format!("Macro \"{}\", stap {}: {e}", due.name, due.number);
+                    log::warn!("{text}");
+                    core.macros.errors.push(text);
+                }
+            }
+        }
+        for (fader, fade) in core.macros.fades.clone() {
+            let (level, done) = fade.at(now);
+            let cmd = match fader {
+                Fader::Sub(id) => ShowCmd::SubLevel { id, level },
+                Fader::Grandmaster => ShowCmd::Grandmaster { level },
+            };
+            // Eerst weghalen: het commando zelf doet dat ook (zie `run`), en
+            // bestaat de fader niet meer, dan houdt het hier op.
+            core.macros.fades.remove(&fader);
+            if let Ok(c) = self.apply_core(core, cmd, now, None) {
+                changed = changed.or(c);
+                if !done {
+                    core.macros.fades.insert(fader, fade);
+                }
+            }
+        }
+        changed
+    }
+
+    /// Eén stap van een macro.
+    fn macro_step(
+        &self,
+        core: &mut Core,
+        due: &macros::Due,
+        now: Instant,
+    ) -> Result<Changed, String> {
+        let cmd = match due.step.action.clone() {
+            MacroAction::Sub { id, level, fade } => {
+                if core.show.submasters.get(id).is_none() {
+                    return Err(format!("submaster {id} bestaat niet"));
+                }
+                if fade > 0.0 {
+                    let from = core.sub_level(id);
+                    start_fade(core, due.id, Fader::Sub(id), from, level, fade, now);
+                    return Ok(NONE);
+                }
+                ShowCmd::SubLevel { id, level: macros::level_of(level) }
+            }
+            MacroAction::Grandmaster { level, fade } => {
+                if fade > 0.0 {
+                    let from = core.grandmaster;
+                    start_fade(core, due.id, Fader::Grandmaster, from, level, fade, now);
+                    return Ok(NONE);
+                }
+                ShowCmd::Grandmaster { level: macros::level_of(level) }
+            }
+            MacroAction::Go => ShowCmd::Go,
+            MacroAction::Back => ShowCmd::Back,
+            MacroAction::Pause => ShowCmd::Pause,
+            MacroAction::Goto { cue } => ShowCmd::Goto { number: cue.to_string() },
+            MacroAction::SubGo { id } => ShowCmd::SubGo { id },
+            MacroAction::SubBack { id } => ShowCmd::SubBack { id },
+            MacroAction::SubGoto { id, cue } => ShowCmd::SubGoto { id, number: cue.to_string() },
+            MacroAction::Blackout { on } => ShowCmd::Blackout { on },
+            MacroAction::Group { id } => ShowCmd::SelectGroup { id },
+            MacroAction::Preset { id } => ShowCmd::ApplyPreset { id },
+            MacroAction::Command { text } => ShowCmd::Command { text },
+            MacroAction::Clear => ShowCmd::Clear,
+            MacroAction::FxStop => ShowCmd::EffectStopAll,
+            MacroAction::FxSpeed { speed } => ShowCmd::FxSpeed { speed },
+            MacroAction::SmokeBurst => ShowCmd::SmokeBurst { burst: None },
+            MacroAction::Haze { on } => ShowCmd::SmokeTimer { on, timer: None },
+            MacroAction::SmokeStop { on } => ShowCmd::SmokeStop { on: Some(on) },
+        };
+        self.apply_core(core, cmd, now, Some(&due.name))
     }
 
     /// Ongedaan maken (`undo`) of opnieuw doen: wisselt show, programmer en
@@ -1221,6 +1373,7 @@ impl ShowControl {
             sub_speed,
             sub_play,
             clock,
+            macros,
             history: _,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
@@ -1235,6 +1388,7 @@ impl ShowControl {
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
+                macros.stop(None);
                 SHOW
             }
             ShowCmd::OpenShow { text } => {
@@ -1245,6 +1399,7 @@ impl ShowControl {
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
+                macros.stop(None);
                 if let Some(n) = show.active_cue {
                     let _ = playback.goto(show, *rev + 1, now, n, true);
                 }
@@ -1727,6 +1882,9 @@ impl ShowControl {
                 if show.active_cue == Some(n) {
                     show.active_cue = new.or(Some(n));
                 }
+                if let Some(new) = new {
+                    show.macros.renumber_cue(n, new);
+                }
                 SHOW
             }
             ShowCmd::StoreSub { id, name, merge } => {
@@ -1905,6 +2063,8 @@ impl ShowControl {
                 let Some(sub) = show.submasters.get(id) else {
                     return Err(format!("submaster {id} bestaat niet"));
                 };
+                // Wie de fader zelf beweegt, neemt hem over van een macro.
+                macros.fades.remove(&Fader::Sub(id));
                 let was = sub_levels.get(&id).copied().unwrap_or(0);
                 sub_levels.insert(id, level);
                 // Cuelijst-fader: omhoog vanaf 0 start de eerste cue, dicht = los.
@@ -1922,6 +2082,7 @@ impl ShowControl {
                 MASTERS
             }
             ShowCmd::Grandmaster { level } => {
+                macros.fades.remove(&Fader::Grandmaster);
                 *grandmaster = level;
                 MASTERS
             }
@@ -1941,6 +2102,7 @@ impl ShowControl {
                 *show = new;
                 programmer.clear();
                 *playback = Playback::default();
+                macros.stop(None);
                 *message = Some(format!("Back-up {name} teruggezet"));
                 SHOW
             }
@@ -2074,6 +2236,29 @@ impl ShowControl {
                 *message = Some("Alle effecten gestopt".into());
                 PROG
             }
+            ShowCmd::MacroStore { id, name, steps } => {
+                let id = show.macros.store(id, &name, steps)?;
+                *message = Some(format!("Macro {id} opgeslagen"));
+                SHOW
+            }
+            ShowCmd::MacroDelete { id } => {
+                macros.stop(Some(id));
+                show.macros.remove(id);
+                SHOW
+            }
+            ShowCmd::MacroRun { id } => {
+                let m = show.macros.get(id).ok_or_else(|| format!("macro {id} bestaat niet"))?;
+                if macros.running(id) {
+                    macros.stop(Some(id));
+                } else {
+                    macros.start(m, now);
+                }
+                NONE
+            }
+            ShowCmd::MacroStop { id } => {
+                macros.stop(id);
+                NONE
+            }
         })
     }
 
@@ -2126,6 +2311,11 @@ impl ShowControl {
         st
     }
 
+    /// De macro's die nu lopen.
+    pub fn macros(&self) -> Vec<macros::RunInfo> {
+        self.lock().macros.status(Instant::now())
+    }
+
     pub fn smoke(&self) -> SmokeStatus {
         let core = self.lock();
         core.smoke.status(&core.show, Instant::now())
@@ -2149,6 +2339,20 @@ impl ShowControl {
         }
         Ok(out)
     }
+}
+
+/// Laat een fader in `seconds` naar `percent` lopen.
+fn start_fade(
+    core: &mut Core,
+    owner: u32,
+    fader: Fader,
+    from: u16,
+    percent: f64,
+    seconds: f64,
+    now: Instant,
+) {
+    let to = macros::level_of(percent);
+    core.macros.fades.insert(fader, Fade { owner, from, to, start: now, seconds });
 }
 
 type Defaults = BTreeMap<u32, BTreeMap<Attribute, u16>>;
@@ -2442,6 +2646,7 @@ pub struct ShowData {
     pub screens: Vec<Screen>,
     pub stage: sterklicht_show::Stage,
     pub mib: sterklicht_show::MoveInBlack,
+    pub macros: Vec<Macro>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2607,6 +2812,7 @@ pub fn show_data(show: &Show) -> ShowData {
         screens: show.screens.clone(),
         stage: show.stage.clone(),
         mib: show.mib,
+        macros: show.macros.list.clone(),
     }
 }
 
@@ -3317,5 +3523,152 @@ mod tests {
         l.entry(1).or_default().insert(Attribute::Red, u16::MAX);
         l.entry(1).or_default().insert(Attribute::Blue, 0);
         assert_eq!(swatch(&l).unwrap(), "#ff0000");
+    }
+
+    fn at(start: Instant, seconds: f64) -> Instant {
+        start + Duration::from_secs_f64(seconds)
+    }
+
+    /// Show met drie cues, een groep en twee submasters.
+    fn macro_show() -> ShowControl {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        for n in 1..=3 {
+            c.apply(cmd(&format!(r#"{{"op":"command","text":"{n} @ vol"}}"#))).unwrap();
+            c.apply(cmd(&format!(r#"{{"op":"record","number":"{n}","mode":"track"}}"#))).unwrap();
+        }
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_group","id":1,"name":"Front"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_sub","id":1,"name":"Front","merge":false}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap();
+        c
+    }
+
+    #[test]
+    fn macro_met_wachttijd_en_fade() {
+        let c = macro_show();
+        c.apply(cmd(r#"{"op":"macro_store","name":"Pauze","steps":[
+            {"do":"goto","cue":"1"},{"do":"sub","id":1,"level":100,"fade":4},
+            {"wait":2,"do":"goto","cue":"3"},{"wait":1,"do":"blackout","on":true}]}"#))
+            .unwrap();
+        let t = Instant::now();
+        let run = r#"{"op":"macro_run","id":1}"#;
+        // De eerste twee stappen gaan meteen.
+        assert!(c.apply_at(cmd(run), t).unwrap().playback);
+        assert_eq!(c.playback().current.unwrap().to_string(), "1");
+        assert_eq!(c.lock().sub_level(1), 0);
+        let info = &c.lock().macros.status(t)[0];
+        assert_eq!((info.id, info.step, info.steps, info.wait), (1, 2, 4, Some(2)));
+        // Halverwege de fade; cue 3 komt na 2 seconden.
+        assert!(!c.macro_tick(at(t, 1.9)).0.playback);
+        assert!(c.macro_tick(at(t, 2.0)).0.playback);
+        assert_eq!(c.playback().current.unwrap().to_string(), "3");
+        assert_eq!(c.lock().sub_level(1), 32768);
+        assert!(!c.lock().blackout);
+        let (_, errors, status) = c.macro_tick(at(t, 3.0));
+        assert!(errors.is_empty() && c.lock().blackout);
+        // Alleen de fader loopt nog.
+        assert_eq!((status.len(), status[0].wait), (1, None));
+        assert!(c.macro_tick(at(t, 4.0)).2.is_empty());
+        assert_eq!(c.lock().sub_level(1), FULL);
+    }
+
+    #[test]
+    fn macro_nog_een_keer_drukken_stopt() {
+        let c = macro_show();
+        c.apply(cmd(
+            r#"{"op":"macro_store","steps":[{"do":"sub","id":1,"level":100,"fade":4},{"wait":2,"do":"blackout","on":true}]}"#,
+        ))
+        .unwrap();
+        let t = Instant::now();
+        let run = r#"{"op":"macro_run","id":1}"#;
+        c.apply_at(cmd(run), t).unwrap();
+        c.macro_tick(at(t, 1.0));
+        c.apply_at(cmd(run), at(t, 1.0)).unwrap();
+        assert!(!c.lock().macros.running(1));
+        c.macro_tick(at(t, 5.0));
+        assert!(!c.lock().blackout, "de rest vervalt");
+        assert_eq!(c.lock().sub_level(1), 16384, "de fader blijft staan");
+        // Zelf aan de fader komen wint van de macro; de rest loopt door.
+        c.apply_at(cmd(run), at(t, 10.0)).unwrap();
+        c.macro_tick(at(t, 11.0));
+        c.apply_at(cmd(r#"{"op":"sub_level","id":1,"level":100}"#), at(t, 11.0)).unwrap();
+        c.macro_tick(at(t, 12.0));
+        assert_eq!(c.lock().sub_level(1), 100);
+        assert!(c.lock().blackout);
+        // Alles stoppen, en een nieuwe show stopt ook alles.
+        c.apply_at(cmd(run), at(t, 20.0)).unwrap();
+        c.apply(cmd(r#"{"op":"macro_stop"}"#)).unwrap();
+        assert!(!c.lock().macros.busy());
+        c.apply_at(cmd(run), at(t, 30.0)).unwrap();
+        c.apply(cmd(r#"{"op":"new_show"}"#)).unwrap();
+        assert!(!c.lock().macros.busy());
+    }
+
+    #[test]
+    fn macro_stap_die_niet_lukt() {
+        let c = macro_show();
+        c.apply(cmd(
+            r#"{"op":"macro_store","name":"Fout","steps":[
+            {"do":"goto","cue":"9"},{"do":"sub","id":7,"level":50,"fade":1},{"do":"blackout","on":true}]}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"macro_run","id":1}"#)).unwrap();
+        let (_, errors, status) = c.macro_tick(Instant::now());
+        assert_eq!(errors.len(), 2);
+        assert!(errors[0].starts_with("Macro \"Fout\", stap 1: "), "{}", errors[0]);
+        assert_eq!(errors[1], "Macro \"Fout\", stap 2: submaster 7 bestaat niet");
+        assert!(status.is_empty() && c.lock().blackout, "de andere stappen gaan door");
+        assert!(c.apply(cmd(r#"{"op":"macro_run","id":2}"#)).is_err());
+        // Submaster weg terwijl zijn fader loopt.
+        c.apply(cmd(
+            r#"{"op":"macro_store","id":1,"steps":[{"do":"sub","id":1,"level":50,"fade":9}]}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"macro_run","id":1}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"delete_sub","id":1}"#)).unwrap();
+        assert!(c.macro_tick(Instant::now()).2.is_empty());
+    }
+
+    #[test]
+    fn macro_is_een_keer_ongedaan_te_maken() {
+        let c = macro_show();
+        c.apply(cmd(
+            r#"{"op":"macro_store","name":"Front","steps":[{"do":"group","id":1},{"do":"command","text":"@ 50"}]}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"macro_run","id":1}"#)).unwrap();
+        assert_eq!(c.programmer().selection, vec![1, 2, 3, 4]);
+        assert_eq!(c.programmer().undo.as_deref(), Some("macro Front"));
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert!(c.programmer().values.is_empty() && c.programmer().selection.is_empty());
+        // Bewaren zelf kan ook ongedaan, en een cue hernummeren gaat mee.
+        c.apply(cmd(r#"{"op":"macro_store","id":1,"steps":[{"do":"goto","cue":"3"}]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"edit_cue","number":"3","new_number":"4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"macro_run","id":1}"#)).unwrap();
+        assert_eq!(c.playback().current.unwrap().to_string(), "4");
+        // En hij staat in het showbestand.
+        let text = c.lock().show.to_json();
+        assert_eq!(Show::from_json(&text).unwrap().macros, c.lock().show.macros);
+    }
+
+    #[test]
+    fn macro_opent_cuelijst_fader() {
+        let c = macro_show();
+        c.apply(cmd(r#"{"op":"sub_list","id":2,"name":"Band"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"4 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"sub_record","id":2}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"macro_store","steps":[{"do":"sub","id":2,"level":0},{"do":"sub_go","id":2},{"wait":1,"do":"sub","id":2,"level":0,"fade":2}]}"#,
+        ))
+        .unwrap();
+        let t = Instant::now();
+        c.apply_at(cmd(r#"{"op":"macro_run","id":1}"#), t).unwrap();
+        assert_eq!(c.lock().sub_level(2), FULL, "GO na dicht: weer open");
+        assert!(c.lock().sub_play[&2].current().is_some());
+        c.macro_tick(at(t, 1.0));
+        c.macro_tick(at(t, 3.0));
+        assert_eq!(c.lock().sub_level(2), 0);
+        assert!(c.lock().sub_play[&2].current().is_none(), "dicht laat de lijst los");
     }
 }

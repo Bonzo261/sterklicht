@@ -23,6 +23,7 @@ function deckDefaultColor(f) {
     case "grandmaster": case "sub": case "subtoggle": case "subspeed": return "navy";
     case "group": return "blauw";
     case "preset": return "paars";
+    case "macro": return "wit";
     default: return "grijs";
   }
 }
@@ -47,6 +48,7 @@ function deckTitle(k, info, page) {
     }
     case "group": title = groupName(f.id); if (title !== `Groep ${f.id}`) sub = `Groep ${f.id}`; break;
     case "preset": title = presetName(f.id); if (title !== `Preset ${f.id}`) sub = `Preset ${f.id}`; break;
+    case "macro": title = macroName(f.id); if (title !== `Macro ${f.id}`) sub = `Macro ${f.id}`; break;
     case "clear": title = "Wissen"; sub = "Programmer"; break;
     case "cue": title = "GO " + f.id; sub = cueLabel(String(f.id)); break;
     default: title = bcfFnLabel(f);

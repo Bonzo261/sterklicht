@@ -37,6 +37,7 @@ wat een knop doet.
 **Spelen**
 - Cuelijst met tracking, fade in/uit en delay, GO / Back / Pause, cues bewerken in de lijst.
 - Submasters, grandmaster en blackout, ook op de speelbalk onderaan elk scherm.
+- Macro's: meerdere handelingen met wachttijden onder één knop, ook op de Stream Deck, MIDIcon, BCF2000 en tablet.
 - Rook en haze als aparte laag, met noodstop.
 
 **Bediening**

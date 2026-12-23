@@ -683,6 +683,50 @@ de tijd terug, dan pakt de lijst het weer op.
 Start je Sterklicht pas na dat tijdstip, dan wordt de cue niet ingehaald. Alles
 geldt voor de hoofdcuelijst, niet voor de cuelijst-faders.
 
+### Macro's
+
+Een **macro** zet meerdere handelingen onder één knop, bijvoorbeeld "ga naar
+cue 6, wacht 3 seconden, ga naar cue 1 en breng het front in 5 seconden naar
+50%". Macro's horen bij de show en worden erin bewaard.
+
+**Maken.** Kies op **Programmeren** bovenaan het tabje **Macro's** en tik op
+**Nieuwe macro**. Geef hem een naam en voeg met **+ Stap** handelingen toe:
+
+| Soort | Handelingen |
+| --- | --- |
+| Cuelijst | GO, Back, Pause, Ga naar cue |
+| Faders | Submaster of grandmaster naar een stand (met fadetijd), blackout aan/uit/omzetten, GO, Back en Ga naar cue op een cuelijst-fader |
+| Programmer | Groep selecteren, preset toepassen, een commando zoals `1 thru 4 @ 50`, programmer wissen |
+| Effecten | Effecten stoppen, snelheid van alle effecten |
+| Rook | Rookstoot, haze-timer aan/uit, rook-noodstop aan/uit |
+
+Bij **Eerst wachten** vul je in hoeveel seconden een stap wacht, gerekend vanaf
+het begin van de vorige stap. Bij 0 gaat hij tegelijk met de vorige. Een stap
+wacht niet tot een fade klaar is: laat je een submaster in 5 seconden lopen en
+moet daarna pas iets gebeuren, geef de volgende stap dan 5 seconden wachttijd.
+
+**Gebruiken.** Tik op de macro, op Programmeren of in de balk **Macro's** onder
+de cuelijst op **Afspelen**. Zolang hij loopt licht de knop op en zie je bij
+welke stap hij is. **Nog een keer tikken stopt hem**: de stappen die nog komen
+vervallen, en een fader blijft staan waar hij is. **Stoppen** rechts in de balk
+stopt alle macro's. Beweeg je zelf een fader die een macro laat lopen, dan neem
+jij hem over; de rest van de macro gaat door.
+
+**Wijzigen.** Rechts klikken of lang drukken op de macro opent hem weer. Daar
+kun je hem ook kopiëren of verwijderen.
+
+Lukt een stap niet (bijvoorbeeld omdat een preset is verwijderd), dan zie je
+een melding met de naam en de stap, en gaan de andere stappen gewoon door.
+Krijgt een cue een ander nummer, dan gaat "Ga naar cue" mee. Wat een macro in de
+programmer doet, maak je met Oops ongedaan; cues, faders, blackout en rook niet.
+
+**Op een paneel.** In **Beheer** › **Bediening** leg je **Macro
+starten/stoppen** met het macronummer op een knop van de Stream Deck, de
+MIDIcon, de BCF2000 of een ander MIDI-apparaat. Het lampje of de knop is aan
+zolang de macro loopt; op de Stream Deck zie je ook de naam en de stap. **Alle
+macro's stoppen** kan ook op een knop. Op de tablet staan de macro's bij
+**Cues**, ook op een tablet die alleen mag afspelen.
+
 ### Faders
 
 Submasters, grandmaster en blackout. Zet op **Programmeren** iets klaar en druk
@@ -761,7 +805,8 @@ huidige show gaat eerst in een back-up. De testshow is een klein theater van
   (Midden, Publiek, Achterdoek) en een beampreset;
 - zes cues: Vooraf, Opkomst, Dialoog (spots komen 1 s later, een part cue),
   Rood, Feest (start vanzelf 4 s na Rood, met effecten) en Einde;
-- vier submasters, waarvan één met een kleurgolf over de pars.
+- vier submasters, waarvan één met een kleurgolf over de pars;
+- twee macro's: Pauze en Applaus.
 
 Zet op **Toneel** **Live licht** aan en druk GO: je ziet de kleuren en bundels
 meteen op de tekening.
@@ -836,6 +881,7 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 | `/sterklicht/sub/3 0.5` | Submaster 3, 0.0 tot 1.0 |
 | `/sterklicht/subgo/3` | GO op cuelijst-fader 3 |
 | `/sterklicht/group/2`, `/preset/4` | Groep selecteren, preset toepassen |
+| `/sterklicht/macro/3`, `/macrostop` | Macro 3 starten (of stoppen als hij loopt), alle macro's stoppen |
 | `/sterklicht/smokeburst`, `/smokestop` | Rookstoot, rook-noodstop aan/uit |
 | `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Eigen tijdcodeklok |
 
@@ -886,7 +932,7 @@ Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
 
 - **Alles**: Toetsen, Stellen en Cues (zoals hierboven);
 - **Alleen afspelen**: alleen het scherm Cues, met GO, Back, Pause, naar een
-  cue springen, de rookstoot en de rook-noodstop. Handig voor een
+  cue springen, macro's, de rookstoot en de rook-noodstop. Handig voor een
   inspeciënt of een tweede operator;
 - **Meekijken**: alleen zien welke cue loopt en wat de volgende is.
 

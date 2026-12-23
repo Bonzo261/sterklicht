@@ -8,6 +8,7 @@
 //! - [`programmer`] en [`command`]: armaturen klaarzetten, ook via de commandoregel;
 //! - [`cue`] en [`playback`]: de cuelijst met tracking, en afspelen met fades;
 //! - [`effect`]: effecten (golven over een rij lampen);
+//! - [`macros`]: meerdere handelingen onder één knop;
 //! - [`master`]: submasters, grandmaster en blackout;
 //! - [`render`]: van attributen naar DMX-kanalen;
 //! - [`stage`]: het toneel van bovenaf, met de plek van elke lamp;
@@ -20,6 +21,7 @@ pub mod effect;
 pub mod file;
 pub mod fixture;
 pub mod library;
+pub mod macros;
 pub mod master;
 pub mod ofl;
 pub mod palette;
@@ -39,6 +41,7 @@ pub use file::Show;
 pub use fixture::{
     builtin_types, Attribute, Channel, FixtureType, Group, Mode, Range, SmokeKind, FULL,
 };
+pub use macros::{Macro, MacroAction, MacroStep, Macros};
 pub use master::{Submaster, Submasters};
 pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved};

@@ -296,6 +296,8 @@ fn default_color(f: DeckFn) -> DeckColor {
             Action::Go | Action::SubGo(_) | Action::Cue(_) => DeckColor::Groen,
             Action::Back | Action::Clear | Action::FxStop | Action::FxSpeed => DeckColor::Grijs,
             Action::Pause => DeckColor::Oranje,
+            Action::Macro(_) => DeckColor::Wit,
+            Action::MacroStop => DeckColor::Grijs,
             Action::Blackout | Action::SmokeStop => DeckColor::Rood,
             Action::Grandmaster | Action::Sub(_) | Action::SubToggle(_) | Action::SubSpeed(_) => {
                 DeckColor::Navy
@@ -402,6 +404,19 @@ fn describe(
                 (name.to_string(), format!("Preset {id}"), false)
             }
         }
+        Action::Macro(id) => {
+            let name = core.show.macros.get(id).map(|m| m.name.trim()).unwrap_or("");
+            let number = format!("Macro {id}");
+            let run = core.macros.status(now).into_iter().find(|r| r.id == id);
+            let line = match run {
+                Some(r) if r.wait.is_some() => format!("Stap {} / {}", r.step, r.steps),
+                Some(_) => "Loopt".into(),
+                None if name.is_empty() || name == number => String::new(),
+                None => number.clone(),
+            };
+            (if name.is_empty() { number } else { name.to_string() }, line, lit)
+        }
+        Action::MacroStop => ("Macro's stop".into(), String::new(), lit),
         Action::Clear => ("Wissen".into(), "Programmer".into(), false),
         Action::Cue(n) => {
             let cues = &core.show.cues;
@@ -698,5 +713,29 @@ mod tests {
             d.remove_page(0).unwrap();
         }
         assert!(d.remove_page(0).is_err());
+    }
+
+    #[test]
+    fn macro_op_een_knop() {
+        let c = ShowControl::new(sterklicht_show::Show::default(), None, 1);
+        let store = r#"{"op":"macro_store","name":"Slot","steps":[{"do":"blackout","on":true},{"wait":60,"do":"blackout","on":false}]}"#;
+        c.apply(serde_json::from_str(store).unwrap()).unwrap();
+        let mut d = DeckInfo::new(&DeckSettings::default());
+        d.set_key(0, 0, Some(DeckKey::new(DeckFn::Action(Action::Macro(1))))).unwrap();
+        let deck: SharedDeck = Arc::new(Mutex::new(d));
+        let look = || {
+            let core = c.lock();
+            let smoke = core.smoke.status(&core.show, Instant::now());
+            let k = DeckKey::new(DeckFn::Action(Action::Macro(1)));
+            face(&core, &smoke, Some(&k), 0, 1, Instant::now(), true)
+        };
+        assert_eq!((look().title.as_str(), look().sub.as_str()), ("Slot", "Macro 1"));
+        press(&c, &deck, 0, true);
+        press(&c, &deck, 0, false);
+        assert!(c.lock().blackout);
+        assert_eq!((look().sub.as_str(), look().bg), ("Stap 1 / 2", GEEL));
+        // Nog een keer drukken stopt hem.
+        press(&c, &deck, 0, true);
+        assert_eq!(look().sub, "Macro 1");
     }
 }

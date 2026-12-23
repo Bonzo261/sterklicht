@@ -818,6 +818,7 @@ mod tests {
             act(Action::Grandmaster, Some(255))
         );
         assert_eq!(order("/sterklicht/group/2", &[]), act(Action::Group(2), None));
+        assert_eq!(order("/sterklicht/macro/3", &[]), act(Action::Macro(3), None));
         assert_eq!(
             order("/sterklicht/blackout", &[Bool(false)]),
             Ok(Some(Order::Cmd(Box::new(ShowCmd::Blackout { on: Some(false) }))))

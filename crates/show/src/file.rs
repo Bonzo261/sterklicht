@@ -91,6 +91,9 @@ pub struct Show {
     /// Move in Black: lampen in het donker alvast klaarzetten voor de volgende cue.
     #[serde(default)]
     pub mib: crate::playback::MoveInBlack,
+    /// Macro's: meerdere handelingen onder één knop.
+    #[serde(default)]
+    pub macros: crate::macros::Macros,
 }
 
 impl Default for Show {
@@ -109,6 +112,7 @@ impl Default for Show {
             active_cue: None,
             smoke: Default::default(),
             mib: Default::default(),
+            macros: Default::default(),
         }
     }
 }

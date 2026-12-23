@@ -19,6 +19,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Beheer › Tijdcode en triggers.
 - Nieuwe functies voor elk paneel: **GO naar cue**, **Tijdcode start/stop** en
   **Tijdcode naar begin**. MIDI **Program Change** kun je nu ook leren.
+- **Macro's**: meerdere handelingen onder één knop, met wachttijden ertussen.
+  Een macro kan cues starten, submasters en de grandmaster in een aantal
+  seconden naar een stand laten lopen, groepen, presets en commando's
+  uitvoeren, en blackout, effecten en rook bedienen. Maken doe je op
+  Programmeren (tabje Macro's), starten ook op Afspelen, op de tablet en met
+  een knop op de Stream Deck, MIDIcon, BCF2000 of een ander MIDI-apparaat. Nog
+  een keer drukken stopt een macro die loopt.
 - **Sterklicht OS**: een image voor een x86 mini-pc. De computer start met het
   Sterklicht-logo en gaat direct schermvullend Sterklicht in, zonder
   bureaublad. Het image staat bij elke release. Zie
@@ -48,6 +55,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Verbeterd
 
+- Een foutmelding blijft minstens 4 seconden in beeld, ook als er intussen
+  licht verandert.
 - Shows en instellingen staan na het opslaan direct op de schijf (fsync).
   Stroom eraf vlak na het opslaan kost niets meer.
 - Linux: Sterklicht bewaart de show ook als het systeem het programma stopt

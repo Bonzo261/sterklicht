@@ -1,5 +1,5 @@
 //! Functies die je op een paneel kunt leggen: GO, Back, Pause, blackout,
-//! grandmaster, submasters, groepen en presets. De BCF2000, de Stream Deck en
+//! grandmaster, submasters, groepen, presets en macro's. De BCF2000, de Stream Deck en
 //! andere MIDI-apparaten gebruiken dezelfde functies.
 
 use serde::{Deserialize, Serialize};
@@ -51,6 +51,10 @@ pub enum Action {
     TcStart,
     /// Eigen tijdcodeklok terug naar het begin.
     TcReset,
+    /// Macro starten, of stoppen als hij loopt.
+    Macro(u32),
+    /// Alle lopende macro's stoppen.
+    MacroStop,
 }
 
 impl Action {
@@ -90,6 +94,8 @@ impl Action {
             Action::Cue(n) => format!("GO naar cue {n}"),
             Action::TcStart => "Tijdcode start/stop".into(),
             Action::TcReset => "Tijdcode naar begin".into(),
+            Action::Macro(id) => format!("Macro {id}"),
+            Action::MacroStop => "Macro's stoppen".into(),
         }
     }
 }
@@ -145,6 +151,8 @@ pub fn try_run(
         Action::Cue(n) => ShowCmd::GoTo { number: n.to_string() },
         Action::TcStart => ShowCmd::TcRun { on: None },
         Action::TcReset => ShowCmd::TcLocate { at: TimeCode::default() },
+        Action::Macro(id) => ShowCmd::MacroRun { id },
+        Action::MacroStop => ShowCmd::MacroStop { id: None },
     };
     Ok(show_msgs(show, show.apply(cmd)?))
 }
@@ -180,6 +188,8 @@ mod tests {
         let cue: Action = serde_json::from_str(r#"{"fn":"cue","id":"2.5"}"#).unwrap();
         assert_eq!(cue.label(), "GO naar cue 2.5");
         assert_eq!(serde_json::to_string(&Action::TcStart).unwrap(), r#"{"fn":"tcstart"}"#);
+        assert_eq!(serde_json::to_string(&Action::Macro(4)).unwrap(), r#"{"fn":"macro","id":4}"#);
+        assert_eq!(serde_json::to_string(&Action::MacroStop).unwrap(), r#"{"fn":"macrostop"}"#);
     }
 
     #[test]

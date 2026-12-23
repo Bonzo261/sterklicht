@@ -646,6 +646,8 @@ pub(crate) fn action_lit(
         Action::Cue(n) => {
             core.playback.current().is_some_and(|i| core.show.cues.index_of(n) == Some(i))
         }
+        Action::Macro(id) => core.macros.running(id),
+        Action::MacroStop => core.macros.busy(),
         Action::Group(id) => core.show.palettes.group(id).is_some_and(|g| {
             let mut a = g.fixtures.clone();
             let mut b = core.programmer.selection.clone();

@@ -223,6 +223,17 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     run(json!({"op": "effect_start", "preset": "color_wave"}))?;
     sub(4, "Pars golf")?;
 
+    // Macro's.
+    run(json!({"op": "macro_store", "id": 1, "name": "Pauze", "steps": [
+        {"do": "goto", "cue": "6"},
+        {"wait": 3.0, "do": "goto", "cue": "1"},
+        {"do": "sub", "id": 1, "level": 50, "fade": 5.0}]}))?;
+    run(json!({"op": "macro_store", "id": 2, "name": "Applaus", "steps": [
+        {"do": "sub", "id": 1, "level": 100, "fade": 1.0},
+        {"do": "sub", "id": 4, "level": 100, "fade": 1.0},
+        {"wait": 8.0, "do": "sub", "id": 4, "level": 0, "fade": 4.0},
+        {"do": "sub", "id": 1, "level": 0, "fade": 4.0}]}))?;
+
     // Terug naar het begin, zonder selectie of programmer.
     run(json!({"op": "reset"}))?;
     run(json!({"op": "clear"}))?;
@@ -246,6 +257,7 @@ mod tests {
         assert_eq!(show.cues.cues[2].parts.len(), 1);
         assert!(!show.cues.cues[4].effects.is_empty(), "cue 5 heeft effecten");
         assert_eq!(show.submasters.list.len(), 4);
+        assert_eq!(show.macros.list.len(), 2);
         // Het bestand gaat heen en terug.
         Show::from_json(&show.to_json()).unwrap();
     }

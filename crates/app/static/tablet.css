@@ -171,3 +171,14 @@ button.go:disabled { background: #4a4620; color: #222; opacity: 1; }
 /* Tabletrechten: alleen afspelen of meekijken. */
 .accessbadge { border: 1px solid var(--muted); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 body.access-view .cues-ctl button, body.access-view .cues-ctl .toggle { opacity: .35; pointer-events: none; }
+
+/* Macro's op Cues */
+.macros { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-height: 136px; overflow: auto; flex: none; }
+.macros button { min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; }
+.macros button span { font-size: 12px; color: var(--yellow); }
+.macros button.on { background: var(--navy); border-color: var(--yellow); }
+/* Telefoon: één rij die je opzij schuift, zodat de cuelijst zichtbaar blijft. */
+@media (max-width: 600px), (max-height: 540px) {
+  .macros { display: flex; overflow-x: auto; }
+  .macros button { flex: none; min-width: 120px; }
+}
