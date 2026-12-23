@@ -16,7 +16,7 @@ const UIT = path.join(HIER, "uit");
 const REPO = "https://github.com/Bonzo261/sterklicht";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lees = (f) => fs.readFileSync(path.join(HIER, f), "utf8");
-const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (s) => s.toLowerCase().normalize("NFD").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // ---- Nieuwste release -------------------------------------------------------
 function release() {

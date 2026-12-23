@@ -643,6 +643,12 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .fxgroup { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fxgroup > span { margin-right: 2px; }
 .fxgroup button { min-width: 0; padding: 6px 12px; }
+.fxmedia { display: inline-flex; }
+.fxmedia img { width: 32px; height: 20px; object-fit: cover; border-radius: 3px; flex: none; }
+.fxmedia .naam { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxmedia .fxbtn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.fxmedia .weg { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 6px 10px; color: var(--muted); }
+.filebtn.bezig { opacity: .5; pointer-events: none; }
 .fxcolors { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; grid-column: span 2; }
 .fxsteps { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .fxstep { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::file::Show;
 use crate::fixture::{Attribute, FULL};
+use crate::media::Media;
 use crate::values::{align_pixels, level_of, put, Levels, Values};
 
 /// De vorm van de beweging.
@@ -71,6 +72,52 @@ pub enum Kind {
         #[serde(default)]
         crossfade: f64,
     },
+    /// Een foto of GIF over de lampen: elke lamp (of pixel) krijgt de kleur
+    /// van het beeld op zijn plek op het toneel.
+    Media {
+        /// Id van het beeld in de show.
+        media: u32,
+        #[serde(default)]
+        area: Area,
+        #[serde(default)]
+        view: View,
+        #[serde(default)]
+        motion: Motion,
+    },
+}
+
+/// Waar het beeld overheen ligt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Area {
+    /// Precies om de lampen van het effect.
+    #[default]
+    Lamps,
+    /// Over het hele toneel.
+    Stage,
+}
+
+/// Van welke kant het beeld op de lampen kijkt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum View {
+    /// Bovenaanzicht: de bovenkant van het beeld is achter op het toneel.
+    #[default]
+    Top,
+    /// Vanuit de zaal: de bovenkant van het beeld is hoog.
+    Front,
+}
+
+/// Hoe het beeld over de lampen schuift, één keer rond per rondje.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Motion {
+    #[default]
+    Still,
+    Left,
+    Right,
+    Up,
+    Down,
 }
 
 /// Eén stand in een stappen-chase. Waarden kunnen naar een preset verwijzen:
@@ -306,12 +353,29 @@ impl Effect {
         }
     }
 
+    /// Een foto of GIF. Een GIF speelt op zijn eigen snelheid.
+    pub fn with_media(id: u32, fixtures: Vec<u32>, media: &Media) -> Effect {
+        let moving = media.frames.delays.len() > 1;
+        Effect {
+            name: media.name.clone(),
+            kind: Kind::Media {
+                media: media.id,
+                area: Area::Lamps,
+                view: View::Top,
+                motion: Motion::Still,
+            },
+            bpm: if moving { 60.0 / media.frames.seconds() } else { 6.0 },
+            size: 100.0,
+            ..Effect::new(id, fixtures, Preset::Rainbow)
+        }
+    }
+
     /// Kan dit effect over losse pixels lopen (kleur en intensiteit)?
     fn on_pixels(&self) -> bool {
         !self.whole
             && match &self.kind {
                 Kind::Level { attribute, .. } => *attribute == Attribute::Dimmer,
-                Kind::Rainbow | Kind::Colors { .. } => true,
+                Kind::Rainbow | Kind::Colors { .. } | Kind::Media { .. } => true,
                 _ => false,
             }
     }
@@ -321,7 +385,7 @@ impl Effect {
         let has = |a: Attribute| controls.contains(&a);
         match &self.kind {
             Kind::Level { attribute, .. } => controls.contains(attribute),
-            Kind::Rainbow | Kind::Colors { .. } => {
+            Kind::Rainbow | Kind::Colors { .. } | Kind::Media { .. } => {
                 (has(Attribute::Red) && has(Attribute::Green) && has(Attribute::Blue))
                     || (has(Attribute::Cyan) && has(Attribute::Magenta) && has(Attribute::Yellow))
             }
@@ -577,6 +641,12 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
             apply_steps(show, out, e, steps, *mode, *once, *crossfade, r.phase, depth);
             continue;
         }
+        if let Kind::Media { media, area, view, motion } = &e.kind {
+            if let Some(m) = show.media.iter().find(|m| m.id == *media) {
+                apply_media(show, out, e, m, (*area, *view, *motion), r.phase, depth);
+            }
+            continue;
+        }
         let (offsets, slots) = e.offsets(show);
         // Per lamp opzoeken: pixels van dezelfde lamp staan achter elkaar.
         let mut lamp = None;
@@ -643,7 +713,7 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
                     let rgb = color_at(colors, p, *smooth);
                     blend_color(attrs, controls, rgb, depth, None);
                 }
-                Kind::Steps { .. } => {}
+                Kind::Steps { .. } | Kind::Media { .. } => {}
                 Kind::Circle | Kind::Eight | Kind::PanSwing | Kind::TiltSwing => {
                     let a = std::f64::consts::TAU * p;
                     let (dp, dt) = match e.kind {
@@ -664,6 +734,105 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Plaatsen van de lampen langs één as van het beeld: het begin en de lengte
+/// van het vak, en hoe breed het stukje beeld per lamp is (0..1).
+fn axis(values: impl Iterator<Item = f32>, fixed: Option<f32>) -> (f64, f64, f64) {
+    let mut v: Vec<f32> = values.collect();
+    v.sort_by(f32::total_cmp);
+    // Op (bijna) dezelfde plek telt als één plek.
+    v.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+    let (Some(first), Some(last)) = (v.first(), v.last()) else { return (0.0, 1.0, 1.0) };
+    let (min, len) = (*first as f64, (*last - *first) as f64);
+    // Rond de buitenste lampen een halve tussenruimte: vier lampen krijgen zo
+    // elk een kwart van het beeld.
+    let gap = if v.len() > 1 { len / (v.len() - 1) as f64 } else { 0.0 };
+    let (start, size) = match fixed {
+        Some(size) => (0.0, size.max(0.1) as f64),
+        // Eén plek: het midden van het beeld.
+        None if gap == 0.0 => (min - 0.5, 1.0),
+        None => (min - gap / 2.0, len + gap),
+    };
+    // Hooguit een kwart van het beeld door elkaar gemengd, anders wordt het grauw.
+    let part = if gap > 0.0 { (gap / size).min(0.25) } else { 0.25 };
+    (start, size, part)
+}
+
+/// Een foto of GIF over de lampen. Staat geen enkele lamp van het effect op
+/// het toneel, dan hangen ze naast elkaar in de volgorde van kiezen.
+fn apply_media(
+    show: &Show,
+    out: &mut Levels,
+    e: &Effect,
+    media: &Media,
+    (area, view, motion): (Area, View, Motion),
+    phase: f64,
+    depth: f64,
+) {
+    let stage = &show.stage;
+    let unplaced = !e.fixtures.iter().any(|f| stage.places.contains_key(f));
+    // Per lamp: hoe de kleur erin gaat, en de plek van elke pixel.
+    let mut lamps = Vec::new();
+    let mut spots: Vec<(f32, f32)> = Vec::new();
+    for (i, &f) in e.fixtures.iter().enumerate() {
+        let Some(patched) = show.patch.get(f) else { continue };
+        let controls = patched.mode.controls();
+        if !e.fits(&controls) {
+            continue;
+        }
+        let place = match stage.places.get(&f) {
+            Some(p) => *p,
+            None if unplaced => {
+                let x = stage.width * (i as f32 + 0.5) / e.fixtures.len() as f32;
+                crate::stage::Place { x, y: 0.0, height: 5.0, rotation: 0.0, tilt: None, on: None }
+            }
+            None => continue,
+        };
+        let spot = |o: [f32; 2]| {
+            let (x, y) = place.at_offset(o);
+            (x, if view == View::Front { place.height } else { y })
+        };
+        let first = spots.len();
+        if e.on_pixels() && patched.mode.pixel_count() > 0 {
+            spots.extend(patched.mode.pixel_offsets().into_iter().map(spot));
+            lamps.push((f, controls, first, true));
+        } else {
+            spots.push(spot([0.0, 0.0]));
+            lamps.push((f, controls, first, false));
+        }
+    }
+    let whole = area == Area::Stage;
+    let top = match view {
+        View::Top => stage.depth,
+        View::Front => spots.iter().map(|s| s.1).fold(1.0, f32::max),
+    };
+    let (x0, width, du) = axis(spots.iter().map(|s| s.0), whole.then_some(stage.width));
+    let (y0, height, dv) = axis(spots.iter().map(|s| s.1), whole.then_some(top));
+    let p = phase.rem_euclid(1.0);
+    let (mu, mv) = match motion {
+        Motion::Still => (0.0, 0.0),
+        Motion::Left => (p, 0.0),
+        Motion::Right => (-p, 0.0),
+        Motion::Up => (0.0, p),
+        Motion::Down => (0.0, -p),
+    };
+    let frame = media.frames.at(p);
+    for (n, (f, controls, first, pixels)) in lamps.iter().enumerate() {
+        let end = lamps.get(n + 1).map_or(spots.len(), |l| l.2);
+        let attrs = out.entry(*f).or_default();
+        for (i, (x, y)) in spots[*first..end].iter().enumerate() {
+            let u = (*x as f64 - x0) / width;
+            let v = 1.0 - (*y as f64 - y0) / height;
+            // Buiten het toneel: niet meedoen.
+            if whole && (!(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v)) {
+                continue;
+            }
+            let at = (u + mu, v + mv);
+            let rgb = media.frames.color(frame, at, (du, dv), motion != Motion::Still);
+            blend_color(attrs, controls, rgb, depth, pixels.then_some(i as u16 + 1));
         }
     }
 }
@@ -1239,5 +1408,67 @@ mod tests {
         assert_eq!(e.fixtures, [1, 2]);
         assert_eq!(e.bpm, 60.0);
         assert_eq!(e.size, 100.0);
+    }
+
+    /// Een beeld van 8 × 4: links rood, rechts blauw.
+    fn with_image(mut show: Show) -> Show {
+        let frames = std::sync::Arc::new(crate::media::tests::half_half());
+        show.media.push(Media { id: 1, name: "Test".into(), frames });
+        show
+    }
+
+    fn play(show: &Show, e: &Effect, phase: f64) -> Levels {
+        let mut out = Levels::new();
+        apply(show, &mut out, &[Running { effect: e, phase, amount: 1.0 }]);
+        out
+    }
+
+    #[test]
+    fn beeld_over_strips() {
+        let show = with_image(strip_show());
+        let mut e = Effect::with_media(1, vec![7, 8], &show.media[0]);
+        let red = |l: &Levels, f: u32, n: u16| l[&f][&Attribute::Red.at_pixel(n)] == FULL;
+        let blue = |l: &Levels, f: u32, n: u16| l[&f][&Attribute::Blue.at_pixel(n)] == FULL;
+        let l = play(&show, &e, 0.0);
+        // Strip 7 hangt links: rood. Strip 8 rechts, ook al hangt hij andersom.
+        assert!((1..=4).all(|n| red(&l, 7, n) && blue(&l, 8, n)), "{l:?}");
+        // Een half beeld geschoven: omgekeerd.
+        let Kind::Media { motion, .. } = &mut e.kind else { unreachable!() };
+        *motion = Motion::Left;
+        let l = play(&show, &e, 0.5);
+        assert!((1..=4).all(|n| blue(&l, 7, n) && red(&l, 8, n)), "{l:?}");
+        // Niet per pixel: elke strip één kleur.
+        e.whole = true;
+        let l = play(&show, &e, 0.0);
+        assert_eq!(l[&7][&Attribute::Red], FULL);
+        assert!(!crate::values::has_pixels(&l[&7]));
+    }
+
+    #[test]
+    fn beeld_over_het_hele_toneel() {
+        let mut show = with_image(strip_show());
+        let mut e = Effect::with_media(1, vec![7, 8], &show.media[0]);
+        let Kind::Media { area, .. } = &mut e.kind else { unreachable!() };
+        *area = Area::Stage;
+        // Het toneel is 10 m breed: beide strips op x = 2 en x = 4 zijn links.
+        show.stage.places.get_mut(&8).unwrap().x = 4.0;
+        let l = play(&show, &e, 0.0);
+        assert_eq!(l[&8][&Attribute::Red.at_pixel(1)], FULL);
+        // Naast het toneel doet een lamp niet mee.
+        show.stage.places.get_mut(&8).unwrap().x = 12.0;
+        assert!(play(&show, &e, 0.0)[&8].is_empty());
+    }
+
+    #[test]
+    fn beeld_op_lampen_zonder_plek_en_zonder_beeld() {
+        let mut show = with_image(strip_show());
+        show.stage.places.clear();
+        let e = Effect::with_media(1, vec![7, 8], &show.media[0]);
+        let l = play(&show, &e, 0.0);
+        assert_eq!(l[&7][&Attribute::Red.at_pixel(1)], FULL);
+        assert_eq!(l[&8][&Attribute::Blue.at_pixel(4)], FULL);
+        // Zit het beeld niet (meer) in de show, dan gebeurt er niets.
+        show.media.clear();
+        assert!(play(&show, &e, 0.0).is_empty());
     }
 }
