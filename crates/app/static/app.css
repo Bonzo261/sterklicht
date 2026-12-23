@@ -458,6 +458,14 @@ canvas.stage3d:active { cursor: grabbing; }
 canvas.stage3d-labels { pointer-events: none; }
 canvas.stage3d[hidden], canvas.stage3d-labels[hidden] { display: none; }
 .stagewrap.in3d svg.stage { display: none; }
+svg.stage .decor { pointer-events: none; opacity: 0.55; }
+svg.stage .decor rect, svg.stage .decor ellipse { stroke: #000; stroke-width: 0.04; }
+svg.stage.decormode .decor { pointer-events: auto; cursor: grab; opacity: 0.9; }
+svg.stage.decormode .decor.sel rect, svg.stage.decormode .decor.sel ellipse { stroke: var(--yellow); stroke-width: 0.08; }
+svg.stage.decormode .fx { pointer-events: none; opacity: 0.55; }
+#dc-one { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+#dc-one[hidden], #dc-size[hidden] { display: none; }
+#dc-color { padding: 2px; height: 40px; }
 .st3d-tools { display: flex; align-items: center; gap: 8px; }
 .st3d-tools[hidden] { display: none; }
 .st3d-tools button { min-width: 0; padding: 0 12px; }

@@ -397,10 +397,15 @@ Met andere apparaten of programma's:
 
 ## Test voor de 3D-weergave
 
-1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken en een poppetje.
+1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken, decor en twee poppetjes.
 2. Druk een paar keer GO: de pars kleuren het achterdoek blauw, het front komt op, en bij cue 5 draaien de spots rondjes en lopen de kleuren door.
 3. Sleep, zoom en schuif, ook met twee vingers op een touchscreen. Tik op **Zaal**, **Schuin**, **Zijkant** en **Boven**.
 4. Tik een frontlamp aan en verander rechts de **Kanteling**: de bundel beweegt mee. Druk Oops: hij staat weer zoals hij stond.
 5. Zet **Haze** helemaal naar links: alleen de lichtvlekken blijven over.
 6. Zet je eigen lampen op de juiste hoogte en richting en vergelijk met het echte toneel: klopt de kant waar een moving head heen draait?
 7. Start Sterklicht opnieuw: het scherm staat weer in 3D, vanuit hetzelfde standpunt.
+8. Ga naar cue 3: op de vloer liggen sterren van de spots, en de poppetjes en de zuil geven schaduw.
+9. Tik het praktikabel aan en sleep het: de schaduw schuift mee en rechts verandert de plek. Druk Oops.
+10. Kies **+ Wand**, maak hem 2 m hoog en zet hem voor een poppetje: het poppetje wordt donker aan de voorkant. Verwijder hem weer.
+11. Tik op **3D** om terug te gaan en kies **Decor**: hetzelfde decor staat op het bovenaanzicht en is te slepen.
+12. Zet de shutter van een wash op strobe: hij knippert rustig in 3D.

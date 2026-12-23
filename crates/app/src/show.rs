@@ -134,6 +134,9 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         RigAdd { .. } => ("ophangpunt toevoegen", None),
         RigUpdate { position } => ("ophangpunt verplaatsen", Some(format!("rig:{}", position.id))),
         RigRemove { .. } => ("ophangpunt verwijderen", None),
+        DecorAdd { .. } => ("decor toevoegen", None),
+        DecorUpdate { decor } => ("decor wijzigen", Some(format!("decor:{}", decor.id))),
+        DecorRemove { .. } => ("decor verwijderen", None),
         Place { fixture, .. } => ("lamp verplaatsen", Some(format!("place:{fixture}"))),
         PlaceMany { .. } => ("lampen verplaatsen", Some("placemany".into())),
         Unplace { .. } => ("lampen van het toneel halen", None),
@@ -673,6 +676,16 @@ pub enum ShowCmd {
         position: sterklicht_show::RigPosition,
     },
     RigRemove {
+        id: u32,
+    },
+    /// Decorstukken (blokken, zuilen, poppetjes) voor de 3D-weergave.
+    DecorAdd {
+        decor: sterklicht_show::Decor,
+    },
+    DecorUpdate {
+        decor: sterklicht_show::Decor,
+    },
+    DecorRemove {
         id: u32,
     },
     Place {
@@ -1574,6 +1587,18 @@ impl ShowControl {
             }
             ShowCmd::RigRemove { id } => {
                 show.stage.remove_position(id);
+                SHOW
+            }
+            ShowCmd::DecorAdd { decor } => {
+                show.stage.add_decor(decor)?;
+                SHOW
+            }
+            ShowCmd::DecorUpdate { decor } => {
+                show.stage.update_decor(decor)?;
+                SHOW
+            }
+            ShowCmd::DecorRemove { id } => {
+                show.stage.remove_decor(id);
                 SHOW
             }
             ShowCmd::Place { fixture, place } => {
@@ -2588,6 +2613,8 @@ pub struct FixtureInfo {
     pub type_name: String,
     pub footprint: u16,
     pub moving_head: bool,
+    /// Hoeken en standen uit het profiel, voor de 3D-weergave.
+    pub optics: sterklicht_show::Optics,
     pub controls: Vec<ControlInfo>,
 }
 
@@ -2716,6 +2743,7 @@ pub fn show_data(show: &Show) -> ShowData {
             type_name: r.kind.name.clone(),
             footprint: r.mode.footprint(),
             moving_head: r.kind.is_moving_head(),
+            optics: r.kind.optics.clone(),
             controls: r
                 .mode
                 .controls()
@@ -3423,6 +3451,11 @@ mod tests {
         assert_eq!((p.y, p.height, p.on), (-5.0, 8.0, Some(1)));
         c.apply(cmd(r#"{"op":"rig_remove","id":1}"#)).unwrap();
         assert_eq!(c.lock().show.stage.places[&31].on, None);
+        // Decor: toevoegen en weer ongedaan maken.
+        c.apply(cmd(r#"{"op":"decor_add","decor":{"name":"Blok","kind":"block","x":2,"y":2,"width":2,"depth":1,"height":0.4}}"#)).unwrap();
+        assert_eq!(c.lock().show.stage.decor[0].id, 1);
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert!(c.lock().show.stage.decor.is_empty());
         assert!(c.apply(cmd(r#"{"op":"stage_size","width":0,"depth":6}"#)).is_err());
     }
 
