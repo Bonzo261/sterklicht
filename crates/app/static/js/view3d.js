@@ -40,6 +40,29 @@ function aimDir(rot, tilt) {
   return [Math.sin(a) * Math.sin(t), -Math.cos(a) * Math.sin(t), -Math.cos(t)];
 }
 
+/** Pan en tilt (graden vanaf het midden) waarmee een moving head op `p` naar
+ *  punt `to` schijnt: het omgekeerde van aimDir. Er zijn meer standen mogelijk
+ *  (een slag verder, of achterstevoren); dit is die met de kleinste beweging
+ *  vanaf `now` = [pan, tilt] die binnen het bereik valt, of null. */
+function aimAt(p, to, rot, standing, panRange, tiltRange, now) {
+  const d = v3norm(v3add(to, p, -1)), deg = 180 / Math.PI;
+  const t = Math.acos(Math.max(-1, Math.min(1, standing ? d[2] : -d[2]))) * deg;
+  // Recht onder (of boven) de lamp maakt pan niet uit: laten staan.
+  const turn = Math.atan2(d[0], -d[1]) * deg - rot;
+  const pan0 = t < 0.05 ? now[0] : standing ? -turn : turn;
+  let best = null, cost = Infinity;
+  for (const [pb, tl] of [[pan0, t], [pan0 + 180, -t]]) {
+    if (Math.abs(tl) > tiltRange / 2) continue;
+    for (let k = -4; k <= 4; k++) {
+      const pan = pb + k * 360;
+      if (Math.abs(pan) > panRange / 2 + 1e-6) continue;
+      const c = Math.max(Math.abs(pan - now[0]), Math.abs(tl - now[1]));
+      if (c < cost) { cost = c; best = [pan, tl]; }
+    }
+  }
+  return best;
+}
+
 const V3_SHADERS = {
   // Lichtvlek van één lamp op een vlak (naar de lichtkaart).
   // Per stuk in de weg drie vec4's: midden + soort, halve maten, cos/sin.
@@ -211,7 +234,9 @@ const view3d = {
   on: false, stage: null, items: new Float32Array(0), count: 0,
   cam: null, opts: { haze: 50, numbers: true },
   /** Tik op een lamp (nummer), decorstuk (id) of niets; en een decorstuk versleept. */
-  onPick: null, onMove: null, decorSel: null, decor: [], prims: [], maxPrims: 24,
+  onPick: null, onMove: null,
+  /** Stand Richten: `onAim(punt, klaar)` bij tikken of slepen; `target` = laatste punt. */
+  aim: false, onAim: null, target: null, decorSel: null, decor: [], prims: [], maxPrims: 24,
   lightDirty: true, timer: null, raf: 0, last: 0, frames: 0, mvp: null, spots: [],
 
   // --- Opzetten -----------------------------------------------------------------
@@ -372,9 +397,11 @@ const view3d = {
       if (!pts.size) {
         moved = 0; multi = false; drag = null;
         // Op het gekozen decorstuk begonnen: dan schuift dat stuk in plaats van de camera.
-        const hit = e.button === 0 && !e.shiftKey && this.mvp ? this.rayDecor(e) : null;
+        const main = e.button === 0 && !e.shiftKey && this.mvp;
+        if (main && this.aim) { if (this.near(e, this.target) < 26) drag = { aim: true }; return void pts.set(e.pointerId, [e.clientX, e.clientY]); }
+        const hit = main ? this.rayDecor(e) : null;
         if (hit && hit.id === this.decorSel) drag = { id: hit.id, z: hit.p[2], from: hit.p };
-      } else if (drag) { drag = null; this.resetDecor(); }
+      } else if (drag) { if (!drag.aim) this.resetDecor(); drag = null; }
       pts.set(e.pointerId, [e.clientX, e.clientY]);
       if (pts.size > 1) multi = true;
     });
@@ -390,6 +417,11 @@ const view3d = {
         pan(dx / 2, dy / 2);
       } else if (moved < 6) {
         return;  // nog een tik; de vorige plek blijft staan
+      } else if (drag && drag.aim) {
+        const to = this.rayScene(e);
+        if (to) { this.target = to; this.onAim(to, false); this.request(true); }
+        pts.set(e.pointerId, now);
+        return;
       } else if (drag) {
         const { eye, d } = this.ray(e), t = (drag.z - eye[2]) / d[2], item = this.decor.find((x) => x.id === drag.id);
         if (item && t > 0) {
@@ -410,6 +442,7 @@ const view3d = {
     });
     const up = (e) => {
       if (!pts.delete(e.pointerId) || pts.size) return;
+      if (drag && drag.aim && moved >= 6) { drag = null; this.onAim(this.target, true); return; }
       if (drag && drag.item) {
         if (e.type === "pointerup") this.onMove(drag.item); else this.resetDecor();
         drag = null; return;
@@ -427,11 +460,17 @@ const view3d = {
   tap(e) {
     if (!this.mvp || !this.onPick) return;
     const b = this.canvas.getBoundingClientRect();
-    let best = null, bd = 26;
+    // In de stand Richten telt een lamp alleen als je hem echt raakt.
+    let best = null, bd = this.aim ? 14 : 26;
     for (const s of this.spots) {
       const p = this.project(s.c); if (!p) continue;
       const d = Math.hypot(p[0] - (e.clientX - b.left), p[1] - (e.clientY - b.top));
       if (d < bd) { bd = d; best = s.n; }
+    }
+    if (this.aim && best === null) {
+      const to = this.rayScene(e);
+      if (to) { this.target = to; this.onAim(to, true); this.request(true); }
+      return;
     }
     const hit = best === null ? this.rayDecor(e) : null;
     this.onPick(best, hit ? hit.id : null);
@@ -448,6 +487,21 @@ const view3d = {
     let best = null, bt = Infinity;
     for (const pr of this.prims) { const t = primHit(pr, eye, d); if (t < bt) { bt = t; best = pr.id; } }
     return best === null ? null : { id: best, p: v3add(eye, d, bt) };
+  },
+  /** Wat je op deze plek ziet: decor, de vloer of het achterdoek (null = erbuiten). */
+  rayScene(e) {
+    const { eye, d } = this.ray(e), s = this.stage, hit = this.rayDecor(e);
+    let t = hit ? v3dot(v3add(hit.p, eye, -1), d) : Infinity;
+    const plane = (k, ok) => { const p = v3add(eye, d, k); if (k > 0 && k < t && p[0] >= s.x0 && p[0] <= s.x1 && ok(p)) t = k; };
+    plane(-eye[2] / d[2], (p) => p[1] >= s.y0 && p[1] <= s.y1);
+    plane((s.y1 - eye[1]) / d[1], (p) => p[2] >= 0 && p[2] <= s.h);
+    return Number.isFinite(t) ? v3add(eye, d, t) : null;
+  },
+  /** Afstand op het scherm (pixels) tussen een aanraking en een punt. */
+  near(e, p) {
+    const q = p && this.mvp ? this.project(p) : null; if (!q) return Infinity;
+    const b = this.canvas.getBoundingClientRect();
+    return Math.hypot(q[0] - (e.clientX - b.left), q[1] - (e.clientY - b.top));
   },
   /** Verslepen afgebroken: decor terug zoals het in de show staat. */
   resetDecor() { if (this.stage) this.setStage(stageData()); },
@@ -868,12 +922,31 @@ const view3d = {
     this.drawLabels(box);
     this.frames++;
   },
+  /** Stand Richten: stippellijn van elke gekozen moving head naar waar hij heen
+   *  wijst (ook als hij uit staat), en een kruis op het gekozen punt. */
+  drawAim(ctx) {
+    ctx.strokeStyle = "#FFED00"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    for (const l of this.spots) {
+      if (!(l.kind & V3.sel) || !(l.kind & V3.mover)) continue;
+      const a = this.project(l.lens), b = this.project(v3add(l.lens, l.dir, this.hit(l.lens, l.dir, this.prims)));
+      if (a && b) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+    }
+    ctx.setLineDash([]);
+    const q = this.target && this.project(this.target); if (!q) return;
+    for (const [color, w] of [["#000", 5], ["#FFED00", 2.5]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.arc(q[0], q[1], 11, 0, 7);
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(q[0] + x * 6, q[1] + y * 6); ctx.lineTo(q[0] + x * 17, q[1] + y * 17); }
+      ctx.stroke();
+    }
+  },
   drawLabels(box) {
     const o = this.over, dpr = window.devicePixelRatio || 1, w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
     if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
     const ctx = o.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, box.width, box.height);
+    if (this.aim) this.drawAim(ctx);
     if (!this.opts.numbers) return;
     ctx.font = "700 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#000c";
     for (const l of this.spots) {

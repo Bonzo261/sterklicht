@@ -433,6 +433,15 @@ loopt live mee met cues, effecten en de programmer (en met Preview).
   Rechts stel je dan hoogte, draaiing en kanteling in en zie je de bundel
   meteen meebewegen. Verplaatsen en ophangpunten tekenen doe je in het
   bovenaanzicht: tik nog eens op **3D**.
+- **Richten**: zet **Richten** aan, kies moving heads en tik waar ze heen moeten
+  schijnen: de vloer, het achterdoek, decor of een poppetje. Pan en tilt gaan
+  per lamp naar de programmer, dus je neemt ze op in een cue of preset zoals
+  altijd. Sleep het gele kruis om bij te sturen. Een gele stippellijn toont waar
+  elke gekozen lamp heen wijst, ook als hij uit is. Elke lamp kiest de kortste
+  draai; kan hij er niet bij, dan blijft hij staan en krijg je een melding.
+  Of het klopt met het echte toneel hangt af van plek, hoogte en draaiing op
+  Toneel. Draait een lamp in het echt de andere kant op, zet dan **Pan
+  omkeren** of **Tilt omkeren** aan bij Patch.
 - **Haze**: hoe goed je de bundels in de lucht ziet. Helemaal links zie je
   alleen de lichtvlekken. Dit is alleen beeld; het bedient de hazer niet.
 - **Gobo's**: een gobo zie je in de lichtvlek en als strepen in de bundel, en
