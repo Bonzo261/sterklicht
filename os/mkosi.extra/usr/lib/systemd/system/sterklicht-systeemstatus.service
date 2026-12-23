@@ -1,0 +1,13 @@
+[Unit]
+Description=Stand van de systeemversies voor Beheer
+RequiresMountsFor=/var
+After=systemd-repart.service
+Before=sterklicht.service
+
+[Service]
+Type=oneshot
+PrivateMounts=yes
+ExecStart=/usr/lib/sterklicht-os/systeem status
+
+[Install]
+WantedBy=graphical.target

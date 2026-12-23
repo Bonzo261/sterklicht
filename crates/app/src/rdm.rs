@@ -137,13 +137,15 @@ impl RdmCtl {
         self.claim()?;
         let notify: Notify = Arc::new(notify);
         let me = self.clone();
+        // Dit is het antwoord, ook als het zoeken al klaar is voordat we terug zijn.
+        let started = RdmInfo {
+            searching: true,
+            progress: Some("Lampen zoeken…".into()),
+            ..Default::default()
+        };
         {
             let Ok(mut i) = self.info.lock() else { return Err("intern probleem".into()) };
-            *i = RdmInfo {
-                searching: true,
-                progress: Some("Lampen zoeken…".into()),
-                ..Default::default()
-            };
+            *i = started.clone();
         }
         std::thread::Builder::new()
             .name("rdm-zoeken".into())
@@ -152,7 +154,7 @@ impl RdmCtl {
                 me.busy.store(false, Ordering::SeqCst);
             })
             .map_err(|e| e.to_string())?;
-        Ok(self.info())
+        Ok(started)
     }
 
     fn search(&self, plan: &SearchPlan, notify: &Notify) {
@@ -440,13 +442,18 @@ mod tests {
         let ctl = RdmCtl::default();
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
+        // Houdt het zoeken vast tot we klaar zijn met controleren.
+        let (go, wait) = mpsc::channel::<()>();
+        let wait = Mutex::new(wait);
         let first = ctl
             .discover(SearchPlan { sacn: true, ..Default::default() }, move |i| {
+                let _ = wait.lock().unwrap().recv();
                 let _ = tx.lock().unwrap().send(i);
             })
             .unwrap();
         assert!(first.searching);
         assert!(ctl.discover(SearchPlan::default(), |_| {}).is_err(), "één tegelijk");
+        drop(go);
         wait_done(&ctl);
         let last = rx.try_iter().last().unwrap();
         assert!(!last.searching);

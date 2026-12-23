@@ -512,6 +512,12 @@
         <p class="muted small" id="adm-usb"></p>
         <div class="actions"><button type="button" id="netbtn">Uitgangen instellen…</button></div>
       </div>
+      <div class="card form" id="osnetcard" hidden>
+        <h2>IP-adres van deze lichttafel</h2>
+        <p class="muted small">Automatisch: het adres komt van de router, of wordt 169.254.x.x als er geen router is. Kies een vast adres als je nodes een vast netwerk hebben, bijv. 2.0.0.1 met subnetmasker 255.0.0.0 voor Art-Net.</p>
+        <div id="osnet"></div>
+        <p class="small" id="osnet-info" role="status" hidden></p>
+      </div>
       <div class="card form grow nodescard">
         <div class="cardhead">
           <h2>Art-Net-nodes</h2>
@@ -730,11 +736,15 @@ sudo udevadm control --reload-rules</pre>
         <h2>Updates</h2>
         <p class="muted small" id="up-info">Versie …</p>
         <p class="small" id="up-notes" hidden></p>
-        <div class="actions">
+        <div class="actions wrap">
           <button type="button" id="up-check">Zoeken naar updates</button>
           <button type="button" id="up-install" class="primary" hidden>Nu bijwerken</button>
           <button type="button" id="up-restart" class="primary" hidden>Opnieuw starten</button>
+          <button type="button" id="up-usb" hidden>Bijwerken vanaf USB-stick…</button>
+          <button type="button" id="up-back" hidden>Terug naar vorige versie…</button>
         </div>
+        <p class="warn" id="up-failed" role="alert" hidden></p>
+        <p class="muted small" id="up-oshelp" hidden>Een update komt naast de huidige versie te staan; het licht blijft gewoon aan. Start de nieuwe versie niet goed, dan komt de huidige vanzelf terug. Zonder internet: download op een andere computer het bestand dat op <b>.update</b> eindigt, zet het in de hoofdmap van een USB-stick en steek die in de lichttafel.</p>
       </div>
       <div class="card form" id="quitcard">
         <h2>Sterklicht afsluiten</h2>

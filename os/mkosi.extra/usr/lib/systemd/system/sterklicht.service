@@ -6,6 +6,7 @@ Conflicts=getty@tty1.service
 # Zoals een inlogscherm: het opstartlogo blijft staan tot Sterklicht het
 # scherm overneemt, in plaats van eerst even zwart.
 After=plymouth-start.service plymouth-quit.service
+After=systemd-networkd.service
 Conflicts=plymouth-quit.service
 OnFailure=plymouth-quit.service
 # Altijd opnieuw proberen, ook na een reeks mislukte starts.

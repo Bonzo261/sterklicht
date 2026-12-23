@@ -32,7 +32,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   bureaublad. Het image staat bij elke release. Zie
   [docs/sterklicht-os.md](docs/sterklicht-os.md).
 - Op Sterklicht OS: **Uitzetten** en **Opnieuw opstarten** in Beheer ›
-  Programma, en de Updates-knop installeert een nieuwe versie zelf.
+  Programma.
+- Sterklicht OS: **IP-adres instellen** in Beheer › Netwerk, per netwerkpoort
+  automatisch of vast. De DMX-uitgang verhuist vanzelf mee.
+- Sterklicht OS: **veilige updates**. Een update van het hele systeem komt naast
+  de huidige versie te staan terwijl het licht aan blijft. Start de nieuwe versie
+  niet goed, dan komt de vorige vanzelf terug. Bijwerken kan via internet of
+  vanaf een **USB-stick**, en je kunt zelf **terug naar de vorige versie**.
 - **Elation MIDIcon**: Sterklicht herkent de (eerste) MIDIcon via USB en
   gebruikt de vaste MIDI-indeling uit de handleiding. Standaard: faders =
   submasters (per pagina 8), master = grandmaster, blackout = blackout,
@@ -66,6 +72,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Stroom eraf vlak na het opslaan kost niets meer.
 - Linux: Sterklicht bewaart de show ook als het systeem het programma stopt
   (bijvoorbeeld bij uitzetten).
+- Krijgt de gekozen netwerkkaart pas later een adres (kabel er later in, router
+  start traag), dan gaat de DMX er vanzelf weer via.
 - Het programmavenster is meteen donker in plaats van eerst wit.
 
 ## [0.7.1] - 2026-12-14
