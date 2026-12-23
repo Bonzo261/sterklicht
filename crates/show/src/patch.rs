@@ -1,6 +1,7 @@
 //! De patch: welke armatuur op welk DMX-adres zit.
 
 use serde::{Deserialize, Serialize};
+use sterklicht_lang::tr;
 
 use crate::fixture::{FixtureType, Mode};
 
@@ -62,7 +63,11 @@ impl FixtureOptions {
 
     pub fn check(&self) -> Result<(), String> {
         if !(1..=100).contains(&self.max_level) {
-            return Err("de grens voor intensiteit gaat van 1 tot 100%".into());
+            return Err(tr(
+                "de grens voor intensiteit gaat van 1 tot 100%",
+                "the intensity limit goes from 1 to 100%",
+            )
+            .into());
         }
         Ok(())
     }
@@ -138,8 +143,8 @@ impl Patch {
     pub fn add_type(&mut self, t: FixtureType) -> Result<(), String> {
         for f in self.fixtures.iter().filter(|f| f.type_key == t.key) {
             if t.mode(&f.mode).is_none() {
-                return Err(format!(
-                    "armatuur {} gebruikt modus \"{}\", die niet in het nieuwe profiel staat",
+                return Err(tr!(
+                    "armatuur {} gebruikt modus \"{}\", die niet in het nieuwe profiel staat" => "fixture {} uses mode \"{}\", which is not in the new profile",
                     f.number, f.mode
                 ));
             }
@@ -153,7 +158,9 @@ impl Patch {
 
     pub fn remove_type(&mut self, key: &str) -> Result<(), String> {
         if let Some(f) = self.fixtures.iter().find(|f| f.type_key == key) {
-            return Err(format!("type is nog in gebruik door armatuur {}", f.number));
+            return Err(
+                tr!("type is nog in gebruik door armatuur {}" => "type is still used by fixture {}", f.number),
+            );
         }
         self.types.retain(|t| t.key != key);
         Ok(())
@@ -183,20 +190,23 @@ impl Patch {
         replacing: Option<u32>,
     ) -> Result<(), String> {
         if f.number == 0 {
-            return Err("armatuurnummers beginnen bij 1".into());
+            return Err(tr("armatuurnummers beginnen bij 1", "fixture numbers start at 1").into());
         }
-        let kind =
-            self.kind(&f.type_key).ok_or_else(|| format!("onbekend type \"{}\"", f.type_key))?;
-        let mode = kind
-            .mode(&f.mode)
-            .ok_or_else(|| format!("{} heeft geen modus \"{}\"", kind.name, f.mode))?;
+        let kind = self
+            .kind(&f.type_key)
+            .ok_or_else(|| tr!("onbekend type \"{}\"" => "unknown type \"{}\"", f.type_key))?;
+        let mode = kind.mode(&f.mode).ok_or_else(
+            || tr!("{} heeft geen modus \"{}\"" => "{} has no mode \"{}\"", kind.name, f.mode),
+        )?;
         if f.universe < 1 || f.universe > universes {
-            return Err(format!("universe {} bestaat niet", f.universe));
+            return Err(
+                tr!("universe {} bestaat niet" => "universe {} does not exist", f.universe),
+            );
         }
         let last = f.address as u32 + mode.footprint().max(1) as u32 - 1;
         if f.address < 1 || last > 512 {
-            return Err(format!(
-                "adres {} met {} kanalen past niet in de universe (1 t/m 512)",
+            return Err(tr!(
+                "adres {} met {} kanalen past niet in de universe (1 t/m 512)" => "address {} with {} channels does not fit in the universe (1 to 512)",
                 f.address,
                 mode.footprint()
             ));
@@ -207,14 +217,16 @@ impl Patch {
                 continue;
             }
             if o.number == f.number {
-                return Err(format!("armatuurnummer {} bestaat al", f.number));
+                return Err(
+                    tr!("armatuurnummer {} bestaat al" => "fixture number {} already exists", f.number),
+                );
             }
             if o.universe == f.universe
                 && (f.address as u32) <= other.last_address() as u32
                 && o.address as u32 <= last
             {
-                return Err(format!(
-                    "adres {}.{} overlapt met armatuur {} ({}.{}–{})",
+                return Err(tr!(
+                    "adres {}.{} overlapt met armatuur {} ({}.{}–{})" => "address {}.{} overlaps with fixture {} ({}.{}–{})",
                     f.universe,
                     f.address,
                     o.number,
@@ -246,15 +258,15 @@ impl Patch {
             .kind(&first.type_key)
             .and_then(|k| k.mode(&first.mode))
             .map(|m| m.footprint().max(1))
-            .ok_or("onbekend type of modus")?;
+            .ok_or(tr("onbekend type of modus", "unknown type or mode"))?;
         let mut trial = self.clone();
         for i in 0..count.max(1) {
             let mut f = first.clone();
             f.number = first.number + i;
             let addr = first.address as u32 + i * footprint as u32;
             if addr > 512 {
-                return Err(format!(
-                    "armatuur {} past niet meer in universe {}",
+                return Err(tr!(
+                    "armatuur {} past niet meer in universe {}" => "fixture {} no longer fits in universe {}",
                     f.number, f.universe
                 ));
             }
@@ -270,7 +282,7 @@ impl Patch {
 
     pub fn update(&mut self, number: u32, f: PatchedFixture, universes: u16) -> Result<(), String> {
         if !self.fixtures.iter().any(|x| x.number == number) {
-            return Err(format!("armatuur {number} bestaat niet"));
+            return Err(tr!("armatuur {number} bestaat niet" => "fixture {number} does not exist"));
         }
         self.check(&f, universes, Some(number))?;
         self.fixtures.retain(|x| x.number != number);

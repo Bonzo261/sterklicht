@@ -9,6 +9,7 @@
 
 use std::fmt;
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -88,10 +89,12 @@ impl fmt::Display for Uid {
 impl std::str::FromStr for Uid {
     type Err = String;
     fn from_str(s: &str) -> Result<Self, String> {
-        let (m, d) = s.split_once(':').ok_or_else(|| format!("geen UID: {s}"))?;
+        let (m, d) = s.split_once(':').ok_or_else(|| tr!("geen UID: {s}" => "not a UID: {s}"))?;
         Ok(Uid {
-            manufacturer: u16::from_str_radix(m, 16).map_err(|_| format!("geen UID: {s}"))?,
-            device: u32::from_str_radix(d, 16).map_err(|_| format!("geen UID: {s}"))?,
+            manufacturer: u16::from_str_radix(m, 16)
+                .map_err(|_| tr!("geen UID: {s}" => "not a UID: {s}"))?,
+            device: u32::from_str_radix(d, 16)
+                .map_err(|_| tr!("geen UID: {s}" => "not a UID: {s}"))?,
         })
     }
 }
@@ -109,18 +112,25 @@ impl<'de> Deserialize<'de> for Uid {
     }
 }
 
+/// De naam van deze computer (leeg als die niet te vinden is).
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
 /// UID waarmee Sterklicht zich meldt. 0x7FF0 is door ESTA gereserveerd voor
 /// eigen en proefapparatuur; het apparaatdeel komt uit de computernaam, zodat
 /// twee lichttafels in één netwerk elkaar niet in de weg zitten.
 pub fn controller_uid() -> Uid {
-    let name = std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
-        .unwrap_or_default();
+    let name = host_name();
     // FNV-1a: klein en altijd hetzelfde.
     let mut h: u32 = 0x811c_9dc5;
-    for b in name.trim().bytes() {
+    for b in name.bytes() {
         h ^= b as u32;
         h = h.wrapping_mul(0x0100_0193);
     }
@@ -213,19 +223,23 @@ pub fn parse_response(b: &[u8]) -> Result<Response, String> {
 
 fn parse_with_start(b: &[u8]) -> Result<Response, String> {
     if b.len() < 26 || b[1] != SUB_START_CODE {
-        return Err("onleesbaar RDM-antwoord".into());
+        return Err(tr("onleesbaar RDM-antwoord", "unreadable RDM response").into());
     }
     let len = b[2] as usize;
     if len < 24 || b.len() < len + 2 {
-        return Err("RDM-antwoord is te kort".into());
+        return Err(tr("RDM-antwoord is te kort", "RDM response is too short").into());
     }
     let sum = u16::from_be_bytes([b[len], b[len + 1]]);
     if checksum(&b[..len]) != sum {
-        return Err("RDM-antwoord met fout controlegetal (storing op de kabel?)".into());
+        return Err(tr(
+            "RDM-antwoord met fout controlegetal (storing op de kabel?)",
+            "RDM response with a wrong checksum (interference on the cable?)",
+        )
+        .into());
     }
     let pdl = b[23] as usize;
     if 24 + pdl > len {
-        return Err("RDM-antwoord is te kort".into());
+        return Err(tr("RDM-antwoord is te kort", "RDM response is too short").into());
     }
     let data = b[24..24 + pdl].to_vec();
     let kind = match b[16] {
@@ -240,7 +254,11 @@ fn parse_with_start(b: &[u8]) -> Result<Response, String> {
             0xffff
         }),
         3 => ResponseType::AckOverflow,
-        x => return Err(format!("onbekend soort RDM-antwoord ({x})")),
+        x => {
+            return Err(
+                tr!("onbekend soort RDM-antwoord ({x})" => "unknown kind of RDM response ({x})"),
+            )
+        }
     };
     Ok(Response {
         dest: Uid::from_bytes(&b[3..9]),
@@ -256,17 +274,38 @@ fn parse_with_start(b: &[u8]) -> Result<Response, String> {
 /// Uitleg bij een NACK-reden.
 pub fn nack_text(reason: u16) -> String {
     match reason {
-        0 => "de lamp kent deze instelling niet".into(),
-        1 => "de lamp begreep de vraag niet".into(),
-        2 => "de lamp meldt een storing".into(),
-        3 => "geweigerd door de tussenschakel (proxy)".into(),
-        4 => "deze instelling is op de lamp vergrendeld".into(),
-        5 => "de lamp laat dit alleen lezen, niet instellen".into(),
-        6 => "waarde buiten bereik voor deze lamp".into(),
-        7 | 10 => "de lamp heeft het te druk, probeer het zo nog eens".into(),
-        8 => "de vraag is te lang voor deze lamp".into(),
-        9 => "dit onderdeel van de lamp bestaat niet".into(),
-        r => format!("geweigerd (reden {r})"),
+        0 => {
+            tr("de lamp kent deze instelling niet", "the fixture does not know this setting").into()
+        }
+        1 => {
+            tr("de lamp begreep de vraag niet", "the fixture did not understand the request").into()
+        }
+        2 => tr("de lamp meldt een storing", "the fixture reports a fault").into(),
+        3 => tr("geweigerd door de tussenschakel (proxy)", "refused by the proxy").into(),
+        4 => {
+            tr("deze instelling is op de lamp vergrendeld", "this setting is locked on the fixture")
+                .into()
+        }
+        5 => tr(
+            "de lamp laat dit alleen lezen, niet instellen",
+            "the fixture only lets you read this, not set it",
+        )
+        .into(),
+        6 => {
+            tr("waarde buiten bereik voor deze lamp", "value out of range for this fixture").into()
+        }
+        7 | 10 => tr(
+            "de lamp heeft het te druk, probeer het zo nog eens",
+            "the fixture is too busy, try again in a moment",
+        )
+        .into(),
+        8 => tr("de vraag is te lang voor deze lamp", "the request is too long for this fixture")
+            .into(),
+        9 => {
+            tr("dit onderdeel van de lamp bestaat niet", "this part of the fixture does not exist")
+                .into()
+        }
+        r => tr!("geweigerd (reden {r})" => "refused (reason {r})"),
     }
 }
 
@@ -343,7 +382,11 @@ pub trait Transport {
     /// Stuurt DISC_UNIQUE_BRANCH en geeft de ruwe bytes die terugkwamen
     /// (leeg = niemand). Alleen nodig als de verbinding zelf zoekt.
     fn discovery(&mut self, _packet: &[u8]) -> Result<Vec<u8>, String> {
-        Err("deze verbinding zoekt zelf geen lampen".into())
+        Err(tr(
+            "deze verbinding zoekt zelf geen lampen",
+            "this connection does not search for fixtures itself",
+        )
+        .into())
     }
 
     /// Stuurt een pakket zonder op antwoord te wachten (broadcast).
@@ -416,7 +459,9 @@ impl<T: Transport> Controller<T> {
                     tries += 1;
                     continue;
                 }
-                None => return Err("de lamp antwoordt niet".into()),
+                None => {
+                    return Err(tr("de lamp antwoordt niet", "the fixture does not respond").into())
+                }
             };
             let r = match parse_response(&reply) {
                 Ok(r) => r,
@@ -431,7 +476,11 @@ impl<T: Transport> Controller<T> {
                     tries += 1;
                     continue;
                 }
-                return Err("de lamp gaf een antwoord op een andere vraag".into());
+                return Err(tr(
+                    "de lamp gaf een antwoord op een andere vraag",
+                    "the fixture answered a different request",
+                )
+                .into());
             }
             match r.kind {
                 ResponseType::Ack | ResponseType::AckOverflow => return Ok(r.data),
@@ -445,7 +494,7 @@ impl<T: Transport> Controller<T> {
                     let t = t.clamp(Duration::from_millis(50), Duration::from_secs(2));
                     waited += t;
                     if waited > Duration::from_secs(5) {
-                        return Err("de lamp blijft bezig".into());
+                        return Err(tr("de lamp blijft bezig", "the fixture stays busy").into());
                     }
                     std::thread::sleep(t);
                 }
@@ -560,7 +609,9 @@ impl<T: Transport> Controller<T> {
 
     pub fn set_start_address(&mut self, uid: Uid, address: u16) -> Result<(), String> {
         if !(1..=512).contains(&address) {
-            return Err("een DMX-adres gaat van 1 tot 512".into());
+            return Err(
+                tr("een DMX-adres gaat van 1 tot 512", "a DMX address goes from 1 to 512").into()
+            );
         }
         self.set(uid, DMX_START_ADDRESS, &address.to_be_bytes())
     }
@@ -609,7 +660,7 @@ pub struct DeviceInfo {
 impl DeviceInfo {
     pub fn parse(b: &[u8]) -> Result<Self, String> {
         if b.len() < 19 {
-            return Err("DEVICE_INFO is te kort".into());
+            return Err(tr("DEVICE_INFO is te kort", "DEVICE_INFO is too short").into());
         }
         let u16_at = |i: usize| u16::from_be_bytes([b[i], b[i + 1]]);
         let start = u16_at(14);
@@ -667,7 +718,7 @@ pub fn category_name(c: u16) -> &'static str {
         0x01 => "armatuur",
         0x02 => "armatuuraccessoire",
         0x03 => "projector",
-        0x04 => "atmosfeer (rook/haze)",
+        0x04 => tr("atmosfeer (rook/haze)", "atmospheric (smoke/haze)"),
         0x05 => "dimmer",
         0x06 => "stroom",
         0x07 => "scenisch",

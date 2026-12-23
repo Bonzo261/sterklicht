@@ -20,7 +20,7 @@ function svg(tag, attrs, ...kids) {
 
 function stageData() { return (S.show && S.show.stage) || { width: 10, depth: 8, audience: 8, wings: 3, positions: [], places: {} }; }
 const rigOf = (id) => (stageData().positions || []).find((r) => r.id === id);
-const RIG_KIND = { bar: "Trek", bridge: "Brug", tower: "Toren" };
+const RIG_KIND = { bar: tx("Trek"), bridge: tx("Brug"), tower: tx("Toren") };
 function placeOf(n) { return stageData().places[n]; }
 
 /** Scherm-coördinaten (SVG) uit meters, en terug. */
@@ -50,9 +50,9 @@ function buildStage() {
   root.append(svg("rect", { class: "floor", x: 0, y: 0, width: sd.width, height: sd.depth }), grid);
   root.append(svg("line", { class: "edge", x1: 0, y1: sd.depth, x2: sd.width, y2: sd.depth }));
   const label = (cls, x, y, text, anchor) => { const t = svg("text", { class: cls, x, y, "text-anchor": anchor || "middle" }); t.textContent = text; return t; };
-  root.append(label("aud", sd.width / 2, sd.depth + au - 0.4, "PUBLIEK"), label("dim", sd.width, -0.3, sd.width + " × " + sd.depth + " m", "end"));
-  if (wg >= 1) root.append(label("zone", -wg / 2, 0.6, "COULISSE L"), label("zone", sd.width + wg / 2, 0.6, "COULISSE R"));
-  if (au >= 1) root.append(label("zone", -wg + 0.2, sd.depth + 0.7, "ZAAL", "start"));
+  root.append(label("aud", sd.width / 2, sd.depth + au - 0.4, tx("PUBLIEK")), label("dim", sd.width, -0.3, sd.width + " × " + sd.depth + " m", "end"));
+  if (wg >= 1) root.append(label("zone", -wg / 2, 0.6, tx("COULISSE L")), label("zone", sd.width + wg / 2, 0.6, tx("COULISSE R")));
+  if (au >= 1) root.append(label("zone", -wg + 0.2, sd.depth + 0.7, tx("ZAAL"), "start"));
   // Ophangpunten.
   const rig = svg("g", { id: "st-rig" });
   root.append(rig);
@@ -356,7 +356,7 @@ view3d.onPick = (n, decor) => {
 let aimLast = new Map();
 view3d.onAim = (to, done) => {
   const list = active().filter((n) => placeOf(n) && (fixture(n) || {}).moving_head);
-  if (!list.length) { message("Kies eerst een of meer moving heads, en tik dan waar ze heen moeten.", true); return; }
+  if (!list.length) { message(tx("Kies eerst een of meer moving heads, en tik dan waar ze heen moeten."), true); return; }
   const aims = [], far = [];
   for (const n of list) {
     const f = fixture(n), out = S.output[n] || {}, l = view3d.spots.find((s) => s.n === n); if (!l) continue;
@@ -371,8 +371,8 @@ view3d.onAim = (to, done) => {
   }
   if (done) aimLast = new Map();
   if (aims.length) cmdThrottled("aim", "aim", { aims });
-  if (far.length) message((far.length === 1 ? "Lamp " + far[0] + " kan" : "Lampen " + far.join(", ") + " kunnen") + " daar niet heen draaien.", true);
-  else if (done) message(aims.length === 1 ? "Lamp " + aims[0].fixture + " gericht." : aims.length + " lampen gericht.");
+  if (far.length) message(tx`${far.length === 1 ? tx`Lamp ${far[0]} kan` : tx`Lampen ${far.join(", ")} kunnen`} daar niet heen draaien.`, true);
+  else if (done) message(aims.length === 1 ? tx`Lamp ${aims[0].fixture} gericht.` : tx`${aims.length} lampen gericht.`);
 };
 function setAim(on) {
   view3d.aim = on; view3d.target = null; aimLast = new Map();
@@ -570,10 +570,10 @@ function decorDown(e, id, g) {
   g.addEventListener("pointercancel", up, { once: true });
 }
 const DECOR_NEW = {
-  block: { base: "Praktikabel", width: 2, depth: 1, height: 0.4, color: "#8a7f72" },
-  wall: { base: "Wand", kind: "block", width: 3, depth: 0.1, height: 3, color: "#b9b2a4" },
-  column: { base: "Zuil", width: 0.5, depth: 0.5, height: 2.5, color: "#c8c4ba" },
-  person: { base: "Poppetje", width: 0.5, depth: 0.4, height: 1.75, color: "#8d8f99" },
+  block: { base: tx("Praktikabel"), width: 2, depth: 1, height: 0.4, color: "#8a7f72" },
+  wall: { base: tx("Wand"), kind: "block", width: 3, depth: 0.1, height: 3, color: "#b9b2a4" },
+  column: { base: tx("Zuil"), width: 0.5, depth: 0.5, height: 2.5, color: "#c8c4ba" },
+  person: { base: tx("Poppetje"), width: 0.5, depth: 0.4, height: 1.75, color: "#8d8f99" },
 };
 const DECOR_FIELDS = [["dc-x", "x"], ["dc-y", "y"], ["dc-z", "z"], ["dc-w", "width"], ["dc-d", "depth"], ["dc-h", "height"], ["dc-rot", "rotation"]];
 let decorWant = null;  // naam van een net toegevoegd stuk: kiezen zodra het er is
@@ -621,9 +621,9 @@ function renderRigCard() {
   if (document.activeElement !== $("st-rig-name")) $("st-rig-name").value = r.name;
   set("st-rig-h", r.height); set("st-rig-x1", r.x1); set("st-rig-y1", r.y1); set("st-rig-x2", r.x2); set("st-rig-y2", r.y2);
   for (const e of document.querySelectorAll(".rig-end")) e.hidden = r.kind === "tower";
-  $("st-rig-hlabel").firstChild.textContent = r.kind === "tower" ? "Hoogte toren (m) " : "Hoogte (m) ";
+  $("st-rig-hlabel").firstChild.textContent = r.kind === "tower" ? tx("Hoogte toren (m) ") : tx("Hoogte (m) ");
   const n = Object.values(stageData().places).filter((p) => p.on === r.id).length;
-  $("st-rig-count").textContent = n ? n + (n === 1 ? " lamp hangt" : " lampen hangen") + " hieraan en schuiven mee." : "Er hangt nog niets aan.";
+  $("st-rig-count").textContent = n ? tx`${n + (n === 1 ? tx(" lamp hangt") : tx(" lampen hangen"))} hieraan en schuiven mee.` : tx("Er hangt nog niets aan.");
 }
 const saveRig = () => {
   const r = rigOf(st.rigSel); if (!r) return;
@@ -634,7 +634,7 @@ const saveRig = () => {
 for (const id of ["st-rig-name", "st-rig-h", "st-rig-x1", "st-rig-y1", "st-rig-x2", "st-rig-y2"]) $(id).onchange = saveRig;
 $("st-rig-del").onclick = async () => {
   const r = rigOf(st.rigSel); if (!r) return;
-  if (await ask(r.name + " verwijderen?", [{ text: "Lampen die eraan hangen blijven op hun plek staan, maar hangen dan los." }], "Verwijderen")) {
+  if (await ask(tx`${r.name} verwijderen?`, [{ text: tx("Lampen die eraan hangen blijven op hun plek staan, maar hangen dan los.") }], tx("Verwijderen"))) {
     cmd("rig_remove", { id: r.id }); st.rigSel = null;
   }
 };
@@ -643,20 +643,20 @@ function nextName(base) {
   for (let i = 1; ; i++) if (!names.has(base + " " + i)) return base + " " + i;
 }
 const addRig = (r) => cmd("rig_add", { position: Object.assign({ id: 0 }, r) });
-$("st-add-bar").onclick = () => { const sd = stageData(); addRig({ name: nextName("Trek"), kind: "bar", x1: 0, y1: snap(sd.depth / 2), x2: sd.width, y2: snap(sd.depth / 2), height: 7 }); };
-$("st-add-foh").onclick = () => { const sd = stageData(); addRig({ name: nextName("Zaalbrug"), kind: "bar", x1: 0, y1: -Math.min(4, sd.audience ?? 8), x2: sd.width, y2: -Math.min(4, sd.audience ?? 8), height: 7 }); };
-$("st-add-bridge").onclick = () => { const sd = stageData(), x = -Math.min(1, sd.wings ?? 3); addRig({ name: nextName("Zijbrug"), kind: "bridge", x1: x, y1: 0.5, x2: x, y2: sd.depth - 0.5, height: 6 }); };
-$("st-add-tower").onclick = () => { const sd = stageData(); addRig({ name: nextName("Toren"), kind: "tower", x1: -Math.min(1, sd.wings ?? 3), y1: 1, x2: 0, y2: 0, height: 4 }); };
+$("st-add-bar").onclick = () => { const sd = stageData(); addRig({ name: nextName(tx("Trek")), kind: "bar", x1: 0, y1: snap(sd.depth / 2), x2: sd.width, y2: snap(sd.depth / 2), height: 7 }); };
+$("st-add-foh").onclick = () => { const sd = stageData(); addRig({ name: nextName(tx("Zaalbrug")), kind: "bar", x1: 0, y1: -Math.min(4, sd.audience ?? 8), x2: sd.width, y2: -Math.min(4, sd.audience ?? 8), height: 7 }); };
+$("st-add-bridge").onclick = () => { const sd = stageData(), x = -Math.min(1, sd.wings ?? 3); addRig({ name: nextName(tx("Zijbrug")), kind: "bridge", x1: x, y1: 0.5, x2: x, y2: sd.depth - 0.5, height: 6 }); };
+$("st-add-tower").onclick = () => { const sd = stageData(); addRig({ name: nextName(tx("Toren")), kind: "tower", x1: -Math.min(1, sd.wings ?? 3), y1: 1, x2: 0, y2: 0, height: 4 }); };
 // Een gangbare indeling om mee te beginnen.
 $("st-add-std").onclick = () => {
   const sd = stageData(), w = sd.width, d = sd.depth, wg = Math.min(1, sd.wings ?? 3), au = sd.audience ?? 8;
   const list = [
-    { name: "Zaalbrug", kind: "bar", x1: 0, y1: -Math.min(5, au), x2: w, y2: -Math.min(5, au), height: 7 },
-    { name: "Portaalbrug", kind: "bar", x1: 0, y1: 0.5, x2: w, y2: 0.5, height: 6 },
-    { name: "Trek 1", kind: "bar", x1: 0, y1: snap(d * 0.35), x2: w, y2: snap(d * 0.35), height: 7 },
-    { name: "Trek 2", kind: "bar", x1: 0, y1: snap(d * 0.7), x2: w, y2: snap(d * 0.7), height: 7 },
-    { name: "Toren L1", kind: "tower", x1: -wg, y1: snap(d * 0.3), height: 4 }, { name: "Toren L2", kind: "tower", x1: -wg, y1: snap(d * 0.65), height: 4 },
-    { name: "Toren R1", kind: "tower", x1: w + wg, y1: snap(d * 0.3), height: 4 }, { name: "Toren R2", kind: "tower", x1: w + wg, y1: snap(d * 0.65), height: 4 },
+    { name: tx("Zaalbrug"), kind: "bar", x1: 0, y1: -Math.min(5, au), x2: w, y2: -Math.min(5, au), height: 7 },
+    { name: tx("Portaalbrug"), kind: "bar", x1: 0, y1: 0.5, x2: w, y2: 0.5, height: 6 },
+    { name: tx("Trek 1"), kind: "bar", x1: 0, y1: snap(d * 0.35), x2: w, y2: snap(d * 0.35), height: 7 },
+    { name: tx("Trek 2"), kind: "bar", x1: 0, y1: snap(d * 0.7), x2: w, y2: snap(d * 0.7), height: 7 },
+    { name: tx("Toren L1"), kind: "tower", x1: -wg, y1: snap(d * 0.3), height: 4 }, { name: tx("Toren L2"), kind: "tower", x1: -wg, y1: snap(d * 0.65), height: 4 },
+    { name: tx("Toren R1"), kind: "tower", x1: w + wg, y1: snap(d * 0.3), height: 4 }, { name: tx("Toren R2"), kind: "tower", x1: w + wg, y1: snap(d * 0.65), height: 4 },
   ];
   for (const r of list) addRig(Object.assign({ x2: r.x1, y2: r.y1 }, r));
 };
@@ -718,16 +718,16 @@ function setStageMode(m) {
   $("stage").classList.toggle("decormode", m === "decor");
   renderRigCard(); renderDecorCard();
   $("st-hint").textContent = st.v3d && view3d.aim
-    ? "Kies moving heads (tik ze aan of kies een groep) en tik waar ze heen moeten schijnen. Sleep het gele kruis om bij te sturen."
+    ? tx("Kies moving heads (tik ze aan of kies een groep) en tik waar ze heen moeten schijnen. Sleep het gele kruis om bij te sturen.")
     : st.v3d
-    ? "Slepen = rondkijken, rechts of twee vingers = schuiven, wiel of knijpen = zoomen. Tik een lamp of decorstuk aan; gekozen decor kun je slepen."
+    ? tx("Slepen = rondkijken, rechts of twee vingers = schuiven, wiel of knijpen = zoomen. Tik een lamp of decorstuk aan; gekozen decor kun je slepen.")
     : m === "decor"
-    ? "Voeg rechts blokken, wanden, zuilen en poppetjes toe en sleep ze naar hun plek. In 3D vangen ze licht en geven ze schaduw."
+    ? tx("Voeg rechts blokken, wanden, zuilen en poppetjes toe en sleep ze naar hun plek. In 3D vangen ze licht en geven ze schaduw.")
     : m === "rig"
-    ? "Voeg trekken, bruggen en torens toe en sleep ze naar hun plek. Lampen die je er later op sleept, klikken eraan vast."
+    ? tx("Voeg trekken, bruggen en torens toe en sleep ze naar hun plek. Lampen die je er later op sleept, klikken eraan vast.")
     : m === "select"
-    ? "Tik een lamp aan om hem te (de)selecteren, of sleep een kader om meerdere te kiezen."
-    : "Sleep lampen naar hun plek (stapjes van 25 cm). Sleep je een geselecteerde lamp, dan gaat de hele selectie mee.";
+    ? tx("Tik een lamp aan om hem te (de)selecteren, of sleep een kader om meerdere te kiezen.")
+    : tx("Sleep lampen naar hun plek (stapjes van 25 cm). Sleep je een geselecteerde lamp, dan gaat de hele selectie mee.");
 }
 for (const b of document.querySelectorAll("#st-mode button")) b.onclick = () => setStageMode(b.dataset.mode);
 setStageMode(st.mode);
@@ -753,12 +753,12 @@ function renderStageSide() {
   $("st-row").disabled = !un.length;
   $("st-place-sel").disabled = !selUn.size;
   $("st-place-sel").classList.toggle("on", st.placing === "sel");
-  $("st-place-sel").textContent = selUn.size ? "Selectie plaatsen (" + selUn.size + ")" : "Selectie plaatsen";
-  $("st-unplaced-hint").textContent = !fixtures().length ? "Nog niets gepatcht."
-    : !un.length ? "Alle lampen staan op het toneel."
-    : st.placing === "sel" ? "Tik nu op het toneel waar de eerste lamp komt; de rest komt ernaast, een meter uit elkaar."
-    : st.placing !== null ? "Tik nu op het toneel waar lamp " + st.placing + " hangt."
-    : "Tik een lamp aan en daarna op het toneel. Of selecteer er meer (bijv. een groep) en kies Selectie plaatsen.";
+  $("st-place-sel").textContent = selUn.size ? tx`Selectie plaatsen (${selUn.size})` : tx("Selectie plaatsen");
+  $("st-unplaced-hint").textContent = !fixtures().length ? tx("Nog niets gepatcht.")
+    : !un.length ? tx("Alle lampen staan op het toneel.")
+    : st.placing === "sel" ? tx("Tik nu op het toneel waar de eerste lamp komt; de rest komt ernaast, een meter uit elkaar.")
+    : st.placing !== null ? tx`Tik nu op het toneel waar lamp ${st.placing} hangt.`
+    : tx("Tik een lamp aan en daarna op het toneel. Of selecteer er meer (bijv. een groep) en kies Selectie plaatsen.");
   renderStageGroups();
   renderStageSideOne();
 }
@@ -780,11 +780,11 @@ function renderStageSideOne() {
   $("st-one").hidden = !show;
   if (!show) return;
   const p = placeOf(sel[0]), f = fixture(sel[0]);
-  $("st-one-title").textContent = sel.length > 1 ? sel.length + " lampen" : "Lamp " + sel[0] + (f && f.label ? " · " + f.label : "");
+  $("st-one-title").textContent = sel.length > 1 ? tx`${sel.length} lampen` : tx`Lamp ${sel[0]}${f && f.label ? " · " + f.label : ""}`;
   const ons = [...new Set(sel.map((n) => placeOf(n).on).map((id) => (id ? (rigOf(id) || {}).name : null)))];
-  $("st-one-on").textContent = ons.length === 1 ? (ons[0] ? "Hangt aan " + ons[0] + "." : "Hangt los (niet aan een ophangpunt).") : "Hangen aan verschillende ophangpunten.";
+  $("st-one-on").textContent = ons.length === 1 ? (ons[0] ? tx`Hangt aan ${ons[0]}.` : tx("Hangt los (niet aan een ophangpunt).")) : tx("Hangen aan verschillende ophangpunten.");
   $("st-align").hidden = sel.length < 2;
-  $("st-unplace").textContent = sel.length > 1 ? "Van het toneel halen (" + sel.length + ")" : "Van het toneel halen";
+  $("st-unplace").textContent = sel.length > 1 ? tx`Van het toneel halen (${sel.length})` : tx("Van het toneel halen");
   if (document.activeElement !== $("st-height")) $("st-height").value = p.height;
   if (document.activeElement !== $("st-rot")) $("st-rot").value = Math.round(p.rotation);
   // Moving heads kantelen met hun eigen tilt.

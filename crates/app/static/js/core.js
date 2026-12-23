@@ -34,7 +34,7 @@ function el(tag, props, ...children) {
 }
 
 function pct16(v) { return Math.round((v || 0) / FULL * 100); }
-function pctLabel(v) { const p = pct16(v); return p === 0 ? "–" : p === 100 ? "Vol" : p + "%"; }
+function pctLabel(v) { const p = pct16(v); return p === 0 ? "–" : p === 100 ? tx("Vol") : p + "%"; }
 
 function message(text, bad) {
   $("message").textContent = text || "";
@@ -66,13 +66,13 @@ function cmdThrottled(key, op, extra) {
 // --- Schermen en tabbladen -------------------------------------------------
 // Elk venster is een "scherm" (1, 2 of 3) met zijn eigen tabbladen. Het nummer
 // staat in het adres (?scherm=2) of wordt onthouden in deze browser.
-const TAB_NAMES = { play: "Afspelen", prog: "Programmeren", stage: "Toneel", faders: "Faders", patch: "Patch", chan: "Kanalen", out: "Uitvoer" };
+const TAB_NAMES = { play: tx("Afspelen"), prog: tx("Programmeren"), stage: tx("Toneel"), faders: "Faders", patch: "Patch", chan: tx("Kanalen"), out: tx("Uitvoer") };
 let screenNo = Number(new URLSearchParams(location.search).get("scherm")) || Number(localStorage.getItem("sterklicht-scherm")) || 1;
 let currentTab = null;
 
 function screenDef() {
   const list = (S.show && S.show.screens) || [];
-  return list.find((x) => x.id === screenNo) || list[0] || { id: 1, name: "Scherm", tabs: Object.keys(TAB_NAMES) };
+  return list.find((x) => x.id === screenNo) || list[0] || { id: 1, name: tx("Scherm"), tabs: Object.keys(TAB_NAMES) };
 }
 
 function setScreen(n) {
@@ -146,10 +146,10 @@ for (const b of document.querySelectorAll("#tabs button, #adminbtn")) b.onclick 
 
 $("screenbtn").onclick = async () => {
   const list = (S.show && S.show.screens) || [];
-  const r = await ask("Welk scherm is dit venster?", [
-    { text: "Elk scherm toont zijn eigen tabbladen. De indeling pas je aan bij Beheer › Schermen." },
-    { id: "n", label: "Scherm", value: String(screenNo), options: list.map((x) => [String(x.id), x.id + " · " + x.name]) },
-  ], "Kiezen");
+  const r = await ask(tx("Welk scherm is dit venster?"), [
+    { text: tx("Elk scherm toont zijn eigen tabbladen. De indeling pas je aan bij Beheer › Schermen.") },
+    { id: "n", label: tx("Scherm"), value: String(screenNo), options: list.map((x) => [String(x.id), x.id + " · " + x.name]) },
+  ], tx("Kiezen"));
   if (r) setScreen(Number(r.n));
 };
 // In het programmavenster (Sterklicht-desktop) is er window.__TAURI__.
@@ -163,7 +163,7 @@ $("fullbtn").onclick = async () => {
     return;
   }
   if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => message("Volledig scherm lukt hier niet; druk op F11.", true));
+  else document.documentElement.requestFullscreen().catch(() => message(tx("Volledig scherm lukt hier niet; druk op F11."), true));
 };
 if (DESKTOP) {
   // Weergavegrootte. De bedienpagina is gemaakt voor 1920×1080; bij een kleiner
@@ -181,7 +181,7 @@ if (DESKTOP) {
       zoom = z; sessionStorage.setItem("sterklicht-zoom-nu", String(z));
       wv.setZoom(z).catch((e) => console.error("zoom", e));
     }
-    if (say) message("Weergave " + Math.round(zoom * 100) + "% (Ctrl 0 = passend)");
+    if (say) message(tx`Weergave ${Math.round(zoom * 100)}% (Ctrl 0 = passend)`);
   };
   let fitTimer = 0;
   addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fit(false), 200); });
@@ -209,7 +209,7 @@ function setHelp(on) {
   document.body.classList.toggle("help-on", on);
   $("helpbtn").classList.toggle("on", on);
   $("helptip").hidden = true;
-  if (on) message("Infostand: tik op een knop voor uitleg. Tik op ? of druk Esc om te stoppen.");
+  if (on) message(tx("Infostand: tik op een knop voor uitleg. Tik op ? of druk Esc om te stoppen."));
   else message("");
 }
 $("helpbtn").onclick = () => setHelp(!document.body.classList.contains("help-on"));
@@ -305,19 +305,20 @@ function ask(title, fields, okLabel) {
 // --- Status ----------------------------------------------------------------
 function renderStatus(outputs) {
   const s = $("status"); s.replaceChildren();
-  if (!outputs.length) { s.textContent = "Geen uitgang actief: er gaat geen DMX naar buiten"; return; }
+  if (!outputs.length) { s.textContent = tx("Geen uitgang actief: er gaat geen DMX naar buiten"); return; }
   for (const o of outputs) {
-    const text = o.name + (o.ok ? "" : ": " + (o.error || "fout"));
-    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.ok ? "ok" : "bad") }), text));
+    // Als reserve stuurt een netwerkuitgang niet: geen groen bolletje.
+    const text = o.name + (o.standby ? tx(" (stuurt nu niet)") : o.ok ? "" : ": " + (o.error || tx("fout")));
+    s.append(el("span", { title: text }, el("span", { class: "dot " + (o.standby ? "" : o.ok ? "ok" : "bad") }), text));
   }
 }
 on("status", (m) => renderStatus(m.outputs));
 on("surface", (m) => {
   S.panel = m;
   $("paneldot").className = "dot " + (m.name ? (m.foreign ? "warn" : "ok") : "");
-  $("panelname").textContent = m.name ? "BCF2000" : "Geen BCF2000";
-  $("panelname").title = !m.name ? "Sluit een BCF2000 aan via USB"
-    : m.foreign ? "De BCF2000 staat op een andere preset. Zie Beheer > Bediening > BCF2000." : m.name;
+  $("panelname").textContent = m.name ? "BCF2000" : tx("Geen BCF2000");
+  $("panelname").title = !m.name ? tx("Sluit een BCF2000 aan via USB")
+    : m.foreign ? tx("De BCF2000 staat op een andere preset. Zie Beheer > Bediening > BCF2000.") : m.name;
 });
 // Een foutmelding blijft minstens 4 seconden staan, ook als er intussen licht verandert.
 let errorUntil = 0;
@@ -326,8 +327,8 @@ on("bye", () => {
   stopped = true;
   document.body.replaceChildren(el("div", { class: "bye" },
     el("img", { src: "/logo.png", alt: "Sterklicht" }),
-    el("h2", null, "Sterklicht is afgesloten"),
-    el("p", { class: "muted" }, "De show is bewaard. Je kunt dit venster sluiten.")));
+    el("h2", null, tx("Sterklicht is afgesloten")),
+    el("p", { class: "muted" }, tx("De show is bewaard. Je kunt dit venster sluiten."))));
 });
 on("showdata", (m) => { S.show = m; applyScreen(); });
 on("masters", (m) => { S.masters = m; });
@@ -395,8 +396,8 @@ function connect() {
       // Een tablet: is de koppeling ingetrokken? Dan terug naar Koppelen.
       fetch("/", { cache: "no-store" }).then((r) => { if (r.redirected && /\/koppelen/.test(r.url)) location.replace("/koppelen?terug=" + encodeURIComponent(location.pathname + location.search)); }).catch(() => {});
     }
-    message("Verbinding met Sterklicht verbroken. Opnieuw verbinden…", true);
-    $("status").textContent = "Niet verbonden";
+    message(tx("Verbinding met Sterklicht verbroken. Opnieuw verbinden…"), true);
+    $("status").textContent = tx("Niet verbonden");
     setTimeout(connect, retry);
     retry = Math.min(retry * 2, 5000);
   };
@@ -417,10 +418,10 @@ function showWarnings() {
 function fillNetwork() {
   if (!netInfo) return;
   const s = netInfo.settings, sel = $("iface");
-  sel.replaceChildren(new Option("Automatisch (het systeem kiest)", ""));
+  sel.replaceChildren(new Option(tx("Automatisch (het systeem kiest)"), ""));
   for (const i of netInfo.interfaces) sel.append(new Option(i.name + " · " + i.ip, i.ip));
   if (s.interface && !netInfo.interfaces.some((i) => i.ip === s.interface)) {
-    sel.append(new Option("Niet gevonden: " + s.interface, s.interface));
+    sel.append(new Option(tx`Niet gevonden: ${s.interface}`, s.interface));
   }
   sel.value = s.interface || "";
   $("artnet").checked = s.artnet;
@@ -447,12 +448,12 @@ function renderUsb() {
   usbRows.forEach((r, i) => {
     const port = el("select", { "aria-label": "Adapter" });
     for (const p of ports) port.append(new Option(p.description + " (" + p.port + ")", p.port));
-    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port.startsWith("mdmx") ? "NX-DMX " + r.port.replace(/^mdmx(#\d+)?:/, "DMX ") : r.port.startsWith("umx2") ? "UMX2 " + r.port.replace(/^umx2(#\d+)?:/, "DMX ") : r.port) + " (niet aangesloten)", r.port));
+    if (!ports.some((p) => p.port === r.port)) port.append(new Option(tx`${r.port.startsWith("udmx") ? "uDMX" : r.port.startsWith("mdmx") ? "NX-DMX " + r.port.replace(/^mdmx(#\d+)?:/, "DMX ") : r.port.startsWith("umx2") ? "UMX2 " + r.port.replace(/^umx2(#\d+)?:/, "DMX ") : r.port} (niet aangesloten)`, r.port));
     port.value = r.port;
-    const kind = el("select", { "aria-label": "Soort adapter" });
+    const kind = el("select", { "aria-label": tx("Soort adapter") });
     for (const [k, label] of USB_KINDS) kind.append(new Option(label, k));
     kind.value = r.kind;
-    const uni = el("input", { type: "number", min: 1, max: 999, value: r.universe, "aria-label": "Universe", title: "Universe die uit deze adapter komt" });
+    const uni = el("input", { type: "number", min: 1, max: 999, value: r.universe, "aria-label": "Universe", title: tx("Universe die uit deze adapter komt") });
     port.onchange = () => {
       r.port = port.value;
       const found = ports.find((p) => p.port === r.port);
@@ -463,15 +464,15 @@ function renderUsb() {
     uni.oninput = () => { r.universe = parseInt(uni.value, 10) || 0; };
     const row = el("div", { class: "usbrow" }, port, kind,
       el("label", { class: "row small" }, "U ", uni),
-      el("button", { type: "button", class: "small", title: "Adapter weghalen", onclick: () => { usbRows.splice(i, 1); netDirty = true; renderUsb(); } }, "Weg"));
+      el("button", { type: "button", class: "small", title: tx("Adapter weghalen"), onclick: () => { usbRows.splice(i, 1); netDirty = true; renderUsb(); } }, tx("Weg")));
     const found = ports.find((p) => p.port === r.port);
     if (found && found.problem) row.append(el("p", { class: "warn" }, found.problem));
     box.append(row);
   });
   const free = ports.filter((p) => !usbRows.some((r) => r.port === p.port));
   $("usbnone").textContent = ports.length === 0
-    ? "Geen USB-DMX-adapter gevonden. Sluit hem aan en klik op Opnieuw zoeken."
-    : usbRows.length === 0 ? "Gevonden: " + ports.map((p) => p.description).join(", ") + ". Klik op Adapter toevoegen." : "";
+    ? tx("Geen USB-DMX-adapter gevonden. Sluit hem aan en klik op Opnieuw zoeken.")
+    : usbRows.length === 0 ? tx`Gevonden: ${ports.map((p) => p.description).join(", ")}. Klik op Adapter toevoegen.` : "";
   $("umx2-fw").hidden = !ports.some((p) => p.guess === "umx2") && !usbRows.some((r) => r.kind === "umx2");
   $("usbadd").disabled = ports.length > 0 && free.length === 0;
 }
@@ -493,19 +494,19 @@ $("umx2-file").onchange = async (e) => {
   if (!f) return;
   const status = $("umx2-status");
   try {
-    if (f.size > 65536) throw new Error("dit lijkt niet op sbumx2.bix uit de SandNet-installatie");
+    if (f.size > 65536) throw new Error(tx("dit lijkt niet op sbumx2.bix uit de SandNet-installatie"));
     usbFinding = true;
     const r = await fetch("/umx2-firmware", { method: "POST", body: f });
     if (!r.ok) throw new Error(await r.text());
-    status.className = "small"; status.textContent = "Firmware bewaard. De UMX2 start nu vanzelf.";
-  } catch (err) { status.className = "warn"; status.textContent = "Firmware niet bewaard: " + err.message; }
+    status.className = "small"; status.textContent = tx("Firmware bewaard. De UMX2 start nu vanzelf.");
+  } catch (err) { status.className = "warn"; status.textContent = tx`Firmware niet bewaard: ${err.message}`; }
 };
 
 function readNetwork() {
   const node = (mode, input, label) => {
     if (document.querySelector("[name=" + mode + "]:checked").value !== "node") return null;
     const v = $(input).value.trim();
-    if (!IP.test(v)) throw new Error("Vul bij " + label + " een geldig IP-adres in, bijvoorbeeld 2.0.0.10.");
+    if (!IP.test(v)) throw new Error(tx`Vul bij ${label} een geldig IP-adres in, bijvoorbeeld 2.0.0.10.`);
     return v;
   };
   return {
@@ -515,7 +516,7 @@ function readNetwork() {
     sacn: $("sacn").checked,
     sacn_target: $("sacn").checked ? node("sacnmode", "sacntarget", "sACN") : null,
     usb: usbRows.map((r) => {
-      if (!(r.universe >= 1 && r.universe <= 999)) throw new Error("Vul bij elke USB-DMX-adapter een universe in (1 of hoger).");
+      if (!(r.universe >= 1 && r.universe <= 999)) throw new Error(tx("Vul bij elke USB-DMX-adapter een universe in (1 of hoger)."));
       return { port: r.port, kind: r.kind, universe: r.universe };
     }),
   };
@@ -542,3 +543,19 @@ $("netsave").onclick = () => {
     $("neterr").textContent = e.message;
   }
 };
+
+// --- Bovenbalk passend houden --------------------------------------------------
+// Er komen soms knoppen bij (programmer, rook, Blind). Past het dan niet meer,
+// dan wordt de balk krapper, en als het moet twee regels hoog.
+{
+  const bar = document.querySelector("header");
+  const fit = () => {
+    for (let step = 0; step <= 3; step++) {
+      bar.dataset.fit = step;
+      if (bar.scrollWidth <= bar.clientWidth) return;
+    }
+  };
+  const watch = new ResizeObserver(fit);
+  watch.observe(bar);
+  for (const e of bar.children) watch.observe(e);
+}

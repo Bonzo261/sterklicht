@@ -3,28 +3,47 @@
 // en "Effecten stoppen" op Afspelen.
 
 const FX_PRESETS = [
-  ["Intensiteit", [["pulse", "Puls"], ["chase", "Looplicht"], ["strobe", "Knipper"], ["flicker", "Flikker"], ["lightning", "Bliksem"], ["ramp", "Zaagtand"]]],
-  ["Kleur", [["rainbow", "Regenboog"], ["color_switch", "Kleurwissel"], ["color_wave", "Kleurgolf"]]],
-  ["Positie", [["circle", "Cirkel"], ["eight", "Acht"], ["pan_swing", "Zwaai pan"], ["tilt_swing", "Zwaai tilt"]]],
-  ["Beam", [["zoom_pulse", "Zoom-puls"], ["iris_pulse", "Iris-puls"]]],
-  ["Stappen", [["steps", "Stappen-chase"]]],
+  [tx("Intensiteit"), [["pulse", tx("Puls")], ["chase", tx("Looplicht")], ["strobe", tx("Knipper")], ["hit", tx("Klap")], ["flicker", tx("Flikker")], ["lightning", tx("Bliksem")], ["ramp", tx("Zaagtand")]]],
+  [tx("Kleur"), [["rainbow", tx("Regenboog")], ["color_switch", tx("Kleurwissel")], ["color_wave", tx("Kleurgolf")]]],
+  [tx("Positie"), [["circle", tx("Cirkel")], ["eight", tx("Acht")], ["pan_swing", tx("Zwaai pan")], ["tilt_swing", tx("Zwaai tilt")]]],
+  ["Beam", [["zoom_pulse", tx("Zoom-puls")], ["iris_pulse", tx("Iris-puls")]]],
+  [tx("Stappen"), [["steps", tx("Stappen-chase")]]],
 ];
-const STEP_MODES = [["forward", "Heen"], ["backward", "Terug"], ["bounce", "Heen en terug"], ["random", "Willekeurig"]];
+const STEP_MODES = [["forward", tx("Heen")], ["backward", tx("Terug")], ["bounce", tx("Heen en terug")], ["random", tx("Willekeurig")]];
 const POSITION_KINDS = ["circle", "eight", "pan_swing", "tilt_swing"];
 const ORDERS = [
-  ["selection", "Zoals gekozen"], ["reverse", "Andersom"],
-  ["left_right", "Links → rechts"], ["right_left", "Rechts → links"],
-  ["outside_in", "Buiten → midden"], ["inside_out", "Midden → buiten"],
+  ["selection", tx("Zoals gekozen")], ["reverse", tx("Andersom")],
+  ["left_right", tx("Links → rechts")], ["right_left", tx("Rechts → links")],
+  ["outside_in", tx("Buiten → midden")], ["inside_out", tx("Midden → buiten")],
 ];
-const FX_GROUPS = [[0, "Elke lamp"], [2, "Om de 2"], [3, "Om de 3"], [4, "Om de 4"]];
+const FX_GROUPS = [[0, tx("Elke lamp")], [2, tx("Om de 2")], [3, tx("Om de 3")], [4, tx("Om de 4")]];
 
 // Snelheid: schuif 0..100 loopt logaritmisch van 1 tot 600 BPM.
 const BPM_MIN = 1, BPM_MAX = 600;
 const bpmToSlider = (b) => Math.round(Math.log(b / BPM_MIN) / Math.log(BPM_MAX / BPM_MIN) * 1000);
 const sliderToBpm = (v) => Math.round(BPM_MIN * Math.pow(BPM_MAX / BPM_MIN, v / 1000) * 10) / 10;
+// Op de maat: zoveel tellen duurt een rondje.
+const BEATS = [[0.25, tx("¼ tel")], [0.5, tx("½ tel")], [1, tx("1 tel")], [2, tx("2 tellen")], [3, tx("3 tellen")], [4, tx("4 tellen (1 maat)")],
+  [6, tx("6 tellen")], [8, tx("8 tellen (2 maten)")], [12, tx("12 tellen")], [16, tx("16 tellen (4 maten)")], [32, tx("32 tellen (8 maten)")]];
+/** Een lengte om mee te beginnen: bij een looplicht een tel per lamp, anders wat het dichtst bij de snelheid van nu ligt. */
+function firstBeats(e) {
+  const k = e.kind, slots = e.groups > 1 ? e.groups : e.fixtures.length;
+  if (k.type === "level" && k.wave === "chase" && !canPixels(e) && BEATS.some(([n]) => n === slots)) return slots;
+  const want = ((S.music && S.music.bpm) || 120) / e.bpm;
+  return [0.5, 1, 2, 4, 8, 16, 32].reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+}
+function toggleBeats(e) {
+  e.beats = e.beats ? null : firstBeats(e);
+  cmd("effect_edit", { effect: e });
+}
+function beatsRow(e) {
+  const list = BEATS.some(([n]) => n === e.beats) ? BEATS : [...BEATS, [e.beats, tx`${String(e.beats).replace(".", DEC)} tellen`]];
+  return el("div", { class: "fxrow" }, el("span", null, e.kind.type === "steps" ? tx("Eén stap") : tx("Eén rondje")),
+    el("div", { class: "breed" }, fxSelect(list, e.beats, (v) => { e.beats = Number(v); cmd("effect_edit", { effect: e }); })));
+}
 function speedLabel(bpm) {
   const s = 60 / bpm;
-  return Math.round(bpm) + " BPM · " + (s >= 10 ? Math.round(s) : s.toFixed(1).replace(".", ",")) + " s";
+  return Math.round(bpm) + " BPM · " + (s >= 10 ? Math.round(s) : s.toFixed(1).replace(".", DEC)) + " s";
 }
 
 // Kleine symbolen op de effectknoppen (32×16). Lijnen in de tekstkleur,
@@ -35,6 +54,7 @@ const FX_ICONS = {
   strobe: '<path d="M0 13H4V3H8V13H12V3H16V13H20V3H24V13H28V3H32"/>',
   flicker: '<path d="M0 10L3 5L5 12L8 3L11 9L13 6L16 13L19 4L22 10L25 7L28 12L32 5"/>',
   lightning: '<path class="f" d="M19 0L9 9H15L11 16L23 6H17L21 0Z"/>',
+  hit: '<path d="M1 14V2L11 14V2L21 14V2L31 14"/>',
   ramp: '<path d="M1 14L11 2V14L21 2V14L31 2V14"/>',
   rainbow: '<rect x="1" y="3" width="6" height="10" fill="#ff3030" stroke="none"/><rect x="7" y="3" width="6" height="10" fill="#ffb000" stroke="none"/><rect x="13" y="3" width="6" height="10" fill="#30d040" stroke="none"/><rect x="19" y="3" width="6" height="10" fill="#2a7bff" stroke="none"/><rect x="25" y="3" width="6" height="10" fill="#b040ff" stroke="none"/>',
   color_switch: '<rect x="3" y="3" width="10" height="10" rx="2" fill="#ff3030" stroke="none"/><path d="M15 8H18"/><rect x="19" y="3" width="10" height="10" rx="2" fill="#2a60ff" stroke="none"/>',
@@ -81,18 +101,18 @@ function colorRow(e) {
   const k = e.kind;
   const row = el("div", { class: "fxcolors" });
   k.colors.forEach((c, i) => {
-    const input = el("input", { type: "color", value: toHex(c), title: "Kleur " + (i + 1) });
+    const input = el("input", { type: "color", value: toHex(c), title: tx`Kleur ${i + 1}` });
     input.addEventListener("input", () => { k.colors[i] = fromHex(input.value); sendEffect(e); });
     input.addEventListener("focus", () => fxBusy++);
     input.addEventListener("change", () => { fxBusy = 0; });
     row.append(input);
   });
-  if (k.colors.length > 2) row.append(el("button", { type: "button", title: "Laatste kleur eraf", onclick: () => { k.colors.pop(); cmd("effect_edit", { effect: e }); } }, "−"));
-  if (k.colors.length < 4) row.append(el("button", { type: "button", title: "Kleur erbij", onclick: () => { k.colors.push([255, 255, 255]); cmd("effect_edit", { effect: e }); } }, "+"));
+  if (k.colors.length > 2) row.append(el("button", { type: "button", title: tx("Laatste kleur eraf"), onclick: () => { k.colors.pop(); cmd("effect_edit", { effect: e }); } }, "−"));
+  if (k.colors.length < 4) row.append(el("button", { type: "button", title: tx("Kleur erbij"), onclick: () => { k.colors.push([255, 255, 255]); cmd("effect_edit", { effect: e }); } }, "+"));
   const smooth = el("input", { type: "checkbox", checked: k.smooth });
   smooth.onchange = () => { k.smooth = smooth.checked; cmd("effect_edit", { effect: e }); };
-  row.append(el("label", { class: "row" }, smooth, " Vloeiend"));
-  return el("div", { class: "fxrow" }, el("span", null, "Kleuren"), row);
+  row.append(el("label", { class: "row" }, smooth, tx(" Vloeiend")));
+  return el("div", { class: "fxrow" }, el("span", null, tx("Kleuren")), row);
 }
 
 /** Korte omschrijving van een stap: de preset(s) of het aantal waarden. */
@@ -108,8 +128,8 @@ function stepLabel(step, i) {
     }
   }
   const parts = [...names];
-  if (raw) parts.push(raw === 1 ? "1 waarde" : raw + " waarden");
-  return (i + 1) + ". " + (parts.join(", ") || "leeg");
+  if (raw) parts.push(raw === 1 ? tx("1 waarde") : tx`${raw} waarden`);
+  return (i + 1) + ". " + (parts.join(", ") || tx("leeg"));
 }
 
 /** Stappen van een stappen-chase: lijst, erbij (programmer of preset), volgorde, overvloeien. */
@@ -117,10 +137,10 @@ function stepRows(e) {
   const k = e.kind;
   const chips = el("div", { class: "fxsteps" });
   k.steps.forEach((st, i) => chips.append(el("span", { class: "fxstep" }, stepLabel(st, i),
-    el("button", { type: "button", title: "Stap weghalen", onclick: () => cmd("effect_remove_step", { id: e.id, index: i }) }, "×"))));
-  if (!k.steps.length) chips.append(el("span", { class: "muted small" }, "Nog geen stappen. Zet een stand in de programmer en tik op + Stap, of kies een preset."));
+    el("button", { type: "button", title: tx("Stap weghalen"), onclick: () => cmd("effect_remove_step", { id: e.id, index: i }) }, "×"))));
+  if (!k.steps.length) chips.append(el("span", { class: "muted small" }, tx("Nog geen stappen. Zet een stand in de programmer en tik op + Stap, of kies een preset.")));
   const presets = ((S.show && S.show.presets) || []);
-  const pick = el("select", { title: "Stap uit een preset" },
+  const pick = el("select", { title: tx("Stap uit een preset") },
     el("option", { value: "" }, "+ Preset…"),
     presets.map((p) => el("option", { value: p.id }, p.name)));
   pick.onchange = () => {
@@ -128,16 +148,16 @@ function stepRows(e) {
     pick.value = "";
   };
   const add = el("div", { class: "fxadd" },
-    el("button", { type: "button", title: "Huidige stand van de programmer als stap", onclick: () => cmd("effect_add_step", { id: e.id }) }, "+ Stap"),
+    el("button", { type: "button", title: tx("Huidige stand van de programmer als stap"), onclick: () => cmd("effect_add_step", { id: e.id }) }, tx("+ Stap")),
     presets.length ? pick : null);
   const once = el("input", { type: "checkbox", checked: k.once });
   once.onchange = () => { k.once = once.checked; cmd("effect_edit", { effect: e }); };
   return [
-    el("div", { class: "fxrow" }, el("span", null, "Stappen"), chips, add),
-    el("div", { class: "fxrow" }, el("span", null, "Volgorde"),
+    el("div", { class: "fxrow" }, el("span", null, tx("Stappen")), chips, add),
+    el("div", { class: "fxrow" }, el("span", null, tx("Volgorde")),
       fxSelect(STEP_MODES, k.mode, (v) => { k.mode = v; cmd("effect_edit", { effect: e }); }),
-      el("label", { class: "row" }, once, " Eén keer")),
-    fxSlider("Overvloeien", 0, 100, Math.round(k.crossfade), (v) => v + "%", (v) => { k.crossfade = v; sendEffect(e); }),
+      el("label", { class: "row" }, once, tx(" Eén keer"))),
+    fxSlider(tx("Overvloeien"), 0, 100, Math.round(k.crossfade), (v) => v + "%", (v) => { k.crossfade = v; sendEffect(e); }),
   ];
 }
 
@@ -171,9 +191,9 @@ function fxTap(e) {
   cmd("effect_edit", { effect: e });
 }
 
-const MEDIA_AREAS = [["lamps", "Lampen"], ["stage", "Toneel"]];
-const MEDIA_VIEWS = [["top", "Van boven"], ["front", "Vanuit de zaal"]];
-const MEDIA_MOTIONS = [["still", "Stil"], ["left", "Naar links"], ["right", "Naar rechts"], ["up", "Omhoog"], ["down", "Omlaag"]];
+const MEDIA_AREAS = [["lamps", tx("Lampen")], ["stage", tx("Toneel")]];
+const MEDIA_VIEWS = [["top", tx("Van boven")], ["front", tx("Vanuit de zaal")]];
+const MEDIA_MOTIONS = [["still", tx("Stil")], ["left", tx("Naar links")], ["right", tx("Naar rechts")], ["up", tx("Omhoog")], ["down", tx("Omlaag")]];
 const mediaList = () => (S.show && S.show.media) || [];
 const mediaOf = (e) => mediaList().find((m) => m.id === e.kind.media);
 /** Een stilstaande foto heeft geen snelheid. */
@@ -187,10 +207,10 @@ function renderMedia() {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren(...list.map((m) => el("span", { class: "fxmedia" },
-    el("button", { type: "button", class: "fxbtn", title: m.name + (m.frames > 1 ? " (" + m.seconds.toFixed(1).replace(".", ",") + " s)" : ""),
+    el("button", { type: "button", class: "fxbtn", title: m.name + (m.frames > 1 ? " (" + m.seconds.toFixed(1).replace(".", DEC) + " s)" : ""),
       onclick: () => cmd("effect_media", { media: m.id }) },
       el("img", { src: "/beeld/" + m.id + "?n=" + encodeURIComponent(m.name), alt: "" }), el("span", { class: "naam" }, m.name)),
-    el("button", { type: "button", class: "weg", title: m.name + " uit de show halen", "aria-label": m.name + " uit de show halen",
+    el("button", { type: "button", class: "weg", title: tx`${m.name} uit de show halen`, "aria-label": tx`${m.name} uit de show halen`,
       onclick: () => cmd("media_remove", { id: m.id }) }, "×"))));
 }
 
@@ -203,7 +223,7 @@ async function addMedia(files) {
     try {
       const r = await fetch("/beeld?naam=" + encodeURIComponent(f.name.replace(/\.[^.]+$/, "")), { method: "POST", body: f });
       const text = await r.text();
-      if (!r.ok) throw new Error(r.status === 413 ? "het bestand is te groot" : text);
+      if (!r.ok) throw new Error(r.status === 413 ? tx("het bestand is te groot") : text);
       id = Number(text);
     } catch (err) { errorUntil = performance.now() + 6000; message(f.name + ": " + err.message, true); }
   }
@@ -218,11 +238,11 @@ function mediaRows(e) {
   const places = (S.show && S.show.stage && S.show.stage.places) || {};
   const loose = e.fixtures.filter((n) => !places[n]).length;
   return [
-    el("div", { class: "fxrow" }, el("span", null, "Vlak"), pick(MEDIA_AREAS, "area"), pick(MEDIA_VIEWS, "view")),
-    el("div", { class: "fxrow" }, el("span", null, "Beweging"), pick(MEDIA_MOTIONS, "motion"), canPixels(e) ? pixelToggle(e) : null),
+    el("div", { class: "fxrow" }, el("span", null, tx("Vlak")), pick(MEDIA_AREAS, "area"), pick(MEDIA_VIEWS, "view")),
+    el("div", { class: "fxrow" }, el("span", null, tx("Beweging")), pick(MEDIA_MOTIONS, "motion"), canPixels(e) ? pixelToggle(e) : null),
     loose ? el("p", { class: "muted small" }, loose === e.fixtures.length
-      ? "Deze lampen staan nog niet op het Toneel. Het beeld ligt er nu op volgorde van kiezen overheen."
-      : (loose === 1 ? "1 lamp staat" : loose + " lampen staan") + " nog niet op het Toneel en " + (loose === 1 ? "doet" : "doen") + " niet mee.") : null,
+      ? tx("Deze lampen staan nog niet op het Toneel. Het beeld ligt er nu op volgorde van kiezen overheen.")
+      : tx`${loose === 1 ? tx("1 lamp staat") : tx`${loose} lampen staan`} nog niet op het Toneel en ${loose === 1 ? tx("doet") : tx("doen")} niet mee.`) : null,
   ];
 }
 
@@ -235,7 +255,7 @@ function canPixels(e) {
 function pixelToggle(e) {
   const box = el("input", { type: "checkbox", checked: !e.whole });
   box.onchange = () => { e.whole = !box.checked; cmd("effect_edit", { effect: e }); };
-  return el("label", { class: "row", title: "Aan: het effect loopt over de pixels. Uit: elke bar of strip doet mee als één lamp." }, box, " Per pixel");
+  return el("label", { class: "row", title: tx("Aan: het effect loopt over de pixels. Uit: elke bar of strip doet mee als één lamp.") }, box, tx(" Per pixel"));
 }
 
 function renderEffects() {
@@ -248,22 +268,26 @@ function renderEffects() {
   $("fx-empty").hidden = list.length > 0;
   for (const src of list) {
     const e = JSON.parse(JSON.stringify(src));
-    const lamps = e.fixtures.length === 1 ? "1 lamp" : e.fixtures.length + " lampen";
+    const lamps = e.fixtures.length === 1 ? tx("1 lamp") : tx`${e.fixtures.length} lampen`;
     box.append(el("div", { class: "fx", dataset: { id: e.id } },
       el("div", { class: "fxhead" },
         el("b", null, e.name), el("span", { class: "muted small" }, lamps),
         el("span", { class: "spacer" }),
-        isStill(e) ? null : el("button", { type: "button", class: "tap", onclick: () => fxTap(e) }, "Tap"),
+        isStill(e) ? null : el("button", { type: "button", class: "tap",
+          [e.beats ? "onpointerdown" : "onclick"]: () => (e.beats ? cmd("beat_tap") : fxTap(e)),
+          title: e.beats ? tx("Tik mee met de muziek; de eerste tik is de 1") : tx("Tik de snelheid") }, "Tap"),
+        isStill(e) ? null : el("button", { type: "button", class: "opmaat" + (e.beats ? " on" : ""), "aria-pressed": e.beats ? "true" : "false",
+          title: tx("Loopt mee met de maat van de muziek"), onclick: () => toggleBeats(e) }, tx("Op de maat")),
         el("button", { type: "button", class: "danger", onclick: () => cmd("effect_stop", { id: e.id }) }, "Stop")),
-      isStill(e) ? null : fxSlider("Snelheid", 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
-      fxSlider(["steps", "media"].includes(e.kind.type) ? "Sterkte" : "Grootte", 0, 100, Math.round(e.size),
-        POSITION_KINDS.includes(e.kind.type) ? (v) => v + "% (max " + Math.round(v / 4) + "% uitslag)" : (v) => v + "%",
+      isStill(e) ? null : e.beats ? beatsRow(e) : fxSlider(tx("Snelheid"), 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
+      fxSlider(["steps", "media"].includes(e.kind.type) ? tx("Sterkte") : tx("Grootte"), 0, 100, Math.round(e.size),
+        POSITION_KINDS.includes(e.kind.type) ? (v) => tx`${v}% (max ${Math.round(v / 4)}% uitslag)` : (v) => v + "%",
         (v) => { e.size = v; sendEffect(e); }),
       e.kind.type === "colors" ? colorRow(e) : null,
       e.kind.type === "steps" ? stepRows(e) : e.kind.type === "media" ? mediaRows(e) : [
-        fxSlider("Spreiding", 0, 100, Math.round(e.spread), (v) => v + "%", (v) => { e.spread = v; sendEffect(e); }),
+        fxSlider(tx("Spreiding"), 0, 100, Math.round(e.spread), (v) => v + "%", (v) => { e.spread = v; sendEffect(e); }),
         el("div", { class: "fxrow" },
-          el("span", null, "Volgorde"),
+          el("span", null, tx("Volgorde")),
           fxSelect(ORDERS, e.order, (v) => { e.order = v; cmd("effect_edit", { effect: e }); }),
           fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }),
           canPixels(e) ? pixelToggle(e) : null)]));
@@ -277,7 +301,7 @@ on("programmer", () => {
   renderEffects();
   const n = effects().length;
   $("pl-fxstop").hidden = n === 0;
-  $("pl-fxstop").textContent = n === 1 ? "Effect stoppen" : "Effecten stoppen (" + n + ")";
+  $("pl-fxstop").textContent = n === 1 ? tx("Effect stoppen") : tx`Effecten stoppen (${n})`;
 });
 renderWaves();
 on("showdata", () => { renderMedia(); renderEffects(); });

@@ -418,6 +418,14 @@ Dit kan met vier ledparren.
 5. Neem het op als cue, druk op Clear en speel de cue af: het beeld komt terug. Tik op **×** bij het beeld: Sterklicht weigert, omdat de cue het gebruikt.
 6. Sluit Sterklicht af en start opnieuw: het beeld zit nog in de show.
 
+## Test voor de Engelse vertaling
+
+1. Speel een cue af, ga naar **Beheer › Programma** en kies **English**. Het scherm laadt opnieuw in het Engels en het licht blijft precies zoals het was.
+2. Kijk op een gekoppelde tablet en op een tweede scherm: die zijn vanzelf ook Engels.
+3. Loop alle tabbladen en onderdelen van Settings langs. Staat er nog ergens Nederlands (behalve namen uit je eigen show), of past een woord niet op een knop, schrijf het op.
+4. Typ op het keypad een nummer dat niet bestaat en druk Enter: de melding is Engels.
+5. Sluit Sterklicht en start opnieuw: het welkomstscherm is Engels. Kies daar **Nederlands**: alles staat weer in het Nederlands.
+
 ## Test voor de 3D-weergave
 
 1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken, decor en twee poppetjes.
@@ -440,3 +448,35 @@ Dit kan met vier ledparren.
 3. Sleep het gele kruis: de bundels lopen vloeiend mee. Druk Oops: ze hangen weer zoals ze hingen.
 4. Tik op het hoofd van een poppetje: de spots schijnen in het gezicht.
 5. **Met een echte moving head**: zet hem op Toneel op de goede plek, hoogte en draaiing. Leg een stuk tape op de vloer, tik in 3D op dezelfde plek en kijk waar de bundel uitkomt. Draait hij de verkeerde kant op, zet dan Pan omkeren of Tilt omkeren aan en probeer opnieuw.
+
+## Test voor de reservecomputer
+
+Nodig: twee computers (bijv. laptop en mini-pc), een node en een paar lampen.
+Doe dit niet voor het eerst op de dag van een voorstelling.
+
+1. Koppel ze zoals in de handleiding. Beide schermen tonen dezelfde code; na
+   **Toestaan** staat op de reserve dezelfde show en de blauwe balk "loopt mee".
+2. Speel op de hoofdcomputer een cue. De reserve toont dezelfde cue; GO op de
+   reserve geeft een melding en doet niets.
+3. Start een cue met een fade van 10 seconden en trek halverwege de stekker uit
+   de hoofdcomputer (of trek zijn netwerkkabel los). Na ongeveer 1,5 seconde gaat
+   de fade verder vanaf de reserve.
+4. Let op je node: gaan lampen die omlaag moeten meteen mee, of pas na een paar
+   seconden? Dat laatste is het mengen van twee bronnen in de node.
+5. Start de hoofdcomputer weer. Het licht verandert niet; hij loopt mee. Druk op
+   **Licht hierheen halen**: het licht springt niet.
+6. Sluit de hoofdcomputer af met **Sterklicht afsluiten**. De reserve neemt niets
+   over en laat dat zien.
+7. Met USB-DMX: steek de adapter na het overnemen over naar de reserve. De lampen
+   gaan binnen een paar seconden mee.
+
+## Test voor effecten op muziek
+
+1. Sluit je telefoon of mixer aan op de lijningang van de laptop, of gebruik de microfoon. Kies in **Beheer › Muziek** de ingang en zet **Meeluisteren** aan. Speel iets met een duidelijke drum: de balk beweegt en na een seconde of vijf staat er "maat gevonden". Klopt het tempo?
+2. Kies vier ledparren, geef ze op **Programmeren** een kleur en start **Klap**. Zet **Op de maat** aan en kies 1 tel: de lampen klappen mee.
+3. Valt het licht te laat, vul dan bij **Licht eerder** 40 in en kijk opnieuw.
+4. Stop Klap en start **Looplicht**, op de maat, 4 tellen. Tik op de 1 van de muziek op **Tik mee**: lamp 1 gaat aan en de rest volgt.
+5. Zet de muziek op pauze: het licht loopt door. Start een ander nummer: na een paar seconden loopt het licht daarmee gelijk.
+6. Neem het effect op in een cue, druk Clear en GO: het loopt weer op de maat.
+7. Zet **Meeluisteren** uit en tik vier keer mee: het tempo verandert mee.
+8. Trek de kabel van een USB-geluidskaart los: er komt een melding en het licht loopt door. Steek hem terug: na een paar tellen luistert hij weer.

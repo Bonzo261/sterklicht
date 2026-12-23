@@ -24,7 +24,7 @@ function toast(text, bad) {
   if (text) toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 4000 : 2200);
 }
 
-function send(obj) { if (R.ws && R.ws.readyState === 1) R.ws.send(JSON.stringify(obj)); else toast("Geen verbinding met de lichttafel", true); }
+function send(obj) { if (R.ws && R.ws.readyState === 1) R.ws.send(JSON.stringify(obj)); else toast(tx("Geen verbinding met de lichttafel"), true); }
 function cmd(op, extra) { send({ type: "show", cmd: Object.assign({ op }, extra || {}) }); }
 function buzz() { if (navigator.vibrate) navigator.vibrate(12); }
 
@@ -61,7 +61,9 @@ const HANDLERS = {
   playback: (m) => { R.play = m; renderPlay(); },
   smoke: (m) => renderSmoke(m),
   error: (m) => toast(m.message, true),
-  bye: () => toast("Sterklicht is afgesloten", true),
+  hello: (m) => langCheck(m.lang),
+  language: (m) => langCheck(m.lang),
+  bye: () => toast(tx("Sterklicht is afgesloten"), true),
 };
 
 // ---------------- Effecten ----------------
@@ -78,21 +80,21 @@ function fxTapTablet(e) {
 let fxShownTablet = "";
 function renderFx() {
   const list = (R.prog && R.prog.effects) || [];
-  const key = JSON.stringify(list.map((e) => [e.id, e.name, Math.round(e.bpm)]));
+  const key = JSON.stringify(list.map((e) => [e.id, e.name, Math.round(e.bpm), e.beats]));
   if (key === fxShownTablet) return;
   fxShownTablet = key;
   $("k-fxblock").hidden = !list.length;
   const box = $("k-fx"); box.replaceChildren();
   for (const e of list) {
     const row = document.createElement("div"); row.className = "fxrow";
-    const name = document.createElement("span"); name.textContent = e.name + " · " + Math.round(e.bpm) + " BPM";
-    const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => fxTapTablet(e);
+    const name = document.createElement("span"); name.textContent = e.name + " · " + (e.beats ? tx("op de maat") : Math.round(e.bpm) + " BPM");
+    const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => (e.beats ? cmd("beat_tap") : fxTapTablet(e));
     const stop = document.createElement("button"); stop.textContent = "Stop"; stop.className = "danger";
     stop.onclick = () => cmd("effect_stop", { id: e.id });
     row.append(name, tap, stop); box.append(row);
   }
   if (list.length > 1) {
-    const all = document.createElement("button"); all.textContent = "Alle effecten stoppen"; all.className = "danger";
+    const all = document.createElement("button"); all.textContent = tx("Alle effecten stoppen"); all.className = "danger";
     all.onclick = () => cmd("effect_stop_all"); box.append(all);
   }
 }
@@ -105,12 +107,12 @@ function renderSmoke(s) {
   const b = $("smokestop");
   b.hidden = !has;
   b.classList.toggle("active", s.stop);
-  b.textContent = s.stop ? "Noodstop: loslaten" : "Rook uit";
+  b.textContent = s.stop ? tx("Noodstop: loslaten") : tx("Rook uit");
   $("smokeon").hidden = !has || !s.on;
-  $("smokeon").textContent = s.burst_left ? "Rook " + String(s.burst_left).replace(".", ",") + " s" : "Rook aan";
+  $("smokeon").textContent = s.burst_left ? tx`Rook ${String(s.burst_left).replace(".", DEC)} s` : tx("Rook aan");
   $("q-smoke").hidden = !has;
   $("q-burst").disabled = s.stop;
-  $("q-burst").textContent = "Rookstoot " + Math.round(s.settings.burst.level) + "% · " + String(s.settings.burst.seconds).replace(".", ",") + " s";
+  $("q-burst").textContent = tx`Rookstoot ${Math.round(s.settings.burst.level)}% · ${String(s.settings.burst.seconds).replace(".", DEC)} s`;
 }
 $("smokestop").onclick = () => cmd("smoke_stop", { on: !(smokeState && smokeState.stop) });
 $("q-burst").onclick = () => cmd("smoke_burst", {});
@@ -122,7 +124,7 @@ function renderMacros() {
   $("q-macros").hidden = !list.length;
   $("q-macros").replaceChildren(...list.map((m) => {
     return el("button", { "data-macro": m.id, onclick: () => {
-      if ($("q-lock").checked) return toast("GO is vergrendeld");
+      if ($("q-lock").checked) return toast(tx("GO is vergrendeld"));
       buzz(); cmd("macro_run", { id: m.id });
     } }, el("b", null, m.name), el("span"));
   }));
@@ -133,7 +135,7 @@ function updateMacros() {
   for (const b of $("q-macros").children) {
     const r = R.macros.find((x) => x.id === Number(b.dataset.macro));
     b.classList.toggle("on", !!r);
-    b.lastElementChild.textContent = !r ? "" : r.wait === null ? "fader loopt" : "stap " + r.step + "/" + r.steps + (r.wait ? " · " + r.wait + " s" : "");
+    b.lastElementChild.textContent = !r ? "" : r.wait === null ? tx("fader loopt") : tx`stap ${r.step}/${r.steps}${r.wait ? " · " + r.wait + " s" : ""}`;
   }
 }
 
@@ -151,7 +153,7 @@ function applyAccess(a) {
   $("fulllink").hidden = !full;
   const badge = $("accessbadge");
   badge.hidden = full;
-  badge.textContent = a === "play" ? "Alleen afspelen" : a === "view" ? "Meekijken" : "";
+  badge.textContent = a === "play" ? tx("Alleen afspelen") : a === "view" ? tx("Meekijken") : "";
   if (!full) showPage("cues");
 }
 
@@ -169,7 +171,7 @@ function info(text, bad) { const i = $("cmdinfo"); i.textContent = text || ""; i
 
 function renderLine() {
   const c = $("cmd");
-  c.replaceChildren(R.line ? R.line : el("span", { class: "ph" }, "Typ bijv. 1 Thru 4 @ 70"));
+  c.replaceChildren(R.line ? R.line : el("span", { class: "ph" }, tx("Typ bijv. 1 Thru 4 @ 70")));
 }
 
 function enter() {
@@ -183,11 +185,11 @@ function key(k) {
   buzz();
   if (k === "enter") return enter();
   if (k === "back") {
-    R.line = R.line.replace(/(\s*(thru|groep|group|vol|uit|[@+\-])\s*|.)$/i, "");
+    R.line = R.line.replace(/(\s*(thru|groep|group|vol|uit|full|out|[@+\-])\s*|.)$/i, "");
     return renderLine();
   }
   if (k === "full" || k === "out") {
-    const word = k === "full" ? "vol" : "uit";
+    const word = k === "full" ? tx("vol", "commando") : tx("uit", "commando");
     R.line = (/@\s*$/.test(R.line) ? R.line : R.line.trimEnd() + " @ ") + word;
     return enter();
   }
@@ -202,7 +204,7 @@ function renderSelection() {
   const sel = selection();
   const vals = R.prog ? R.prog.values : {};
   const lv = sel.map((n) => vals[n] && vals[n].dimmer).filter((v) => typeof v === "number");
-  if (!lv.length) { $("lvl-val").textContent = sel.length ? "–" : "geen selectie"; }
+  if (!lv.length) { $("lvl-val").textContent = sel.length ? "–" : tx("geen selectie"); }
   else {
     const p = Math.round(lv[0] / FULL * 100);
     $("lvl-val").textContent = p + "%";
@@ -210,7 +212,7 @@ function renderSelection() {
   }
   $("lvl").disabled = !sel.length;
   for (const b of document.querySelectorAll("[data-lvl]")) b.disabled = !sel.length;
-  if (!R.line && !$("cmdinfo").textContent) info(sel.length ? "Selectie: " + compact(sel) : "");
+  if (!R.line && !$("cmdinfo").textContent) info(sel.length ? tx`Selectie: ${compact(sel)}` : "");
 }
 
 /** [1,2,3,5] → "1 t/m 3, 5" */
@@ -219,7 +221,7 @@ function compact(list) {
   for (let i = 0; i < s.length; i++) {
     let j = i;
     while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
-    out.push(j > i ? s[i] + " t/m " + s[j] : String(s[i]));
+    out.push(j > i ? s[i] + tx(" t/m ") + s[j] : String(s[i]));
     i = j;
   }
   return out.join(", ");
@@ -238,15 +240,15 @@ function renderGroups() {
   const groups = R.show ? R.show.groups : [];
   const mk = (target, onTap) => {
     const box = $(target); box.replaceChildren();
-    for (const g of groups) box.append(el("button", { onclick: () => { buzz(); onTap(g); } }, g.name || "Groep " + g.id));
-    if (!groups.length) box.append(el("span", { class: "muted" }, "Nog geen groepen. Maak ze op de lichttafel bij Programmeren."));
+    for (const g of groups) box.append(el("button", { onclick: () => { buzz(); onTap(g); } }, g.name || tx`Groep ${g.id}`));
+    if (!groups.length) box.append(el("span", { class: "muted" }, tx("Nog geen groepen. Maak ze op de lichttafel bij Programmeren.")));
   };
   mk("groups", (g) => cmd("select_group", { id: g.id }));
   $("groups").parentElement.classList.toggle("nogroups", !groups.length);
   mk("c-groups", (g) => startCheck(g.fixtures));
 }
 
-$("k-clear").onclick = () => { buzz(); R.line = ""; renderLine(); cmd("clear"); info("Programmer leeggemaakt"); };
+$("k-clear").onclick = () => { buzz(); R.line = ""; renderLine(); cmd("clear"); info(tx("Programmer leeggemaakt")); };
 $("k-record").onclick = () => { buzz(); cmd("record", { number: null, mode: "track" }); };
 
 // ---------------- Stellen ----------------
@@ -273,13 +275,13 @@ function renderCheck() {
   $("c-stop").disabled = !on;
   const now = $("c-num").parentElement;
   now.classList.toggle("live", on);
-  if (!on) { $("c-num").textContent = "–"; $("c-name").textContent = "Tik op een lamp om hem vol aan te zetten"; return; }
+  if (!on) { $("c-num").textContent = "–"; $("c-name").textContent = tx("Tik op een lamp om hem vol aan te zetten"); return; }
   if (list.length === 1) {
     const f = fixtures().find((x) => x.number === list[0]);
     $("c-num").textContent = list[0];
     $("c-name").textContent = f ? fixName(f) + " · " + f.universe + "." + f.address : "";
   } else {
-    $("c-num").textContent = list.length + " lampen";
+    $("c-num").textContent = tx`${list.length} lampen`;
     $("c-name").textContent = compact(list);
   }
 }
@@ -291,7 +293,7 @@ function renderFixtures() {
     box.append(el("button", { class: on.has(f.number) ? "on" : null, onclick: () => startCheck([f.number]) },
       el("b", null, String(f.number)), el("span", null, f.label || f.type_name)));
   }
-  if (!box.children.length) box.append(el("p", { class: "hint" }, "Nog niets gepatcht."));
+  if (!box.children.length) box.append(el("p", { class: "hint" }, tx("Nog niets gepatcht.")));
 }
 
 $("c-prev").onclick = () => step(-1);
@@ -306,12 +308,12 @@ function renderPlay() {
   const p = R.play || {};
   const cur = cueByNumber(p.current), next = cueByNumber(p.next);
   $("q-cur").textContent = p.current || "–";
-  $("q-curlabel").textContent = cur ? (cur.label || "Cue " + cur.number) : "Nog geen cue";
-  $("q-next").textContent = next ? next.number + (next.label ? " · " + next.label : "") : "Einde van de lijst";
+  $("q-curlabel").textContent = cur ? (cur.label || "Cue " + cur.number) : tx("Nog geen cue");
+  $("q-next").textContent = next ? next.number + (next.label ? " · " + next.label : "") : tx("Einde van de lijst");
   $("q-prog").style.width = Math.round((p.fading ? p.progress : 1) * 100) + "%";
   $("q-pause").classList.toggle("on", !!p.paused);
-  $("q-pause").textContent = p.paused ? "Verder" : "Pause";
-  $("cuebadge").replaceChildren(p.current ? el("span", null, "Cue ", el("b", null, p.current), cur && cur.label ? " · " + cur.label : "") : "Geen cue");
+  $("q-pause").textContent = p.paused ? tx("Verder") : "Pause";
+  $("cuebadge").replaceChildren(p.current ? el("span", null, "Cue ", el("b", null, p.current), cur && cur.label ? " · " + cur.label : "") : tx("Geen cue"));
   if (R.cur !== p.current || R.next !== p.next) { R.cur = p.current; R.next = p.next; renderCues(); }
 }
 
@@ -326,20 +328,20 @@ function renderCues() {
       el("span", { class: "t" }, c.fade_in + "s"));
     li.onclick = () => {
       if (R.access === "view") return;
-      if ($("q-lock").checked) { toast("GO is vergrendeld"); return; }
-      if (confirmGoto === c.number) { cmd("goto", { number: c.number }); confirmGoto = null; toast("Naar cue " + c.number); }
-      else { confirmGoto = c.number; toast("Tik nog een keer om naar cue " + c.number + " te gaan"); setTimeout(() => { if (confirmGoto === c.number) confirmGoto = null; }, 2500); }
+      if ($("q-lock").checked) { toast(tx("GO is vergrendeld")); return; }
+      if (confirmGoto === c.number) { cmd("goto", { number: c.number }); confirmGoto = null; toast(tx`Naar cue ${c.number}`); }
+      else { confirmGoto = c.number; toast(tx`Tik nog een keer om naar cue ${c.number} te gaan`); setTimeout(() => { if (confirmGoto === c.number) confirmGoto = null; }, 2500); }
     };
     ul.append(li);
   }
-  if (!cues.length) ul.append(el("li", { class: "empty" }, "Nog geen cues. Neem ze op bij Toetsen of op de lichttafel."));
+  if (!cues.length) ul.append(el("li", { class: "empty" }, tx("Nog geen cues. Neem ze op bij Toetsen of op de lichttafel.")));
   const cur = ul.querySelector(".cur");
   if (cur) cur.scrollIntoView({ block: "nearest" });
 }
 let confirmGoto = null;
 
 $("q-go").onclick = () => { buzz(); cmd("go"); };
-$("q-back").onclick = () => { if ($("q-lock").checked) return toast("GO is vergrendeld"); buzz(); cmd("back"); };
+$("q-back").onclick = () => { if ($("q-lock").checked) return toast(tx("GO is vergrendeld")); buzz(); cmd("back"); };
 $("q-pause").onclick = () => { buzz(); cmd("pause"); };
 $("q-lock").onchange = () => {
   const lock = $("q-lock").checked;

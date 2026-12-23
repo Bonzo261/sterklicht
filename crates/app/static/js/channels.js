@@ -38,7 +38,7 @@ function inBank(ch) {
 function renderBank() {
   const p = S.panel; if (!p) return;
   $("bankinfo").textContent = p.mode === "masters"
-    ? "Paneel staat op Masters (zie Faders)"
+    ? tx("Paneel staat op Masters (zie Faders)")
     : "U" + p.universe + " · " + p.first_channel + "–" + (p.first_channel + p.size - 1);
   document.querySelectorAll(".fader").forEach((f) => f.classList.toggle("bank", inBank(Number(f.dataset.ch))));
 }
@@ -48,7 +48,7 @@ function renderFaders() {
   if (!chan.values.length) return;
   const first = chan.page * PAGE + 1, last = Math.min(first + PAGE - 1, 512);
   for (let ch = first; ch <= last; ch++) {
-    const input = el("input", { type: "range", min: 0, max: 255, "aria-label": "Kanaal " + ch });
+    const input = el("input", { type: "range", min: 0, max: 255, "aria-label": tx`Kanaal ${ch}` });
     input.addEventListener("pointerdown", () => chan.dragging.add(ch));
     const release = () => chan.dragging.delete(ch);
     input.addEventListener("pointerup", release);

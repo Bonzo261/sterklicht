@@ -36,6 +36,9 @@
     <button type="button" id="again" hidden>Opnieuw proberen</button>
   </div>
 </div>
+<script src="/js/taal.js"></script>
+<script src="/js/en.js"></script>
+<script src="/js/lang.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -44,7 +47,7 @@ function guess() {
   const ua = navigator.userAgent;
   if (/iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return "iPad";
   if (/iPhone/.test(ua)) return "iPhone";
-  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android-telefoon" : "Android-tablet";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? tx("Android-telefoon") : tx("Android-tablet");
   return "Tablet";
 }
 $("name").value = localStorage.getItem("sterklicht-tabletnaam") || guess();
@@ -63,18 +66,18 @@ async function start() {
     if (!r.ok) { showAsk(await r.text()); return; }
     const { id, code } = await r.json();
     $("ask").hidden = true; $("wait").hidden = false; $("again").hidden = true;
-    $("code").textContent = code; $("waittext").textContent = "Wachten op goedkeuring…";
+    $("code").textContent = code; $("waittext").textContent = tx("Wachten op goedkeuring…");
     poll(id);
-  } catch (e) { showAsk("Geen verbinding met de lichttafel. Zitten ze op hetzelfde netwerk?"); }
+  } catch (e) { showAsk(tx("Geen verbinding met de lichttafel. Zitten ze op hetzelfde netwerk?")); }
   finally { $("go").disabled = false; }
 }
 async function poll(id) {
   try {
     const r = await fetch("/koppelen/status?id=" + encodeURIComponent(id), { cache: "no-store" });
     const { state } = await r.json();
-    if (state === "approved") { $("waittext").textContent = "Goedgekeurd!"; location.replace(back); return; }
-    if (state === "denied") { $("waittext").textContent = "De lichttafel heeft deze tablet geweigerd."; $("again").hidden = false; return; }
-    if (state === "gone") { $("waittext").textContent = "Het verzoek is verlopen."; $("again").hidden = false; return; }
+    if (state === "approved") { $("waittext").textContent = tx("Goedgekeurd!"); location.replace(back); return; }
+    if (state === "denied") { $("waittext").textContent = tx("De lichttafel heeft deze tablet geweigerd."); $("again").hidden = false; return; }
+    if (state === "gone") { $("waittext").textContent = tx("Het verzoek is verlopen."); $("again").hidden = false; return; }
   } catch (e) { /* even geen verbinding: blijf proberen */ }
   timer = setTimeout(() => poll(id), 1500);
 }

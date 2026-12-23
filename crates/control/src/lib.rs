@@ -6,20 +6,23 @@
 //! - [`generic`]: andere MIDI-apparaten (functies kies je met "leren");
 //! - [`midicon`]: Elation MIDIcon (vaste indeling uit de handleiding);
 //! - [`mtc`], [`msc`] en [`osc`]: tijdcode en opdrachten van andere programma's;
-//! - [`ltc`] en [`ltc_input`]: tijdcode als geluidssignaal;
+//! - [`sound_input`]: een geluidsingang openen, voor de twee hieronder;
+//! - [`ltc`]: tijdcode als geluidssignaal;
+//! - [`beat`]: tempo en maat uit muziek halen;
 //! - [`streamdeck`]: Elgato Stream Deck via USB, zonder de Elgato-software;
 //! - [`deckface`]: de knopbeelden voor de Stream Deck.
 
 pub mod bcf2000;
+pub mod beat;
 pub mod deckface;
 pub mod generic;
 pub mod ltc;
-pub mod ltc_input;
 pub mod midi;
 pub mod midicon;
 pub mod msc;
 pub mod mtc;
 pub mod osc;
+pub mod sound_input;
 pub mod streamdeck;
 pub mod surface;
 

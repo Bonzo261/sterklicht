@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -142,13 +143,17 @@ impl Pairing {
 
     /// Een tablet vraagt om te koppelen.
     pub fn request(&self, name: &str, ip: IpAddr) -> Result<Request, String> {
-        let mut map = self.pending.lock().map_err(|_| "interne fout")?;
+        let mut map = self.pending.lock().map_err(|_| tr("interne fout", "internal error"))?;
         Self::prune(&mut map);
         // Dezelfde tablet die opnieuw laadt: vervang zijn oude verzoek.
         let ip = ip.to_string();
         map.retain(|_, p| !(p.req.ip == ip && p.state == State::Waiting));
         if map.values().filter(|p| p.state == State::Waiting).count() >= MAX_PENDING {
-            return Err("er wachten al te veel tablets op goedkeuring".into());
+            return Err(tr(
+                "er wachten al te veel tablets op goedkeuring",
+                "too many tablets are already waiting for approval",
+            )
+            .into());
         }
         let req = Request { id: random_hex(12), name: clean_name(name), code: random_code(), ip };
         map.insert(
@@ -188,11 +193,11 @@ impl Pairing {
 
     /// Toestaan: geeft het nieuwe apparaat terug (om te bewaren).
     pub fn approve(&self, id: &str) -> Result<Device, String> {
-        let mut map = self.pending.lock().map_err(|_| "interne fout")?;
-        let p = map
-            .get_mut(id)
-            .filter(|p| p.state == State::Waiting)
-            .ok_or("dit verzoek is verlopen; laat de tablet het opnieuw proberen")?;
+        let mut map = self.pending.lock().map_err(|_| tr("interne fout", "internal error"))?;
+        let p = map.get_mut(id).filter(|p| p.state == State::Waiting).ok_or(tr(
+            "dit verzoek is verlopen; laat de tablet het opnieuw proberen",
+            "this request has expired; let the tablet try again",
+        ))?;
         let dev = Device {
             id: random_hex(4),
             name: p.req.name.clone(),

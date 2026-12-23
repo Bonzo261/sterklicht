@@ -21,7 +21,7 @@ function parseClock(text) {
   return h < 24 && m < 60 && s < 60 ? [h, m, s].map(pad2).join(":") : null;
 }
 
-const TC_SOURCES = { intern: "eigen klok", mtc: "MIDI-tijdcode", artnet: "Art-Net-tijdcode", ltc: "LTC" };
+const TC_SOURCES = { intern: tx("eigen klok"), mtc: tx("MIDI-tijdcode"), artnet: tx("Art-Net-tijdcode"), ltc: "LTC" };
 const TC_SHOW_KEY = "sterklicht-tijdcode";
 
 function timedCues() {
@@ -40,11 +40,11 @@ function tcState(t) {
   if (src === "artnet" && t.artnet_error) return [t.artnet_error, true];
   if (src === "ltc") {
     if (t.ltc.error) return [t.ltc.error, true];
-    if (!t.ltc.sound) return [(t.seen ? "LTC staat stil" : "wacht op LTC") + ": geen geluid op de ingang", false];
-    if (!t.seen) return ["er komt geluid binnen, maar geen LTC", true];
+    if (!t.ltc.sound) return [tx`${t.seen ? tx("LTC staat stil") : tx("wacht op LTC")}: geen geluid op de ingang`, false];
+    if (!t.seen) return [tx("er komt geluid binnen, maar geen LTC"), true];
   }
-  if (!t.seen) return ["wacht op " + TC_SOURCES[src], false];
-  return [TC_SOURCES[src] + (t.running ? " loopt" : " staat stil"), false];
+  if (!t.seen) return [tx`wacht op ${TC_SOURCES[src]}`, false];
+  return [TC_SOURCES[src] + (t.running ? tx(" loopt") : tx(" staat stil")), false];
 }
 
 function renderTimecode() {
@@ -63,17 +63,17 @@ function renderTimecode() {
   $("tc-run").textContent = t.running ? "Stop" : "Start";
   $("tc-run").classList.toggle("on", t.running);
   $("tc-follow").classList.toggle("on", t.settings.follow);
-  $("tc-follow").textContent = t.settings.follow ? "Cues volgen: aan" : "Cues volgen: uit";
+  $("tc-follow").textContent = t.settings.follow ? tx("Cues volgen: aan") : tx("Cues volgen: uit");
   $("tc-follow").disabled = t.recording;
   $("tc-record").classList.toggle("on", t.recording);
-  $("tc-record").textContent = t.recording ? "Opnemen stoppen" : "Tijden opnemen";
+  $("tc-record").textContent = t.recording ? tx("Opnemen stoppen") : tx("Tijden opnemen");
   const next = timedCues().filter((c) => c.trigger.kind === "timecode" && c.trigger.at > t.code)
     .sort((a, b) => (a.trigger.at < b.trigger.at ? -1 : 1))[0];
   $("tc-note").textContent = t.recording
-    ? "Laat de tijdcode lopen en druk op GO: elke cue krijgt de tijd van dat moment."
-    : !t.settings.follow ? "Cues op tijdcode en op een tijdstip starten nu niet."
-    : next ? "Hierna: cue " + next.number + " op " + next.trigger.at
-    : "Geen cue meer op tijdcode na deze tijd.";
+    ? tx("Laat de tijdcode lopen en druk op GO: elke cue krijgt de tijd van dat moment.")
+    : !t.settings.follow ? tx("Cues op tijdcode en op een tijdstip starten nu niet.")
+    : next ? tx`Hierna: cue ${next.number} op ${next.trigger.at}`
+    : tx("Geen cue meer op tijdcode na deze tijd.");
 }
 on("time", (m) => { S.time = m; renderTimecode(); renderTimeAdmin(); });
 on("showdata", renderTimecode);
@@ -85,21 +85,20 @@ $("pl-tc").onclick = () => {
 $("tc-run").onclick = () => cmd("tc_run", { on: !S.time.running });
 $("tc-begin").onclick = () => cmd("tc_locate", { at: "00:00:00:00" });
 $("tc-locate").onclick = async () => {
-  const r = await ask("Tijdcode naar", [{ id: "at", label: "Tijd (uren:minuten:seconden:beelden, of 1:30)", value: S.time.code }], "Zetten");
+  const r = await ask(tx("Tijdcode naar"), [{ id: "at", label: tx("Tijd (uren:minuten:seconden:beelden, of 1:30)"), value: S.time.code }], tx("Zetten"));
   if (!r) return;
   const at = parseTimecode(r.at);
   if (at) cmd("tc_locate", { at });
-  else message("Geen geldige tijd: " + r.at + " (bijv. 00:01:30:00)", true);
+  else message(tx`Geen geldige tijd: ${r.at} (bijv. 00:01:30:00)`, true);
 };
 $("tc-follow").onclick = () => send({ type: "time_follow", on: !S.time.settings.follow });
 $("tc-record").onclick = () => send({ type: "time_record", on: !S.time.recording });
 
 // --- Beheer ----------------------------------------------------------------------
 /** Lijst van geluidsingangen; een gekozen ingang die er niet is, blijft staan. */
-function renderLtcInputs(t) {
-  const sel = $("ts-ltc"), cur = t.settings.ltc_input;
-  const list = [{ id: "", name: "Standaardingang van de computer" }, ...t.ltc.inputs];
-  if (!list.some((i) => i.id === cur)) list.push({ id: cur, name: cur + " (niet gevonden)" });
+function fillInputs(sel, inputs, cur) {
+  const list = [{ id: "", name: tx("Standaardingang van de computer") }, ...inputs];
+  if (!list.some((i) => i.id === cur)) list.push({ id: cur, name: tx`${cur} (niet gevonden)` });
   const key = JSON.stringify(list);
   if (sel.dataset.key !== key) {
     sel.dataset.key = key;
@@ -120,18 +119,18 @@ function renderTimeAdmin() {
   $("ts-osc").checked = s.osc;
   $("ts-msc").checked = s.msc;
   $("ts-ltc-row").hidden = s.source !== "ltc";
-  renderLtcInputs(t);
+  fillInputs($("ts-ltc"), t.ltc.inputs, s.ltc_input);
   $("ts-rate-row").hidden = s.source !== "intern";
   $("ts-port-row").hidden = !s.osc;
   $("ts-device-row").hidden = !s.msc;
   const [state, bad] = tcState(t);
-  $("ts-state").textContent = "Nu: " + t.code + ", " + state + ".";
+  $("ts-state").textContent = tx`Nu: ${t.code}, ${state}.`;
   $("ts-state").classList.toggle("warn", bad);
   const ips = ((admin && admin.addresses) || []).map((a) => new URL(a).hostname).filter((h) => /^[\d.]+$/.test(h));
   $("ts-osc-info").textContent = !s.osc ? "" : t.osc_error ? t.osc_error
-    : "Stuur naar " + (ips.length ? ips.join(" of ") : "deze computer") + ", poort " + s.osc_port + ". Iedereen op dit netwerk kan zo cues starten.";
+    : tx`Stuur naar ${ips.length ? ips.join(tx(" of ")) : tx("deze computer")}, poort ${s.osc_port}. Iedereen op dit netwerk kan zo cues starten.`;
   $("ts-osc-info").classList.toggle("warn", !!t.osc_error);
-  $("ts-last").textContent = t.last ? "Laatst ontvangen: " + t.last : s.osc || s.msc ? "Nog niets ontvangen." : "";
+  $("ts-last").textContent = t.last ? tx`Laatst ontvangen: ${t.last}` : s.osc || s.msc ? tx("Nog niets ontvangen.") : "";
 }
 function saveTime() {
   const num = (id, old) => { const n = Number($(id).value); return Number.isInteger(n) && n >= 0 && n < 65536 && $(id).value !== "" ? n : old; };

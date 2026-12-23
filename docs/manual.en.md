@@ -206,6 +206,7 @@ precedence over the saved choice.
 | `--interface <IP>` | IP address of the network card that leads to the nodes |
 | `--universes <N>` | Number of universes (default 2) |
 | `--port <N>` | Port of the control page (default 8080) |
+| `--reserve-port <N>` | Port between main and backup computer (default 8088, the same on both) |
 | `--network` | Make the control page available to other devices (such as a tablet) |
 | `--no-browser` | Don't open the browser automatically |
 | `--no-bcf2000` | Don't look for a BCF2000 |
@@ -557,7 +558,8 @@ applies only to the screen on which you turn it on.
 **Programming** has an **Effects** block. Select fixtures (or a group) and tap an
 effect. It runs at once and builds up over a second.
 
-- **Intensity**: Pulse, Chase, Strobe, Flicker, Lightning, Sawtooth.
+- **Intensity**: Pulse, Chase, Strobe, Hit (bright, then fading), Flicker,
+  Lightning, Sawtooth.
 - **Colour**: Rainbow, Colour change (jumps between 2 to 4 colours) and Colour
   wave (smooth). Tap a colour box to choose the colour; **+** and **−** add or
   remove colours. Works on RGB(W) and CMY fixtures; white and amber go down so
@@ -601,6 +603,45 @@ onto the fader: the fader is then the strength of the effect.
 
 Focusing always takes precedence over an effect, and grandmaster and blackout
 simply work on it.
+
+### Effects to music
+
+Sterklicht can listen to the music and run effects on the beat.
+
+1. Connect the sound. A line cable from the mixer to a line input or USB sound card
+   works best. A microphone near a speaker is possible too.
+2. Under **Settings › Music**, choose the **Audio input** and switch on **Listen**.
+   The bar shows whether sound is coming in. After about five seconds of music it
+   says "beat found", with the tempo.
+3. On **Programming**, switch on **On the beat** for a running effect and choose how
+   many beats **One cycle** takes. In a chase over four fixtures, 4 beats means the
+   next fixture on every beat. For a step chase you choose how long **One step** takes.
+
+You record such an effect in a cue or put it on a fader as usual. Hit with 1 beat and
+Colour change with 2 or 4 beats already work well on a few LED pars.
+
+At the top of Effects, and on **Playback**, a bar shows the four beats of the bar, the
+tempo, **Listen** and **Tap along**.
+
+**Tap along.** Sterklicht hears the beats, but not which one is the 1. Tap once on
+the 1 and all effects start there. Tap four times or more and you set the tempo as
+well. That helps when the light runs at half or double the speed you want, or falls
+exactly between the beats. It also works without an audio input. You can put the
+function **Tap the beat** on a button of your control surface.
+
+**If the music stops**, the light carries on at the last tempo. Sterklicht picks up a
+new song by itself after a few seconds.
+
+**Is the light too late or too early?** Enter a number of milliseconds under **Light
+earlier**, for example 40.
+
+**Where it works less well.** Music with clear drums or bass works best. Quiet or
+classical music, a changing tempo and many voices through a microphone make it hard.
+Tap along yourself in that case, or use cues.
+
+**Together with LTC.** Timecode and music may share one input, on different channels.
+Choose the channel with the music under **Channel**. For effects on the beat, the
+speed faders work in steps: half, normal or double speed.
 
 ### Pixels: LED strips and LED bars
 
@@ -975,6 +1016,68 @@ Everything to do with the rig: **Network** (DMX to the nodes), **RDM fixtures** 
 fixtures remotely), **Show file**, **Backups**, **MIDI devices**, **Tablet**, **Screens**
 and where the files are.
 
+**Language.** Sterklicht speaks Dutch and English. Choose the language under
+**Settings › Program** (in Dutch: **Beheer › Programma**), or on the welcome screen at
+startup. All screens and tablets switch straight away; the light and your show do not
+change. Names you gave yourself stay as they are. The test show gets its names in the
+language that is active when you load it. The log file and the command line options are
+always in Dutch.
+
+### Backup computer
+
+A second computer running Sterklicht follows the show. If the first one fails, the second
+takes over the light: same cue, same point in the fade, and the same state of faders,
+programmer, effects, macros and smoke.
+
+**What you need**
+
+- Two computers with the same version of Sterklicht, on the same switch as the nodes.
+  Preferably with a cable; Wi-Fi can stutter.
+- The right outputs in **Settings** › **Network** on both, and the same number of
+  universes. If something doesn't match, **Settings** › **Backup computer** says so.
+
+**Pairing**
+
+1. On the computer you operate: **Settings** › **Backup computer** › **This is the main
+   computer**.
+2. On the other one: **This is the backup**, then **Pair** next to the name of the main
+   computer. If it isn't listed, enter its IP address.
+3. Both screens show the same code. Choose **Allow** on the main computer.
+
+The backup now receives the show from the main computer (its own show is backed up first)
+and no longer sends anything to the network itself. You can't operate it in that state. At
+the top of the main computer you see **Backup** with a green dot as long as the backup is
+ready.
+
+**If the main computer fails**
+
+- After 1.5 seconds of silence the backup takes over the light. Until then the nodes hold
+  the last look. To decide for yourself, turn off **Take over automatically**; you then
+  press **Bring light here**.
+- When the main computer returns, it first follows the backup. The light only goes back when
+  you press **Hand back light** (on the backup) or **Bring light here** (on the main
+  computer). There is no jump.
+- If you simply quit the main computer, the backup does not take over. That way the light
+  doesn't suddenly come back on after the show. So always move the light across first if you
+  want to restart the main computer during a show.
+- If only the cable was loose and both are still on, the computer you operated last keeps
+  the light.
+
+**Good to know**
+
+- **Art-Net**: some nodes merge the output of two computers for up to 10 seconds after the
+  last packet (the highest value wins). Fixtures that have to go down in that time follow a
+  little later. This doesn't apply to sACN: the backup sends with priority 101 and the main
+  computer with 100.
+- **USB-DMX** is attached to one computer. If you have one adapter, set it up on both and
+  move the plug after the takeover. If the backup has its own adapter, that one keeps
+  sending the same state; put a DMX merger or switch in between.
+- Control surfaces, MIDI, timecode settings and tablets are set up separately on each
+  computer. If timecode comes in over MIDI or audio, it has to go to both.
+- Smoke that you hold by hand stops at the takeover.
+- Windows may ask whether Sterklicht is allowed on the network: allow it. The connection
+  uses port 8088 (TCP and UDP).
+
 ### Other MIDI devices
 
 With any other MIDI device (a keyboard, pad controller or fader box) you teach Sterklicht
@@ -1013,6 +1116,7 @@ cues. **Last received** shows what came in and whether it worked.
 | `/sterklicht/macro/3`, `/macrostop` | Start macro 3 (or stop it if it is running), stop all macros |
 | `/sterklicht/smokeburst`, `/smokestop` | Smoke burst, smoke emergency stop on/off |
 | `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Internal timecode clock |
+| `/sterklicht/beattap` | Tap the beat, see [Effects to music](#effects-to-music) |
 
 Every address begins with `/sterklicht`. A button that also sends a 0 on release works fine:
 that 0 doesn't count.
@@ -1178,7 +1282,7 @@ The Stream Deck has **pages**. The default layout (15 keys):
 | --- | --- | --- | --- | --- |
 | GO | Back | Pause | Blackout | Page › |
 | Sub 1 | Sub 2 | Sub 3 | Sub 4 | Sub 5 |
-| Group 1 | Group 2 | Group 3 | Group 4 | Clear |
+| Group 1 | Group 2 | Group 3 | Group 4 | Erase |
 
 | Page 2 | | | | |
 | --- | --- | --- | --- | --- |

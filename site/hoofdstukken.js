@@ -24,6 +24,7 @@ module.exports = [
     { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
+    { slug: "muziek", titel: "Effecten op muziek", koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
     { slug: "beelden", titel: "Foto's en GIF's", koppen: ["Foto's en GIF's"], na: "0.8.0" },
     { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
@@ -46,6 +47,7 @@ module.exports = [
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", koppen: ["De show bewaren"] },
     { slug: "schermen", titel: "Meerdere schermen", koppen: ["Meerdere schermen"] },
+    { slug: "reservecomputer", titel: "Reservecomputer", koppen: ["Reservecomputer"], na: "0.8.0" },
     { slug: "updates", titel: "Beheer en updates", koppen: ["Beheer", "Updates"] },
     { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
   ] },

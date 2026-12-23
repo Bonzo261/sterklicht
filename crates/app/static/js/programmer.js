@@ -2,19 +2,19 @@
 // Tabblad Programmeren: armaturen selecteren, waarden zetten, groepen, presets en cues opnemen.
 
 const GROUPS = [
-  ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["smoke", "Rook"], ["other", "Overig"],
+  ["intensity", tx("Intensiteit")], ["color", tx("Kleur")], ["position", tx("Positie")], ["beam", "Beam"], ["smoke", tx("Rook")], ["other", tx("Overig")],
 ];
 const PRESET_KIND = { intensity: "intensity", color: "color", position: "position", beam: "beam" };
 const QUICK_COLORS = [
-  ["Wit", "#ffffff", { red: 1, green: 1, blue: 1, white: 1 }],
+  [tx("Wit"), "#ffffff", { red: 1, green: 1, blue: 1, white: 1 }],
   ["Warm", "#ffc46b", { red: 1, green: 0.6, blue: 0.15, white: 1, amber: 1 }],
-  ["Rood", "#ff2020", { red: 1 }],
-  ["Oranje", "#ff8a00", { red: 1, green: 0.4, amber: 1 }],
-  ["Geel", "#ffe600", { red: 1, green: 1 }],
-  ["Groen", "#20d040", { green: 1 }],
-  ["Cyaan", "#20e0ff", { green: 1, blue: 1 }],
-  ["Blauw", "#2050ff", { blue: 1 }],
-  ["Paars", "#9a40ff", { red: 0.5, blue: 1 }],
+  [tx("Rood"), "#ff2020", { red: 1 }],
+  [tx("Oranje"), "#ff8a00", { red: 1, green: 0.4, amber: 1 }],
+  [tx("Geel"), "#ffe600", { red: 1, green: 1 }],
+  [tx("Groen"), "#20d040", { green: 1 }],
+  [tx("Cyaan"), "#20e0ff", { green: 1, blue: 1 }],
+  [tx("Blauw"), "#2050ff", { blue: 1 }],
+  [tx("Paars"), "#9a40ff", { red: 0.5, blue: 1 }],
   ["Magenta", "#ff30d0", { red: 1, blue: 1 }],
 ];
 // Theaterfilters (Lee). De kleuren zijn een benadering van wat de filter op een witte lamp doet.
@@ -189,8 +189,8 @@ function setFixView(v) {
   $("tiles").hidden = v !== "tiles";
   $("fixlistwrap").hidden = v !== "list" || !fixtures().length;
   $("fixlegend").replaceChildren(...(v === "list"
-    ? [el("i", { class: "st-prog" }, "programmer"), el("i", { class: "st-changed" }, "gewijzigd in cue"), el("i", { class: "st-cue" }, "uit cue"), el("i", { class: "st-tracked" }, "getrackt")]
-    : ["Tik om te selecteren · geel = in de programmer"]));
+    ? [el("i", { class: "st-prog" }, "programmer"), el("i", { class: "st-changed" }, tx("gewijzigd in cue")), el("i", { class: "st-cue" }, tx("uit cue")), el("i", { class: "st-tracked" }, tx("getrackt"))]
+    : [tx("Tik om te selecteren · geel = in de programmer")]));
   $("fixlegend").classList.toggle("uitleg", v !== "list");
   if (v === "list") renderFixList();
 }
@@ -253,7 +253,7 @@ function updateFixList() {
 // Beam, Macro's) met de groepen, presets of macro's als tegels. Tik = toepassen,
 // de laatste tegel slaat op. Rechts klikken of lang drukken = verwijderen (bij
 // een macro: wijzigen).
-const POOLS = [["group", "Groepen"], ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["macro", "Macro's"]];
+const POOLS = [["group", tx("Groepen")], ["intensity", tx("Intensiteit")], ["color", tx("Kleur")], ["position", tx("Positie")], ["beam", "Beam"], ["macro", tx("Macro's")]];
 let poolTab = localStorage.getItem("sterklicht-pool") || "group";
 if (!POOLS.some(([k]) => k === poolTab)) poolTab = "group";
 
@@ -295,7 +295,7 @@ function poolTile(id, name, opts, onclick, onremove) {
 
 function renderGroups() {
   renderPoolTabs();
-  $("poolhint").textContent = poolTab === "macro" ? "Tik = starten of stoppen · rechts klikken of lang drukken = wijzigen" : "Tik = toepassen · rechts klikken of lang drukken = verwijderen";
+  $("poolhint").textContent = poolTab === "macro" ? tx("Tik = starten of stoppen · rechts klikken of lang drukken = wijzigen") : tx("Tik = toepassen · rechts klikken of lang drukken = verwijderen");
   const box = $("pool"); box.replaceChildren();
   if (!S.show) return;
   if (poolTab === "macro") { renderMacroPool(box); return; }
@@ -303,34 +303,34 @@ function renderGroups() {
   const same = (a) => a.length === sel.length && a.every((n) => sel.includes(n));
   if (poolTab === "group") {
     for (const g of S.show.groups) {
-      box.append(poolTile(g.id, g.name, { on: sel.length && same(g.fixtures), sub: g.fixtures.length + " lampen", title: "Groep " + g.id + ": " + g.fixtures.join(", ") },
+      box.append(poolTile(g.id, g.name, { on: sel.length && same(g.fixtures), sub: tx`${g.fixtures.length} lampen`, title: tx`Groep ${g.id}: ${g.fixtures.join(", ")}` },
         () => cmd("select_group", { id: g.id }),
-        async () => { if (await ask("Groep " + g.id + " (" + g.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_group", { id: g.id }); }));
+        async () => { if (await ask(tx`Groep ${g.id} (${g.name}) verwijderen?`, [], tx("Verwijderen"))) cmd("delete_group", { id: g.id }); }));
     }
-    box.append(el("button", { type: "button", class: "ptile add", title: "De selectie als groep opslaan", onclick: storeGroup },
-      el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Groep opslaan")));
+    box.append(el("button", { type: "button", class: "ptile add", title: tx("De selectie als groep opslaan"), onclick: storeGroup },
+      el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, tx("Groep opslaan"))));
     return;
   }
   const label = POOLS.find(([k]) => k === poolTab)[1];
   for (const p of S.show.presets.filter((x) => x.kind === poolTab)) {
     const usable = p.fixtures.some((f) => sel.includes(f));
-    box.append(poolTile(p.id, p.name, { swatch: p.swatch, disabled: !usable, title: "Preset " + p.id + (usable ? "" : " (geen van de geselecteerde lampen zit erin)") },
+    box.append(poolTile(p.id, p.name, { swatch: p.swatch, disabled: !usable, title: "Preset " + p.id + (usable ? "" : tx(" (geen van de geselecteerde lampen zit erin)")) },
       () => cmd("apply_preset", { id: p.id }),
-      async () => { if (await ask("Preset " + p.id + " (" + p.name + ") verwijderen?", [], "Verwijderen")) cmd("delete_preset", { id: p.id }); }));
+      async () => { if (await ask(tx`Preset ${p.id} (${p.name}) verwijderen?`, [], tx("Verwijderen"))) cmd("delete_preset", { id: p.id }); }));
   }
-  box.append(el("button", { type: "button", class: "ptile add", title: "De " + label.toLowerCase() + "-waarden van de selectie als preset opslaan",
-    onclick: () => { if (!selection().length) { message("Selecteer eerst armaturen.", true); return; } storePreset(poolTab, label); } },
-  el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Preset opslaan")));
+  box.append(el("button", { type: "button", class: "ptile add", title: tx`De ${label.toLowerCase()}-waarden van de selectie als preset opslaan`,
+    onclick: () => { if (!selection().length) { message(tx("Selecteer eerst armaturen."), true); return; } storePreset(poolTab, label); } },
+  el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, tx("Preset opslaan"))));
 }
 
 async function storeGroup() {
-  if (!selection().length) { message("Selecteer eerst armaturen.", true); return; }
+  if (!selection().length) { message(tx("Selecteer eerst armaturen."), true); return; }
   const groups = S.show.groups;
   const next = groups.reduce((m, g) => Math.max(m, g.id), 0) + 1;
-  const r = await ask("Selectie als groep opslaan", [
-    { id: "id", label: "Groep", value: String(next), options: [[String(next), "Nieuwe groep (" + next + ")"], ...groups.map((g) => [String(g.id), "Vervang " + g.id + ": " + g.name])] },
-    { id: "name", label: "Naam", value: "" },
-  ], "Opslaan");
+  const r = await ask(tx("Selectie als groep opslaan"), [
+    { id: "id", label: tx("Groep"), value: String(next), options: [[String(next), tx`Nieuwe groep (${next})`], ...groups.map((g) => [String(g.id), tx`Vervang ${g.id}: ${g.name}`])] },
+    { id: "name", label: tx("Naam"), value: "" },
+  ], tx("Opslaan"));
   if (r) cmd("store_group", { id: Number(r.id), name: r.name });
 }
 
@@ -341,7 +341,7 @@ function setCmd(t) {
 }
 
 function key(k) {
-  const words = { thru: " thru ", plus: " + ", minus: " - ", at: " @ ", full: " vol", out: " uit", group: " groep ", preset: " preset ", home: " home" };
+  const words = { thru: " thru ", plus: " + ", minus: " - ", at: " @ ", full: tx(" vol", "commando"), out: tx(" uit", "commando"), group: tx(" groep ", "commando"), preset: " preset ", home: " home" };
   if (k === "back") {
     let t = cmdText.trimEnd();
     t = /[\d.]$/.test(t) ? t.slice(0, -1) : t.replace(/\s*\S+$/, "");
@@ -363,8 +363,8 @@ const KEYS = [
   ["7", "7"], ["8", "8"], ["9", "9"], ["Thru", "thru"], ["⌫", "back"],
   ["4", "4"], ["5", "5"], ["6", "6"], ["+", "plus"], ["C", "clear"],
   ["1", "1"], ["2", "2"], ["3", "3"], ["−", "minus"], ["Enter", "enter"],
-  ["0", "0"], [",", "."], ["@", "at"], ["Vol", "full"],
-  ["Groep", "group"], ["Preset", "preset"], ["Uit", "out"], ["Home", "home"],
+  ["0", "0"], [DEC, "."], ["@", "at"], [tx("Vol"), "full"],
+  [tx("Groep"), "group"], ["Preset", "preset"], [tx("Uit"), "out"], ["Home", "home"],
 ];
 for (const [label, k] of KEYS) {
   $("keypad").append(el("button", { type: "button", class: k === "enter" ? "enter" : "", onclick: () => key(k) }, label));
@@ -445,11 +445,11 @@ function selectedControls() {
 async function storePreset(kind, label) {
   const presets = S.show.presets.filter((p) => p.kind === kind);
   const next = S.show.presets.reduce((m, p) => Math.max(m, p.id), 0) + 1;
-  const r = await ask(label + "-preset opslaan", [
-    { text: "De " + label.toLowerCase() + "-waarden van de geselecteerde armaturen in de programmer worden bewaard. Cues die de preset gebruiken, veranderen mee als je hem later bijwerkt." },
-    { id: "id", label: "Preset", value: String(next), options: [[String(next), "Nieuwe preset (" + next + ")"], ...presets.map((p) => [String(p.id), "Bijwerken " + p.id + ": " + p.name])] },
-    { id: "name", label: "Naam (leeg = houden)", value: "" },
-  ], "Opslaan");
+  const r = await ask(tx`${label}-preset opslaan`, [
+    { text: tx`De ${label.toLowerCase()}-waarden van de geselecteerde armaturen in de programmer worden bewaard. Cues die de preset gebruiken, veranderen mee als je hem later bijwerkt.` },
+    { id: "id", label: "Preset", value: String(next), options: [[String(next), tx`Nieuwe preset (${next})`], ...presets.map((p) => [String(p.id), tx`Bijwerken ${p.id}: ${p.name}`])] },
+    { id: "name", label: tx("Naam (leeg = houden)"), value: "" },
+  ], tx("Opslaan"));
   if (r) cmd("store_preset", { id: Number(r.id), name: r.name, kind, merge: Number(r.id) !== next });
 }
 
@@ -480,7 +480,7 @@ function slider(c) {
 function xyPad(fixtureNo) {
   const dot = el("span", { class: "dotp" });
   const lbl = el("span", { class: "lbl" });
-  const pad = el("div", { class: "xy", "aria-label": "Pan en tilt" }, dot, lbl);
+  const pad = el("div", { class: "xy", "aria-label": tx("Pan en tilt") }, dot, lbl);
   const set = (e) => {
     const r = pad.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
@@ -540,7 +540,7 @@ function rgbToHs(r, g, b) {
 }
 
 function colorWheel(controls, fixtureNo) {
-  const canvas = el("canvas", { width: WHEEL, height: WHEEL, class: "wheelc", "aria-label": "Kleurwiel" });
+  const canvas = el("canvas", { width: WHEEL, height: WHEEL, class: "wheelc", "aria-label": tx("Kleurwiel") });
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(WHEEL, WHEEL), R = WHEEL / 2;
   for (let y = 0; y < WHEEL; y++) for (let x = 0; x < WHEEL; x++) {
@@ -617,12 +617,12 @@ function hexToSpec(hex, controls) {
 function gelPalette(controls) {
   const box = el("div", { class: "gels" });
   for (const [code, name, hex] of GEL_COLORS) {
-    box.append(el("button", { type: "button", title: code + " " + name + " (benadering)", onclick: () => quickColor(hexToSpec(hex, controls), controls) },
+    box.append(el("button", { type: "button", title: tx`${code} ${name} (benadering)`, onclick: () => quickColor(hexToSpec(hex, controls), controls) },
       el("span", { class: "sw", style: "background:" + hex }), el("span", { class: "code" }, code), el("span", { class: "gname" }, name)));
   }
   return el("details", { class: "gelbox", open: attrPrefs.gels !== false,
     ontoggle: (e) => { attrPrefs.gels = e.target.open; saveAttrPrefs(); } },
-  el("summary", null, "Filterkleuren (Lee)"), box);
+  el("summary", null, tx("Filterkleuren (Lee)")), box);
 }
 
 /** Bouwt één soort (groep) op in `box`. */
@@ -630,7 +630,7 @@ function renderGroup(box, group, label, controls, onlyChanged, changed) {
   let list = [...controls.values()].filter((c) => c.group === group);
   const kind = PRESET_KIND[group];
   box.append(el("h3", null, label, el("span", { class: "spacer" }),
-    kind ? el("button", { type: "button", onclick: () => storePreset(kind, label) }, "Preset opslaan") : null));
+    kind ? el("button", { type: "button", onclick: () => storePreset(kind, label) }, tx("Preset opslaan")) : null));
   if (group === "color" && list.some((c) => COLOR_MIX.includes(c.attr))) {
     const sw = el("div", { class: "swatches" });
     for (const [name, css, spec] of QUICK_COLORS) {
@@ -650,7 +650,7 @@ function renderGroup(box, group, label, controls, onlyChanged, changed) {
     grid.append(slider(c));
   }
   if (grid.childElementCount) box.append(grid);
-  else if (onlyChanged) box.append(el("p", { class: "muted small" }, "Nog niets gewijzigd. Zet \u201cAlleen gewijzigd\u201d uit om alle schuiven te zien."));
+  else if (onlyChanged) box.append(el("p", { class: "muted small" }, tx("Nog niets gewijzigd. Zet \u201cAlleen gewijzigd\u201d uit om alle schuiven te zien.")));
 }
 
 function renderAttrs() {
@@ -658,8 +658,8 @@ function renderAttrs() {
   sliderEls.clear(); xyEl = null; wheelEl = null;
   const controls = selectedControls();
   const groups = GROUPS.filter(([g]) => [...controls.values()].some((c) => c.group === g));
-  const tabs = [...groups, ["fx", "Effecten"]];
-  if (groups.length > 1) tabs.push(["all", "Alles"]);
+  const tabs = [...groups, ["fx", tx("Effecten")]];
+  if (groups.length > 1) tabs.push(["all", tx("Alles")]);
   let tab = attrPrefs.tab;
   if (!tabs.some(([g]) => g === tab)) tab = selection().length ? (groups[0] || ["fx"])[0] : null;
   shownTab = tab;
@@ -681,7 +681,7 @@ function renderAttrs() {
   $("attrcard").querySelector(".attropts").hidden = tab === "fx" || !selection().length;
   if (tab === "fx") return;
   if (!selection().length) {
-    box.append(el("p", { class: "empty" }, "Selecteer armaturen met de tegels of de commandoregel, bijv. 1 thru 4 Enter."));
+    box.append(el("p", { class: "empty" }, tx("Selecteer armaturen met de tegels of de commandoregel, bijv. 1 thru 4 Enter.")));
     return;
   }
   if (tab === "all") {
@@ -696,7 +696,7 @@ function renderAttrs() {
       sec.querySelector("h3").remove();
       const kind = PRESET_KIND[group];
       if (kind) sec.querySelector("summary").append(el("button", { type: "button", class: "small",
-        onclick: (e) => { e.preventDefault(); storePreset(kind, label); } }, "Preset opslaan"));
+        onclick: (e) => { e.preventDefault(); storePreset(kind, label); } }, tx("Preset opslaan")));
       box.append(sec);
     }
   } else {
@@ -766,7 +766,7 @@ function updatePixels() {
     e.style.backgroundColor = colors ? colors[p - 1] : all;
     e.classList.toggle("on", chosen.has(p));
   }
-  $("pixelinfo").textContent = chosen.size ? (chosen.size === 1 ? "Pixel " + [...chosen][0] : chosen.size + " pixels") + ": kleur en intensiteit gaan alleen daarheen" : "Tik of sleep om losse pixels te kiezen";
+  $("pixelinfo").textContent = chosen.size ? tx`${chosen.size === 1 ? "Pixel " + [...chosen][0] : chosen.size + " pixels"}: kleur en intensiteit gaan alleen daarheen` : tx("Tik of sleep om losse pixels te kiezen");
   $("px-all").classList.toggle("on", !chosen.size);
 }
 {
@@ -826,12 +826,12 @@ $("prog-clear").onclick = () => cmd("clear");
 $("prog-blind").onclick = () => cmd("blind", {});
 $("prog-preview").onclick = async () => {
   const cues = S.show ? S.show.cues : [];
-  if (!cues.length) { message("Er zijn nog geen cues om te bekijken.", true); return; }
+  if (!cues.length) { message(tx("Er zijn nog geen cues om te bekijken."), true); return; }
   const def = (S.play && (S.play.next || S.play.current)) || cues[0].number;
   const r = await ask("Preview", [
-    { text: "Dit scherm toont de gekozen cue in plaats van het toneel: tegels, lijst, encoders en Live licht. Op het toneel verandert niets. Staat Blind aan, dan zie je je programmer over de cue heen." },
+    { text: tx("Dit scherm toont de gekozen cue in plaats van het toneel: tegels, lijst, encoders en Live licht. Op het toneel verandert niets. Staat Blind aan, dan zie je je programmer over de cue heen.") },
     { id: "cue", label: "Cue", value: def, options: cues.map((c) => [c.number, c.number + (c.label ? " · " + c.label : "")]) },
-  ], "Bekijken");
+  ], tx("Bekijken"));
   if (r) startPreview(r.cue);
 };
 on("programmer", (m) => {
@@ -938,7 +938,7 @@ function fanSet(attr, a, b, d) {
 function renderStep() {
   const p = S.prog, sel = selection();
   const i = p && p.single ? sel.indexOf(p.single) : -1;
-  $("step-info").textContent = i >= 0 ? "Lamp " + p.single + " (" + (i + 1) + " van " + sel.length + ")" : sel.length > 1 ? sel.length + " lampen" : "";
+  $("step-info").textContent = i >= 0 ? tx`Lamp ${p.single} (${i + 1} van ${sel.length})` : sel.length > 1 ? tx`${sel.length} lampen` : "";
   $("step-all").hidden = i < 0;
   for (const id of ["step-prev", "step-next"]) $(id).disabled = sel.length < 2;
   $("hl-btn").classList.toggle("on", !!(p && p.highlight));
@@ -967,12 +967,12 @@ function encoder(c) {
     if (fanOn && fanEnds(c.attr)) { const [a, b] = fanEnds(c.attr); fanSet(c.attr, a, b, d * FULL / 100); return; }
     const cur = valueOf(c.fixture, c.attr) || 0; encSet(c.attr, cur + d * FULL / 100);
   };
-  const box = el("div", { class: "enc", dataset: { attr: c.attr }, title: c.label + ": slepen, scrollen of − / +" },
+  const box = el("div", { class: "enc", dataset: { attr: c.attr }, title: tx`${c.label}: slepen, scrollen of − / +` },
     svg,
     el("div", { class: "enctext" }, el("span", { class: "encname" }, c.label), val),
     el("div", { class: "encbtns" },
-      el("button", { type: "button", "aria-label": c.label + " lager", onclick: () => step(-1) }, "−"),
-      el("button", { type: "button", "aria-label": c.label + " hoger", onclick: () => step(1) }, "+")));
+      el("button", { type: "button", "aria-label": tx`${c.label} lager`, onclick: () => step(-1) }, "−"),
+      el("button", { type: "button", "aria-label": tx`${c.label} hoger`, onclick: () => step(1) }, "+")));
   box.addEventListener("pointerdown", (e) => {
     if (e.target.closest("button")) return;
     e.preventDefault();
@@ -1014,13 +1014,13 @@ function renderEnc() {
         "aria-selected": String(g === group),
         onclick: () => { attrPrefs.encGroup = g; encPage = 0; if (shownTab !== "all" && shownTab !== "fx") attrPrefs.tab = g; saveAttrPrefs(); renderAttrs(); renderEnc(); } }, label));
     }
-    $("enc-page").textContent = pages > 1 ? "Pagina " + (encPage + 1) + " / " + pages : "";
+    $("enc-page").textContent = pages > 1 ? tx`Pagina ${encPage + 1} / ${pages}` : "";
     $("enc-prev").hidden = $("enc-next").hidden = pages < 2;
     const box = $("enc-list"); box.replaceChildren(); encEls.clear();
-    if (!selection().length) box.append(el("p", { class: "muted small encempty" }, "Selecteer armaturen; hun eigenschappen komen dan op de encoders."));
+    if (!selection().length) box.append(el("p", { class: "muted small encempty" }, tx("Selecteer armaturen; hun eigenschappen komen dan op de encoders.")));
     for (const c of shown) box.append(encoder(c));
     $("enc-hint").textContent = S.panel && S.panel.name
-      ? (S.panel.mode === "channels" ? "BCF2000-draaiknoppen 1–" + Math.max(1, shown.length) + " volgen deze balk" : "BCF2000 staat op Masters: draaiknoppen = effectsnelheid")
+      ? (S.panel.mode === "channels" ? tx`BCF2000-draaiknoppen 1–${Math.max(1, shown.length)} volgen deze balk` : tx("BCF2000 staat op Masters: draaiknoppen = effectsnelheid"))
       : "";
   }
   updateEnc();

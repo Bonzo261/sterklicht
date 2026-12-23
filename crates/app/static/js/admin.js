@@ -30,13 +30,13 @@ on("tab", (tab) => {
 function renderNetSummary() {
   if (!netInfo) return;
   const s = netInfo.settings, parts = [];
-  if (s.artnet) parts.push("Art-Net " + (s.artnet_target ? "naar " + s.artnet_target : "broadcast"));
-  if (s.sacn) parts.push("sACN " + (s.sacn_target ? "naar " + s.sacn_target : "multicast"));
-  const iface = s.interface ? "netwerkkaart " + s.interface : "netwerkkaart automatisch";
-  $("adm-net").textContent = (parts.length ? parts.join(" · ") + " · " + iface : "Geen netwerkuitgang aan");
+  if (s.artnet) parts.push("Art-Net " + (s.artnet_target ? tx`naar ${s.artnet_target}` : "broadcast"));
+  if (s.sacn) parts.push("sACN " + (s.sacn_target ? tx`naar ${s.sacn_target}` : "multicast"));
+  const iface = s.interface ? tx`netwerkkaart ${s.interface}` : tx("netwerkkaart automatisch");
+  $("adm-net").textContent = (parts.length ? parts.join(" · ") + " · " + iface : tx("Geen netwerkuitgang aan"));
   const kinds = { udmx: "uDMX", pro: "DMX USB Pro", open: "Open DMX", mdmx: "NX-DMX", umx2: "UMX2" };
   const usb = (s.usb || []).map((u) => kinds[u.kind] + " → universe " + u.universe);
-  $("adm-usb").textContent = usb.length ? "USB: " + usb.join(" · ") : "Geen USB-DMX-adapter ingesteld.";
+  $("adm-usb").textContent = usb.length ? "USB: " + usb.join(" · ") : tx("Geen USB-DMX-adapter ingesteld.");
 }
 on("network", renderNetSummary);
 
@@ -44,7 +44,7 @@ on("network", renderNetSummary);
 let nodeList = [];
 function portsLabel(n) {
   const outs = n.ports.filter((p) => p.output);
-  if (!outs.length) return "geen uitgangen";
+  if (!outs.length) return tx("geen uitgangen");
   return outs.map((p) => String.fromCharCode(65 + p.index) + ": " + p.universe + (p.active ? " ●" : "")).join("  ");
 }
 function renderNodes(m) {
@@ -52,35 +52,35 @@ function renderNodes(m) {
     // Na het instellen komt alleen die ene node terug: de rest blijft staan.
     if (!m.searching) nodeList = m.message ? nodeList.filter((n) => !m.nodes.some((x) => x.ip === n.ip)).concat(m.nodes).sort((a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true })) : m.nodes;
     $("nodes-find").disabled = m.searching;
-    $("nodes-find").textContent = m.searching ? "Zoeken…" : "Opnieuw zoeken";
+    $("nodes-find").textContent = m.searching ? tx("Zoeken…", "bezig") : tx("Opnieuw zoeken");
     $("nodes-info").textContent = m.error ? m.error
-      : m.searching ? "Even wachten, de nodes krijgen een paar seconden om te antwoorden…"
-      : (m.message ? m.message + " " : "") + (nodeList.length ? nodeList.length + (nodeList.length === 1 ? " node gevonden." : " nodes gevonden.") + " ● = er gaat nu DMX over die uitgang."
-        : "Geen nodes gevonden. Staan ze aan, zit de kabel goed en zit de computer in hetzelfde netwerk (bijv. 2.x.x.x of 10.x.x.x)?");
+      : m.searching ? tx("Even wachten, de nodes krijgen een paar seconden om te antwoorden…")
+      : (m.message ? m.message + " " : "") + (nodeList.length ? tx`${nodeList.length + (nodeList.length === 1 ? tx(" node gevonden.") : tx(" nodes gevonden."))} ● = er gaat nu DMX over die uitgang.`
+        : tx("Geen nodes gevonden. Staan ze aan, zit de kabel goed en zit de computer in hetzelfde netwerk (bijv. 2.x.x.x of 10.x.x.x)?"));
     $("nodes-info").classList.toggle("warn", !!m.error);
     if (m.searching) return;
   }
   const body = $("nodes"); body.replaceChildren();
   for (const n of nodeList) {
     body.append(el("tr", null,
-      el("td", null, el("b", null, n.short_name || "(geen naam)"), n.long_name && n.long_name !== n.short_name ? el("div", { class: "muted small" }, n.long_name) : null),
-      el("td", null, n.ip + (n.bind_index > 1 ? " · blok " + n.bind_index : ""), n.mac ? el("div", { class: "muted small" }, n.mac) : null),
+      el("td", null, el("b", null, n.short_name || tx("(geen naam)")), n.long_name && n.long_name !== n.short_name ? el("div", { class: "muted small" }, n.long_name) : null),
+      el("td", null, n.ip + (n.bind_index > 1 ? tx` · blok ${n.bind_index}` : ""), n.mac ? el("div", { class: "muted small" }, n.mac) : null),
       el("td", null, portsLabel(n)),
       el("td", { class: "muted small" }, n.report),
       el("td", { class: "act" },
-        el("button", { type: "button", class: "small", onclick: () => editNode(n) }, "Instellen…"), " ",
-        el("button", { type: "button", class: "small", title: "Opent http://" + n.ip + " in de browser", onclick: () => send({ type: "artnet_web", ip: n.ip }) }, "Webinterface openen"))));
+        el("button", { type: "button", class: "small", onclick: () => editNode(n) }, tx("Instellen…")), " ",
+        el("button", { type: "button", class: "small", title: tx`Opent http://${n.ip} in de browser`, onclick: () => send({ type: "artnet_web", ip: n.ip }) }, tx("Webinterface openen")))));
   }
 }
 async function editNode(n) {
   const outs = n.ports.filter((p) => p.output);
   const fields = [
-    { text: "Dit stuurt een ArtAddress naar " + n.ip + ". Niet elke node laat zich zo instellen; na het versturen wordt de node opnieuw gevraagd, zodat je ziet of het gelukt is. Alle uitgangen van één node liggen in hetzelfde blok van 16 universes (1–16, 17–32, …)." },
-    { id: "short", label: "Korte naam (max. 17 tekens)", value: n.short_name, row: 0 },
-    { id: "long", label: "Lange naam", value: n.long_name, row: 0, wide: true },
-    ...outs.map((p) => ({ id: "u" + p.index, label: "Uitgang " + String.fromCharCode(65 + p.index), value: String(p.universe), inputmode: "numeric", row: 1 })),
+    { text: tx`Dit stuurt een ArtAddress naar ${n.ip}. Niet elke node laat zich zo instellen; na het versturen wordt de node opnieuw gevraagd, zodat je ziet of het gelukt is. Alle uitgangen van één node liggen in hetzelfde blok van 16 universes (1–16, 17–32, …).` },
+    { id: "short", label: tx("Korte naam (max. 17 tekens)"), value: n.short_name, row: 0 },
+    { id: "long", label: tx("Lange naam"), value: n.long_name, row: 0, wide: true },
+    ...outs.map((p) => ({ id: "u" + p.index, label: tx`Uitgang ${String.fromCharCode(65 + p.index)}`, value: String(p.universe), inputmode: "numeric", row: 1 })),
   ];
-  const r = await ask("Node " + (n.short_name || n.ip) + " instellen", fields, "Versturen");
+  const r = await ask(tx`Node ${n.short_name || n.ip} instellen`, fields, tx("Versturen"));
   if (!r) return;
   const universes = [0, 1, 2, 3].map((i) => {
     const v = r["u" + i];
@@ -92,10 +92,10 @@ async function editNode(n) {
   // Bij één gewijzigde uitgang ook de andere meesturen: ze delen het blok.
   if (universes.some((u) => u !== null)) for (const p of outs) if (universes[p.index] === null) universes[p.index] = Number(r["u" + p.index]) || p.universe;
   const set = universes.filter((u) => u !== null);
-  if (set.some((u) => !Number.isInteger(u) || u < 1 || u > 32768)) { message("Een universe is een getal van 1 t/m 32768.", true); return; }
+  if (set.some((u) => !Number.isInteger(u) || u < 1 || u > 32768)) { message(tx("Een universe is een getal van 1 t/m 32768."), true); return; }
   if (set.length && set.some((u) => Math.floor((u - 1) / 16) !== Math.floor((set[0] - 1) / 16))) {
     const lo = Math.floor((set[0] - 1) / 16) * 16 + 1;
-    message("Alle uitgangen van één node liggen in hetzelfde blok van 16 universes. Zet ze bijv. allemaal tussen " + lo + " en " + (lo + 15) + ".", true);
+    message(tx`Alle uitgangen van één node liggen in hetzelfde blok van 16 universes. Zet ze bijv. allemaal tussen ${lo} en ${lo + 15}.`, true);
     return;
   }
   const change = {
@@ -114,32 +114,32 @@ function backupLabel(name) {
   const m = /^(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)[-_]?(.*)\.json$/.exec(name);
   if (!m) return name;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
-  return d.toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" }) + (m[7] ? " · " + m[7].replace(/-/g, " ") : "");
+  return d.toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" }) + (m[7] ? " · " + m[7].replace(/-/g, " ") : "");
 }
 on("backups", (m) => {
   const body = $("backups"); body.replaceChildren();
-  if (!m.list.length) body.append(el("tr", null, el("td", { class: "muted" }, "Nog geen back-ups.")));
+  if (!m.list.length) body.append(el("tr", null, el("td", { class: "muted" }, tx("Nog geen back-ups."))));
   for (const b of m.list) {
     body.append(el("tr", null,
       el("td", null, backupLabel(b.name)),
       el("td", { class: "muted small" }, Math.max(1, Math.round(b.size / 1024)) + " kB"),
       el("td", { class: "act" }, el("button", { type: "button", onclick: async () => {
-        if (await ask("Back-up terugzetten?", [{ text: "De show gaat terug naar " + backupLabel(b.name) + ". Van de huidige show wordt eerst zelf een back-up gemaakt." }], "Terugzetten")) {
+        if (await ask(tx("Back-up terugzetten?"), [{ text: tx`De show gaat terug naar ${backupLabel(b.name)}. Van de huidige show wordt eerst zelf een back-up gemaakt.` }], tx("Terugzetten"))) {
           cmd("restore_backup", { name: b.name });
           setTimeout(() => send({ type: "getbackups" }), 300);
         }
-      } }, "Terugzetten"))));
+      } }, tx("Terugzetten")))));
   }
 });
 $("bk-refresh").onclick = () => send({ type: "getbackups" });
 
 // --- MIDI ----------------------------------------------------------------------
-const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", "GO cuelijst-fader"], ["subtoggle", "Submaster aan/uit (cuelijst: GO)"],
-  ["fxstop", "Effecten stoppen"], ["fxspeed", "Snelheid alle effecten (fader/draaiknop)"], ["subspeed", "Snelheid effecten submaster (fader/draaiknop)"],
-  ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
-  ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"],
-  ["macro", "Macro starten/stoppen"], ["macrostop", "Alle macro's stoppen"],
-  ["cue", "GO naar cue"], ["tcstart", "Tijdcode start/stop (eigen klok)"], ["tcreset", "Tijdcode naar begin (eigen klok)"]];
+const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout", "Blackout"], ["grandmaster", "Grandmaster (fader)"], ["sub", "Submaster (fader)"], ["subgo", tx("GO cuelijst-fader")], ["subtoggle", tx("Submaster aan/uit (cuelijst: GO)")],
+  ["fxstop", tx("Effecten stoppen")], ["fxspeed", tx("Snelheid alle effecten (fader/draaiknop)")], ["subspeed", tx("Snelheid effecten submaster (fader/draaiknop)")],
+  ["smokestop", tx("Rook uit (noodstop)")], ["smokeburst", tx("Rookstoot")], ["smokehold", tx("Rook (vasthouden)")], ["hazetimer", tx("Haze-timer aan/uit")],
+  ["group", tx("Groep selecteren")], ["preset", tx("Preset toepassen")], ["clear", tx("Programmer wissen")],
+  ["macro", tx("Macro starten/stoppen")], ["macrostop", tx("Alle macro's stoppen")],
+  ["cue", tx("GO naar cue")], ["tcstart", tx("Tijdcode start/stop (eigen klok)")], ["tcreset", tx("Tijdcode naar begin (eigen klok)")], ["beattap", tx("Maat tikken (effecten op muziek)")]];
 const MIDI_WITH_ID = ["cue", "sub", "subgo", "subtoggle", "subspeed", "group", "preset", "macro"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 /** Nummervak bij een functie: alleen als er een nummer bij hoort. Een cue mag 2.5 zijn. */
@@ -165,18 +165,18 @@ $("midi-cancel").onclick = () => send({ type: "midi_learn", action: null });
 
 on("midi", (m) => {
   $("midi-ports").textContent = m.ports.length
-    ? "Aangesloten: " + m.ports.join(", ")
-    : "Geen andere MIDI-apparaten gevonden. Sluit er een aan via USB; Sterklicht ziet hem binnen een paar seconden.";
+    ? tx`Aangesloten: ${m.ports.join(", ")}`
+    : tx("Geen andere MIDI-apparaten gevonden. Sluit er een aan via USB; Sterklicht ziet hem binnen een paar seconden.");
   $("midi-learning").hidden = !m.learning;
-  $("midi-last").textContent = m.last ? "Laatst ontvangen: " + m.last : "";
+  $("midi-last").textContent = m.last ? tx`Laatst ontvangen: ${m.last}` : "";
   const body = $("midi-maps"); body.replaceChildren();
   m.mappings.forEach((x, i) => {
     body.append(el("tr", null,
       el("td", null, el("b", null, x.label)),
       el("td", { class: "muted small" }, x.key),
-      el("td", { class: "act" }, el("button", { type: "button", class: "danger", onclick: () => send({ type: "midi_delete", index: i }) }, "Weg"))));
+      el("td", { class: "act" }, el("button", { type: "button", class: "danger", onclick: () => send({ type: "midi_delete", index: i }) }, tx("Weg")))));
   });
-  if (!m.mappings.length) body.append(el("tr", null, el("td", { class: "muted" }, "Nog geen koppelingen. Kies een functie, druk op Leren en beweeg de knop of fader.")));
+  if (!m.mappings.length) body.append(el("tr", null, el("td", { class: "muted" }, tx("Nog geen koppelingen. Kies een functie, druk op Leren en beweeg de knop of fader."))));
 });
 
 // --- BCF2000: tekening met wat elke knop doet ----------------------------------
@@ -189,7 +189,7 @@ const BCF_LEVEL_FNS = ["grandmaster", "sub", "fxspeed", "subspeed", "smokehold"]
 const BCF_BUTTON_SKIP = ["grandmaster", "fxspeed", "subspeed"];
 
 function bcfFnLabel(a) {
-  if (!a) return "Niets";
+  if (!a) return tx("Niets");
   const id = a.id;
   switch (a.fn) {
     case "go": return "GO";
@@ -199,28 +199,29 @@ function bcfFnLabel(a) {
     case "grandmaster": return "Grandmaster";
     case "sub": return subName(id);
     case "subgo": return "GO " + subName(id);
-    case "subtoggle": return subName(id) + " aan/uit";
-    case "fxstop": return "Effecten stop";
-    case "fxspeed": return "Snelheid alle fx";
-    case "subspeed": return "Snelheid fx " + subName(id);
-    case "smokestop": return "Rook noodstop";
-    case "smokeburst": return "Rookstoot";
-    case "smokehold": return "Rook (vasthouden)";
-    case "hazetimer": return "Haze-timer";
+    case "subtoggle": return tx`${subName(id)} aan/uit`;
+    case "fxstop": return tx("Effecten stop");
+    case "fxspeed": return tx("Snelheid alle fx");
+    case "subspeed": return tx`Snelheid fx ${subName(id)}`;
+    case "smokestop": return tx("Rook noodstop");
+    case "smokeburst": return tx("Rookstoot");
+    case "smokehold": return tx("Rook (vasthouden)");
+    case "hazetimer": return tx("Haze-timer");
     case "group": return groupName(id);
     case "preset": return presetName(id);
-    case "clear": return "Programmer wissen";
+    case "clear": return tx("Programmer wissen");
     case "cue": return "GO cue " + id;
-    case "tcstart": return "Tijdcode start/stop";
-    case "tcreset": return "Tijdcode naar begin";
+    case "tcstart": return tx("Tijdcode start/stop");
+    case "beattap": return tx("Maat tikken");
+    case "tcreset": return tx("Tijdcode naar begin");
     case "macro": return macroName(id);
-    case "macrostop": return "Macro's stoppen";
+    case "macrostop": return tx("Macro's stoppen");
   }
   return a.fn;
 }
 function groupName(id) {
   const g = ((S.show && S.show.groups) || []).find((x) => x.id === id);
-  return g && g.name ? g.name : `Groep ${id}`;
+  return g && g.name ? g.name : tx`Groep ${id}`;
 }
 function macroName(id) {
   const m = ((S.show && S.show.macros) || []).find((x) => x.id === id);
@@ -248,21 +249,21 @@ function bcfDefault(mode, kind, i, p) {
     if (i === 8) return "Back";
     if (i === 9) return "GO";
     if (i === 10) return "Pause";
-    if (i === BCF_FIXED) return "Stand";
+    if (i === BCF_FIXED) return tx("Stand");
   }
   if (mode === "channels") {
     const ch = (p.first_channel || 1) + (i % 8);
-    if (kind === "fader") return `Kanaal ${p.universe}.${ch}`;
+    if (kind === "fader") return tx`Kanaal ${p.universe}.${ch}`;
     if (kind === "encoder") return p.encoders && p.encoders[i] ? attrLabel(p.encoders[i]) : "–";
-    if (i < 8) return `Kanaal ${ch} vol/uit`;
-    return { 12: "Universe −", 13: "Universe +", 14: "Kanalen −8", 15: "Kanalen +8" }[i] || "–";
+    if (i < 8) return tx`Kanaal ${ch} vol/uit`;
+    return { 12: "Universe −", 13: "Universe +", 14: tx("Kanalen −8"), 15: tx("Kanalen +8") }[i] || "–";
   }
   const sub = (p.sub_page || 0) * 7 + (i % 8) + 1;
   if (kind === "fader") return i === 7 ? "Grandmaster" : subName(sub);
-  if (kind === "encoder") return i === 7 ? "Snelheid alle fx" : "Snelheid fx " + subName(sub);
-  if (i < 7) return subName(sub) + " vol/uit";
+  if (kind === "encoder") return i === 7 ? tx("Snelheid alle fx") : tx`Snelheid fx ${subName(sub)}`;
+  if (i < 7) return tx`${subName(sub)} vol/uit`;
   if (i === 7) return "Blackout";
-  return { 12: "Pagina −", 13: "Pagina +" }[i] || "–";
+  return { 12: tx("Pagina −"), 13: tx("Pagina +") }[i] || "–";
 }
 
 function bcfCustom(p, mode, kind, index) {
@@ -271,10 +272,10 @@ function bcfCustom(p, mode, kind, index) {
 
 function bcfElementName(kind, i) {
   if (kind === "fader") return `Fader ${i + 1}`;
-  if (kind === "encoder") return `Draaiknop ${i + 1} (draaien)`;
-  if (i < 8) return `Bovenste knop ${i + 1}`;
-  if (i < 16) return `Onderste knop ${i - 7}`;
-  return `Draaiknop ${i - 15} (indrukken)`;
+  if (kind === "encoder") return tx`Draaiknop ${i + 1} (draaien)`;
+  if (i < 8) return tx`Bovenste knop ${i + 1}`;
+  if (i < 16) return tx`Onderste knop ${i - 7}`;
+  return tx`Draaiknop ${i - 15} (indrukken)`;
 }
 
 const BCF_MIDI_KEYS = ["channel", "faders", "encoders", "encoder_push", "top_row", "bottom_row"];
@@ -284,8 +285,8 @@ function renderBcf() {
   if (!p) return;
   const mode = bcfMode || p.mode;
   $("bcf-status").textContent = p.name
-    ? `Aangesloten. Het paneel staat nu in de stand ${p.mode === "channels" ? "Kanalen" : "Masters"}.`
-    : "Niet aangesloten. Je kunt de indeling toch al aanpassen.";
+    ? tx`Aangesloten. Het paneel staat nu in de stand ${p.mode === "channels" ? tx("Kanalen") : "Masters"}.`
+    : tx("Niet aangesloten. Je kunt de indeling toch al aanpassen.");
   $("bcf-foreign").hidden = !(p.name && p.foreign);
   if (p.midi && !$("bcf-midi").contains(document.activeElement)) {
     for (const k of BCF_MIDI_KEYS) $("bcfm-" + k).value = p.midi[k];
@@ -293,9 +294,9 @@ function renderBcf() {
   const busy = p.program === "busy";
   $("bcf-program").disabled = !p.name || busy;
   $("bcf-program-status").textContent = !p.program ? ""
-    : busy ? "Bezig… (ongeveer 7 seconden, niet aan het paneel komen)"
-    : p.program === "ok" ? "Klaar: preset 1 op het paneel heet nu Sterklicht."
-    : "Mislukt: " + p.program;
+    : busy ? tx("Bezig… (ongeveer 7 seconden, niet aan het paneel komen)")
+    : p.program === "ok" ? tx("Klaar: preset 1 op het paneel heet nu Sterklicht.")
+    : tx`Mislukt: ${p.program}`;
   for (const b of document.querySelectorAll(".bcfmodes button")) b.classList.toggle("on", b.dataset.mode === mode);
   const item = (kind, i, cls, ...shape) => {
     const custom = bcfCustom(p, mode, kind, i);
@@ -305,7 +306,7 @@ function renderBcf() {
     const sel = bcfSel && bcfSel.kind === kind && bcfSel.index === i;
     return el("button", {
       type: "button", class: `bcf-el ${cls}${custom ? " custom" : ""}${fixed ? " fixed" : ""}${sel ? " sel" : ""}`,
-      title: bcfElementName(kind, i) + ": " + label + (custom ? ` (standaard: ${def === "–" ? "niets" : def})` : ""), disabled: fixed,
+      title: bcfElementName(kind, i) + ": " + label + (custom ? tx` (standaard: ${def === "–" ? tx("niets") : def})` : ""), disabled: fixed,
       onclick: () => { bcfSel = { kind, index: i }; renderBcf(); },
     }, ...shape, el("span", { class: "lbl" }, label));
   };
@@ -313,7 +314,7 @@ function renderBcf() {
   for (let i = 0; i < 8; i++) {
     cols.push(el("div", { class: "bcf-col" },
       item("encoder", i, "knob", el("span", { class: "dial" })),
-      item("button", 16 + i, "push", el("span", { class: "tag" }, "druk")),
+      item("button", 16 + i, "push", el("span", { class: "tag" }, tx("druk"))),
       item("button", i, "key"),
       item("button", 8 + i, "key"),
       item("fader", i, "fader", el("span", { class: "slot" }, el("span", { class: "cap" })))));
@@ -335,14 +336,14 @@ function renderBcfEdit(p, mode) {
   if (!bcfSel) return;
   const { kind, index } = bcfSel;
   const custom = bcfCustom(p, mode, kind, index);
-  $("bcf-edit-name").textContent = bcfElementName(kind, index) + " · stand " + (mode === "channels" ? "Kanalen" : "Masters");
+  $("bcf-edit-name").textContent = tx`${bcfElementName(kind, index)} · stand ${mode === "channels" ? tx("Kanalen") : "Masters"}`;
   const def = bcfDefault(mode, kind, index, p);
-  const defText = def === "–" ? "niets" : def;
-  $("bcf-edit-default").textContent = "Standaardfunctie: " + defText;
+  const defText = def === "–" ? tx("niets") : def;
+  $("bcf-edit-default").textContent = tx`Standaardfunctie: ${defText}`;
   const fns = MIDI_FNS.filter(([v]) => kind === "button" ? !BCF_BUTTON_SKIP.includes(v) : BCF_LEVEL_FNS.includes(v));
   const sel = $("bcf-fn");
-  sel.replaceChildren(new Option("Standaard (" + defText + ")", "default"), new Option("Niets", "none"),
-    ...fns.map(([v, l]) => new Option(kind === "button" && v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
+  sel.replaceChildren(new Option(tx`Standaard (${defText})`, "default"), new Option(tx("Niets"), "none"),
+    ...fns.map(([v, l]) => new Option(kind === "button" && v === "sub" ? tx("Submaster (vol zolang ingedrukt)") : l, v)));
   sel.value = !custom ? "default" : !custom.action ? "none" : custom.action.fn;
   if (custom && custom.action && custom.action.id) $("bcf-sub").value = custom.action.id;
   syncBcfSub();
@@ -371,13 +372,13 @@ $("bcfm-save").onclick = () => {
 };
 $("bcfm-factory").onclick = () => { send({ type: "panel_midi", midi: { ...BCF_MIDI_FACTORY } }); document.activeElement.blur(); };
 $("bcf-program").onclick = async () => {
-  if (await ask("Indeling naar de BCF2000 sturen?", [
-    { text: "Sterklicht zet preset 1 op het paneel zelf goed: faders, draaiknoppen en knoppen sturen dan precies wat Sterklicht verwacht, en alle knoppen worden gewone drukknoppen." },
-    { text: "Wat nu op preset 1 van de BCF2000 staat, wordt overschreven. Je eigen functies hieronder blijven gewoon bestaan." },
-  ], "Versturen")) send({ type: "panel_program" });
+  if (await ask(tx("Indeling naar de BCF2000 sturen?"), [
+    { text: tx("Sterklicht zet preset 1 op het paneel zelf goed: faders, draaiknoppen en knoppen sturen dan precies wat Sterklicht verwacht, en alle knoppen worden gewone drukknoppen.") },
+    { text: tx("Wat nu op preset 1 van de BCF2000 staat, wordt overschreven. Je eigen functies hieronder blijven gewoon bestaan.") },
+  ], tx("Versturen"))) send({ type: "panel_program" });
 };
 $("bcf-reset").onclick = async () => {
-  if (await ask("BCF2000 terug naar standaard?", [{ text: "Alle eigen functies op de knoppen, faders en draaiknoppen gaan weg, in beide standen." }], "Terugzetten")) {
+  if (await ask(tx("BCF2000 terug naar standaard?"), [{ text: tx("Alle eigen functies op de knoppen, faders en draaiknoppen gaan weg, in beide standen.") }], tx("Terugzetten"))) {
     bcfSel = null; send({ type: "panel_reset" });
   }
 };
@@ -390,15 +391,15 @@ on("admin", (m) => {
   admin = m;
   $("remote").checked = m.remote_saved;
   let info;
-  if (m.remote_active) info = "Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen; de eerste (sterklicht.local) blijft altijd hetzelfde. Werkt die niet, neem dan een IP-adres. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.";
-  else if (m.remote_saved) info = "Staat aan, maar werkt pas na opnieuw starten van Sterklicht.";
-  else info = "Uit: alleen deze computer kan de bedienpagina openen.";
-  if (m.remote_active && !m.remote_saved) info = "Nu aan (gestart met --network). Adressen voor de tablet:";
+  if (m.remote_active) info = tx("Aan. Open op de tablet of telefoon (zelfde netwerk) een van deze adressen; de eerste (sterklicht.local) blijft altijd hetzelfde. Werkt die niet, neem dan een IP-adres. Je krijgt dan de tabletschermen (Toetsen, Stellen, Cues); met Volledig de gewone bediening.");
+  else if (m.remote_saved) info = tx("Staat aan, maar werkt pas na opnieuw starten van Sterklicht.");
+  else info = tx("Uit: alleen deze computer kan de bedienpagina openen.");
+  if (m.remote_active && !m.remote_saved) info = tx("Nu aan (gestart met --network). Adressen voor de tablet:");
   $("remote-info").textContent = info;
   const ul = $("remote-addr"); ul.replaceChildren();
   if (m.remote_active) for (const a of m.addresses) ul.append(el("li", null, el("code", null, a)));
   const dl = $("paths"); dl.replaceChildren();
-  for (const [k, v] of [["Show", m.show_file], ["Back-ups", m.backup_dir], ["Instellingen", m.settings_file]]) {
+  for (const [k, v] of [["Show", m.show_file], [tx("Back-ups"), m.backup_dir], [tx("Instellingen"), m.settings_file]]) {
     dl.append(el("dt", null, k), el("dd", null, el("code", null, v || "–")));
   }
 });
@@ -416,12 +417,12 @@ function renderScreens() {
       c.checked = sc.tabs.includes(t);
       tabs.append(el("label", { class: "row" }, c, " " + l));
     }
-    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, DESKTOP ? "Openen in eigen venster" : "Openen in nieuw venster");
-    const here = el("button", { type: "button", onclick: () => setScreen(sc.id) }, sc.id === screenNo ? "Dit venster" : "Dit venster wordt " + sc.id);
+    const open = el("button", { type: "button", onclick: () => openScreen(sc.id) }, DESKTOP ? tx("Openen in eigen venster") : tx("Openen in nieuw venster"));
+    const here = el("button", { type: "button", onclick: () => setScreen(sc.id) }, sc.id === screenNo ? tx("Dit venster") : tx`Dit venster wordt ${sc.id}`);
     here.classList.toggle("on", sc.id === screenNo);
     box.append(el("fieldset", { class: "screen", dataset: { id: sc.id } },
-      el("legend", null, "Scherm " + sc.id),
-      el("label", null, "Naam", el("input", { type: "text", value: sc.name, class: "scrname" })),
+      el("legend", null, tx`Scherm ${sc.id}`),
+      el("label", null, tx("Naam"), el("input", { type: "text", value: sc.name, class: "scrname" })),
       tabs,
       el("div", { class: "actions wrap" }, here, open)));
   }
@@ -430,10 +431,10 @@ $("screens").addEventListener("input", () => { screensDirty = true; });
 $("scr-save").onclick = () => {
   const screens = [...document.querySelectorAll("#screens .screen")].map((f) => ({
     id: Number(f.dataset.id),
-    name: f.querySelector(".scrname").value.trim() || "Scherm " + f.dataset.id,
+    name: f.querySelector(".scrname").value.trim() || tx`Scherm ${f.dataset.id}`,
     tabs: [...f.querySelectorAll("input[data-tab]")].filter((c) => c.checked).map((c) => c.dataset.tab),
   }));
-  if (screens.some((x) => !x.tabs.length)) { message("Geef elk scherm minstens één tabblad.", true); return; }
+  if (screens.some((x) => !x.tabs.length)) { message(tx("Geef elk scherm minstens één tabblad."), true); return; }
   screensDirty = false;
   cmd("screens", { screens });
 };
@@ -450,7 +451,7 @@ async function openDesktopScreen(id, quiet) {
   const W = DESKTOP.webviewWindow.WebviewWindow, label = "scherm-" + id;
   const have = await W.getByLabel(label);
   if (have) { await have.unminimize(); await have.setFocus(); return; }
-  const opts = { url: location.origin + "/?scherm=" + id, title: "Sterklicht · scherm " + id, width: 1600, height: 900 };
+  const opts = { url: location.origin + "/?scherm=" + id, title: tx`Sterklicht · scherm ${id}`, width: 1600, height: 900 };
   if (!localStorage.getItem("sterklicht-scherm-geplaatst-" + id)) {
     // De eerste keer: op een ander beeldscherm zetten, als dat er is.
     try {
@@ -465,9 +466,9 @@ async function openDesktopScreen(id, quiet) {
     localStorage.setItem("sterklicht-scherm-geplaatst-" + id, "1");
   }
   const w = new W(label, opts);
-  w.once("tauri://error", (e) => message("Kon scherm " + id + " niet openen: " + JSON.stringify(e.payload), true));
+  w.once("tauri://error", (e) => message(tx`Kon scherm ${id} niet openen: ${JSON.stringify(e.payload)}`, true));
   setOpenList([...openList(), id]);
-  if (!quiet) message("Scherm " + id + " is geopend. Zet het venster op het juiste beeldscherm en druk daar op ⛶ (of F11); dat onthoudt Sterklicht.");
+  if (!quiet) message(tx`Scherm ${id} is geopend. Zet het venster op het juiste beeldscherm en druk daar op ⛶ (of F11); dat onthoudt Sterklicht.`);
 }
 
 if (DESKTOP) {
@@ -501,25 +502,25 @@ async function openScreen(id) {
     }
   } catch (e) { /* geen toestemming: gewoon een nieuw venster */ }
   const w = window.open("/?scherm=" + id, "sterklicht-scherm-" + id, features);
-  if (!w) message("De browser blokkeerde het nieuwe venster. Sta pop-ups toe voor Sterklicht.", true);
-  else message("Scherm " + id + " is geopend. Sleep het venster naar het juiste beeldscherm en druk daar op ⛶ (of F11).");
+  if (!w) message(tx("De browser blokkeerde het nieuwe venster. Sta pop-ups toe voor Sterklicht."), true);
+  else message(tx`Scherm ${id} is geopend. Sleep het venster naar het juiste beeldscherm en druk daar op ⛶ (of F11).`);
 }
 
 // --- Afsluiten --------------------------------------------------------------------
 $("quitbtn").onclick = async () => {
-  if (await ask("Sterklicht afsluiten?", [{ text: "De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Afsluiten")) {
+  if (await ask(tx("Sterklicht afsluiten?"), [{ text: tx("De show wordt bewaard. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast.") }], tx("Afsluiten"))) {
     send({ type: "quit" });
   }
 };
 
 // Sterklicht OS: de computer zelf uitzetten of herstarten.
 $("powerbtn").onclick = async () => {
-  if (await ask("Lichttafel uitzetten?", [{ text: "De show wordt bewaard en de computer gaat uit. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast." }], "Uitzetten")) {
+  if (await ask(tx("Lichttafel uitzetten?"), [{ text: tx("De show wordt bewaard en de computer gaat uit. Alle schermen en tablets verliezen de verbinding. DMX-nodes houden meestal het laatste beeld vast.") }], tx("Uitzetten"))) {
     send({ type: "power", reboot: false });
   }
 };
 $("rebootbtn").onclick = async () => {
-  if (await ask("Lichttafel opnieuw opstarten?", [{ text: "De show wordt bewaard. Het licht kan even wegvallen tot Sterklicht weer draait." }], "Opnieuw opstarten")) {
+  if (await ask(tx("Lichttafel opnieuw opstarten?"), [{ text: tx("De show wordt bewaard. Het licht kan even wegvallen tot Sterklicht weer draait.") }], tx("Opnieuw opstarten"))) {
     send({ type: "power", reboot: true });
   }
 };
@@ -536,13 +537,13 @@ function renderUpdate() {
   const sys = u.system || {}, ready = sys.ready;
   // "0.7.2+412" is testbuild 412, gemaakt na versie 0.7.2.
   const [base, build] = u.current.split("+");
-  let text = build ? "Je hebt testbuild " + build + ", gemaakt na versie " + base + "." : "Je hebt versie " + base + ".";
+  let text = build ? tx`Je hebt testbuild ${build}, gemaakt na versie ${base}.` : tx`Je hebt versie ${base}.`;
   if (u.busy) text += " " + u.busy;
-  else if (u.error) text += " Mislukt: " + u.error + ".";
-  else if (u.restart) text += " Versie " + u.latest + " staat klaar: start Sterklicht opnieuw om hem te gebruiken.";
-  else if (ready) text += " De nieuwe versie (" + osVersion(ready) + ") staat klaar. Hij wordt gebruikt zodra je de lichttafel opnieuw opstart.";
-  else if (u.newer) text += " Versie " + u.latest + " is beschikbaar.";
-  else if (u.latest) text += build ? " Er is nog geen nieuwere versie uitgebracht." : " Dat is de nieuwste versie.";
+  else if (u.error) text += tx` Mislukt: ${u.error}.`;
+  else if (u.restart) text += tx` Versie ${u.latest} staat klaar: start Sterklicht opnieuw om hem te gebruiken.`;
+  else if (ready) text += tx` De nieuwe versie (${osVersion(ready)}) staat klaar. Hij wordt gebruikt zodra je de lichttafel opnieuw opstart.`;
+  else if (u.newer) text += tx` Versie ${u.latest} is beschikbaar.`;
+  else if (u.latest) text += build ? tx(" Er is nog geen nieuwere versie uitgebracht.") : tx(" Dat is de nieuwste versie.");
   $("up-info").textContent = text;
   $("up-info").classList.toggle("bad", !!u.error);
   const notes = $("up-notes");
@@ -553,18 +554,18 @@ function renderUpdate() {
   // Sterklicht OS: deze versie staat al klaar op de andere systeemkopie.
   inst.hidden = !u.newer || u.restart || (!!ready && ready.endsWith("-" + u.latest));
   inst.disabled = !!u.busy;
-  inst.textContent = u.how === "page" ? "Downloadpagina openen" : "Nu bijwerken naar " + u.latest;
+  inst.textContent = u.how === "page" ? tx("Downloadpagina openen") : tx`Nu bijwerken naar ${u.latest}`;
   $("up-restart").hidden = !u.restart && !ready;
   $("up-restart").disabled = !!u.busy;
-  $("up-restart").textContent = ready ? "Opnieuw opstarten…" : "Opnieuw starten";
+  $("up-restart").textContent = ready ? tx("Opnieuw opstarten…") : tx("Opnieuw starten");
   $("up-usb").hidden = $("up-oshelp").hidden = !u.os;
   $("up-usb").disabled = $("up-back").disabled = !!u.busy;
   $("up-back").hidden = !sys.previous;
   $("up-failed").hidden = !sys.failed;
-  $("up-failed").textContent = sys.failed ? "De update naar " + osVersion(sys.failed) + " startte niet goed. De lichttafel is daarom vanzelf teruggegaan naar de versie die je nu gebruikt." : "";
+  $("up-failed").textContent = sys.failed ? tx`De update naar ${osVersion(sys.failed)} startte niet goed. De lichttafel is daarom vanzelf teruggegaan naar de versie die je nu gebruikt.` : "";
   $("adminbtn").classList.toggle("newer", !!u.newer && !u.restart);
   document.querySelector('#adminnav [data-group="app"]').classList.toggle("newer", !!u.newer || !!u.restart);
-  $("adminbtn").title = u.newer ? "Er is een nieuwe versie van Sterklicht" : "";
+  $("adminbtn").title = u.newer ? tx("Er is een nieuwe versie van Sterklicht") : "";
   // Op Sterklicht OS is er geen "programma afsluiten", wel de computer uitzetten.
   $("quitcard").hidden = !!u.os;
   $("powercard").hidden = !u.os;
@@ -584,23 +585,23 @@ $("up-install").onclick = async () => {
   if (!UPD) return;
   if (UPD.how === "page") { window.open(UPD.page, "_blank"); return; }
   const text = UPD.how === "installer"
-    ? "De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling."
+    ? tx("De installer wordt gedownload en gestart. Sterklicht sluit dan af (de show wordt bewaard). Doe dit niet tijdens een voorstelling.")
     : UPD.how === "os"
-    ? "De nieuwe versie wordt gedownload (een paar honderd MB) en naast de huidige gezet. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart."
-    : "De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.";
-  if (await ask("Bijwerken naar versie " + UPD.latest + "?", [{ text }], "Bijwerken")) send({ type: "update_install" });
+    ? tx("De nieuwe versie wordt gedownload (een paar honderd MB) en naast de huidige gezet. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart.")
+    : tx("De nieuwe versie wordt gedownload en vervangt deze. Daarna start je Sterklicht opnieuw. Doe dit niet tijdens een voorstelling.");
+  if (await ask(tx`Bijwerken naar versie ${UPD.latest}?`, [{ text }], tx("Bijwerken"))) send({ type: "update_install" });
 };
 $("up-restart").onclick = async () => {
   if (UPD && UPD.system && UPD.system.ready) { $("rebootbtn").onclick(); return; }
-  if (await ask("Sterklicht opnieuw starten?", [{ text: "De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding." }], "Opnieuw starten")) send({ type: "update_restart" });
+  if (await ask(tx("Sterklicht opnieuw starten?"), [{ text: tx("De show wordt bewaard. Schermen en tablets maken daarna vanzelf weer verbinding.") }], tx("Opnieuw starten"))) send({ type: "update_restart" });
 };
 
 $("up-usb").onclick = async () => {
-  if (await ask("Bijwerken vanaf USB-stick?", [{ text: "Steek de stick met het updatebestand (.update) in de lichttafel. De nieuwste versie op de stick komt naast de huidige te staan. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart." }], "Bijwerken")) send({ type: "update_usb" });
+  if (await ask(tx("Bijwerken vanaf USB-stick?"), [{ text: tx("Steek de stick met het updatebestand (.update) in de lichttafel. De nieuwste versie op de stick komt naast de huidige te staan. Het licht blijft aan. Daarna kies je zelf wanneer je opnieuw opstart.") }], tx("Bijwerken"))) send({ type: "update_usb" });
 };
 $("up-back").onclick = async () => {
   if (!UPD || !UPD.system || !UPD.system.previous) return;
-  if (await ask("Terug naar " + osVersion(UPD.system.previous) + "?", [{ text: "De lichttafel start meteen opnieuw op met de vorige versie. Je shows en instellingen blijven staan. Het licht kan even wegvallen, dus doe dit niet tijdens een voorstelling." }], "Terug en opnieuw opstarten")) send({ type: "update_back" });
+  if (await ask(tx`Terug naar ${osVersion(UPD.system.previous)}?`, [{ text: tx("De lichttafel start meteen opnieuw op met de vorige versie. Je shows en instellingen blijven staan. Het licht kan even wegvallen, dus doe dit niet tijdens een voorstelling.") }], tx("Terug en opnieuw opstarten"))) send({ type: "update_back" });
 };
 
 // --- Sterklicht OS: IP-adres van de lichttafel zelf ---------------------------------
@@ -620,12 +621,12 @@ function osnetRow(p, single) {
     const input = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", placeholder: hint, value: value || "" });
     return [el("label", {}, label + " ", input), input];
   };
-  const mode = el("select", {}, el("option", { value: "auto" }, "Automatisch"), el("option", { value: "fixed" }, "Vast adres"));
+  const mode = el("select", {}, el("option", { value: "auto" }, tx("Automatisch")), el("option", { value: "fixed" }, tx("Vast adres")));
   mode.value = f ? "fixed" : "auto";
-  const [lip, ip] = field("IP-adres", f && f.ip, "2.0.0.1");
-  const [lmask, mask] = field("Subnetmasker", f && f.mask, "255.0.0.0");
-  const [lgw, gw] = field("Router (mag leeg)", f && f.gateway, "");
-  const [ldns, dns] = field("DNS (mag leeg)", f && f.dns, "");
+  const [lip, ip] = field(tx("IP-adres"), f && f.ip, "2.0.0.1");
+  const [lmask, mask] = field(tx("Subnetmasker"), f && f.mask, "255.0.0.0");
+  const [lgw, gw] = field(tx("Router (mag leeg)"), f && f.gateway, "");
+  const [ldns, dns] = field(tx("DNS (mag leeg)"), f && f.dns, "");
   const fields = el("div", { class: "osnetfields" }, lip, lmask, lgw, ldns);
   // Cijfertoetsen: op een lichttafel met alleen een aanraakscherm is er geen toetsenbord.
   let target = ip;
@@ -636,8 +637,8 @@ function osnetRow(p, single) {
     if (k === "⌫") target.setRangeText("", a === b ? Math.max(0, a - 1) : a, b, "end");
     else target.setRangeText(k, a, b, "end");
   };
-  const keys = el("div", { class: "osnetkeys", role: "group", "aria-label": "Cijfertoetsen" },
-    [..."1234567890.⌫"].map((k) => el("button", { type: "button", "aria-label": k === "⌫" ? "Wissen" : k === "." ? "Punt" : k,
+  const keys = el("div", { class: "osnetkeys", role: "group", "aria-label": tx("Cijfertoetsen") },
+    [..."1234567890.⌫"].map((k) => el("button", { type: "button", "aria-label": k === "⌫" ? tx("Wissen") : k === "." ? tx("Punt") : k,
       onpointerdown: (e) => e.preventDefault(), onclick: () => press(k) }, k)));
   const show = () => { fields.hidden = keys.hidden = mode.value !== "fixed"; };
   mode.onchange = show; show();
@@ -646,24 +647,24 @@ function osnetRow(p, single) {
     if (mode.value === "fixed") {
       fixed = { ip: ip.value.trim(), mask: readMask(mask.value), gateway: gw.value.trim() || null, dns: dns.value.trim() || null };
       const ok = (a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a) && a.split(".").every((n) => Number(n) <= 255 && String(Number(n)) === n);
-      for (const [name, a] of [["IP-adres", fixed.ip], ["subnetmasker", fixed.mask], ["adres van de router", fixed.gateway], ["DNS-adres", fixed.dns]]) {
-        if (a !== null && !ok(a)) { message("Het " + name + " klopt niet. Schrijf het als vier getallen, bijv. 192.168.1.20.", true); return; }
+      for (const [name, a] of [[tx("IP-adres"), fixed.ip], [tx("subnetmasker"), fixed.mask], [tx("adres van de router"), fixed.gateway], [tx("DNS-adres"), fixed.dns]]) {
+        if (a !== null && !ok(a)) { message(tx`Het ${name} klopt niet. Schrijf het als vier getallen, bijv. 192.168.1.20.`, true); return; }
       }
     }
-    const text = (fixed ? "De lichttafel krijgt het adres " + fixed.ip + "." : "De lichttafel vraagt een adres aan de router.") + " Het licht kan heel even haperen en tablets moeten misschien opnieuw verbinden. Doe dit niet tijdens een voorstelling.";
-    if (await ask("IP-adres wijzigen?", [{ text }], "Wijzigen")) send({ type: "osnet_set", mac: p.mac, fixed });
-  } }, "Bewaren");
-  const now = !p.link ? "geen kabel of de andere kant staat uit" : p.addresses.length ? "nu " + p.addresses.join(" en ") : "nog geen adres";
+    const text = tx`${fixed ? tx`De lichttafel krijgt het adres ${fixed.ip}.` : tx("De lichttafel vraagt een adres aan de router.")} Het licht kan heel even haperen en tablets moeten misschien opnieuw verbinden. Doe dit niet tijdens een voorstelling.`;
+    if (await ask(tx("IP-adres wijzigen?"), [{ text }], tx("Wijzigen"))) send({ type: "osnet_set", mac: p.mac, fixed });
+  } }, tx("Bewaren"));
+  const now = !p.link ? tx("geen kabel of de andere kant staat uit") : p.addresses.length ? tx`nu ${p.addresses.join(tx(" en "))}` : tx("nog geen adres");
   return el("div", { class: "osnetport" },
-    el("div", { class: "osnethead" }, el("b", {}, single ? "Netwerkpoort" : "Poort " + p.name), el("span", { class: "muted small" }, now + " · " + p.mac)),
-    el("label", {}, "Adres ", mode), fields, keys, el("div", { class: "actions" }, save));
+    el("div", { class: "osnethead" }, el("b", {}, single ? tx("Netwerkpoort") : tx`Poort ${p.name}`), el("span", { class: "muted small" }, now + " · " + p.mac)),
+    el("label", {}, tx("Adres "), mode), fields, keys, el("div", { class: "actions" }, save));
 }
 on("osnet", (m) => {
   $("osnetcard").hidden = !m.ports.length;
   const info = $("osnet-info");
   info.hidden = !(m.busy || m.error || m.done);
   info.classList.toggle("bad", !!m.error);
-  info.textContent = m.busy ? "Bezig met instellen…" : m.error ? "Niet gelukt: " + m.error + "." : m.done ? "Het adres is ingesteld." : "";
+  info.textContent = m.busy ? tx("Bezig met instellen…") : m.error ? tx`Niet gelukt: ${m.error}.` : m.done ? tx("Het adres is ingesteld.") : "";
   // Alleen opnieuw opbouwen als er iets veranderd is: anders verlies je wat je typt.
   const key = JSON.stringify(m.ports);
   if (key !== osnetKey || m.done && !m.error) {
@@ -688,3 +689,12 @@ for (const box of document.querySelectorAll("input[data-usecard]")) {
     apply();
   };
 }
+
+// --- Taal --------------------------------------------------------------------
+for (const b of document.querySelectorAll("[data-langpick] button")) {
+  b.classList.toggle("on", b.dataset.lang === LANG);
+  b.setAttribute("aria-pressed", b.dataset.lang === LANG);
+  b.onclick = () => { if (b.dataset.lang !== LANG) send({ type: "language", lang: b.dataset.lang }); };
+}
+on("hello", (m) => langCheck(m.lang));
+on("language", (m) => langCheck(m.lang));

@@ -11,6 +11,7 @@
 //! een andere snelheid niet tot een sprong leidt.
 
 use std::collections::BTreeMap;
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -139,7 +140,7 @@ fn values_any_key<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Values, D::E
             impl serde::de::Visitor<'_> for V {
                 type Value = Key;
                 fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                    f.write_str("een lampnummer")
+                    f.write_str(tr("een lampnummer", "a fixture number"))
                 }
                 fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Key, E> {
                     u32::try_from(v).map(Key).map_err(E::custom)
@@ -218,6 +219,7 @@ pub enum Preset {
     Pulse,
     Chase,
     Strobe,
+    Hit,
     Flicker,
     Lightning,
     Ramp,
@@ -268,6 +270,10 @@ pub struct Effect {
     pub kind: Kind,
     /// Rondjes per minuut.
     pub bpm: f64,
+    /// Op de maat van de muziek: zoveel tellen duurt een rondje (bij een
+    /// stappen-chase: een stap). Dan telt `bpm` niet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beats: Option<f64>,
     /// Uitslag, 0..=100 %.
     pub size: f64,
     /// Hoeveel de lampen op elkaar achterlopen, 0..=100 %.
@@ -295,6 +301,9 @@ fn default_fade() -> f64 {
 
 pub const MIN_BPM: f64 = 1.0;
 pub const MAX_BPM: f64 = 600.0;
+/// Zoveel tellen mag een rondje duren.
+pub const MIN_BEATS: f64 = 0.25;
+pub const MAX_BEATS: f64 = 64.0;
 
 impl Effect {
     /// Een kant-en-klaar effect met gewone beginwaarden.
@@ -304,6 +313,7 @@ impl Effect {
             Preset::Pulse => (level(Attribute::Dimmer, Wave::Sine), 20.0, 60.0, 100.0),
             Preset::Chase => (level(Attribute::Dimmer, Wave::Chase), 60.0, 100.0, 100.0),
             Preset::Strobe => (level(Attribute::Dimmer, Wave::Square), 60.0, 100.0, 100.0),
+            Preset::Hit => (level(Attribute::Dimmer, Wave::RampDown), 120.0, 100.0, 0.0),
             Preset::Flicker => (level(Attribute::Dimmer, Wave::Flicker), 120.0, 50.0, 100.0),
             Preset::Lightning => (level(Attribute::Dimmer, Wave::Lightning), 6.0, 100.0, 0.0),
             Preset::Ramp => (level(Attribute::Dimmer, Wave::Ramp), 30.0, 100.0, 100.0),
@@ -344,6 +354,7 @@ impl Effect {
             fixtures,
             kind,
             bpm,
+            beats: None,
             size,
             spread,
             order: Order::Selection,
@@ -396,9 +407,23 @@ impl Effect {
         }
     }
 
+    /// Stopt dit effect na één keer?
+    pub fn once(&self) -> bool {
+        matches!(self.kind, Kind::Steps { once: true, .. })
+    }
+
+    /// Waar het rondje begint op een tel: een puls is op de tel op zijn felst.
+    pub fn beat_offset(&self) -> f64 {
+        match self.kind {
+            Kind::Level { wave: Wave::Sine, .. } => 0.5,
+            _ => 0.0,
+        }
+    }
+
     /// Waarden binnen de grenzen houden.
     pub fn clamp(&mut self) {
         self.bpm = if self.bpm.is_finite() { self.bpm.clamp(MIN_BPM, MAX_BPM) } else { 60.0 };
+        self.beats = self.beats.filter(|b| b.is_finite()).map(|b| b.clamp(MIN_BEATS, MAX_BEATS));
         self.size = if self.size.is_finite() { self.size.clamp(0.0, 100.0) } else { 100.0 };
         self.spread = if self.spread.is_finite() { self.spread.clamp(0.0, 100.0) } else { 0.0 };
         self.fade = if self.fade.is_finite() { self.fade.clamp(0.0, 30.0) } else { 0.0 };
@@ -518,13 +543,13 @@ impl Effect {
 impl Wave {
     pub fn label(self) -> &'static str {
         match self {
-            Wave::Sine => "Puls",
-            Wave::Ramp => "Zaagtand",
-            Wave::RampDown => "Zaagtand omlaag",
-            Wave::Square => "Knipper",
-            Wave::Chase => "Looplicht",
-            Wave::Flicker => "Flikker",
-            Wave::Lightning => "Bliksem",
+            Wave::Sine => tr("Puls", "Pulse"),
+            Wave::Ramp => tr("Zaagtand", "Sawtooth"),
+            Wave::RampDown => tr("Zaagtand omlaag", "Sawtooth down"),
+            Wave::Square => tr("Knipper", "Strobe"),
+            Wave::Chase => tr("Looplicht", "Chase"),
+            Wave::Flicker => tr("Flikker", "Flicker"),
+            Wave::Lightning => tr("Bliksem", "Lightning"),
         }
     }
 
@@ -590,22 +615,23 @@ impl Wave {
 impl Preset {
     pub fn label(self) -> &'static str {
         match self {
-            Preset::Pulse => "Puls",
-            Preset::Chase => "Looplicht",
-            Preset::Strobe => "Knipper",
-            Preset::Flicker => "Flikker",
-            Preset::Lightning => "Bliksem",
-            Preset::Ramp => "Zaagtand",
-            Preset::Rainbow => "Regenboog",
-            Preset::ColorSwitch => "Kleurwissel",
-            Preset::ColorWave => "Kleurgolf",
-            Preset::Circle => "Cirkel",
-            Preset::Eight => "Acht",
-            Preset::PanSwing => "Zwaai pan",
-            Preset::TiltSwing => "Zwaai tilt",
-            Preset::ZoomPulse => "Zoom-puls",
-            Preset::IrisPulse => "Iris-puls",
-            Preset::Steps => "Stappen-chase",
+            Preset::Pulse => tr("Puls", "Pulse"),
+            Preset::Chase => tr("Looplicht", "Chase"),
+            Preset::Strobe => tr("Knipper", "Strobe"),
+            Preset::Hit => tr("Klap", "Hit"),
+            Preset::Flicker => tr("Flikker", "Flicker"),
+            Preset::Lightning => tr("Bliksem", "Lightning"),
+            Preset::Ramp => tr("Zaagtand", "Sawtooth"),
+            Preset::Rainbow => tr("Regenboog", "Rainbow"),
+            Preset::ColorSwitch => tr("Kleurwissel", "Colour change"),
+            Preset::ColorWave => tr("Kleurgolf", "Colour wave"),
+            Preset::Circle => tr("Cirkel", "Circle"),
+            Preset::Eight => tr("Acht", "Figure 8"),
+            Preset::PanSwing => tr("Zwaai pan", "Pan swing"),
+            Preset::TiltSwing => tr("Zwaai tilt", "Tilt swing"),
+            Preset::ZoomPulse => tr("Zoom-puls", "Zoom pulse"),
+            Preset::IrisPulse => tr("Iris-puls", "Iris pulse"),
+            Preset::Steps => tr("Stappen-chase", "Step chase"),
         }
     }
 }

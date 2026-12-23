@@ -205,6 +205,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 | `--interface <IP>` | IP-adres van de netwerkkaart die naar de nodes gaat |
 | `--universes <N>` | Aantal universes (standaard 2) |
 | `--port <N>` | Poort van de bedienpagina (standaard 8080) |
+| `--reserve-port <N>` | Poort tussen hoofdcomputer en reservecomputer (standaard 8088, op allebei gelijk) |
 | `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
 | `--no-browser` | Browser niet automatisch openen |
 | `--no-bcf2000` | Niet zoeken naar een BCF2000 |
@@ -559,7 +560,8 @@ gekozen cue. Preview geldt alleen voor het scherm waarop je hem aanzet.
 Op **Programmeren** staat het blok **Effecten**. Kies lampen (of een groep) en
 tik op een effect. Het loopt meteen en zwelt in een seconde aan.
 
-- **Intensiteit**: Puls, Looplicht, Knipper, Flikker, Bliksem, Zaagtand.
+- **Intensiteit**: Puls, Looplicht, Knipper, Klap (fel en dan uitdoven),
+  Flikker, Bliksem, Zaagtand.
 - **Kleur**: Regenboog, Kleurwissel (springt tussen 2 tot 4 kleuren) en
   Kleurgolf (vloeiend). Tik op een kleurvakje om de kleur te kiezen, met **+**
   en **−** voeg je kleuren toe of haal je ze weg. Werkt op RGB(W)- en
@@ -606,6 +608,47 @@ fader op: de fader is dan de sterkte van het effect.
 
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op.
+
+### Effecten op muziek
+
+Sterklicht kan meeluisteren met de muziek en effecten op de maat laten lopen.
+
+1. Sluit het geluid aan. Een lijnkabel vanaf de mixer naar een lijningang of
+   USB-geluidskaart werkt het best. Een microfoon bij een speaker kan ook.
+2. Kies in **Beheer › Muziek** de **Geluidsingang** en zet **Meeluisteren** aan.
+   De balk laat zien of er geluid binnenkomt. Na een seconde of vijf muziek staat er
+   "maat gevonden" met het tempo.
+3. Zet op **Programmeren** bij een lopend effect **Op de maat** aan en kies
+   hoeveel tellen **Eén rondje** duurt. Bij een looplicht over vier lampen gaat
+   met 4 tellen elke tel de volgende lamp aan. Bij een stappen-chase kies je
+   hoelang **Eén stap** duurt.
+
+Zo'n effect neem je gewoon op in een cue of zet je op een fader. Klap met 1 tel
+en Kleurwissel met 2 of 4 tellen doen het op een paar ledparren al goed.
+
+Bovenaan bij Effecten, en op **Afspelen**, staat een balk met de vier tellen
+van de maat, het tempo, **Meeluisteren** en **Tik mee**.
+
+**Tik mee.** Sterklicht hoort de tellen, maar niet welke de 1 is. Tik één keer
+op de 1 en alle effecten beginnen daar. Tik vier keer of vaker mee en je geeft
+ook het tempo aan. Dat helpt als het licht half of dubbel zo snel gaat als je
+wilt, of precies tussen de tellen valt. Het werkt ook zonder geluidsingang. De
+functie **Maat tikken** kun je op een knop van je paneel leggen.
+
+**Stopt de muziek**, dan loopt het licht door op het laatste tempo. Een nieuw
+nummer pakt Sterklicht na een paar seconden vanzelf op.
+
+**Komt het licht te laat of te vroeg?** Vul bij **Licht eerder** een aantal
+milliseconden in, bijvoorbeeld 40.
+
+**Waar het minder goed gaat.** Muziek met een duidelijke drum of bas gaat het
+best. Rustige of klassieke muziek, een wisselend tempo en veel stemmen door een
+microfoon maken het lastig. Tik dan zelf mee, of gebruik cues.
+
+**Samen met LTC.** Tijdcode en muziek mogen op dezelfde ingang staan, op
+verschillende kanalen. Kies dan bij **Kanaal** het kanaal met de muziek. De
+snelheidsfaders werken bij effecten op de maat in stappen: half, gewoon of
+dubbel zo snel.
 
 ### Pixels: ledstrips en ledbars
 
@@ -997,6 +1040,70 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
 
+**Taal.** Sterklicht kan in het Nederlands en in het Engels. Kies de taal onder
+**Beheer › Programma**, of op het welkomstscherm bij het starten. Alle schermen
+en tablets schakelen meteen om; het licht en je show veranderen niet. Namen die
+je zelf gaf, blijven zoals ze zijn. De testshow krijgt namen in de taal die aan
+staat als je hem laadt. Het logboek en de opties voor de opdrachtregel zijn
+altijd Nederlands.
+
+### Reservecomputer
+
+Een tweede computer met Sterklicht loopt mee met de show. Valt de eerste uit,
+dan neemt de tweede het licht over: zelfde cue, zelfde punt in de fade, en
+dezelfde stand van faders, programmer, effecten, macro's en rook.
+
+**Nodig**
+
+- Twee computers met dezelfde versie van Sterklicht, op dezelfde switch als de
+  nodes. Liefst met een kabel; wifi kan haperen.
+- Op allebei de goede uitgangen in **Beheer › Netwerk** en evenveel universes.
+  Klopt er iets niet, dan staat dat in Beheer › Reservecomputer.
+
+**Koppelen**
+
+1. Op de computer waar je bedient: **Beheer › Reservecomputer › Dit is de
+   hoofdcomputer**.
+2. Op de andere: **Dit is de reserve**, en dan **Koppelen** achter de naam van de
+   hoofdcomputer. Staat hij er niet bij, vul dan zijn IP-adres in.
+3. Op beide schermen staat dezelfde code. Kies op de hoofdcomputer
+   **Toestaan**.
+
+De reserve krijgt nu de show van de hoofdcomputer (van zijn eigen show wordt
+eerst een back-up gemaakt) en stuurt zelf niets meer het netwerk op. Bedienen
+kan er dan niet. Op de hoofdcomputer zie je bovenin **Reserve** met een groen
+bolletje zolang de reserve klaarstaat.
+
+**Als de hoofdcomputer uitvalt**
+
+- Na 1,5 seconde stilte neemt de reserve het licht over. De nodes houden tot die
+  tijd het laatste beeld vast. Wil je zelf beslissen, zet dan **Vanzelf
+  overnemen** uit; je drukt dan op **Licht hierheen halen**.
+- Komt de hoofdcomputer terug, dan loopt hij eerst mee met de reserve. Het licht
+  gaat pas terug als jij op **Licht teruggeven** (op de reserve) of **Licht
+  hierheen halen** (op de hoofdcomputer) drukt. Dat gaat zonder sprong.
+- Sluit je de hoofdcomputer gewoon af, dan neemt de reserve niets over. Zo gaat
+  het licht na de voorstelling niet ineens weer aan. Zet daarom altijd eerst het
+  licht over als je de hoofdcomputer tijdens een voorstelling wilt herstarten.
+- Was alleen de kabel los en staan ze allebei nog aan, dan houdt straks de
+  computer het licht waar je het laatst iets hebt bediend.
+
+**Goed om te weten**
+
+- **Art-Net**: sommige nodes mengen het beeld van twee computers tot 10 seconden
+  na het laatste pakket (de hoogste waarde wint). Lampen die in die tijd omlaag
+  moeten, volgen dan iets later. Bij sACN speelt dit niet: de reserve stuurt met
+  prioriteit 101 en de hoofdcomputer met 100.
+- **USB-DMX** hangt aan één computer. Heb je één adapter, stel hem dan op allebei in
+  en steek hem na het overnemen over. Heeft de reserve een eigen adapter, dan
+  stuurt die steeds dezelfde stand mee; zet er een DMX-merger of omschakelaar
+  tussen.
+- Panelen, MIDI, tijdcode-instellingen en tablets stel je op elke computer apart
+  in. Komt de tijdcode via MIDI of geluid, dan moet die naar allebei.
+- Rook die je met de hand vasthoudt, stopt bij het overnemen.
+- Windows kan vragen of Sterklicht het netwerk op mag: sta dat toe. De
+  verbinding gebruikt poort 8088 (TCP en UDP).
+
 ### Andere MIDI-apparaten
 
 Bij een ander MIDI-apparaat leer je Sterklicht zelf wat elke knop doet (een keyboard, padcontroller of faderbox). Sluit het
@@ -1038,6 +1145,7 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 | `/sterklicht/macro/3`, `/macrostop` | Macro 3 starten (of stoppen als hij loopt), alle macro's stoppen |
 | `/sterklicht/smokeburst`, `/smokestop` | Rookstoot, rook-noodstop aan/uit |
 | `/sterklicht/tijdcode/start`, `/stop`, `/begin` | Eigen tijdcodeklok |
+| `/sterklicht/beattap` | Maat tikken, zie [Effecten op muziek](#effecten-op-muziek) |
 
 Elk adres begint met `/sterklicht`. Een knop die bij loslaten nog een 0 stuurt,
 werkt gewoon: die 0 telt niet.

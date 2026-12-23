@@ -14,26 +14,32 @@ pub mod macros;
 mod mdns;
 mod midi;
 mod midicon;
+mod music;
 mod network;
 mod osnet;
 mod pairing;
 mod rdm;
+mod reserve;
 mod settings;
 mod show;
 mod smoke;
 mod surface;
 mod testshow;
 mod timecode;
+#[cfg(test)]
+mod translations;
 pub mod update;
 mod web;
 
 #[cfg(test)]
 mod soak;
 
+pub use settings::load_language;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use clap::Parser;
 use settings::NetworkSettings;
@@ -77,6 +83,10 @@ pub struct Args {
     /// Poort van de bedienpagina
     #[arg(long, default_value_t = 8080)]
     pub port: u16,
+
+    /// Poort voor de verbinding tussen hoofdcomputer en reservecomputer (op beide gelijk)
+    #[arg(long, default_value_t = 8088)]
+    pub reserve_port: u16,
 
     /// Bedienpagina ook bereikbaar maken voor andere apparaten in het netwerk
     #[arg(long)]
@@ -172,6 +182,7 @@ pub struct Running {
     bye: tokio::sync::broadcast::Sender<String>,
     show_control: show::ShowControl,
     engine: OutputEngine,
+    reserve: reserve::ReserveCtl,
     server: tokio::task::JoinHandle<()>,
     mdns: Option<mdns::Announcer>,
 }
@@ -188,6 +199,8 @@ impl Running {
         log::info!("Stoppen...");
         let _ = self.bye.send(web::to_json(&web::ServerMsg::Bye));
         tokio::time::sleep(Duration::from_millis(200)).await;
+        // Eerst de andere computer: heeft die het gehoord, dan pas stoppen.
+        self.reserve.quit();
         self.show_control.save_now();
         self.engine.stop();
         self.server.abort();
@@ -201,15 +214,16 @@ impl Running {
 /// voor de gebruiker als het niet lukt (bijv. de poort is bezet).
 pub async fn start(args: &Args) -> Result<Running, String> {
     let settings_path0 = settings::default_path();
-    let remote = args.network
-        || settings_path0.as_deref().map(settings::load).map(|s| s.remote).unwrap_or(false);
+    let early = settings_path0.as_deref().map(settings::load).unwrap_or_default();
+    early.language.activate();
+    let remote = args.network || early.remote;
     let host = if remote { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
     // Eerst de poort, pas daarna DMX: zo stuurt een mislukte start nooit licht.
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((host, args.port)))
         .await
         .map_err(|e| {
-            format!(
-                "Poort {} is bezet door een ander programma ({e}). Sluit dat programma, of start Sterklicht met bijv. --port 8090.",
+            tr!(
+                "Poort {} is bezet door een ander programma ({e}). Sluit dat programma, of start Sterklicht met bijv. --port 8090." => "Port {} is in use by another program ({e}). Close that program, or start Sterklicht with e.g. --port 8090.",
                 args.port
             )
         })?;
@@ -226,7 +240,9 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     args.apply_to(&mut saved.network);
     let mut plan = network::plan(&saved.network, &network::list_interfaces());
     let (saved_interface, plan_bind) = (saved.network.interface, plan.bind);
-    let outputs = network::build_outputs(&mut plan);
+    let outputs = network::build_outputs(&mut plan, saved.reserve.sacn_priority());
+    // Met een reservecomputer pas sturen als duidelijk is wie het licht heeft.
+    let (reserve, reserve_events) = reserve::ReserveCtl::new(&saved.reserve);
     for o in &outputs {
         log::info!("Uitgang: {}", o.name());
     }
@@ -244,7 +260,8 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         show_control.backup(&core.show, "bij-start");
     }
     let renderer: Arc<dyn sterklicht_core::Renderer> = Arc::new(show_control.renderer());
-    let engine = OutputEngine::start_with(state.clone(), outputs, args.fps, Some(renderer));
+    let engine =
+        OutputEngine::start_gated(state.clone(), outputs, args.fps, Some(renderer), reserve.gate());
     log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
 
     if remote && !args.network {
@@ -297,7 +314,10 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     .with_server(args.port, remote)
     .with_deck(deck_info.clone())
     .with_midicon(mc_state.clone(), mc_port.clone())
+    .with_reserve(reserve.clone())
     .with_welcome();
+    // Vóór de panelen en triggers: loopt deze computer mee, dan doen die niets.
+    reserve::spawn(app_state.clone(), reserve_events, args.reserve_port);
     if args.no_bcf2000 {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
     } else {
@@ -347,17 +367,20 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     sterklicht_control::start_midi_inputs(skip, midi_tx);
     midi::spawn(app_state.midi(), app_state.time(), midi_rx, app_state.sender());
     timecode::spawn(app_state.time(), app_state.sender());
+    music::spawn(app_state.music(), app_state.time(), app_state.sender());
     let quit = app_state.quit_handle();
     // Linux: uitzetten of een update stopt Sterklicht met SIGTERM; dan net
     // zo netjes afsluiten als met de knop (show bewaren).
     #[cfg(unix)]
     {
         let quit = quit.clone();
+        let reserve = reserve.clone();
         tokio::spawn(async move {
             use tokio::signal::unix::{signal, SignalKind};
             if let Ok(mut term) = signal(SignalKind::terminate()) {
                 term.recv().await;
                 log::info!("Gevraagd om te stoppen (SIGTERM)");
+                reserve.terminate();
                 quit.notify_one();
             }
         });
@@ -373,5 +396,5 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             log::error!("Webserver gestopt: {e}");
         }
     });
-    Ok(Running { url, quit, bye, show_control, engine, server, mdns })
+    Ok(Running { url, quit, bye, show_control, engine, reserve, server, mdns })
 }

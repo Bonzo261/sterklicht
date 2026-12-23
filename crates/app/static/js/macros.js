@@ -5,8 +5,8 @@
 
 S.macrosRunning = [];
 
-const MACRO_SPEEDS = [["0.25", "¼×"], ["0.5", "½×"], ["1", "1× (normaal)"], ["2", "2×"], ["4", "4×"]];
-const MACRO_ONOFF = [["true", "aan"], ["false", "uit"]];
+const MACRO_SPEEDS = [["0.25", "¼×"], ["0.5", "½×"], ["1", tx("1× (normaal)")], ["2", "2×"], ["4", "4×"]];
+const MACRO_ONOFF = [["true", tx("aan")], ["false", tx("uit")]];
 const macroCues = () => ((S.show && S.show.cues) || []).map((c) => [c.number, c.number + (c.label ? " · " + c.label : "")]);
 const macroSubs = (list) => ((S.show && S.show.submasters) || []).filter((s) => !list || s.cues).map((s) => [String(s.id), subName(s.id)]);
 const macroSubCues = (step) => {
@@ -16,40 +16,40 @@ const macroSubCues = (step) => {
 
 // Velden van een stap. `kind`: id/cue = keuze uit de show, bool, num, text.
 const F_SUB = { key: "id", kind: "id", label: "Submaster", options: () => macroSubs(false), missing: "submaster" };
-const F_LIST = { key: "id", kind: "id", label: "Cuelijst-fader", options: () => macroSubs(true), missing: "cuelijst-fader" };
-const F_LEVEL = { key: "level", kind: "num", label: "Stand", before: "naar", after: "%", def: 100, max: 100 };
-const F_FADE = { key: "fade", kind: "num", label: "Fadetijd", before: "in", after: "s", def: 0, max: 3600 };
+const F_LIST = { key: "id", kind: "id", label: tx("Cuelijst-fader"), options: () => macroSubs(true), missing: tx("cuelijst-fader") };
+const F_LEVEL = { key: "level", kind: "num", label: tx("Niveau"), before: tx("naar"), after: "%", def: 100, max: 100 };
+const F_FADE = { key: "fade", kind: "num", label: tx("Fadetijd"), before: "in", after: "s", def: 0, max: 3600 };
 
 /** Alle handelingen: [groep, [[do, naam, velden]]]. */
 const MACRO_STEPS = [
-  ["Cuelijst", [
+  [tx("Cuelijst"), [
     ["go", "GO", []],
-    ["goto", "Ga naar cue", [{ key: "cue", kind: "cue", label: "Cue", options: macroCues, missing: "cue" }]],
+    ["goto", tx("Ga naar cue"), [{ key: "cue", kind: "cue", label: "Cue", options: macroCues, missing: "cue" }]],
     ["back", "Back", []],
-    ["pause", "Pause / verder", []],
+    ["pause", tx("Pause / verder"), []],
   ]],
   ["Faders", [
     ["sub", "Submaster", [F_SUB, F_LEVEL, F_FADE]],
     ["grandmaster", "Grandmaster", [F_LEVEL, F_FADE]],
-    ["blackout", "Blackout", [{ key: "on", kind: "bool", label: "Blackout", options: () => [...MACRO_ONOFF, ["null", "omzetten"]] }]],
-    ["sub_go", "GO cuelijst-fader", [F_LIST]],
-    ["sub_back", "Back cuelijst-fader", [F_LIST]],
-    ["sub_goto", "Ga naar cue op fader", [F_LIST, { key: "cue", kind: "cue", label: "Cue", options: macroSubCues, missing: "cue" }]],
+    ["blackout", "Blackout", [{ key: "on", kind: "bool", label: "Blackout", options: () => [...MACRO_ONOFF, ["null", tx("omzetten")]] }]],
+    ["sub_go", tx("GO cuelijst-fader"), [F_LIST]],
+    ["sub_back", tx("Back cuelijst-fader"), [F_LIST]],
+    ["sub_goto", tx("Ga naar cue op fader"), [F_LIST, { key: "cue", kind: "cue", label: "Cue", options: macroSubCues, missing: "cue" }]],
   ]],
   ["Programmer", [
-    ["group", "Groep selecteren", [{ key: "id", kind: "id", label: "Groep", options: () => ((S.show && S.show.groups) || []).map((g) => [String(g.id), g.id + " · " + g.name]), missing: "groep" }]],
-    ["preset", "Preset toepassen", [{ key: "id", kind: "id", label: "Preset", options: () => ((S.show && S.show.presets) || []).map((p) => [String(p.id), p.id + " · " + p.name]), missing: "preset" }]],
-    ["command", "Commando", [{ key: "text", kind: "text", label: "Commando", placeholder: "bijv. 1 thru 4 @ 50", def: "" }]],
-    ["clear", "Programmer wissen", []],
+    ["group", tx("Groep selecteren"), [{ key: "id", kind: "id", label: tx("Groep"), options: () => ((S.show && S.show.groups) || []).map((g) => [String(g.id), g.id + " · " + g.name]), missing: tx("groep") }]],
+    ["preset", tx("Preset toepassen"), [{ key: "id", kind: "id", label: "Preset", options: () => ((S.show && S.show.presets) || []).map((p) => [String(p.id), p.id + " · " + p.name]), missing: "preset" }]],
+    ["command", tx("Commando"), [{ key: "text", kind: "text", label: tx("Commando"), placeholder: tx("bijv. 1 thru 4 @ 50"), def: "" }]],
+    ["clear", tx("Programmer wissen"), []],
   ]],
-  ["Effecten", [
-    ["fx_stop", "Effecten stoppen", []],
-    ["fx_speed", "Snelheid alle effecten", [{ key: "speed", kind: "speed", label: "Snelheid", options: () => MACRO_SPEEDS, def: 1 }]],
+  [tx("Effecten"), [
+    ["fx_stop", tx("Effecten stoppen"), []],
+    ["fx_speed", tx("Snelheid alle effecten"), [{ key: "speed", kind: "speed", label: tx("Snelheid"), options: () => MACRO_SPEEDS, def: 1 }]],
   ]],
-  ["Rook", [
-    ["smoke_burst", "Rookstoot", []],
-    ["haze", "Haze-timer", [{ key: "on", kind: "bool", label: "Haze-timer", options: () => MACRO_ONOFF }]],
-    ["smoke_stop", "Rook-noodstop", [{ key: "on", kind: "bool", label: "Noodstop", options: () => MACRO_ONOFF }]],
+  [tx("Rook"), [
+    ["smoke_burst", tx("Rookstoot"), []],
+    ["haze", tx("Haze-timer"), [{ key: "on", kind: "bool", label: tx("Haze-timer"), options: () => MACRO_ONOFF }]],
+    ["smoke_stop", tx("Rook-noodstop"), [{ key: "on", kind: "bool", label: tx("Noodstop"), options: () => MACRO_ONOFF }]],
   ]],
 ];
 const macroDef = (d) => MACRO_STEPS.flatMap(([, l]) => l).find(([k]) => k === d);
@@ -59,9 +59,9 @@ const macroRunning = (id) => S.macrosRunning.find((r) => r.id === id);
 /** Korte stand van een macro, voor op de knop. */
 function macroState(m) {
   const r = macroRunning(m.id);
-  if (!r) return m.steps.length === 1 ? "1 stap" : m.steps.length + " stappen";
-  if (r.wait === null) return "fader loopt";
-  return "stap " + r.step + "/" + r.steps + (r.wait ? " · " + r.wait + " s" : "");
+  if (!r) return m.steps.length === 1 ? tx("1 stap") : tx`${m.steps.length} stappen`;
+  if (r.wait === null) return tx("fader loopt");
+  return tx`stap ${r.step}/${r.steps}${r.wait ? " · " + r.wait + " s" : ""}`;
 }
 
 /** Wat een stap doet, in gewone taal (voor de uitleg bij de knop). */
@@ -72,10 +72,10 @@ function macroStepLabel(st) {
     const v = st[f.key];
     if (f.key === "fade" && !v) return null;
     const o = f.options && f.options(st).find(([k]) => k === String(v));
-    const text = o ? o[1] : f.missing ? v + " (bestaat niet)" : String(v ?? "").replace(".", ",");
+    const text = o ? o[1] : f.missing ? tx`${v} (bestaat niet)` : String(v ?? "").replace(".", DEC);
     return (f.before ? f.before + " " : "") + text + (f.after ? (f.after === "%" ? "%" : " " + f.after) : "");
   });
-  return (st.wait ? "na " + String(st.wait).replace(".", ",") + " s: " : "") + [def[1], ...vals].filter((x) => x !== null).join(" ");
+  return (st.wait ? tx`na ${String(st.wait).replace(".", DEC)} s: ` : "") + [def[1], ...vals].filter((x) => x !== null).join(" ");
 }
 
 function macroTitle(m) {
@@ -116,8 +116,8 @@ function renderMacroPool(box) {
     t.dataset.macro = m.id;
     box.append(t);
   }
-  box.append(el("button", { type: "button", class: "ptile add", title: "Een nieuwe macro maken", onclick: () => editMacro(null) },
-    el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, "Nieuwe macro")));
+  box.append(el("button", { type: "button", class: "ptile add", title: tx("Een nieuwe macro maken"), onclick: () => editMacro(null) },
+    el("span", { class: "plus" }, "+"), el("span", { class: "pname" }, tx("Nieuwe macro"))));
 }
 
 // --- Maken en wijzigen ---------------------------------------------------------
@@ -125,7 +125,7 @@ let macroEdit = null; // { id, steps } in het venster
 
 function editMacro(m) {
   macroEdit = { id: m ? m.id : null, steps: m ? JSON.parse(JSON.stringify(m.steps)) : [macroNewStep("go")] };
-  $("mac-title").textContent = m ? "Macro " + m.id : "Nieuwe macro";
+  $("mac-title").textContent = m ? "Macro " + m.id : tx("Nieuwe macro");
   $("mac-name").value = m ? m.name : "";
   $("mac-delete").hidden = $("mac-copy").hidden = !m;
   $("mac-err").textContent = "";
@@ -150,17 +150,17 @@ function macroParse(f, v) {
 }
 
 function macroField(f, st, i) {
-  const aria = "Stap " + (i + 1) + ": " + f.label;
+  const aria = tx`Stap ${i + 1}: ${f.label}`;
   if (f.kind === "num" || f.kind === "text") {
     const input = el("input", { type: "text", class: f.kind === "num" ? "mac-num" : "mac-text", inputmode: f.kind === "num" ? "decimal" : null,
-      placeholder: f.placeholder, "aria-label": aria, value: String(st[f.key] ?? "").replace(".", f.kind === "num" ? "," : ".") });
+      placeholder: f.placeholder, "aria-label": aria, value: String(st[f.key] ?? "").replace(".", f.kind === "num" ? DEC : ".") });
     input.oninput = () => { st[f.key] = f.kind === "num" ? numIn(input.value.trim() || "0") : input.value; };
     return el("label", { class: "mac-f" }, f.before ? el("span", null, f.before) : null, input, f.after ? el("span", null, f.after) : null);
   }
   const opts = f.options(st), v = st[f.key];
   const sel = el("select", { "aria-label": aria }, ...opts.map(([k, l]) => new Option(l, k)));
-  if (f.missing && v === null) sel.prepend(new Option("Nog geen " + f.missing, ""));
-  else if (!opts.some(([k]) => k === String(v))) sel.prepend(new Option(f.missing ? v + " (bestaat niet)" : String(v).replace(".", ",") + "×", String(v)));
+  if (f.missing && v === null) sel.prepend(new Option(tx`Nog geen ${f.missing}`, ""));
+  else if (!opts.some(([k]) => k === String(v))) sel.prepend(new Option(f.missing ? tx`${v} (bestaat niet)` : String(v).replace(".", DEC) + "×", String(v)));
   sel.value = f.missing && v === null ? "" : String(v);
   sel.onchange = () => {
     st[f.key] = macroParse(f, sel.value);
@@ -173,11 +173,11 @@ function macroField(f, st, i) {
 function renderMacroSteps() {
   const { steps } = macroEdit;
   $("mac-rows").replaceChildren(...steps.map((st, i) => {
-    const kind = el("select", { "aria-label": "Stap " + (i + 1) + ": handeling" }, ...MACRO_STEPS.map(([g, list]) =>
+    const kind = el("select", { "aria-label": tx`Stap ${i + 1}: handeling` }, ...MACRO_STEPS.map(([g, list]) =>
       el("optgroup", { label: g }, ...list.map(([k, l]) => new Option(l, k)))));
     kind.value = st.do;
     kind.onchange = () => { steps[i] = macroNewStep(kind.value, st.wait); renderMacroSteps(); };
-    const wait = el("input", { type: "text", class: "mac-num", inputmode: "decimal", "aria-label": "Stap " + (i + 1) + ": wachten (s)", value: String(st.wait || 0).replace(".", ",") });
+    const wait = el("input", { type: "text", class: "mac-num", inputmode: "decimal", "aria-label": tx`Stap ${i + 1}: wachten (s)`, value: String(st.wait || 0).replace(".", DEC) });
     wait.oninput = () => { st.wait = numIn(wait.value.trim() || "0"); };
     const move = (d) => () => { const [x] = steps.splice(i, 1); steps.splice(i + d, 0, x); renderMacroSteps(); };
     return el("tr", null,
@@ -186,23 +186,23 @@ function renderMacroSteps() {
       el("td", null, kind),
       el("td", null, el("div", { class: "mac-fields" }, ...macroDef(st.do)[2].map((f) => macroField(f, st, i)))),
       el("td", { class: "act" },
-        el("button", { type: "button", disabled: i === 0, onclick: move(-1), title: "Stap omhoog", "aria-label": "Stap omhoog" }, "▲"),
-        el("button", { type: "button", disabled: i === steps.length - 1, onclick: move(1), title: "Stap omlaag", "aria-label": "Stap omlaag" }, "▼"),
-        el("button", { type: "button", class: "danger", disabled: steps.length === 1, onclick: () => { steps.splice(i, 1); renderMacroSteps(); }, title: "Stap weghalen", "aria-label": "Stap weghalen" }, "×")));
+        el("button", { type: "button", disabled: i === 0, onclick: move(-1), title: tx("Stap omhoog"), "aria-label": tx("Stap omhoog") }, "▲"),
+        el("button", { type: "button", disabled: i === steps.length - 1, onclick: move(1), title: tx("Stap omlaag"), "aria-label": tx("Stap omlaag") }, "▼"),
+        el("button", { type: "button", class: "danger", disabled: steps.length === 1, onclick: () => { steps.splice(i, 1); renderMacroSteps(); }, title: tx("Stap weghalen"), "aria-label": tx("Stap weghalen") }, "×")));
   }));
 }
 
 /** Controleert het venster. Geeft de uitleg van de eerste fout, of null. */
 function macroProblem(steps) {
   for (const [i, st] of steps.entries()) {
-    const at = "Stap " + (i + 1) + ": ";
+    const at = tx`Stap ${i + 1}: `;
     const bad = (v, max) => !Number.isFinite(v) || v < 0 || v > max;
-    if (bad(st.wait, 3600)) return at + "de wachttijd gaat van 0 tot 3600 seconden.";
+    if (bad(st.wait, 3600)) return tx`${at}de wachttijd gaat van 0 tot 3600 seconden.`;
     for (const f of macroDef(st.do)[2]) {
       const v = st[f.key];
-      if (f.kind === "num" && bad(v, f.max)) return at + f.label.toLowerCase() + " gaat van 0 tot " + f.max + ".";
-      if (f.kind === "text" && !v.trim()) return at + "vul een commando in.";
-      if (f.missing && v === null) return at + "er is nog geen " + f.missing + " in deze show.";
+      if (f.kind === "num" && bad(v, f.max)) return tx`${at + f.label.toLowerCase()} gaat van 0 tot ${f.max}.`;
+      if (f.kind === "text" && !v.trim()) return tx`${at}vul een commando in.`;
+      if (f.missing && v === null) return tx`${at}er is nog geen ${f.missing} in deze show.`;
     }
   }
   return null;
@@ -216,7 +216,7 @@ function saveMacro(id, name) {
   $("macrodlg").close();
 }
 $("mac-save").onclick = () => saveMacro(macroEdit.id, $("mac-name").value);
-$("mac-copy").onclick = () => saveMacro(null, ($("mac-name").value.trim() || "Macro") + " kopie");
+$("mac-copy").onclick = () => saveMacro(null, tx`${$("mac-name").value.trim() || "Macro"} kopie`);
 $("mac-cancel").onclick = () => $("macrodlg").close();
 $("mac-add").onclick = () => {
   macroEdit.steps.push(macroNewStep("go"));
@@ -228,7 +228,7 @@ $("mac-add").onclick = () => {
 $("mac-delete").onclick = async () => {
   const { id } = macroEdit;
   $("macrodlg").close();
-  if (await ask("Macro " + id + " verwijderen?", [{ text: "Een knop op een paneel met deze macro doet dan niets meer. Met Oops haal je hem terug." }], "Verwijderen")) cmd("macro_delete", { id });
+  if (await ask(tx`Macro ${id} verwijderen?`, [{ text: tx("Een knop op een paneel met deze macro doet dan niets meer. Met Oops haal je hem terug.") }], tx("Verwijderen"))) cmd("macro_delete", { id });
 };
 $("pl-macrostop").onclick = () => cmd("macro_stop");
 

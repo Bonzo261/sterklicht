@@ -10,13 +10,14 @@ use std::net::{Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 use sterklicht_control::ltc::LtcMsg;
-use sterklicht_control::ltc_input::{self, AudioInput, LtcInput};
 use sterklicht_control::msc::{self, MscCmd};
 use sterklicht_control::mtc::{MtcMsg, MtcReader, QUARTERS};
 use sterklicht_control::osc::{self, OscArg, OscMsg};
+use sterklicht_control::sound_input::AudioInput;
 use sterklicht_output::timecode::TimecodeListener;
 use sterklicht_show::{Chase, ClockChase, CueNumber, Rate, TimeCode, Trigger};
 use tokio::sync::broadcast;
@@ -29,8 +30,6 @@ use crate::web::{show_msgs, to_json, ServerMsg};
 const TICK: Duration = Duration::from_millis(10);
 /// Zo lang loopt de tijd door als er even niets binnenkomt.
 const HOLD: Duration = Duration::from_millis(300);
-/// Zo lang na het laatste geluid tellen we een ingang als stil.
-const SOUND_HOLD: Duration = Duration::from_secs(1);
 /// Zo lang blijft de MIDI-tijdcode van één apparaat gelden boven die van een ander.
 const PORT_HOLD: Duration = Duration::from_secs(1);
 
@@ -84,29 +83,47 @@ impl Default for TimeSettings {
 impl TimeSettings {
     pub fn check(self) -> Result<Self, String> {
         if self.osc_port < 1024 {
-            return Err("de OSC-poort gaat van 1024 tot 65535".into());
+            return Err(tr(
+                "de OSC-poort gaat van 1024 tot 65535",
+                "the OSC port goes from 1024 to 65535",
+            )
+            .into());
         }
         if self.osc_port == 6454 {
-            return Err("poort 6454 is van Art-Net; kies een andere OSC-poort".into());
+            return Err(tr(
+                "poort 6454 is van Art-Net; kies een andere OSC-poort",
+                "port 6454 belongs to Art-Net; choose another OSC port",
+            )
+            .into());
         }
         if self.msc_device > 111 {
-            return Err("het apparaatnummer gaat van 0 tot 111".into());
+            return Err(tr(
+                "het apparaatnummer gaat van 0 tot 111",
+                "the device number goes from 0 to 111",
+            )
+            .into());
         }
         Ok(self)
     }
 }
 
 /// De eigen tijdcodeklok.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Clock {
     rate: Rate,
     from: TimeCode,
+    #[serde(with = "sterklicht_show::ago::option")]
     since: Option<Instant>,
     /// Telt hoe vaak de klok met de hand ergens op is gezet.
     located: u64,
 }
 
 impl Clock {
+    /// Een kopie om te versturen, geteld vanaf nu.
+    pub fn snapshot(&self, now: Instant) -> Clock {
+        Clock { from: self.position(now), since: self.since.map(|_| now), ..self.clone() }
+    }
+
     pub fn running(&self) -> bool {
         self.since.is_some()
     }
@@ -174,6 +191,10 @@ impl External {
     }
 }
 
+/// Zoveel seconden kijkt een reservecomputer terug naar cues op een tijdstip
+/// als hij het licht overneemt.
+const TAKEOVER_GAP: u32 = 3;
+
 #[derive(Default)]
 struct Inner {
     settings: TimeSettings,
@@ -191,6 +212,8 @@ struct Inner {
     osc_error: Option<String>,
     artnet_error: Option<String>,
     ltc: LtcState,
+    /// Liep deze computer bij de vorige blik nog mee als reserve?
+    was_passive: bool,
 }
 
 /// Hoe het met de geluidsingang gaat.
@@ -268,6 +291,28 @@ impl TimeCtl {
         i.settings.clone()
     }
 
+    /// De geluidsingang waar we LTC op verwachten.
+    pub fn ltc_input(&self) -> Option<String> {
+        let i = self.lock();
+        (i.settings.source == Source::Ltc).then(|| i.settings.ltc_input.clone())
+    }
+
+    /// Moeten de ingangen opnieuw worden opgezocht? Geeft dat één keer door.
+    pub fn take_scan(&self) -> bool {
+        std::mem::take(&mut self.lock().ltc.scan)
+    }
+
+    pub fn set_inputs(&self, inputs: Vec<AudioInput>) {
+        self.lock().ltc.inputs = inputs;
+    }
+
+    /// Hoe het met de LTC-ingang gaat.
+    pub fn ltc_state(&self, sound: bool, error: Option<String>) {
+        let mut i = self.lock();
+        i.ltc.sound = sound;
+        i.ltc.error = error;
+    }
+
     /// Zoekt de geluidsingangen opnieuw op.
     pub fn scan_inputs(&self) {
         self.lock().ltc.scan = true;
@@ -309,6 +354,17 @@ impl TimeCtl {
         let i = &mut *guard;
         let (code, running) = self.now(i, now);
         let mut cmds = Vec::new();
+        // Loopt deze computer mee als reserve, dan start de andere de cues.
+        // Neemt hij het over, dan moet hij de cue vinden die bij de tijd hoort
+        // en een tijdstip inhalen dat precies in de overgang viel.
+        if self.show.passive() {
+            i.chase.forget();
+            i.clock_chase.resume_from(day.saturating_sub(TAKEOVER_GAP));
+            i.record = None;
+            i.was_passive = true;
+            return Vec::new();
+        }
+        let taken_over = std::mem::take(&mut i.was_passive);
         {
             let core = self.show.lock();
             let (cues, current) = (&core.show.cues, core.playback.current());
@@ -318,7 +374,11 @@ impl TimeCtl {
             }
             if !i.settings.follow {
                 i.clock_chase.forget();
-            } else if let Some(n) = i.clock_chase.step(cues, day) {
+            } else if let Some(n) = i.clock_chase.step(cues, day).filter(|n| {
+                // De andere computer had deze cue al gestart.
+                !(taken_over
+                    && current.and_then(|c| cues.cues.get(c)).is_some_and(|c| c.number == *n))
+            }) {
                 cmds.push(ShowCmd::GoTo { number: n.to_string() });
             }
             if let Some(before) = i.record {
@@ -402,7 +462,7 @@ impl TimeCtl {
     }
 
     /// Een LTC-beeld dat op `end` afgelopen was.
-    fn ltc(&self, m: LtcMsg, end: Instant, now: Instant) {
+    pub fn ltc(&self, m: LtcMsg, end: Instant, now: Instant) {
         let (LtcMsg::Running(t) | LtcMsg::Still(t)) = m;
         let running = matches!(m, LtcMsg::Running(_));
         let Some(code) = TimeCode::new(t.h, t.m, t.s, t.f) else { return };
@@ -424,7 +484,10 @@ impl TimeCtl {
         let paused = self.show.lock().playback.paused();
         let (name, cmd) = match &m.cmd {
             MscCmd::Go { list: Some(l), .. } if l != "0" && l != "1" => {
-                return self.report(format!("MSC GO voor cuelijst {l}"), Err(ONE_LIST.into()));
+                return self.report(
+                    tr!("MSC GO voor cuelijst {l}" => "MSC GO for cue list {l}"),
+                    Err(one_list()),
+                );
             }
             MscCmd::Go { cue: Some(n), .. } => {
                 (format!("GO cue {n}"), Some(ShowCmd::GoTo { number: n.clone() }))
@@ -436,7 +499,10 @@ impl TimeCtl {
             MscCmd::Restore => ("RESTORE".into(), Some(ShowCmd::Blackout { on: Some(false) })),
             MscCmd::Reset => ("RESET".into(), Some(ShowCmd::Reset)),
             MscCmd::Other(n) => {
-                return self.report(format!("MSC-opdracht {n}"), Err("niet ondersteund".into()));
+                return self.report(
+                    tr!("MSC-opdracht {n}" => "MSC command {n}"),
+                    Err(tr("niet ondersteund", "not supported").into()),
+                );
             }
         };
         let result = match cmd {
@@ -453,7 +519,7 @@ impl TimeCtl {
             Ok(Some(Order::Cmd(c))) => self.show.apply(*c).map(|c| show_msgs(&self.show, c)),
             Err(e) => Err(e),
         };
-        self.report(format!("OSC {} van {from}", m.addr), result)
+        self.report(tr!("OSC {} van {from}" => "OSC {} from {from}", m.addr), result)
     }
 
     /// Onthoudt het laatste seintje voor Beheer, met de reden als het niet lukte.
@@ -472,7 +538,13 @@ impl TimeCtl {
     }
 }
 
-const ONE_LIST: &str = "alleen de hoofdlijst (1) kan van buitenaf";
+fn one_list() -> String {
+    tr(
+        "alleen de hoofdlijst (1) kan van buitenaf",
+        "only the main list (1) can be controlled externally",
+    )
+    .into()
+}
 
 fn set_trigger(number: CueNumber, trigger: Trigger) -> ShowCmd {
     ShowCmd::EditCue {
@@ -516,12 +588,18 @@ fn osc_order(m: &OscMsg) -> Result<Option<Order>, String> {
     };
     let pressed = number.is_none_or(|n| n > 0.0);
     let cue = |n: &str| n.parse::<CueNumber>().map(Action::Cue);
-    let unknown = || format!("{} bestaat niet", m.addr);
+    let unknown = || tr!("{} bestaat niet" => "{} does not exist", m.addr);
     let action = match parts[..] {
         ["cue"] => match value {
             Some(OscArg::Number(n)) => cue(&n.to_string())?,
             Some(OscArg::Text(t)) => cue(t)?,
-            _ => return Err("welke cue? Bijvoorbeeld /sterklicht/cue/5".into()),
+            _ => {
+                return Err(tr(
+                    "welke cue? Bijvoorbeeld /sterklicht/cue/5",
+                    "which cue? For example /sterklicht/cue/5",
+                )
+                .into())
+            }
         },
         ["cue", n] => cue(n)?,
         ["blackout"] if number.is_some() => {
@@ -576,8 +654,6 @@ pub fn spawn(ctl: TimeCtl, screens: broadcast::Sender<String>) {
     start("tijd", Box::new(move || run_clock(c, tx)));
     let c = ctl.clone();
     start("artnet-tijd", Box::new(move || run_artnet(c)));
-    let c = ctl.clone();
-    start("ltc", Box::new(move || run_ltc(c)));
     start("osc", Box::new(move || run_osc(ctl, screens)));
 }
 
@@ -612,71 +688,13 @@ fn run_artnet(ctl: TimeCtl) {
                 None
             }
             Ok(None) => None,
-            Err(e) => Some(format!("Kan niet luisteren op poort 6454: {e}")),
+            Err(e) => Some(
+                tr!("Kan niet luisteren op poort 6454: {e}" => "Cannot listen on port 6454: {e}"),
+            ),
         };
         let failed = error.is_some();
         ctl.lock().artnet_error = error;
         if failed {
-            thread::sleep(Duration::from_secs(2));
-        }
-    }
-}
-
-fn run_ltc(ctl: TimeCtl) {
-    // De open ingang, met de naam waarmee hij gekozen is.
-    let mut input: Option<(String, LtcInput)> = None;
-    let mut heard: Option<Instant> = None;
-    loop {
-        let (s, scan) = {
-            let mut i = ctl.lock();
-            let on = i.settings.source == Source::Ltc;
-            (i.settings.clone(), on && std::mem::take(&mut i.ltc.scan))
-        };
-        if s.source != Source::Ltc {
-            (input, heard) = (None, None);
-            thread::sleep(Duration::from_millis(300));
-            continue;
-        }
-        if scan {
-            let found = ltc_input::inputs();
-            ctl.lock().ltc.inputs = found;
-        }
-        if input.as_ref().is_some_and(|(id, _)| *id != s.ltc_input) {
-            (input, heard) = (None, None);
-        }
-        let result = match &input {
-            Some((_, open)) => open.poll(Duration::from_millis(200)),
-            None => LtcInput::open(&s.ltc_input).map(|open| {
-                log::info!(
-                    "LTC luistert op {}",
-                    if s.ltc_input.is_empty() { "de standaardingang" } else { &s.ltc_input }
-                );
-                input = Some((s.ltc_input.clone(), open));
-                None
-            }),
-        };
-        let now = Instant::now();
-        if input.as_ref().is_some_and(|(_, open)| open.heard()) {
-            heard = Some(now);
-        }
-        let error = match result {
-            Ok(got) => {
-                if let Some((m, end)) = got {
-                    ctl.ltc(m, end, now);
-                }
-                None
-            }
-            Err(e) => Some(e),
-        };
-        let failed = error.is_some();
-        {
-            let mut i = ctl.lock();
-            i.ltc.sound = !failed && heard.is_some_and(|h| now - h < SOUND_HOLD);
-            i.ltc.error = error;
-        }
-        if failed {
-            // Misschien is het kabeltje eruit: straks opnieuw proberen.
-            input = None;
             thread::sleep(Duration::from_secs(2));
         }
     }
@@ -706,7 +724,7 @@ fn run_osc(ctl: TimeCtl, screens: broadcast::Sender<String>) {
                     socket = Some((s.osc_port, u));
                 }
                 Err(e) => {
-                    let text = format!("Kan niet luisteren op poort {}: {e}", s.osc_port);
+                    let text = tr!("Kan niet luisteren op poort {}: {e}" => "Cannot listen on port {}: {e}", s.osc_port);
                     ctl.lock().osc_error = Some(text);
                     thread::sleep(Duration::from_secs(1));
                 }
@@ -918,7 +936,7 @@ mod tests {
         assert!(!c.show.lock().blackout);
         send(b"\x011\x002");
         assert_eq!(cue(&c), "3");
-        assert_eq!(c.info().last.unwrap(), format!("MSC GO voor cuelijst 2: {ONE_LIST}"));
+        assert_eq!(c.info().last.unwrap(), format!("MSC GO voor cuelijst 2: {}", one_list()));
         send(b"\x0199");
         assert_eq!(c.info().last.unwrap(), "MSC GO cue 99: cue 99 bestaat niet");
     }

@@ -5,11 +5,11 @@ const DECK_COLORS = {
   navy: "#1a2c67", geel: "#ffed00", rood: "#be1919", groen: "#127837", blauw: "#1e5abe",
   oranje: "#d76e00", paars: "#6e2da0", grijs: "#404046", wit: "#ebebeb", zwart: "#000000",
 };
-const DECK_COLOR_NAMES = [["", "Standaardkleur"], ["navy", "Navy"], ["geel", "Geel"], ["rood", "Rood"], ["groen", "Groen"],
-  ["blauw", "Blauw"], ["oranje", "Oranje"], ["paars", "Paars"], ["grijs", "Grijs"], ["wit", "Wit"], ["zwart", "Zwart"]];
+const DECK_COLOR_NAMES = [["", tx("Standaardkleur")], ["navy", "Navy"], ["geel", tx("Geel")], ["rood", tx("Rood")], ["groen", tx("Groen")],
+  ["blauw", tx("Blauw")], ["oranje", tx("Oranje")], ["paars", tx("Paars")], ["grijs", tx("Grijs")], ["wit", tx("Wit")], ["zwart", tx("Zwart")]];
 // Functies die alleen een stand hebben (fader) passen niet op een knop.
 const DECK_SKIP = ["grandmaster", "fxspeed", "subspeed"];
-const DECK_PAGE_FNS = [["pagenext", "Volgende pagina"], ["pageprev", "Vorige pagina"]];
+const DECK_PAGE_FNS = [["pagenext", tx("Volgende pagina")], ["pageprev", tx("Vorige pagina")]];
 
 let deckEditPage = null; // pagina die Beheer toont (null = die op de Stream Deck)
 let deckSel = null;      // knopnummer dat bewerkt wordt
@@ -32,24 +32,24 @@ function deckTitle(k, info, page) {
   const f = k.do;
   let title, sub = "";
   switch (f.fn) {
-    case "pagenext": title = "Pagina"; sub = `${page + 1} / ${info.pages.length} ›`; break;
-    case "pageprev": title = "Pagina"; sub = `‹ ${page + 1} / ${info.pages.length}`; break;
+    case "pagenext": title = tx("Pagina"); sub = `${page + 1} / ${info.pages.length} ›`; break;
+    case "pageprev": title = tx("Pagina"); sub = `‹ ${page + 1} / ${info.pages.length}`; break;
     case "go": title = "GO"; break;
     case "back": title = "BACK"; break;
     case "pause": title = "PAUSE"; break;
-    case "blackout": title = "Black-out"; break;
+    case "blackout": title = tx("Black-out"); break;
     case "sub": {
       const s = ((S.show && S.show.submasters) || []).find((x) => x.id === f.id);
       title = s && s.name ? s.name : `Sub ${f.id}`; if (s && s.name) sub = `Sub ${f.id}`; break;
     }
     case "subgo": {
       const s = ((S.show && S.show.submasters) || []).find((x) => x.id === f.id);
-      title = "GO " + (s && s.name ? s.name : f.id); sub = "Cuelijst-fader " + f.id; break;
+      title = "GO " + (s && s.name ? s.name : f.id); sub = tx`Cuelijst-fader ${f.id}`; break;
     }
-    case "group": title = groupName(f.id); if (title !== `Groep ${f.id}`) sub = `Groep ${f.id}`; break;
+    case "group": title = groupName(f.id); if (title !== tx`Groep ${f.id}`) sub = tx`Groep ${f.id}`; break;
     case "preset": title = presetName(f.id); if (title !== `Preset ${f.id}`) sub = `Preset ${f.id}`; break;
     case "macro": title = macroName(f.id); if (title !== `Macro ${f.id}`) sub = `Macro ${f.id}`; break;
-    case "clear": title = "Wissen"; sub = "Programmer"; break;
+    case "clear": title = tx("Wissen"); sub = "Programmer"; break;
     case "cue": title = "GO " + f.id; sub = cueLabel(String(f.id)); break;
     default: title = bcfFnLabel(f);
   }
@@ -72,17 +72,17 @@ function renderDeck() {
     deckLastPressed = info.pressed;
   }
   let status;
-  if (info.name) status = `Verbonden: ${info.name} (${info.keys} knoppen). Op de Stream Deck staat pagina ${info.page + 1}.`;
+  if (info.name) status = tx`Verbonden: ${info.name} (${info.keys} knoppen). Op de Stream Deck staat pagina ${info.page + 1}.`;
   else if (info.problem) status = info.problem;
-  else status = "Geen Stream Deck gevonden. Sluit hem aan met USB; Sterklicht ziet hem binnen een paar seconden.";
+  else status = tx("Geen Stream Deck gevonden. Sluit hem aan met USB; Sterklicht ziet hem binnen een paar seconden.");
   $("deck-status").textContent = status;
   $("deck-status").classList.toggle("warn", !info.name && !!info.problem);
 
   const tabs = info.pages.map((_, i) => el("button", {
     type: "button", class: i === page ? "on" : "", role: "tab",
     onclick: () => { deckEditPage = i; deckSel = null; send({ type: "deck_page", page: i }); },
-  }, `Pagina ${i + 1}${i === info.page && info.name ? " ●" : ""}`));
-  tabs.push(el("button", { type: "button", class: "add", onclick: () => { deckEditPage = info.pages.length; deckSel = null; send({ type: "deck_add_page" }); } }, "+ Pagina"));
+  }, tx`Pagina ${i + 1}${i === info.page && info.name ? " ●" : ""}`));
+  tabs.push(el("button", { type: "button", class: "add", onclick: () => { deckEditPage = info.pages.length; deckSel = null; send({ type: "deck_add_page" }); } }, tx("+ Pagina")));
   $("deck-pages").replaceChildren(...tabs);
 
   const keys = info.pages[page] || [];
@@ -96,7 +96,7 @@ function renderDeck() {
     btns.push(el("button", {
       type: "button", class: `deck-key${k ? "" : " empty"}${deckSel === i ? " sel" : ""}`,
       style: bg ? `background:${bg};color:${deckFg(bg)}` : "",
-      title: `Knop ${i + 1}: ` + (k ? title.replace("\n", " ") : "leeg"),
+      title: tx`Knop ${i + 1}: ${k ? title.replace("\n", " ") : tx("leeg")}`,
       onclick: () => { deckSel = i; renderDeck(); },
     }, title, sub ? el("small", null, sub) : null));
   }
@@ -114,11 +114,11 @@ function renderDeckEdit(info, page, keys) {
   if (box.hidden) return;
   const k = keys[deckSel] || null;
   const row = Math.floor(deckSel / info.cols) + 1, col = (deckSel % info.cols) + 1;
-  $("deck-edit-name").textContent = `Pagina ${page + 1}, knop ${deckSel + 1} (rij ${row}, kolom ${col})`;
+  $("deck-edit-name").textContent = tx`Pagina ${page + 1}, knop ${deckSel + 1} (rij ${row}, kolom ${col})`;
   const sel = $("deck-fn");
-  sel.replaceChildren(new Option("Leeg (doet niets)", "none"),
+  sel.replaceChildren(new Option(tx("Leeg (doet niets)"), "none"),
     ...DECK_PAGE_FNS.map(([v, l]) => new Option(l, v)),
-    ...MIDI_FNS.filter(([v]) => !DECK_SKIP.includes(v)).map(([v, l]) => new Option(v === "sub" ? "Submaster (vol zolang ingedrukt)" : l, v)));
+    ...MIDI_FNS.filter(([v]) => !DECK_SKIP.includes(v)).map(([v, l]) => new Option(v === "sub" ? tx("Submaster (vol zolang ingedrukt)") : l, v)));
   sel.value = k ? k.do.fn : "none";
   if (k && k.do.id) $("deck-id").value = k.do.id;
   $("deck-label").value = k && k.label ? k.label : "";
@@ -154,13 +154,13 @@ $("deck-remove-page").onclick = async () => {
   const info = S.deck;
   if (!info || info.pages.length <= 1) return;
   const page = Math.min(deckEditPage ?? info.page, info.pages.length - 1);
-  if (await ask(`Pagina ${page + 1} weghalen?`, [{ text: "Alle knoppen op deze pagina gaan weg. De pagina's erna schuiven op." }], "Weghalen")) {
+  if (await ask(tx`Pagina ${page + 1} weghalen?`, [{ text: tx("Alle knoppen op deze pagina gaan weg. De pagina's erna schuiven op.") }], tx("Weghalen"))) {
     deckSel = null; deckEditPage = null;
     send({ type: "deck_remove_page", page });
   }
 };
 $("deck-reset").onclick = async () => {
-  if (await ask("Stream Deck terug naar standaard?", [{ text: "Alle pagina's en eigen knoppen gaan weg; de standaardindeling komt terug." }], "Terugzetten")) {
+  if (await ask(tx("Stream Deck terug naar standaard?"), [{ text: tx("Alle pagina's en eigen knoppen gaan weg; de standaardindeling komt terug.") }], tx("Terugzetten"))) {
     deckSel = null; deckEditPage = null; send({ type: "deck_reset" });
   }
 };

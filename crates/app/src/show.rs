@@ -7,10 +7,13 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use crate::macros::{self, Fade, Fader, Runner};
+use crate::music::BeatClock;
 use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Renderer, CHANNELS};
@@ -62,6 +65,8 @@ pub struct Core {
     pub sub_play: BTreeMap<u32, ListPlayback>,
     /// De eigen tijdcodeklok.
     pub clock: crate::timecode::Clock,
+    /// De maat van de muziek.
+    pub beat: BeatClock,
     /// Lopende macro's.
     pub macros: Runner,
     /// Ongedaan maken en opnieuw doen.
@@ -118,79 +123,94 @@ impl History {
 fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
     use ShowCmd::*;
     let (label, key): (&str, Option<String>) = match cmd {
-        NewShow => ("nieuwe show", None),
-        OpenShow { .. } => ("show openen", None),
-        RestoreBackup { .. } => ("back-up terugzetten", None),
-        Rename { .. } => ("naam van de show", Some("rename".into())),
-        MediaAdd { .. } => ("beeld toevoegen", None),
-        MediaRemove { .. } => ("beeld verwijderen", None),
-        EffectMedia { .. } => ("effect starten", None),
-        ImportOfl { .. } | AddLibraryType { .. } => ("profiel toevoegen", None),
-        RemoveType { .. } => ("profiel verwijderen", None),
-        SaveType { .. } => ("profiel bewaren", None),
-        PatchAdd { .. } => ("patchen", None),
-        PatchUpdate { .. } => ("patch wijzigen", None),
-        PatchRemove { .. } => ("uit de patch halen", None),
-        PatchOptions { .. } => ("omkeren en grenzen", None),
-        PatchSwap { .. } => ("armatuur wisselen", None),
-        StageSize { .. } => ("toneelmaat", Some("stage".into())),
-        RigAdd { .. } => ("ophangpunt toevoegen", None),
-        RigUpdate { position } => ("ophangpunt verplaatsen", Some(format!("rig:{}", position.id))),
-        RigRemove { .. } => ("ophangpunt verwijderen", None),
-        DecorAdd { .. } => ("decor toevoegen", None),
-        DecorUpdate { decor } => ("decor wijzigen", Some(format!("decor:{}", decor.id))),
-        DecorRemove { .. } => ("decor verwijderen", None),
-        Place { fixture, .. } => ("lamp verplaatsen", Some(format!("place:{fixture}"))),
-        PlaceMany { .. } => ("lampen verplaatsen", Some("placemany".into())),
-        Unplace { .. } => ("lampen van het toneel halen", None),
-        Select { .. } | Toggle { .. } | SelectGroup { .. } => ("selectie", Some("select".into())),
-        SelectPixels { .. } => ("pixels kiezen", Some("select".into())),
-        AddStrip { .. } => ("ledstrip maken", None),
-        Command { .. } => ("commando", None),
-        Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
-        SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
-        Aim { .. } => ("richten", Some("aim".into())),
-        Release { .. } => ("loslaten", None),
+        NewShow => (tr("nieuwe show", "new show"), None),
+        OpenShow { .. } => (tr("show openen", "open show"), None),
+        RestoreBackup { .. } => (tr("back-up terugzetten", "restore backup"), None),
+        Rename { .. } => (tr("naam van de show", "name of the show"), Some("rename".into())),
+        MediaAdd { .. } => (tr("beeld toevoegen", "add image"), None),
+        MediaRemove { .. } => (tr("beeld verwijderen", "delete image"), None),
+        EffectMedia { .. } => (tr("effect starten", "start effect"), None),
+        ImportOfl { .. } | AddLibraryType { .. } => (tr("profiel toevoegen", "add profile"), None),
+        RemoveType { .. } => (tr("profiel verwijderen", "delete profile"), None),
+        SaveType { .. } => (tr("profiel bewaren", "save profile"), None),
+        PatchAdd { .. } => (tr("patchen", "patch"), None),
+        PatchUpdate { .. } => (tr("patch wijzigen", "edit patch"), None),
+        PatchRemove { .. } => (tr("uit de patch halen", "remove from patch"), None),
+        PatchOptions { .. } => (tr("omkeren en grenzen", "invert and limits"), None),
+        PatchSwap { .. } => (tr("armatuur wisselen", "swap fixture"), None),
+        StageSize { .. } => (tr("toneelmaat", "stage size"), Some("stage".into())),
+        RigAdd { .. } => (tr("ophangpunt toevoegen", "add hanging position"), None),
+        RigUpdate { position } => (
+            tr("ophangpunt verplaatsen", "move hanging position"),
+            Some(format!("rig:{}", position.id)),
+        ),
+        RigRemove { .. } => (tr("ophangpunt verwijderen", "delete hanging position"), None),
+        DecorAdd { .. } => (tr("decor toevoegen", "add scenery"), None),
+        DecorUpdate { decor } => {
+            (tr("decor wijzigen", "edit scenery"), Some(format!("decor:{}", decor.id)))
+        }
+        DecorRemove { .. } => (tr("decor verwijderen", "delete scenery"), None),
+        Place { fixture, .. } => {
+            (tr("lamp verplaatsen", "move fixture"), Some(format!("place:{fixture}")))
+        }
+        PlaceMany { .. } => (tr("lampen verplaatsen", "move fixtures"), Some("placemany".into())),
+        Unplace { .. } => (tr("lampen van het toneel halen", "remove fixtures from stage"), None),
+        Select { .. } | Toggle { .. } | SelectGroup { .. } => {
+            (tr("selectie", "selection"), Some("select".into()))
+        }
+        SelectPixels { .. } => (tr("pixels kiezen", "choose pixels"), Some("select".into())),
+        AddStrip { .. } => (tr("ledstrip maken", "create LED strip"), None),
+        Command { .. } => (tr("commando", "command"), None),
+        Set { attr, .. } => (tr("waarde", "value"), Some(format!("set:{}", attr.key()))),
+        SetOne { fixture, attr, .. } => {
+            (tr("waarde", "value"), Some(format!("one:{fixture}:{}", attr.key())))
+        }
+        Aim { .. } => (tr("richten", "aim"), Some("aim".into())),
+        Release { .. } => (tr("loslaten", "release"), None),
         MoveInBlack { .. } => ("move in black", Some("mib".into())),
-        Step { .. } => ("volgende lamp", Some("select".into())),
+        Step { .. } => (tr("volgende lamp", "next fixture"), Some("select".into())),
         Fan { attr, .. } => ("fan", Some(format!("fan:{}", attr.key()))),
         Clear => ("clear", None),
         Home => ("home", None),
-        StoreGroup { .. } => ("groep opslaan", None),
-        DeleteGroup { .. } => ("groep verwijderen", None),
-        StorePreset { .. } => ("preset opslaan", None),
-        ApplyPreset { .. } => ("preset toepassen", None),
-        DeletePreset { .. } => ("preset verwijderen", None),
-        Record { .. } => ("cue opnemen", None),
-        Update { .. } => ("cue bijwerken", None),
-        DeleteCue { .. } => ("cue verwijderen", None),
-        CopyCue { .. } => ("cue kopiëren", None),
-        EditCue { .. } => ("cue wijzigen", None),
-        CueRemoveEffect { .. } | SubRemoveEffect { .. } => ("effect weghalen", None),
-        StoreSub { .. } => ("submaster opslaan", None),
-        DeleteSub { .. } => ("submaster verwijderen", None),
-        SubList { .. } => ("cuelijst-fader maken", None),
-        SubGroup { .. } => ("groepsmaster maken", None),
-        SubRecord { .. } => ("cue opnemen op fader", None),
-        SubCueDelete { .. } => ("cue van fader verwijderen", None),
-        SubCueEdit { .. } => ("cue van fader wijzigen", None),
-        Screens { .. } => ("schermindeling", None),
-        EffectStart { .. } => ("effect starten", None),
-        EffectEdit { effect } => ("effect wijzigen", Some(format!("fx:{}", effect.id))),
-        EffectStop { .. } | EffectStopAll => ("effect stoppen", None),
-        EffectAddStep { .. } => ("stap toevoegen", None),
-        EffectRemoveStep { .. } => ("stap weghalen", None),
-        SmokeSettings { .. } => ("rookinstellingen", None),
-        CueSmoke { .. } => ("rook in cue", None),
-        MacroStore { .. } => ("macro bewaren", None),
-        MacroDelete { .. } => ("macro verwijderen", None),
+        StoreGroup { .. } => (tr("groep opslaan", "store group"), None),
+        DeleteGroup { .. } => (tr("groep verwijderen", "delete group"), None),
+        StorePreset { .. } => (tr("preset opslaan", "store preset"), None),
+        ApplyPreset { .. } => (tr("preset toepassen", "apply preset"), None),
+        DeletePreset { .. } => (tr("preset verwijderen", "delete preset"), None),
+        Record { .. } => (tr("cue opnemen", "record cue"), None),
+        Update { .. } => (tr("cue bijwerken", "update cue"), None),
+        DeleteCue { .. } => (tr("cue verwijderen", "delete cue"), None),
+        CopyCue { .. } => (tr("cue kopiëren", "copy cue"), None),
+        EditCue { .. } => (tr("cue wijzigen", "edit cue"), None),
+        CueRemoveEffect { .. } | SubRemoveEffect { .. } => {
+            (tr("effect weghalen", "remove effect"), None)
+        }
+        StoreSub { .. } => (tr("submaster opslaan", "store submaster"), None),
+        DeleteSub { .. } => (tr("submaster verwijderen", "delete submaster"), None),
+        SubList { .. } => (tr("cuelijst-fader maken", "create cue list fader"), None),
+        SubGroup { .. } => (tr("groepsmaster maken", "create group master"), None),
+        SubRecord { .. } => (tr("cue opnemen op fader", "record cue on fader"), None),
+        SubCueDelete { .. } => (tr("cue van fader verwijderen", "delete cue from fader"), None),
+        SubCueEdit { .. } => (tr("cue van fader wijzigen", "edit cue on fader"), None),
+        Screens { .. } => (tr("schermindeling", "screen layout"), None),
+        EffectStart { .. } => (tr("effect starten", "start effect"), None),
+        EffectEdit { effect } => {
+            (tr("effect wijzigen", "edit effect"), Some(format!("fx:{}", effect.id)))
+        }
+        EffectStop { .. } | EffectStopAll => (tr("effect stoppen", "stop effect"), None),
+        EffectAddStep { .. } => (tr("stap toevoegen", "add step"), None),
+        EffectRemoveStep { .. } => (tr("stap weghalen", "remove step"), None),
+        SmokeSettings { .. } => (tr("rookinstellingen", "smoke settings"), None),
+        CueSmoke { .. } => (tr("rook in cue", "smoke in cue"), None),
+        MacroStore { .. } => (tr("macro bewaren", "save macro"), None),
+        MacroDelete { .. } => (tr("macro verwijderen", "delete macro"), None),
         _ => return None,
     };
     Some((label.to_string(), key))
 }
 
 /// Een lopend effect met zijn eigen klok.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EffectRun {
     pub effect: Effect,
     /// Hoeveel rondjes al gedraaid (loopt door bij een andere snelheid).
@@ -201,12 +221,48 @@ pub struct EffectRun {
     pub stopping: bool,
     /// Extra schaal (de stand van een submasterfader).
     scale: f64,
+    /// Loopt op de maat; sinds welke tel, als hij niet op de 1 begint.
+    #[serde(default)]
+    synced: bool,
+    #[serde(default)]
+    start: Option<BeatStart>,
+}
+
+/// Een stappen-chase begint bij zijn eerste stap, ook halverwege de maat.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct BeatStart {
+    at: f64,
+    /// De 1 die toen gold.
+    one: u64,
+}
+
+impl EffectRun {
+    /// Zet het rondje op de plek die bij de maat hoort. `pos` is het aantal
+    /// tellen tot nu.
+    fn on_beat(&mut self, beats: f64, beat: &BeatClock, pos: f64, speed: f64) {
+        // Anders dan op de maat kan niet: alleen half zo snel, dubbel, enzovoort.
+        let beats = beats / speed.log2().round().exp2();
+        let once = self.effect.once();
+        if !self.synced {
+            self.synced = true;
+            let every = if once { 1.0 } else { beats };
+            self.start = matches!(self.effect.kind, effect::Kind::Steps { .. }).then(|| {
+                let from = pos - beat.one();
+                BeatStart { at: beat.one() + (from / every).round() * every, one: beat.ones() }
+            });
+        }
+        // Tikt iemand de 1, dan begint alles daar opnieuw.
+        let start = self.start.filter(|s| once || s.one == beat.ones());
+        let from = start.map_or(beat.one(), |s| s.at);
+        self.phase = (pos - from) / beats + self.effect.beat_offset();
+    }
 }
 
 /// Alle lopende effecten.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Effects {
     pub runs: Vec<EffectRun>,
+    #[serde(with = "sterklicht_show::ago::option")]
     last: Option<Instant>,
 }
 
@@ -223,7 +279,15 @@ impl Effects {
 
     fn push(&mut self, effect: Effect, instant: bool) {
         let amount = if instant || effect.fade <= 0.0 { 1.0 } else { 0.0 };
-        self.runs.push(EffectRun { effect, phase: 0.0, amount, stopping: false, scale: 1.0 });
+        self.runs.push(EffectRun {
+            effect,
+            phase: 0.0,
+            amount,
+            stopping: false,
+            scale: 1.0,
+            synced: false,
+            start: None,
+        });
     }
 
     /// Laat de lopende effecten een lijst volgen (op id): nieuwe beginnen,
@@ -274,9 +338,14 @@ impl Effects {
             .runs
             .iter_mut()
             .find(|r| r.effect.id == effect.id && !r.stopping)
-            .ok_or("dat effect loopt niet meer")?;
+            .ok_or(tr("dat effect loopt niet meer", "that effect is no longer running"))?;
         run.effect = effect;
         Ok(())
+    }
+
+    /// Loopt er een effect op de maat?
+    pub fn on_beat(&self) -> bool {
+        self.runs.iter().any(|r| r.effect.beats.is_some())
     }
 
     pub fn stop(&mut self, id: u32) {
@@ -293,7 +362,8 @@ impl Effects {
 
     /// Klok vooruit: fase en aanzwellen/wegzakken. `speed` geeft per effect-id
     /// een extra snelheid (fader of draaiknop).
-    fn advance(&mut self, now: Instant, speed: &dyn Fn(u32) -> f64) {
+    fn advance(&mut self, now: Instant, beat: &BeatClock, speed: &dyn Fn(u32) -> f64) {
+        let pos = beat.position(now);
         let dt = match self.last {
             Some(t) if now > t => (now - t).min(Duration::from_secs(1)).as_secs_f64(),
             Some(_) => 0.0,
@@ -303,7 +373,14 @@ impl Effects {
             self.last = Some(now);
         }
         for r in &mut self.runs {
-            r.phase += dt * r.effect.bpm / 60.0 * speed(r.effect.id);
+            let speed = speed(r.effect.id);
+            match r.effect.beats {
+                Some(b) => r.on_beat(b, beat, pos, speed),
+                None => {
+                    r.synced = false;
+                    r.phase += dt * r.effect.bpm / 60.0 * speed;
+                }
+            }
             let target = if r.stopping { 0.0 } else { 1.0 };
             let step = if r.effect.fade > 0.0 { dt / r.effect.fade } else { 1.0 };
             r.amount = if r.amount < target {
@@ -325,6 +402,30 @@ impl Effects {
             })
             .collect()
     }
+}
+
+/// De stand van het afspelen en de bediening, zonder de show zelf: alles wat
+/// een reservecomputer nodig heeft om op dit punt verder te gaan.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Live {
+    programmer: Programmer,
+    playback: Playback,
+    sub_levels: BTreeMap<u32, u16>,
+    grandmaster: u16,
+    blackout: bool,
+    check: Check,
+    blind: bool,
+    effects: Effects,
+    cue_fx: Effects,
+    sub_fx: Effects,
+    smoke: Smoke,
+    fx_speed: f64,
+    sub_speed: BTreeMap<u32, f64>,
+    sub_play: BTreeMap<u32, ListPlayback>,
+    clock: crate::timecode::Clock,
+    beat: Option<BeatClock>,
+    macros: Runner,
 }
 
 /// Lampen stellen (richten): de gekozen lampen vol in open wit, moving heads
@@ -401,6 +502,7 @@ impl Core {
             sub_speed: BTreeMap::new(),
             sub_play: BTreeMap::new(),
             clock: Default::default(),
+            beat: BeatClock::new(Instant::now()),
             macros: Runner::default(),
             history: History::default(),
         };
@@ -411,6 +513,53 @@ impl Core {
             }
         }
         core
+    }
+
+    /// De stand van nu, voor een andere computer.
+    pub fn live(&self, now: Instant) -> Live {
+        Live {
+            programmer: self.programmer.clone(),
+            playback: self.playback.snapshot(),
+            sub_levels: self.sub_levels.clone(),
+            grandmaster: self.grandmaster,
+            blackout: self.blackout,
+            check: self.check.clone(),
+            blind: self.blind,
+            effects: self.effects.clone(),
+            cue_fx: self.cue_fx.clone(),
+            sub_fx: self.sub_fx.clone(),
+            smoke: self.smoke.snapshot(now),
+            fx_speed: self.fx_speed,
+            sub_speed: self.sub_speed.clone(),
+            sub_play: self.sub_play.clone(),
+            clock: self.clock.snapshot(now),
+            beat: Some(self.beat.snapshot(now)),
+            macros: self.macros.clone(),
+        }
+    }
+
+    /// Neemt de stand van een andere computer over (die dezelfde show heeft).
+    fn set_live(&mut self, live: Live) {
+        self.programmer = live.programmer;
+        self.playback.adopt(live.playback);
+        self.sub_levels = live.sub_levels;
+        self.grandmaster = live.grandmaster;
+        self.blackout = live.blackout;
+        self.check = live.check;
+        self.blind = live.blind;
+        self.effects = live.effects;
+        self.cue_fx = live.cue_fx;
+        self.sub_fx = live.sub_fx;
+        self.smoke = live.smoke;
+        self.fx_speed = live.fx_speed;
+        self.sub_speed = live.sub_speed;
+        self.sub_play = live.sub_play;
+        self.clock = live.clock;
+        if let Some(b) = live.beat {
+            self.beat.adopt(b);
+        }
+        self.macros = live.macros;
+        self.show.active_cue = self.playback.status(&self.show, Instant::now()).current;
     }
 
     /// Alle waarden zoals ze nu naar buiten gaan: cuelijst, submasters,
@@ -434,6 +583,7 @@ impl Core {
             fx_speed,
             sub_speed,
             sub_play,
+            beat,
             ..
         } = self;
         let fx_speed = *fx_speed;
@@ -452,7 +602,7 @@ impl Core {
             cue_fx.follow(&wanted, false);
             *cue_fx_for = Some(at);
         }
-        cue_fx.advance(now, &|_| fx_speed);
+        cue_fx.advance(now, beat, &|_| fx_speed);
         effect::apply(show, &mut pb, &cue_fx.running());
         apply_submasters(
             &mut pb,
@@ -497,10 +647,12 @@ impl Core {
                 r.scale = *v;
             }
         }
-        sub_fx.advance(now, &|id| fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0));
+        sub_fx.advance(now, beat, &|id| {
+            fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0)
+        });
         effect::apply(show, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
-        effects.advance(now, &|_| fx_speed);
+        effects.advance(now, beat, &|_| fx_speed);
         // Blind: programmer, zijn effecten en highlight blijven van het toneel af.
         let mut out = if *blind { pb } else { combine(&pb, &prog) };
         if !*blind {
@@ -597,6 +749,7 @@ fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
 pub struct ShowRenderer {
     core: SharedCore,
     frames: SharedFrames,
+    duty: Arc<Duty>,
 }
 
 /// De laatste DMX-frames zoals ze echt naar buiten gingen (voor het uitvoerscherm).
@@ -614,6 +767,7 @@ impl Renderer for ShowRenderer {
             last.clear();
             last.extend_from_slice(frames);
         }
+        self.duty.frames.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -962,6 +1116,9 @@ pub enum ShowCmd {
     TcLocate {
         at: sterklicht_show::TimeCode,
     },
+    /// Meetikken met de muziek. De eerste tik is de 1 van de maat, vanaf vier
+    /// tikken geldt ook het tempo.
+    BeatTap,
     /// Move in Black aan of uit, met wachttijd en duur (seconden).
     MoveInBlack {
         on: bool,
@@ -1104,9 +1261,21 @@ const MASTERS: Changed = Changed { show: false, programmer: false, playback: fal
 /// Niets om te sturen (de rookstand gaat elke 100 ms mee).
 const NONE: Changed = Changed { show: false, programmer: false, playback: false, masters: false };
 
+/// Heeft deze computer het licht, of loopt hij mee met een andere?
+#[derive(Debug, Default)]
+pub struct Duty {
+    /// Loopt mee: bediening doet hier niets.
+    passive: AtomicBool,
+    /// Telt de uitgerekende frames: zo zie je dat de uitvoerlus nog leeft.
+    frames: AtomicU64,
+    /// Wanneer hier voor het laatst iets is bediend.
+    operated: Mutex<Option<Instant>>,
+}
+
 /// De show met opslag.
 #[derive(Clone)]
 pub struct ShowControl {
+    duty: Arc<Duty>,
     pub core: SharedCore,
     /// Wat er bij het laatste frame naar buiten ging.
     pub frames: SharedFrames,
@@ -1127,7 +1296,7 @@ pub fn load(path: Option<&PathBuf>) -> (Show, Option<String>) {
     match load_with_backup(path) {
         Ok((s, warning)) => (s, warning),
         Err(e) => {
-            let msg = format!("Show kon niet worden geopend ({e}); een nieuwe show is gestart");
+            let msg = tr!("Show kon niet worden geopend ({e}); een nieuwe show is gestart" => "The show could not be opened ({e}); a new show was started");
             // De kapotte show bewaren, zodat hij niet wordt overschreven.
             let _ = std::fs::copy(path, path.with_extension("json.kapot"));
             (Show::default(), Some(msg))
@@ -1142,6 +1311,7 @@ fn number(s: &str) -> Result<CueNumber, String> {
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
         Self {
+            duty: Arc::default(),
             core: Arc::new(Mutex::new(Core::new(show))),
             frames: Arc::new(Mutex::new(Vec::new())),
             path,
@@ -1151,7 +1321,67 @@ impl ShowControl {
 
     /// De renderer voor de uitvoerlus.
     pub fn renderer(&self) -> ShowRenderer {
-        ShowRenderer { core: self.core.clone(), frames: self.frames.clone() }
+        ShowRenderer {
+            core: self.core.clone(),
+            frames: self.frames.clone(),
+            duty: self.duty.clone(),
+        }
+    }
+
+    /// Loopt deze computer mee met een andere, die het licht heeft?
+    pub fn passive(&self) -> bool {
+        self.duty.passive.load(Ordering::SeqCst)
+    }
+
+    /// Als [`Self::passive`], met de uitleg voor op het scherm.
+    pub fn check_active(&self) -> Result<(), String> {
+        if self.passive() {
+            Err(tr("Deze computer loopt mee met de andere en bedient nu niets. Neem eerst het licht over (Beheer › Reservecomputer).", "This computer is following the other one and cannot operate anything now. Take over the light first (Settings › Backup computer).").into())
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn set_passive(&self, on: bool) {
+        self.duty.passive.store(on, Ordering::SeqCst);
+    }
+
+    /// Aantal uitgerekende frames sinds het starten.
+    pub fn frame_count(&self) -> u64 {
+        self.duty.frames.load(Ordering::Relaxed)
+    }
+
+    /// Hoeveel seconden geleden hier iets is bediend, als dat na `since` was.
+    pub fn operated_since(&self, since: Instant) -> Option<f64> {
+        let at = self.duty.operated.lock().ok().and_then(|o| *o)?;
+        (at > since).then(|| sterklicht_show::ago::seconds(at))
+    }
+
+    /// Iemand haalde het licht met de hand hierheen: dat telt als bedienen.
+    pub fn mark_operated(&self) {
+        if let Ok(mut o) = self.duty.operated.lock() {
+            *o = Some(Instant::now());
+        }
+    }
+
+    /// Neemt show en stand over van de computer die het licht heeft. Een nieuwe
+    /// show wordt meteen bewaard, zodat hij ook na een herstart hier staat.
+    pub fn follow(&self, show: Option<Show>, live: Option<Live>) {
+        let mut core = self.lock();
+        let new_show = show.is_some();
+        if let Some(s) = show {
+            core.show = s;
+            core.rev += 1;
+            core.cue_fx_for = None;
+            // Ongedaan maken zou hier een andere show terughalen.
+            core.history = History::default();
+        }
+        if let Some(l) = live {
+            core.set_live(l);
+        }
+        if new_show {
+            self.save(&mut core);
+        }
     }
 
     /// De DMX-waarden van het laatste frame, per universe (leeg als de uitvoer nog niet liep).
@@ -1166,11 +1396,11 @@ impl ShowControl {
 
     fn backup_file(&self, name: &str) -> Result<PathBuf, String> {
         if name.contains(['/', '\\']) || name.contains("..") || !name.ends_with(".json") {
-            return Err("ongeldige naam".into());
+            return Err(tr("ongeldige naam", "invalid name").into());
         }
-        let path = self.backup_dir().ok_or("geen back-upmap")?.join(name);
+        let path = self.backup_dir().ok_or(tr("geen back-upmap", "no backup folder"))?.join(name);
         if !path.exists() {
-            return Err(format!("back-up {name} bestaat niet"));
+            return Err(tr!("back-up {name} bestaat niet" => "backup {name} does not exist"));
         }
         Ok(path)
     }
@@ -1230,7 +1460,9 @@ impl ShowControl {
         if let Some(path) = &self.path {
             if let Err(e) = core.show.save(path) {
                 log::warn!("Show niet opgeslagen: {e}");
-                core.message = Some(format!("Let op: show niet opgeslagen ({e})"));
+                core.message = Some(
+                    tr!("Let op: show niet opgeslagen ({e})" => "Warning: show not saved ({e})"),
+                );
             }
         }
     }
@@ -1241,10 +1473,12 @@ impl ShowControl {
     }
 
     fn apply_at(&self, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
+        self.check_active()?;
         let mut guard = self.lock();
         let core = &mut *guard;
         let started = matches!(cmd, ShowCmd::MacroRun { .. });
         let changed = self.apply_core(core, cmd, now, None)?;
+        self.mark_operated();
         // Stappen zonder wachttijd gaan meteen.
         Ok(if started { changed.or(self.run_macros(core, now)) } else { changed })
     }
@@ -1308,6 +1542,10 @@ impl ShowControl {
         if !core.macros.busy() {
             return Default::default();
         }
+        // De computer die het licht heeft, voert de stappen uit.
+        if self.passive() {
+            return (Changed::default(), Vec::new(), core.macros.status(now));
+        }
         let changed = self.run_macros(core, now);
         (changed, std::mem::take(&mut core.macros.errors), core.macros.status(now))
     }
@@ -1318,7 +1556,7 @@ impl ShowControl {
             match self.macro_step(core, &due, now) {
                 Ok(c) => changed = changed.or(c),
                 Err(e) => {
-                    let text = format!("Macro \"{}\", stap {}: {e}", due.name, due.number);
+                    let text = tr!("Macro \"{}\", stap {}: {e}" => "Macro \"{}\", step {}: {e}", due.name, due.number);
                     log::warn!("{text}");
                     core.macros.errors.push(text);
                 }
@@ -1353,7 +1591,9 @@ impl ShowControl {
         let cmd = match due.step.action.clone() {
             MacroAction::Sub { id, level, fade } => {
                 if core.show.submasters.get(id).is_none() {
-                    return Err(format!("submaster {id} bestaat niet"));
+                    return Err(
+                        tr!("submaster {id} bestaat niet" => "submaster {id} does not exist"),
+                    );
                 }
                 if fade > 0.0 {
                     let from = core.sub_level(id);
@@ -1397,9 +1637,9 @@ impl ShowControl {
         let h = &mut core.history;
         let step = if undo { h.undo.pop() } else { h.redo.pop() };
         let step = step.ok_or(if undo {
-            "niets om ongedaan te maken"
+            tr("niets om ongedaan te maken", "nothing to undo")
         } else {
-            "niets om opnieuw te doen"
+            tr("niets om opnieuw te doen", "nothing to redo")
         })?;
         let active = core.playback.status(&core.show, now).current;
         let label = step.label.clone();
@@ -1417,8 +1657,11 @@ impl ShowControl {
         }
         h.last = None;
         core.show.active_cue = active;
-        core.message =
-            Some(if undo { format!("Ongedaan: {label}") } else { format!("Opnieuw: {label}") });
+        core.message = Some(if undo {
+            tr!("Ongedaan: {label}" => "Undone: {label}")
+        } else {
+            tr!("Opnieuw: {label}" => "Redone: {label}")
+        });
         Ok(SHOW)
     }
 
@@ -1444,6 +1687,7 @@ impl ShowControl {
             sub_speed,
             sub_play,
             clock,
+            beat,
             macros,
             history: _,
         } = core;
@@ -1501,7 +1745,7 @@ impl ShowControl {
                 t.name = t.name.trim().to_string();
                 t.manufacturer = t.manufacturer.trim().to_string();
                 if t.manufacturer.is_empty() {
-                    t.manufacturer = "Eigen".into();
+                    t.manufacturer = tr("Eigen", "Own").into();
                 }
                 for m in &mut t.modes {
                     m.name = m.name.trim().to_string();
@@ -1513,7 +1757,11 @@ impl ShowControl {
                 t.check()?;
                 t.key = match key {
                     Some(k) if k.starts_with("sterklicht/") => {
-                        return Err("ingebouwde typen kun je niet wijzigen; maak een kopie".into())
+                        return Err(tr(
+                            "ingebouwde typen kun je niet wijzigen; maak een kopie",
+                            "built-in types cannot be edited; make a copy",
+                        )
+                        .into())
                     }
                     Some(k) => k,
                     None => {
@@ -1537,10 +1785,13 @@ impl ShowControl {
                 for f in users {
                     if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
                         show.patch = before;
-                        return Err(format!("armatuur {} past niet meer: {e}", f.number));
+                        return Err(
+                            tr!("armatuur {} past niet meer: {e}" => "fixture {} no longer fits: {e}", f.number),
+                        );
                     }
                 }
-                *message = Some(format!("Armatuur \"{name}\" opgeslagen"));
+                *message =
+                    Some(tr!("Armatuur \"{name}\" opgeslagen" => "Fixture \"{name}\" saved"));
                 SHOW
             }
             ShowCmd::RemoveType { key } => {
@@ -1549,7 +1800,11 @@ impl ShowControl {
             }
             ShowCmd::PatchAdd { fixture, count } => {
                 if count > 512 {
-                    return Err("maximaal 512 armaturen tegelijk".into());
+                    return Err(tr(
+                        "maximaal 512 armaturen tegelijk",
+                        "at most 512 fixtures at once",
+                    )
+                    .into());
                 }
                 show.patch.add_many(fixture, count, universes)?;
                 SHOW
@@ -1557,11 +1812,17 @@ impl ShowControl {
             ShowCmd::PatchOptions { fixtures, options } => {
                 options.check()?;
                 if fixtures.is_empty() {
-                    return Err("kies eerst een of meer armaturen".into());
+                    return Err(tr(
+                        "kies eerst een of meer armaturen",
+                        "choose one or more fixtures first",
+                    )
+                    .into());
                 }
                 for n in &fixtures {
                     if show.patch.get(*n).is_none() {
-                        return Err(format!("armatuur {n} bestaat niet"));
+                        return Err(
+                            tr!("armatuur {n} bestaat niet" => "fixture {n} does not exist"),
+                        );
                     }
                 }
                 for f in show.patch.fixtures.iter_mut().filter(|f| fixtures.contains(&f.number)) {
@@ -1590,20 +1851,24 @@ impl ShowControl {
                 nums.sort_unstable();
                 nums.dedup();
                 if nums.is_empty() {
-                    return Err("kies eerst een of meer armaturen".into());
+                    return Err(tr(
+                        "kies eerst een of meer armaturen",
+                        "choose one or more fixtures first",
+                    )
+                    .into());
                 }
-                let kind = show
-                    .patch
-                    .kind(&type_key)
-                    .ok_or_else(|| format!("onbekend type \"{type_key}\""))?;
+                let kind = show.patch.kind(&type_key).ok_or_else(
+                    || tr!("onbekend type \"{type_key}\"" => "unknown type \"{type_key}\""),
+                )?;
                 let new = kind
                     .mode(&mode)
-                    .ok_or_else(|| format!("{} heeft geen modus \"{mode}\"", kind.name))?
+                    .ok_or_else(|| tr!("{} heeft geen modus \"{mode}\"" => "{} has no mode \"{mode}\"", kind.name))?
                     .clone();
                 let mut olds = Vec::new();
                 for n in &nums {
-                    let r =
-                        show.patch.get(*n).ok_or_else(|| format!("armatuur {n} bestaat niet"))?;
+                    let r = show.patch.get(*n).ok_or_else(
+                        || tr!("armatuur {n} bestaat niet" => "fixture {n} does not exist"),
+                    )?;
                     olds.push((*n, r.mode.clone()));
                 }
                 let mut trial = show.patch.clone();
@@ -1626,7 +1891,7 @@ impl ShowControl {
                     let f = trial.fixtures.iter().find(|f| f.number == *n).expect("bestaat");
                     trial
                         .check(f, universes, Some(*n))
-                        .map_err(|e| format!("armatuur {n}: {e}"))?;
+                        .map_err(|e| tr!("armatuur {n}: {e}" => "fixture {n}: {e}"))?;
                 }
                 show.patch = trial;
                 let mut st = sterklicht_show::SwapStats::default();
@@ -1666,14 +1931,18 @@ impl ShowControl {
             }
             ShowCmd::Place { fixture, place } => {
                 if show.patch.get(fixture).is_none() {
-                    return Err(format!("armatuur {fixture} bestaat niet"));
+                    return Err(
+                        tr!("armatuur {fixture} bestaat niet" => "fixture {fixture} does not exist"),
+                    );
                 }
                 show.stage.place(fixture, place)?;
                 SHOW
             }
             ShowCmd::PlaceMany { places } => {
                 if let Some(p) = places.iter().find(|p| show.patch.get(p.fixture).is_none()) {
-                    return Err(format!("armatuur {} bestaat niet", p.fixture));
+                    return Err(
+                        tr!("armatuur {} bestaat niet" => "fixture {} does not exist", p.fixture),
+                    );
                 }
                 let mut stage = show.stage.clone();
                 for p in places {
@@ -1715,17 +1984,19 @@ impl ShowControl {
             }
             ShowCmd::Set { attr, value } => {
                 if programmer.selection.is_empty() {
-                    return Err("selecteer eerst armaturen".into());
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
                 }
                 if programmer.set(show, &attr, Value::Raw(value)) == 0 {
-                    return Err(format!("de selectie heeft geen {}", attr.label().to_lowercase()));
+                    return Err(
+                        tr!("de selectie heeft geen {}" => "the selection has no {}", attr.label().to_lowercase()),
+                    );
                 }
                 PROG
             }
             ShowCmd::SetOne { fixture, attr, value } => {
                 if !programmer.set_one(show, fixture, &attr, Value::Raw(value)) {
-                    return Err(format!(
-                        "armatuur {fixture} heeft geen {}",
+                    return Err(tr!(
+                        "armatuur {fixture} heeft geen {}" => "fixture {fixture} has no {}",
                         attr.label().to_lowercase()
                     ));
                 }
@@ -1739,7 +2010,9 @@ impl ShowControl {
                     })
                 };
                 if let Some(a) = aims.iter().find(|a| !moves(a.fixture)) {
-                    return Err(format!("armatuur {} heeft geen pan en tilt", a.fixture));
+                    return Err(
+                        tr!("armatuur {} heeft geen pan en tilt" => "fixture {} has no pan and tilt", a.fixture),
+                    );
                 }
                 for a in aims {
                     programmer.set_one(show, a.fixture, &Attribute::Pan, Value::Raw(a.pan));
@@ -1754,7 +2027,11 @@ impl ShowControl {
             ShowCmd::MoveInBlack { on, delay, fade } => {
                 for v in [delay, fade].into_iter().flatten() {
                     if !v.is_finite() || !(0.0..=60.0).contains(&v) {
-                        return Err("tijden voor Move in Black: 0 tot 60 seconden".into());
+                        return Err(tr(
+                            "tijden voor Move in Black: 0 tot 60 seconden",
+                            "times for Move in Black: 0 to 60 seconds",
+                        )
+                        .into());
                     }
                 }
                 show.mib.on = on;
@@ -1768,7 +2045,7 @@ impl ShowControl {
             }
             ShowCmd::Step { dir } => {
                 if programmer.selection.is_empty() {
-                    return Err("selecteer eerst armaturen".into());
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
                 }
                 programmer.step(dir);
                 PROG
@@ -1783,17 +2060,19 @@ impl ShowControl {
             }
             ShowCmd::Fan { attr, from, to } => {
                 if programmer.selection.is_empty() {
-                    return Err("selecteer eerst armaturen".into());
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
                 }
                 if programmer.fan(show, &attr, from, to) == 0 {
-                    return Err(format!("de selectie heeft geen {}", attr.label().to_lowercase()));
+                    return Err(
+                        tr!("de selectie heeft geen {}" => "the selection has no {}", attr.label().to_lowercase()),
+                    );
                 }
                 PROG
             }
             ShowCmd::Clear => {
                 programmer.clear();
                 effects.stop_all();
-                *message = Some("Programmer leeg".into());
+                *message = Some(tr("Programmer leeg", "Programmer cleared").into());
                 PROG
             }
             ShowCmd::Home => {
@@ -1803,12 +2082,14 @@ impl ShowControl {
             ShowCmd::StoreGroup { id, name } => {
                 let id = id.unwrap_or_else(|| show.palettes.next_group_id());
                 show.palettes.store_group(id, name, programmer.selection.clone())?;
-                *message = Some(format!("Groep {id} opgeslagen"));
+                *message = Some(tr!("Groep {id} opgeslagen" => "Group {id} stored"));
                 SHOW
             }
             ShowCmd::SelectGroup { id } => {
-                let g =
-                    show.palettes.group(id).ok_or_else(|| format!("groep {id} bestaat niet"))?;
+                let g = show
+                    .palettes
+                    .group(id)
+                    .ok_or_else(|| tr!("groep {id} bestaat niet" => "group {id} does not exist"))?;
                 let list = g.fixtures.clone();
                 programmer.select(show, &list);
                 PROG
@@ -1821,25 +2102,32 @@ impl ShowControl {
                 let id = id.unwrap_or_else(|| show.palettes.next_preset_id());
                 let levels = programmer.levels_for(show, kind);
                 show.palettes.store_preset(id, name, kind, levels, merge)?;
-                *message = Some(format!("{}-preset {id} opgeslagen", kind.label()));
+                *message =
+                    Some(tr!("{}-preset {id} opgeslagen" => "{} preset {id} stored", kind.label()));
                 SHOW
             }
             ShowCmd::ApplyPreset { id } => {
                 if programmer.selection.is_empty() {
-                    return Err("selecteer eerst armaturen".into());
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
                 }
                 programmer.apply_preset(show, id)?;
                 PROG
             }
             ShowCmd::DeletePreset { id } => {
                 if let Some(n) = show.cues.uses_preset(id) {
-                    return Err(format!("preset {id} wordt nog gebruikt in cue {n}"));
+                    return Err(
+                        tr!("preset {id} wordt nog gebruikt in cue {n}" => "preset {id} is still used in cue {n}"),
+                    );
                 }
                 if let Some(n) = show.submasters.uses_preset(id) {
-                    return Err(format!("preset {id} wordt nog gebruikt in submaster {n}"));
+                    return Err(
+                        tr!("preset {id} wordt nog gebruikt in submaster {n}" => "preset {id} is still used in submaster {n}"),
+                    );
                 }
                 if show.palettes.preset_used_in(id, &programmer.values) {
-                    return Err(format!("preset {id} staat nog in de programmer"));
+                    return Err(
+                        tr!("preset {id} staat nog in de programmer" => "preset {id} is still in the programmer"),
+                    );
                 }
                 show.palettes.presets.retain(|p| p.id != id);
                 SHOW
@@ -1847,7 +2135,11 @@ impl ShowControl {
             ShowCmd::Record { number, mode } => {
                 let fx = effects.active();
                 if programmer.is_empty() && fx.is_empty() {
-                    return Err("de programmer is leeg; zet eerst iets klaar".into());
+                    return Err(tr(
+                        "de programmer is leeg; zet eerst iets klaar",
+                        "the programmer is empty; set something up first",
+                    )
+                    .into());
                 }
                 let current = playback.status(show, now).current;
                 let n = match number.filter(|s| !s.trim().is_empty()) {
@@ -1871,26 +2163,30 @@ impl ShowControl {
                 if *blind {
                     // Blind: het toneel blijft zoals het was.
                     effects.stop_all();
-                    *message = Some(format!("Cue {n} blind opgeslagen"));
+                    *message = Some(tr!("Cue {n} blind opgeslagen" => "Cue {n} recorded blind"));
                 } else {
                     cue_fx.adopt(effects);
                     // Direct naar de nieuwe cue, zodat het toneel er hetzelfde uitziet.
                     show.active_cue = Some(n);
-                    *message = Some(format!("Cue {n} opgeslagen"));
+                    *message = Some(tr!("Cue {n} opgeslagen" => "Cue {n} recorded"));
                 }
                 SHOW
             }
             ShowCmd::Update { number, mode } => {
                 let fx = effects.active();
                 if programmer.is_empty() && fx.is_empty() {
-                    return Err("de programmer is leeg; er is niets om bij te werken".into());
+                    return Err(tr(
+                        "de programmer is leeg; er is niets om bij te werken",
+                        "the programmer is empty; there is nothing to update",
+                    )
+                    .into());
                 }
                 let n = match number.filter(|s| !s.trim().is_empty()) {
                     Some(s) => self::number(&s)?,
-                    None => playback
-                        .status(show, now)
-                        .current
-                        .ok_or("er is geen cue actief om bij te werken")?,
+                    None => playback.status(show, now).current.ok_or(tr(
+                        "er is geen cue actief om bij te werken",
+                        "there is no active cue to update",
+                    ))?,
                 };
                 let values = std::mem::take(&mut programmer.values);
                 let defaults = defaults(show);
@@ -1910,7 +2206,7 @@ impl ShowControl {
                 } else {
                     effects.stop_all();
                 }
-                *message = Some(format!("Cue {n} bijgewerkt"));
+                *message = Some(tr!("Cue {n} bijgewerkt" => "Cue {n} updated"));
                 SHOW
             }
             ShowCmd::DeleteCue { number } => {
@@ -1929,7 +2225,8 @@ impl ShowControl {
                 };
                 let defaults = defaults(show);
                 show.cues.copy(n, to, &|f, a| default_from(&defaults, f, a))?;
-                *message = Some(format!("Cue {n} gekopieerd naar cue {to}"));
+                *message =
+                    Some(tr!("Cue {n} gekopieerd naar cue {to}" => "Cue {n} copied to cue {to}"));
                 SHOW
             }
             ShowCmd::EditCue {
@@ -1950,7 +2247,11 @@ impl ShowControl {
                 let new = new_number.as_deref().map(self::number).transpose()?;
                 if let Some(sterklicht_show::Trigger::Wait { seconds }) = trigger {
                     if !(0.0..=3600.0).contains(&seconds) || seconds.is_nan() {
-                        return Err("wachttijd gaat van 0 tot 3600 seconden".into());
+                        return Err(tr(
+                            "wachttijd gaat van 0 tot 3600 seconden",
+                            "the wait time goes from 0 to 3600 seconds",
+                        )
+                        .into());
                     }
                 }
                 if let Some(t) = &times {
@@ -1963,11 +2264,14 @@ impl ShowControl {
                         .flat_map(|x| &x.fixtures)
                         .find(|f| !show.patch.fixtures.iter().any(|x| x.number == **f))
                     {
-                        return Err(format!("lamp {f} bestaat niet"));
+                        return Err(tr!("lamp {f} bestaat niet" => "fixture {f} does not exist"));
                     }
                 }
                 show.cues.edit(n, new, label, (fade_in, fade_out, delay))?;
-                let i = show.cues.index_of(new.unwrap_or(n)).ok_or("cue is weg")?;
+                let i = show
+                    .cues
+                    .index_of(new.unwrap_or(n))
+                    .ok_or(tr("cue is weg", "the cue is gone"))?;
                 let cue = &mut show.cues.cues[i];
                 if let Some(off) = effects_off {
                     cue.effects_off = off;
@@ -2006,22 +2310,22 @@ impl ShowControl {
                     return Err(e);
                 }
                 effects.stop_all();
-                *message = Some(format!("Submaster {id} opgeslagen"));
+                *message = Some(tr!("Submaster {id} opgeslagen" => "Submaster {id} stored"));
                 SHOW
             }
             ShowCmd::CueRemoveEffect { number, id } => {
                 let n = self::number(&number)?;
-                let i = show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+                let i = show
+                    .cues
+                    .index_of(n)
+                    .ok_or_else(|| tr!("cue {n} bestaat niet" => "cue {n} does not exist"))?;
                 show.cues.cues[i].effects.retain(|e| e.id != id);
                 SHOW
             }
             ShowCmd::SubRemoveEffect { id, effect } => {
-                let s = show
-                    .submasters
-                    .list
-                    .iter_mut()
-                    .find(|s| s.id == id)
-                    .ok_or_else(|| format!("submaster {id} bestaat niet"))?;
+                let s = show.submasters.list.iter_mut().find(|s| s.id == id).ok_or_else(
+                    || tr!("submaster {id} bestaat niet" => "submaster {id} does not exist"),
+                )?;
                 s.effects.retain(|e| e.id != effect);
                 if s.values.is_empty() && s.effects.is_empty() {
                     show.submasters.remove(id);
@@ -2065,7 +2369,10 @@ impl ShowControl {
             }
             ShowCmd::CueSmoke { number, smoke: cs } => {
                 let n = self::number(&number)?;
-                let i = show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+                let i = show
+                    .cues
+                    .index_of(n)
+                    .ok_or_else(|| tr!("cue {n} bestaat niet" => "cue {n} does not exist"))?;
                 show.cues.cues[i].smoke = cs.map(CueSmoke::clamp).filter(|c| !c.is_empty());
                 SHOW
             }
@@ -2076,17 +2383,16 @@ impl ShowControl {
                 SHOW
             }
             ShowCmd::SubGroup { id, group, name } => {
-                let g = show
-                    .palettes
-                    .group(group)
-                    .ok_or_else(|| format!("groep {group} bestaat niet"))?;
+                let g = show.palettes.group(group).ok_or_else(
+                    || tr!("groep {group} bestaat niet" => "group {group} does not exist"),
+                )?;
                 let name = if name.trim().is_empty() { g.name.clone() } else { name };
                 let id = id.unwrap_or_else(|| {
                     show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
                 });
                 show.submasters.add_group_master(id, group, name)?;
                 sub_levels.remove(&id);
-                *message = Some(format!("Groepsmaster {id} gemaakt"));
+                *message = Some(tr!("Groepsmaster {id} gemaakt" => "Group master {id} created"));
                 SHOW
             }
             ShowCmd::SubList { id, name } => {
@@ -2094,13 +2400,18 @@ impl ShowControl {
                     show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
                 });
                 show.submasters.add_list(id, name)?;
-                *message = Some(format!("Cuelijst-fader {id} gemaakt"));
+                *message =
+                    Some(tr!("Cuelijst-fader {id} gemaakt" => "Cue list fader {id} created"));
                 SHOW
             }
             ShowCmd::SubRecord { id, number, label } => {
                 let fx = effects.active();
                 if programmer.is_empty() && fx.is_empty() {
-                    return Err("de programmer is leeg; zet eerst iets klaar".into());
+                    return Err(tr(
+                        "de programmer is leeg; zet eerst iets klaar",
+                        "the programmer is empty; set something up first",
+                    )
+                    .into());
                 }
                 let defaults = defaults(show);
                 let current = sub_play.get(&id).and_then(|lp| lp.current());
@@ -2120,7 +2431,9 @@ impl ShowControl {
                 }
                 programmer.values.clear();
                 effects.stop_all();
-                *message = Some(format!("Cue {n} opgeslagen op fader {id}"));
+                *message = Some(
+                    tr!("Cue {n} opgeslagen op fader {id}" => "Cue {n} recorded on fader {id}"),
+                );
                 SHOW
             }
             ShowCmd::SubCueDelete { id, number } => {
@@ -2169,7 +2482,9 @@ impl ShowControl {
             }
             ShowCmd::SubLevel { id, level } => {
                 let Some(sub) = show.submasters.get(id) else {
-                    return Err(format!("submaster {id} bestaat niet"));
+                    return Err(
+                        tr!("submaster {id} bestaat niet" => "submaster {id} does not exist"),
+                    );
                 };
                 // Wie de fader zelf beweegt, neemt hem over van een macro.
                 macros.fades.remove(&Fader::Sub(id));
@@ -2211,7 +2526,7 @@ impl ShowControl {
                 programmer.clear();
                 *playback = Playback::default();
                 macros.stop(None);
-                *message = Some(format!("Back-up {name} teruggezet"));
+                *message = Some(tr!("Back-up {name} teruggezet" => "Backup {name} restored"));
                 SHOW
             }
             ShowCmd::Go => {
@@ -2226,7 +2541,7 @@ impl ShowControl {
             }
             ShowCmd::Pause => {
                 if !playback.pause(now) {
-                    return Err("er loopt geen fade".into());
+                    return Err(tr("er loopt geen fade", "no fade is running").into());
                 }
                 PLAY
             }
@@ -2248,6 +2563,10 @@ impl ShowControl {
                 clock.locate(at, now);
                 NONE
             }
+            ShowCmd::BeatTap => {
+                beat.tap(now);
+                NONE
+            }
             ShowCmd::Reset => {
                 playback.reset(show, *rev, now, 2.0);
                 smoke.armed = true;
@@ -2262,44 +2581,53 @@ impl ShowControl {
             }
             ShowCmd::EffectStart { preset } => {
                 if programmer.selection.is_empty() {
-                    return Err("Kies eerst lampen voor het effect".into());
+                    return Err(tr(
+                        "Kies eerst lampen voor het effect",
+                        "Choose fixtures for the effect first",
+                    )
+                    .into());
                 }
                 let fixtures = programmer.selection.clone();
                 effects.start(Effect::new(0, fixtures, preset), max_effect_id(show) + 1);
-                *message = Some(format!("Effect {} loopt", preset.label()));
+                *message = Some(tr!("Effect {} loopt" => "Effect {} running", preset.label()));
                 PROG
             }
             ShowCmd::EffectMedia { media } => {
                 if programmer.selection.is_empty() {
-                    return Err("Kies eerst lampen voor het beeld".into());
+                    return Err(tr(
+                        "Kies eerst lampen voor het beeld",
+                        "Choose fixtures for the image first",
+                    )
+                    .into());
                 }
-                let m = show
-                    .media
-                    .iter()
-                    .find(|m| m.id == media)
-                    .ok_or("dat beeld zit niet meer in de show")?;
+                let m = show.media.iter().find(|m| m.id == media).ok_or(tr(
+                    "dat beeld zit niet meer in de show",
+                    "that image is no longer in the show",
+                ))?;
                 let fixtures = programmer.selection.clone();
                 effects.start(Effect::with_media(0, fixtures, m), max_effect_id(show) + 1);
-                *message = Some(format!("Beeld {} loopt", m.name));
+                *message = Some(tr!("Beeld {} loopt" => "Image {} running", m.name));
                 PROG
             }
             ShowCmd::MediaAdd { name, frames } => {
                 let used: usize = show.media.iter().map(|m| m.frames.size()).sum();
                 if used + frames.size() > media::MAX_TOTAL {
-                    return Err(
-                        "er zitten te veel beelden in de show; haal er eerst een weg".into()
-                    );
+                    return Err(tr(
+                        "er zitten te veel beelden in de show; haal er eerst een weg",
+                        "there are too many images in the show; remove one first",
+                    )
+                    .into());
                 }
                 let id = show.media.iter().map(|m| m.id).max().unwrap_or(0) + 1;
                 let name = name.trim().chars().take(40).collect::<String>();
-                let name = if name.is_empty() { format!("Beeld {id}") } else { name };
-                *message = Some(format!("Beeld {name} toegevoegd"));
+                let name = if name.is_empty() { tr!("Beeld {id}" => "Image {id}") } else { name };
+                *message = Some(tr!("Beeld {name} toegevoegd" => "Image {name} added"));
                 show.media.push(sterklicht_show::Media { id, name, frames });
                 SHOW
             }
             ShowCmd::MediaRemove { id } => {
                 if effects.active().iter().any(|e| shows_media(e, id)) || media_in_show(show, id) {
-                    return Err("dit beeld is nog in gebruik: stop het effect, of haal het uit de cue of van de fader".into());
+                    return Err(tr("dit beeld is nog in gebruik: stop het effect, of haal het uit de cue of van de fader", "this image is still in use: stop the effect, or remove it from the cue or the fader").into());
                 }
                 show.media.retain(|m| m.id != id);
                 SHOW
@@ -2309,17 +2637,16 @@ impl ShowControl {
                 PROG
             }
             ShowCmd::EffectAddStep { id, preset } => {
-                let run = effects
-                    .runs
-                    .iter_mut()
-                    .find(|r| r.effect.id == id && !r.stopping)
-                    .ok_or("dat effect loopt niet meer")?;
+                let run =
+                    effects.runs.iter_mut().find(|r| r.effect.id == id && !r.stopping).ok_or(
+                        tr("dat effect loopt niet meer", "that effect is no longer running"),
+                    )?;
                 let fixtures = run.effect.fixtures.clone();
                 let effect::Kind::Steps { steps, .. } = &mut run.effect.kind else {
-                    return Err("dit is geen stappen-chase".into());
+                    return Err(tr("dit is geen stappen-chase", "this is not a step chase").into());
                 };
                 if steps.len() >= effect::MAX_STEPS {
-                    return Err(format!("hooguit {} stappen", effect::MAX_STEPS));
+                    return Err(tr!("hooguit {} stappen" => "at most {} steps", effect::MAX_STEPS));
                 }
                 let mut values = Values::new();
                 match preset {
@@ -2330,14 +2657,18 @@ impl ShowControl {
                             }
                         }
                         if values.is_empty() {
-                            return Err(
-                                "Zet eerst een stand in de programmer voor deze lampen".into()
-                            );
+                            return Err(tr(
+                                "Zet eerst een stand in de programmer voor deze lampen",
+                                "First set something in the programmer for these fixtures",
+                            )
+                            .into());
                         }
                     }
                     Some(p) => {
-                        let pr =
-                            show.palettes.preset(p).ok_or(format!("preset {p} bestaat niet"))?;
+                        let pr = show
+                            .palettes
+                            .preset(p)
+                            .ok_or(tr!("preset {p} bestaat niet" => "preset {p} does not exist"))?;
                         for f in &fixtures {
                             if let Some(a) = pr.values.get(f) {
                                 values.insert(
@@ -2349,20 +2680,21 @@ impl ShowControl {
                             }
                         }
                         if values.is_empty() {
-                            return Err(format!("preset {p} heeft geen van deze lampen"));
+                            return Err(
+                                tr!("preset {p} heeft geen van deze lampen" => "preset {p} has none of these fixtures"),
+                            );
                         }
                     }
                 }
                 steps.push(effect::Step { values });
-                *message = Some(format!("Stap {} toegevoegd", steps.len()));
+                *message = Some(tr!("Stap {} toegevoegd" => "Step {} added", steps.len()));
                 PROG
             }
             ShowCmd::EffectRemoveStep { id, index } => {
-                let run = effects
-                    .runs
-                    .iter_mut()
-                    .find(|r| r.effect.id == id && !r.stopping)
-                    .ok_or("dat effect loopt niet meer")?;
+                let run =
+                    effects.runs.iter_mut().find(|r| r.effect.id == id && !r.stopping).ok_or(
+                        tr("dat effect loopt niet meer", "that effect is no longer running"),
+                    )?;
                 if let effect::Kind::Steps { steps, .. } = &mut run.effect.kind {
                     if index < steps.len() {
                         steps.remove(index);
@@ -2376,12 +2708,12 @@ impl ShowControl {
             }
             ShowCmd::EffectStopAll => {
                 effects.stop_all();
-                *message = Some("Alle effecten gestopt".into());
+                *message = Some(tr("Alle effecten gestopt", "All effects stopped").into());
                 PROG
             }
             ShowCmd::MacroStore { id, name, steps } => {
                 let id = show.macros.store(id, &name, steps)?;
-                *message = Some(format!("Macro {id} opgeslagen"));
+                *message = Some(tr!("Macro {id} opgeslagen" => "Macro {id} saved"));
                 SHOW
             }
             ShowCmd::MacroDelete { id } => {
@@ -2390,7 +2722,10 @@ impl ShowControl {
                 SHOW
             }
             ShowCmd::MacroRun { id } => {
-                let m = show.macros.get(id).ok_or_else(|| format!("macro {id} bestaat niet"))?;
+                let m = show
+                    .macros
+                    .get(id)
+                    .ok_or_else(|| tr!("macro {id} bestaat niet" => "macro {id} does not exist"))?;
                 if macros.running(id) {
                     macros.stop(Some(id));
                 } else {
@@ -2490,7 +2825,11 @@ impl ShowControl {
     pub fn preview(&self, number: &str) -> Result<Levels, String> {
         let core = self.lock();
         let n: sterklicht_show::CueNumber = number.trim().parse()?;
-        let i = core.show.cues.index_of(n).ok_or_else(|| format!("cue {n} bestaat niet"))?;
+        let i = core
+            .show
+            .cues
+            .index_of(n)
+            .ok_or_else(|| tr!("cue {n} bestaat niet" => "cue {n} does not exist"))?;
         let mut out = Playback::cue_levels(&core.show, Some(i));
         if core.blind {
             let prog = core.show.palettes.resolve_all(&core.programmer.values);
@@ -2582,18 +2921,18 @@ fn convert_fixture(
 
 fn swap_message(count: usize, st: sterklicht_show::SwapStats) -> String {
     let mut s = if count == 1 {
-        "Armatuur gewisseld".to_string()
+        tr("Armatuur gewisseld", "Fixture swapped").to_string()
     } else {
-        format!("{count} armaturen gewisseld")
+        tr!("{count} armaturen gewisseld" => "{count} fixtures swapped")
     };
     if st.converted > 0 {
-        s += &format!("; {} waarden omgezet", st.converted);
+        s += &tr!("; {} waarden omgezet" => "; {} values converted", st.converted);
     }
     if st.unmatched > 0 {
-        s += &format!("; {} vakken zonder gelijke naam (ongewijzigd)", st.unmatched);
+        s += &tr!("; {} vakken zonder gelijke naam (ongewijzigd)" => "; {} slots without a matching name (unchanged)", st.unmatched);
     }
     if st.unused > 0 {
-        s += &format!("; {} waarden doen niets meer op deze lamp", st.unused);
+        s += &tr!("; {} waarden doen niets meer op deze lamp" => "; {} values no longer do anything on this fixture", st.unused);
     }
     s
 }
@@ -2614,10 +2953,12 @@ fn add_type_checked(
     for f in users {
         if let Err(e) = show.patch.check(&f, universes, Some(f.number)) {
             show.patch = before;
-            return Err(format!("armatuur {} past niet meer: {e}", f.number));
+            return Err(
+                tr!("armatuur {} past niet meer: {e}" => "fixture {} no longer fits: {e}", f.number),
+            );
         }
     }
-    *message = Some(format!("Profiel \"{name}\" toegevoegd"));
+    *message = Some(tr!("Profiel \"{name}\" toegevoegd" => "Profile \"{name}\" added"));
     Ok(())
 }
 
@@ -2641,17 +2982,21 @@ pub fn timestamp(t: std::time::SystemTime) -> String {
 
 fn check_screens(screens: &[Screen]) -> Result<(), String> {
     if screens.is_empty() || screens.len() > 6 {
-        return Err("kies 1 tot 6 schermen".into());
+        return Err(tr("kies 1 tot 6 schermen", "choose 1 to 6 screens").into());
     }
     for (i, s) in screens.iter().enumerate() {
         if s.id != i as u32 + 1 {
-            return Err("schermen moeten genummerd zijn vanaf 1".into());
+            return Err(tr(
+                "schermen moeten genummerd zijn vanaf 1",
+                "screens must be numbered from 1",
+            )
+            .into());
         }
         if s.tabs.is_empty() {
-            return Err(format!("scherm {} heeft geen tabbladen", s.id));
+            return Err(tr!("scherm {} heeft geen tabbladen" => "screen {} has no tabs", s.id));
         }
         if let Some(t) = s.tabs.iter().find(|t| !TABS.contains(&t.as_str())) {
-            return Err(format!("onbekend tabblad \"{t}\""));
+            return Err(tr!("onbekend tabblad \"{t}\"" => "unknown tab \"{t}\""));
         }
     }
     Ok(())
@@ -2708,10 +3053,10 @@ fn group_level(levels: &BTreeMap<u32, u16>, id: u32) -> u16 {
 fn sub_list(show: &Show, id: u32) -> Result<&sterklicht_show::CueList, String> {
     show.submasters
         .get(id)
-        .ok_or_else(|| format!("submaster {id} bestaat niet"))?
+        .ok_or_else(|| tr!("submaster {id} bestaat niet" => "submaster {id} does not exist"))?
         .cues
         .as_ref()
-        .ok_or_else(|| format!("submaster {id} is geen cuelijst-fader"))
+        .ok_or_else(|| tr!("submaster {id} is geen cuelijst-fader" => "submaster {id} is not a cue list fader"))
 }
 
 // --- Gegevens voor de schermen ---------------------------------------------
@@ -2786,10 +3131,12 @@ pub struct CueInfo {
 pub struct EffectTag {
     pub id: u32,
     pub name: String,
+    /// Loopt op de maat: zoveel tellen per rondje.
+    pub beats: Option<f64>,
 }
 
 fn effect_tags(list: &[Effect]) -> Vec<EffectTag> {
-    list.iter().map(|e| EffectTag { id: e.id, name: e.name.clone() }).collect()
+    list.iter().map(|e| EffectTag { id: e.id, name: e.name.clone(), beats: e.beats }).collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3349,6 +3696,57 @@ mod tests {
         let l = core.levels(t0 + Duration::from_millis(2500));
         assert!((1..=4).all(|f| dim(&l, f) == 0));
         assert!(core.effects.runs.is_empty());
+    }
+
+    #[test]
+    fn effect_op_de_maat() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":4,"fixture":{"number":1,"type_key":"sterklicht/dimmer","mode":"1-kanaals","universe":1,"address":1}}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 thru 4"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_start","preset":"chase"}"#)).unwrap();
+        let mut e = c.programmer().effects[0].clone();
+        (e.beats, e.fade) = (Some(4.0), 0.0);
+        c.apply(ShowCmd::EffectEdit { effect: e.clone() }).unwrap();
+        let ms = Duration::from_millis;
+        let mut core = c.lock();
+        let t0 = Instant::now() + ms(1000);
+        // Vier tikken op 100 BPM: elke tel een lamp verder, te beginnen bij de 1.
+        (0..4).for_each(|i| core.beat.tap(t0 + ms(600 * i)));
+        let lit = |core: &mut Core, at: u64| -> Vec<u32> {
+            let l = core.levels(t0 + ms(at));
+            (1..=4).filter(|f| l.get(f).is_some_and(|a| a[&Attribute::Dimmer] > 0)).collect()
+        };
+        core.levels(t0 + ms(1900));
+        for beat in 4..12u64 {
+            assert_eq!(lit(&mut core, 600 * beat + 20), [beat as u32 % 4 + 1], "tel {beat}");
+            assert_eq!(lit(&mut core, 600 * beat + 580), [beat as u32 % 4 + 1], "tel {beat}");
+        }
+        // Dubbel zo snel met de snelheidsfader blijft op de maat.
+        core.fx_speed = 1.9;
+        assert_eq!(lit(&mut core, 600 * 12 + 20), [1]);
+        assert_eq!(lit(&mut core, 600 * 12 + 320), [2]);
+        core.fx_speed = 1.0;
+        // Een nieuwe 1.
+        core.beat.tap(t0 + ms(600 * 14));
+        assert_eq!(lit(&mut core, 600 * 14 + 20), [1]);
+        // Een stappen-chase begint bij stap 1, waar in de maat hij ook start.
+        drop(core);
+        e.kind = effect::Kind::Steps {
+            steps: Vec::new(),
+            mode: effect::StepMode::Forward,
+            once: true,
+            crossfade: 0.0,
+        };
+        e.beats = Some(1.0);
+        let mut fx = Effects::default();
+        fx.start(e, 1);
+        let core = c.lock();
+        let phase = |fx: &mut Effects, at: u64| {
+            fx.advance(t0 + ms(600 * 14 + at), &core.beat, &|_| 1.0);
+            fx.runs[0].phase
+        };
+        assert!((phase(&mut fx, 600 * 7 + 60) - 0.1).abs() < 1e-6);
+        assert!((phase(&mut fx, 600 * 9) - 2.0).abs() < 1e-6);
     }
 
     #[test]

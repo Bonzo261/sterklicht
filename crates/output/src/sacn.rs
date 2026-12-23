@@ -7,6 +7,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use sterklicht_lang::tr;
 
 use socket2::{Domain, Protocol, Socket, Type};
 use sterklicht_core::{DmxOutput, CHANNELS};
@@ -152,13 +153,18 @@ impl SacnOutput {
 impl DmxOutput for SacnOutput {
     fn name(&self) -> String {
         match self.unicast {
-            Some(ip) => format!("sACN naar {ip}"),
+            Some(ip) => tr!("sACN naar {ip}" => "sACN to {ip}"),
             None => "sACN (multicast)".into(),
         }
     }
 
     fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
         self.send_packet(universe, 0, data)
+    }
+
+    /// Meldt de stroom af, zodat ontvangers direct naar de andere computer luisteren.
+    fn standby(&mut self, universes: &[u16]) {
+        self.shutdown(universes);
     }
 
     /// E1.31 vraagt bij stoppen drie pakketten met "stream terminated".

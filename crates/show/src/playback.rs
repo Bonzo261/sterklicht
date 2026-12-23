@@ -1,6 +1,7 @@
 //! Afspelen van de cuelijst: GO, Back, Pause en Goto, met fades.
 
 use std::time::{Duration, Instant};
+use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
 
@@ -12,10 +13,12 @@ use crate::fixture::Attribute;
 use crate::palette::Palettes;
 use crate::values::{align_pixels, overlay, Levels};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Fade {
     from: Levels,
+    #[serde(with = "crate::ago")]
     start: Instant,
+    #[serde(with = "crate::ago::option")]
     paused: Option<Instant>,
     fade_in: f64,
     fade_out: f64,
@@ -71,18 +74,22 @@ impl Default for MoveInBlack {
 }
 
 /// Stand van het afspelen.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Playback {
     /// Index van de huidige cue in de lijst, of `None` voor "nog geen cue".
     current: Option<usize>,
     fade: Option<Fade>,
+    #[serde(skip)]
     cache: Option<(u64, Option<usize>, Levels)>,
     /// Stand van de volgende cue, voor Move in Black.
+    #[serde(skip)]
     next_cache: Option<(u64, Option<usize>, Levels)>,
     /// Sinds wanneer de huidige cue klaar is (geen fade meer).
+    #[serde(with = "crate::ago::option")]
     settled: Option<Instant>,
     /// Wanneer de huidige cue begon (pauzes eraf), en of de volgende cue
     /// vanzelf mag starten (alleen na GO of een automatische cue).
+    #[serde(with = "crate::ago::option")]
     started: Option<Instant>,
     chain: bool,
 }
@@ -126,6 +133,27 @@ fn mix(from: u16, to: u16, f: f64) -> u16 {
 impl Playback {
     pub fn current(&self) -> Option<usize> {
         self.current
+    }
+
+    /// Een kopie om te versturen, zonder wat elke computer zelf uitrekent.
+    pub fn snapshot(&self) -> Playback {
+        Playback {
+            current: self.current,
+            fade: self.fade.clone(),
+            cache: None,
+            next_cache: None,
+            settled: self.settled,
+            started: self.started,
+            chain: self.chain,
+        }
+    }
+
+    /// Neemt de stand van een andere computer over. Wat hier al is
+    /// uitgerekend, blijft: dat hoort bij de show, niet bij de stand.
+    pub fn adopt(&mut self, other: Playback) {
+        let cache = self.cache.take();
+        let next_cache = self.next_cache.take();
+        *self = Playback { cache, next_cache, ..other };
     }
 
     /// Volledige stand van een cue: beginwaarden van alle armaturen, met daarover
@@ -356,9 +384,9 @@ impl Playback {
         let next = self.current.map_or(0, |i| i + 1);
         if next >= show.cues.cues.len() {
             return Err(if show.cues.cues.is_empty() {
-                "de cuelijst is nog leeg".into()
+                tr("de cuelijst is nog leeg", "the cue list is still empty").into()
             } else {
-                "dit is de laatste cue".into()
+                tr("dit is de laatste cue", "this is the last cue").into()
             });
         }
         self.start(
@@ -376,7 +404,7 @@ impl Playback {
     /// Terug naar de vorige cue (in de tijden van die cue).
     pub fn back(&mut self, show: &Show, rev: u64, now: Instant) -> Result<(), String> {
         match self.current {
-            None => Err("er is nog geen cue actief".into()),
+            None => Err(tr("er is nog geen cue actief", "no cue is active yet").into()),
             Some(0) => {
                 self.start(show, rev, now, None, (2.0, 2.0, 0.0, GroupTimes::default()), &[]);
                 Ok(())
@@ -404,7 +432,10 @@ impl Playback {
         number: CueNumber,
         snap: bool,
     ) -> Result<(), String> {
-        let i = show.cues.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let i = show
+            .cues
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         if snap {
             self.current = Some(i);
             self.fade = None;
@@ -512,17 +543,19 @@ impl Playback {
 /// Afspelen van een cuelijst op een fader. Anders dan de hoofdlijst geeft hij
 /// alleen wat zijn eigen cues zetten (geen beginwaarden): wat hij niet raakt,
 /// komt van de hoofdlijst eronder.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct ListPlayback {
     current: Option<usize>,
     fade: Option<ListFade>,
+    #[serde(with = "crate::ago::option")]
     started: Option<Instant>,
     chain: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct ListFade {
     from: Levels,
+    #[serde(with = "crate::ago")]
     start: Instant,
     fade_in: f64,
     fade_out: f64,
@@ -638,9 +671,11 @@ impl ListPlayback {
         let next = self.current.map_or(0, |i| i + 1);
         if next >= list.cues.len() {
             return Err(if list.cues.is_empty() {
-                "deze cuelijst-fader heeft nog geen cues".into()
+                tr("deze cuelijst-fader heeft nog geen cues", "this cue list fader has no cues yet")
+                    .into()
             } else {
-                "dit is de laatste cue van deze fader".into()
+                tr("dit is de laatste cue van deze fader", "this is the last cue of this fader")
+                    .into()
             });
         }
         self.start(list, palettes, now, Some(next), Self::times(list, next));
@@ -656,7 +691,10 @@ impl ListPlayback {
         now: Instant,
     ) -> Result<(), String> {
         match self.current {
-            None => Err("deze fader heeft nog geen cue actief".into()),
+            None => {
+                Err(tr("deze fader heeft nog geen cue actief", "this fader has no active cue yet")
+                    .into())
+            }
             Some(0) => {
                 let t = Self::times(list, 0);
                 self.start(list, palettes, now, None, (t.1, t.1, 0.0));
@@ -677,7 +715,9 @@ impl ListPlayback {
         now: Instant,
         number: CueNumber,
     ) -> Result<(), String> {
-        let i = list.index_of(number).ok_or_else(|| format!("cue {number} bestaat niet"))?;
+        let i = list
+            .index_of(number)
+            .ok_or_else(|| tr!("cue {number} bestaat niet" => "cue {number} does not exist"))?;
         self.start(list, palettes, now, Some(i), Self::times(list, i));
         Ok(())
     }

@@ -89,7 +89,7 @@ const liveLight = {
   },
 
   /** Welke manier van tekenen er nu gebruikt wordt (voor de uitleg). */
-  engine() { return this.gl ? "grafische chip" : "processor"; },
+  engine() { return this.gl ? tx("grafische chip") : "processor"; },
 
   setQuality(q) {
     if (!LIGHT_QUALITY[q]) return;

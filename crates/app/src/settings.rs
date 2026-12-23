@@ -54,10 +54,34 @@ impl Default for NetworkSettings {
     }
 }
 
+/// Taal van alle schermen, tablets en meldingen (Beheer > Programma).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    Nl,
+    En,
+}
+
+impl Language {
+    pub fn code(self) -> &'static str {
+        match self {
+            Language::Nl => "nl",
+            Language::En => "en",
+        }
+    }
+
+    /// Meldingen van het programma zelf voortaan in deze taal.
+    pub fn activate(self) {
+        sterklicht_lang::set_english(self == Language::En);
+    }
+}
+
 /// Alle bewaarde instellingen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub language: Language,
     pub network: NetworkSettings,
     /// Functies op andere MIDI-apparaten (geleerd in Beheer).
     pub midi: Vec<crate::midi::Mapping>,
@@ -71,9 +95,13 @@ pub struct Settings {
     pub midicon: crate::midicon::MidiconSettings,
     /// Tijdcode en triggers van buitenaf (OSC, MIDI Show Control).
     pub time: crate::timecode::TimeSettings,
+    /// Meeluisteren met de muziek, voor effecten op de maat.
+    pub music: crate::music::MusicSettings,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).
     /// Werkt na opnieuw starten.
     pub remote: bool,
+    /// Reservecomputer: rol en koppeling (Beheer > Reservecomputer).
+    pub reserve: crate::reserve::ReserveSettings,
     /// Goedgekeurde tablets.
     pub devices: Vec<crate::pairing::Device>,
 }
@@ -99,6 +127,13 @@ pub fn load(path: &Path) -> Settings {
             log::warn!("Kan {} niet lezen ({e}); standaard gebruikt", path.display());
             Settings::default()
         }
+    }
+}
+
+/// Zet de bewaarde taal aan, voor meldingen vóór het starten.
+pub fn load_language() {
+    if let Some(p) = default_path() {
+        load(&p).language.activate();
     }
 }
 

@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use clap::Parser;
 use sterklicht::{start, sterklicht_running, stop_signal, Args};
+use sterklicht_lang::tr;
 
 /// Bij een fout: het venster open houden, zodat je de melding kunt lezen
 /// (op Windows sluit het consolevenster anders meteen).
 fn fail(msg: &str) -> ! {
     log::error!("{msg}");
-    eprintln!("Druk op Enter om te sluiten.");
+    eprintln!("{}", tr("Druk op Enter om te sluiten.", "Press Enter to close."));
     let _ = std::io::stdin().read_line(&mut String::new());
     std::process::exit(1);
 }

@@ -46,7 +46,7 @@ module.exports = {
     schermbeeld: "The Programming screen in Sterklicht",
     // Zolang het programma zelf nog Nederlands is (na deze versie komt Engels erin).
     programmaNa: "0.8.0",
-    nederlands: `Sterklicht itself is still in Dutch. The next version lets you switch it to English. This site already uses the English names.`,
-    beelden: `The screenshots show the Dutch version.`,
+    nederlands: `Sterklicht itself is still in Dutch. The next version lets you switch it to English.`,
+    beelden: `The screenshots already show the English version.`,
   },
 };

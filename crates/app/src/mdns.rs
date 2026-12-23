@@ -5,6 +5,7 @@
 //! of geblokkeerd), dan werkt Sterklicht gewoon verder via het IP-adres.
 
 use mdns_sd::{ServiceDaemon, ServiceInfo};
+use sterklicht_lang::tr;
 
 /// De naam waaronder Sterklicht te vinden is.
 pub const HOST: &str = "sterklicht.local";
@@ -16,7 +17,8 @@ pub struct Announcer {
 
 impl Announcer {
     pub fn start(port: u16) -> Result<Announcer, String> {
-        let daemon = ServiceDaemon::new().map_err(|e| format!("mDNS starten: {e}"))?;
+        let daemon =
+            ServiceDaemon::new().map_err(|e| tr!("mDNS starten: {e}" => "starting mDNS: {e}"))?;
         // Alleen IPv4: de webserver luistert op IPv4.
         let _ = daemon.disable_interface(mdns_sd::IfKind::IPv6);
         let info = ServiceInfo::new(
@@ -29,7 +31,9 @@ impl Announcer {
         )
         .map_err(|e| format!("mDNS: {e}"))?
         .enable_addr_auto();
-        daemon.register(info).map_err(|e| format!("mDNS aankondigen: {e}"))?;
+        daemon
+            .register(info)
+            .map_err(|e| tr!("mDNS aankondigen: {e}" => "announcing mDNS: {e}"))?;
         Ok(Announcer { daemon })
     }
 

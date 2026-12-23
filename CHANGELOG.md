@@ -8,6 +8,14 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen
+  Nederlands en English. Alle schermen, tablets en meldingen gaan meteen mee,
+  zonder dat het licht verandert.
+- **Effecten op muziek**: Sterklicht luistert mee via een lijningang of
+  microfoon, vindt het tempo en laat effecten op de maat lopen. Per effect kies
+  je hoeveel tellen een rondje duurt. Meetikken kan ook, op het scherm of met een
+  knop op je paneel. Instellen in Beheer › Muziek.
+- Nieuw effect **Klap**: fel op de tel en dan uitdoven.
 - **Pixels**: bij ledstrips, ledbars, pixelbuizen en pixelparren heeft elke
   pixel een eigen kleur en intensiteit. Kies ze op Programmeren met tikken of
   slepen. Regenboog, looplicht en andere effecten op kleur en intensiteit
@@ -23,6 +31,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   vangen en schaduw geven.
 - **Richten** in 3D: tik een plek op het toneel aan en de gekozen moving heads
   draaien erheen.
+- **Reservecomputer**: een tweede computer loopt mee met de show en neemt het
+  licht over als de eerste uitvalt, op hetzelfde punt in de cue, met faders,
+  programmer, effecten en macro's. Koppelen doe je in Beheer ›
+  Reservecomputer. Met een knop geef je het licht zonder sprong over.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
@@ -36,6 +48,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- De knop Beheer viel rechts buiten beeld als er iets in de programmer stond.
+  De bovenbalk maakt zich nu smaller, en op een klein scherm twee regels hoog.
 - Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,
   en de washes stonden smal en op strobe in plaats van breed en open.
 

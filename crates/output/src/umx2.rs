@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::Duration;
+use sterklicht_lang::tr;
 
 use nusb::transfer::{Bulk, ControlOut, ControlType, Out, Recipient, TransferError};
 use nusb::MaybeFuture;
@@ -49,7 +50,9 @@ const EP_OUT: u8 = 0x02;
 const HEADER: usize = 5;
 const PER_PACKET: usize = 64 - HEADER;
 
-const MISSING: &str = "De UMX2 heeft het bestand sbumx2.bix nodig, uit de SandNet-installatie. Kies het met de knop Firmware voor UMX2 kiezen (Beheer > Netwerk > Uitgangen instellen).";
+fn missing() -> String {
+    tr("De UMX2 heeft het bestand sbumx2.bix nodig, uit de SandNet-installatie. Kies het met de knop Firmware voor UMX2 kiezen (Beheer > Netwerk > Uitgangen instellen).", "The UMX2 needs the file sbumx2.bix from the SandNet installation. Choose it with the Choose firmware for UMX2 button (Settings > Network > Set up outputs).").into()
+}
 
 // --- Firmwarebestand -------------------------------------------------------------
 
@@ -69,7 +72,9 @@ fn firmware_path() -> Option<PathBuf> {
 /// Lijkt dit op de firmware? Een 8051-programma begint met een sprong (0x02).
 fn check_firmware(data: &[u8]) -> Result<(), String> {
     if data.len() < 0x100 || data.len() > MAX_FIRMWARE || data[0] != 0x02 {
-        return Err(format!("dit lijkt niet op {FIRMWARE_NAME} uit de SandNet-installatie"));
+        return Err(
+            tr!("dit lijkt niet op {FIRMWARE_NAME} uit de SandNet-installatie" => "this does not look like {FIRMWARE_NAME} from the SandNet installation"),
+        );
     }
     Ok(())
 }
@@ -77,8 +82,12 @@ fn check_firmware(data: &[u8]) -> Result<(), String> {
 /// Controleert en bewaart de firmware die de gebruiker koos.
 pub fn install_firmware(data: &[u8]) -> Result<(), String> {
     check_firmware(data)?;
-    let path = firmware_path().ok_or("er is geen map om de firmware in te bewaren")?;
-    save_firmware(&path, data).map_err(|e| format!("{} niet te schrijven ({e})", path.display()))
+    let path = firmware_path().ok_or(tr(
+        "er is geen map om de firmware in te bewaren",
+        "there is no folder to save the firmware in",
+    ))?;
+    save_firmware(&path, data)
+        .map_err(|e| tr!("{} niet te schrijven ({e})" => "cannot write {} ({e})", path.display()))
 }
 
 fn save_firmware(path: &Path, data: &[u8]) -> std::io::Result<()> {
@@ -93,8 +102,8 @@ fn save_firmware(path: &Path, data: &[u8]) -> std::io::Result<()> {
 
 fn read_firmware(path: &Path) -> Result<Vec<u8>, String> {
     let mut data = std::fs::read(path).map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound => MISSING.to_string(),
-        _ => format!("{} niet te lezen ({e})", path.display()),
+        std::io::ErrorKind::NotFound => missing(),
+        _ => tr!("{} niet te lezen ({e})" => "cannot read {} ({e})", path.display()),
     })?;
     check_firmware(&data).map_err(|e| format!("{}: {e}", path.display()))?;
     data.truncate(MEMORY);
@@ -102,7 +111,7 @@ fn read_firmware(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 fn load_firmware() -> Result<Vec<u8>, String> {
-    read_firmware(&firmware_path().ok_or_else(|| MISSING.to_string())?)
+    read_firmware(&firmware_path().ok_or_else(missing)?)
 }
 
 // --- Pakketten -------------------------------------------------------------------
@@ -171,13 +180,16 @@ struct Device {
 impl Device {
     /// Verstuurt een reeks pakketten zonder dat de andere aansluiting ertussen komt.
     fn send(&self, packets: impl IntoIterator<Item = Vec<u8>>) -> Result<(), String> {
-        let mut ep = self.ep.lock().map_err(|_| "intern probleem".to_string())?;
+        let mut ep =
+            self.ep.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;
         for p in packets {
             let done = ep.transfer_blocking(p.into(), Duration::from_millis(500));
             if let Err(e) = done.status {
                 let _ = ep.clear_halt().wait();
                 return Err(match e {
-                    TransferError::Disconnected => "adapter losgekoppeld".to_string(),
+                    TransferError::Disconnected => {
+                        tr("adapter losgekoppeld", "adapter unplugged").to_string()
+                    }
                     e => e.to_string(),
                 });
             }
@@ -201,7 +213,7 @@ fn write_memory(i: &nusb::Interface, address: u16, data: &[u8]) -> Result<(), St
         Duration::from_secs(1),
     )
     .wait()
-    .map_err(|e| format!("firmware laden mislukt bij 0x{address:04x} ({e})"))
+    .map_err(|e| tr!("firmware laden mislukt bij 0x{address:04x} ({e})" => "loading the firmware failed at 0x{address:04x} ({e})"))
 }
 
 fn start_firmware(i: &nusb::Interface, firmware: &[u8]) -> Result<(), String> {
@@ -230,9 +242,9 @@ fn open_device(info: &nusb::DeviceInfo) -> Result<Device, String> {
     let explain = |e: nusb::Error| {
         let hint = match e.kind() {
             nusb::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
-                " Geen toegang: zet de udev-regel voor de UMX2 erop (zie Beheer > Netwerk) en steek het kastje opnieuw in."
+                tr(" Geen toegang: zet de udev-regel voor de UMX2 erop (zie Beheer > Netwerk) en steek het kastje opnieuw in.", " No access: install the udev rule for the UMX2 (see Settings > Network) and replug the box.")
             }
-            nusb::ErrorKind::Busy => " Is het in gebruik door een ander programma?",
+            nusb::ErrorKind::Busy => tr(" Is het in gebruik door een ander programma?", " Is another program using it?"),
             _ => "",
         };
         format!("{e}.{hint}")
@@ -240,13 +252,14 @@ fn open_device(info: &nusb::DeviceInfo) -> Result<Device, String> {
     let dev = info.open().wait().map_err(explain)?;
     let iface = dev.detach_and_claim_interface(0).wait().map_err(explain)?;
     start_firmware(&iface, &firmware)?;
-    let alt = bulk_setting(&iface).ok_or("geen bulk-endpoint 0x02 gevonden")?;
+    let alt = bulk_setting(&iface)
+        .ok_or(tr("geen bulk-endpoint 0x02 gevonden", "no bulk endpoint 0x02 found"))?;
     if iface.get_alt_setting() != alt {
         iface.set_alt_setting(alt).wait().map_err(|e| format!("alt setting {alt}: {e}"))?;
     }
-    let ep = iface
-        .endpoint::<Bulk, Out>(EP_OUT)
-        .map_err(|e| format!("endpoint 0x02 niet te openen ({e})"))?;
+    let ep = iface.endpoint::<Bulk, Out>(EP_OUT).map_err(
+        |e| tr!("endpoint 0x02 niet te openen ({e})" => "cannot open endpoint 0x02 ({e})"),
+    )?;
     log::info!("UMX2: firmware geladen, alt setting {alt}");
     Ok(Device { _iface: iface, ep: Mutex::new(ep) })
 }
@@ -264,18 +277,22 @@ impl Link for Umx2Link {
 }
 
 pub(crate) fn open(port: &str) -> Result<Box<dyn Link>, String> {
-    let (index, connector) = parse_box_port(PREFIX, port)
-        .ok_or_else(|| format!("onbekende UMX2-aansluiting \"{port}\""))?;
-    let found = find().map_err(|e| format!("USB-apparaten niet te lezen ({e})"))?;
-    let info = found
-        .get(index)
-        .ok_or_else(|| "geen UMX2 gevonden. Is het kastje aangesloten?".to_string())?;
+    let (index, connector) = parse_box_port(PREFIX, port).ok_or_else(
+        || tr!("onbekende UMX2-aansluiting \"{port}\"" => "unknown UMX2 connector \"{port}\""),
+    )?;
+    let found = find()
+        .map_err(|e| tr!("USB-apparaten niet te lezen ({e})" => "cannot read USB devices ({e})"))?;
+    let info = found.get(index).ok_or_else(|| {
+        tr("geen UMX2 gevonden. Is het kastje aangesloten?", "no UMX2 found. Is the box connected?")
+            .to_string()
+    })?;
     if let Some(problem) = driver_problem(info) {
         return Err(problem);
     }
     let key = format!("{}-{:?}", info.bus_id(), info.port_chain());
     let device = {
-        let mut open = OPEN.lock().map_err(|_| "intern probleem".to_string())?;
+        let mut open =
+            OPEN.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;
         open.retain(|(_, w)| w.strong_count() > 0);
         match open.iter().find(|(k, _)| *k == key).and_then(|(_, w)| w.upgrade()) {
             Some(d) => d,
@@ -289,7 +306,7 @@ pub(crate) fn open(port: &str) -> Result<Box<dyn Link>, String> {
     let connector = connector - 1;
     device
         .send([build_enable(connector).to_vec()])
-        .map_err(|e| format!("aansluiting {} niet aan te zetten ({e})", connector + 1))?;
+        .map_err(|e| tr!("aansluiting {} niet aan te zetten ({e})" => "cannot enable connector {} ({e})", connector + 1))?;
     Ok(Box::new(Umx2Link { device, connector }))
 }
 
@@ -318,7 +335,7 @@ mod tests {
     fn firmware_bewaren_en_lezen() {
         let dir = std::env::temp_dir().join(format!("sterklicht-umx2-{}", std::process::id()));
         let path = dir.join("firmware").join(FIRMWARE_NAME);
-        assert_eq!(read_firmware(&path).unwrap_err(), MISSING);
+        assert_eq!(read_firmware(&path).unwrap_err(), missing());
         let mut fw = vec![0u8; MEMORY + 10];
         fw[0] = 0x02;
         save_firmware(&path, &fw).unwrap();
