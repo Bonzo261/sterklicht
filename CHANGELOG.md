@@ -6,14 +6,15 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+## [0.8.0] - 2026-12-23
+
 ### Nieuw
 
 - **Cues op tijdcode**: zet de Start van een cue op Tijdcode en hij start
   vanzelf als de tijd voorbijkomt. De tijd komt van de eigen klok van
   Sterklicht, van MIDI-tijdcode (MTC), van Art-Net-tijdcode of als geluid
-  (LTC) via een geluidsingang. Spoel je, dan
-  gaat de cuelijst mee. Met **Tijden opnemen** druk je één keer mee op GO en
-  staan alle tijden erin.
+  (LTC) via een geluidsingang. Spoel je, dan gaat de cuelijst mee. Met
+  **Tijden opnemen** druk je één keer mee op GO en staan alle tijden erin.
 - **Cues op een tijdstip**: een cue start elke dag op bijvoorbeeld 19:45.
 - **Triggers van buitenaf**: andere programma's en apparaten starten cues via
   **OSC** (netwerk) of **MIDI Show Control**. Staat standaard uit; aanzetten in
@@ -39,6 +40,41 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   de huidige versie te staan terwijl het licht aan blijft. Start de nieuwe versie
   niet goed, dan komt de vorige vanzelf terug. Bijwerken kan via internet of
   vanaf een **USB-stick**, en je kunt zelf **terug naar de vorige versie**.
+- **SandBox UMX2** (Sand Network Systems) als USB-DMX-adapter: twee universes
+  uit één kastje (aansluiting DMX 1 en DMX 2). Kies in Beheer › Netwerk ›
+  Uitgangen instellen… één keer de firmware `sbumx2.bix` uit de
+  SandNet-installatie; Sterklicht laadt die daarna zelf in het kastje.
+
+### Verbeterd
+
+- Een foutmelding blijft minstens 4 seconden in beeld, ook als er intussen
+  licht verandert.
+- Shows en instellingen staan na het opslaan direct op de schijf (fsync).
+  Stroom eraf vlak na het opslaan kost niets meer.
+- Linux: Sterklicht bewaart de show ook als het systeem het programma stopt
+  (bijvoorbeeld bij uitzetten).
+- Krijgt de gekozen netwerkkaart pas later een adres (kabel er later in, router
+  start traag), dan gaat de DMX er vanzelf weer via.
+- Het programmavenster is meteen donker in plaats van eerst wit.
+- Het versienummer staat in de titel van het programmavenster, zodat je na een
+  update meteen ziet welke versie draait.
+- Testbuilds hebben een eigen versienummer, bijvoorbeeld `0.8.0+412`. Je
+  installeert ze gewoon over de laatste release heen, en een volgende release
+  gewoon over de testbuild. Beheer › Programma laat zien dat het een testbuild
+  is.
+
+### Opgelost
+
+- Het programmavenster en de browser op een tablet bewaren geen oude schermen
+  meer in hun cache. Na een update zie je dus altijd de nieuwe versie.
+- Tablet: op een telefoon vielen op het scherm Toetsen de knoppen Thru, @ en
+  Enter buiten beeld als de show veel groepen had. De rij groepen schuift nu
+  binnen zijn eigen vak.
+
+## [0.7.2] - 2026-12-17
+
+### Nieuw
+
 - **Elation MIDIcon**: Sterklicht herkent de (eerste) MIDIcon via USB en
   gebruikt de vaste MIDI-indeling uit de handleiding. Standaard: faders =
   submasters (per pagina 8), master = grandmaster, blackout = blackout,
@@ -59,22 +95,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **Eigen MIDI-indeling voor de BCF2000**: stuurt jouw BCF2000 andere
   CC-nummers of een ander kanaal en wil je dat zo houden, vul dan in Beheer ›
   Bediening › BCF2000 › MIDI-indeling in wat hij stuurt.
-- **SandBox UMX2** (Sand Network Systems) als USB-DMX-adapter: twee universes
-  uit één kastje (aansluiting DMX 1 en DMX 2). Kies in Beheer › Netwerk ›
-  Uitgangen instellen… één keer de firmware `sbumx2.bix` uit de
-  SandNet-installatie; Sterklicht laadt die daarna zelf in het kastje.
 
 ### Verbeterd
 
-- Een foutmelding blijft minstens 4 seconden in beeld, ook als er intussen
-  licht verandert.
-- Shows en instellingen staan na het opslaan direct op de schijf (fsync).
-  Stroom eraf vlak na het opslaan kost niets meer.
-- Linux: Sterklicht bewaart de show ook als het systeem het programma stopt
-  (bijvoorbeeld bij uitzetten).
-- Krijgt de gekozen netwerkkaart pas later een adres (kabel er later in, router
-  start traag), dan gaat de DMX er vanzelf weer via.
-- Het programmavenster is meteen donker in plaats van eerst wit.
+- BCF2000: de keuzelijst in Beheer › Bediening laat zien wat de
+  standaardfunctie van een knop, fader of draaiknop is, bijvoorbeeld
+  "Standaard (Back)".
 
 ## [0.7.1] - 2026-12-14
 
@@ -255,7 +281,9 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...main
+[0.8.0]: https://github.com/Bonzo261/sterklicht/compare/v0.7.2...v0.8.0
+[0.7.2]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Bonzo261/sterklicht/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Bonzo261/sterklicht/compare/v0.3.0...v0.7.0
 [0.3.0]: https://github.com/Bonzo261/sterklicht/compare/v0.2.0...v0.3.0

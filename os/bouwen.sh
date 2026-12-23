@@ -9,7 +9,9 @@ SW=${1:-$(for d in pakketten/*.deb; do
     [ "$(dpkg-deb -f "$d" Package)" != sterklicht ] || dpkg-deb -f "$d" Version
 done | tail -n1)}
 [ -n "$SW" ] || { echo "Geen Sterklicht-pakket in os/pakketten/" >&2; exit 1; }
-V="$OS-$SW"
+# Testbuild 0.7.2+412 heet hier 0.7.2.412: systemd-boot leest een + in de
+# bestandsnaam als het aantal startpogingen.
+V="$OS-$(echo "$SW" | tr + .)"
 NAAM="Sterklicht-OS_${OS}_met_${SW}_amd64"
 
 dpkg-deb --root-owner-group -b initrd-pakket pakketten/sterklicht-os-initrd_1_all.deb

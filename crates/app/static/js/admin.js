@@ -534,13 +534,15 @@ function osVersion(v) {
 function renderUpdate() {
   const u = UPD; if (!u) return;
   const sys = u.system || {}, ready = sys.ready;
-  let text = "Je hebt versie " + u.current + ".";
+  // "0.7.2+412" is testbuild 412, gemaakt na versie 0.7.2.
+  const [base, build] = u.current.split("+");
+  let text = build ? "Je hebt testbuild " + build + ", gemaakt na versie " + base + "." : "Je hebt versie " + base + ".";
   if (u.busy) text += " " + u.busy;
   else if (u.error) text += " Mislukt: " + u.error + ".";
   else if (u.restart) text += " Versie " + u.latest + " staat klaar: start Sterklicht opnieuw om hem te gebruiken.";
   else if (ready) text += " De nieuwe versie (" + osVersion(ready) + ") staat klaar. Hij wordt gebruikt zodra je de lichttafel opnieuw opstart.";
   else if (u.newer) text += " Versie " + u.latest + " is beschikbaar.";
-  else if (u.latest) text += " Dat is de nieuwste versie.";
+  else if (u.latest) text += build ? " Er is nog geen nieuwere versie uitgebracht." : " Dat is de nieuwste versie.";
   $("up-info").textContent = text;
   $("up-info").classList.toggle("bad", !!u.error);
   const notes = $("up-notes");
