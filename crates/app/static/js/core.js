@@ -424,6 +424,9 @@ function fillNetwork() {
     sel.append(new Option(tx`Niet gevonden: ${s.interface}`, s.interface));
   }
   sel.value = s.interface || "";
+  const count = $("universecount"); count.replaceChildren();
+  for (let n = 1; n <= Math.max(16, s.universes); n++) count.append(new Option(String(n)));
+  count.value = String(s.universes);
   $("artnet").checked = s.artnet;
   document.querySelector('[name=artmode][value=' + (s.artnet_target ? "node" : "broadcast") + ']').checked = true;
   $("arttarget").value = s.artnet_target || "";
@@ -509,7 +512,11 @@ function readNetwork() {
     if (!IP.test(v)) throw new Error(tx`Vul bij ${label} een geldig IP-adres in, bijvoorbeeld 2.0.0.10.`);
     return v;
   };
+  const universes = Number($("universecount").value);
+  const highest = Math.max(0, ...(S.show ? S.show.fixtures : []).map((f) => f.universe));
+  if (universes < highest) throw new Error(tx`Er zitten lampen op universe ${highest}. Haal die eerst weg of geef ze een ander adres.`);
   return {
+    universes,
     interface: $("iface").value || null,
     artnet: $("artnet").checked,
     artnet_target: $("artnet").checked ? node("artmode", "arttarget", "Art-Net") : null,

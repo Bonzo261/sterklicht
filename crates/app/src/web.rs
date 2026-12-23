@@ -18,6 +18,7 @@ use axum::Router;
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{replace_outputs, OutputStatus, PendingOutputs, SharedState};
+use sterklicht_show::MAX_UNIVERSES;
 use tokio::sync::broadcast;
 
 use crate::actions::Action;
@@ -96,7 +97,6 @@ pub struct NetworkControl {
 pub struct AppState {
     dmx: SharedState,
     status: Arc<Mutex<Vec<OutputStatus>>>,
-    universes: u16,
     net: NetworkControl,
     surface: SharedInfo,
     deck: crate::deck::SharedDeck,
@@ -135,7 +135,6 @@ impl AppState {
     pub fn new(
         dmx: SharedState,
         status: Arc<Mutex<Vec<OutputStatus>>>,
-        universes: u16,
         net: NetworkControl,
         surface: SharedInfo,
         show: ShowControl,
@@ -155,7 +154,6 @@ impl AppState {
         Self {
             dmx,
             status,
-            universes,
             net,
             surface,
             deck: Arc::new(Mutex::new(crate::deck::DeckInfo::new(&Default::default()))),
@@ -232,7 +230,10 @@ impl AppState {
 
     /// Aantal universes en de netwerkinstellingen, voor de andere computer.
     pub fn reserve_facts(&self) -> (u16, NetworkSettings) {
-        (self.universes, self.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default())
+        (
+            self.show.universes(),
+            self.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
+        )
     }
 
     pub fn show_control(&self) -> &ShowControl {
@@ -1036,8 +1037,16 @@ fn spawn_show_ticker(state: AppState) {
         let mut last_out = String::new();
         let mut last_dmx = String::new();
         let mut last_smoke = String::new();
+        let mut last_universes = state.show.universes();
         loop {
             tick.tick().await;
+            // De show kan meer universes nodig hebben gekregen.
+            let universes = state.show.universes();
+            if universes != last_universes {
+                last_universes = universes;
+                let _ = state.tx.send(to_json(&hello(&state)));
+                let _ = state.tx.send(to_json(&network_msg(&state)));
+            }
             let play = to_json(&ServerMsg::Playback(state.show.playback()));
             if play != last_play {
                 let _ = state.tx.send(play.clone());
@@ -1335,18 +1344,21 @@ pub(crate) fn show_msgs(show: &ShowControl, c: crate::show::Changed) -> Vec<Serv
 }
 
 fn hello(state: &AppState) -> ServerMsg {
-    let values = match state.dmx.read() {
+    let values: Vec<Vec<u8>> = match state.dmx.read() {
         Ok(d) => d.iter().map(|(_, u)| u.as_slice().to_vec()).collect(),
         Err(_) => Vec::new(),
     };
-    ServerMsg::Hello { lang: language(state), universes: state.universes, values }
+    ServerMsg::Hello { lang: language(state), universes: values.len() as u16, values }
 }
 
 fn network_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Network {
         interfaces: network::list_interfaces(),
         usb_ports: sterklicht_output::usb::list_ports(),
-        settings: state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default(),
+        settings: NetworkSettings {
+            universes: state.show.universes(),
+            ..state.net.settings.lock().map(|s| s.network.clone()).unwrap_or_default()
+        },
         warnings: state.net.warnings.lock().map(|w| w.clone()).unwrap_or_default(),
     }
 }
@@ -1375,7 +1387,7 @@ fn rdm_plan(state: &AppState) -> crate::rdm::SearchPlan {
         .unwrap_or((false, false));
     crate::rdm::SearchPlan {
         artnet_targets: if artnet { discover_targets(state) } else { Vec::new() },
-        universes: (1..=state.universes.max(1)).collect(),
+        universes: (1..=state.show.universes()).collect(),
         sacn,
     }
 }
@@ -1472,7 +1484,23 @@ fn surface_msg(state: &AppState) -> ServerMsg {
 
 /// Past nieuwe netwerkinstellingen toe zonder het licht te onderbreken, en
 /// bewaart ze voor de volgende keer.
+/// Mag dit aantal universes? Lampen mogen er niet buiten vallen.
+fn check_universes(state: &AppState, count: u16) -> Result<(), String> {
+    let max = MAX_UNIVERSES.max(state.show.universes());
+    if count < 1 || count > max {
+        return Err(tr!("kies 1 t/m {max} universes" => "choose 1 to {max} universes"));
+    }
+    let highest = state.show.lock().show.patch.highest_universe();
+    if count < highest {
+        return Err(tr!(
+            "er zitten lampen op universe {highest}; haal die eerst weg of geef ze een ander adres" => "there are fixtures on universe {highest}; remove them or give them another address first"
+        ));
+    }
+    Ok(())
+}
+
 fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, String> {
+    state.show.set_universes(new.universes);
     let mut plan = network::plan(&new, &network::list_interfaces());
     let priority = state.reserve_settings().sacn_priority();
     let outputs = network::build_outputs(&mut plan, priority);
@@ -1563,9 +1591,12 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             ServerMsg::Clear
         }
         ClientMsg::GetNetwork => network_msg(state),
-        ClientMsg::Network { settings } => apply_network(state, settings)?,
+        ClientMsg::Network { settings } => {
+            check_universes(state, settings.universes)?;
+            apply_network(state, settings)?
+        }
         ClientMsg::Bank { universe, first_channel } => {
-            if !panel::set_bank(&state.surface, state.universes, universe, first_channel) {
+            if !panel::set_bank(&state.surface, state.show.universes(), universe, first_channel) {
                 return Err(
                     tr!("universe {universe} bestaat niet" => "universe {universe} does not exist"),
                 );
@@ -2368,7 +2399,6 @@ mod tests {
         AppState::new(
             Arc::new(RwLock::new(DmxState::new(2))),
             Arc::new(Mutex::new(vec![])),
-            2,
             net,
             Arc::new(Mutex::new(SurfaceInfo::new())),
             ShowControl::new(sterklicht_show::Show::default(), None, 2),
@@ -2492,6 +2522,32 @@ mod tests {
         let out = apply(&s, ClientMsg::Welcome { choice: "new".into() }).unwrap();
         assert!(matches!(out.last(), Some(ServerMsg::Welcome(w)) if !w.pending));
         assert!(matches!(out.first(), Some(ServerMsg::ShowData(_))));
+    }
+
+    #[test]
+    fn aantal_universes_instellen() {
+        let dmx = Arc::new(RwLock::new(DmxState::new(2)));
+        let mut s = state();
+        s.dmx = dmx.clone();
+        s.show = s.show.clone().with_dmx(dmx.clone());
+        let set = |n: u16| {
+            let settings = NetworkSettings { universes: n, ..Default::default() };
+            apply(&s, ClientMsg::Network { settings })
+        };
+        assert!(to_json(&set(16).unwrap()[0]).contains(r#""universes":16"#));
+        assert_eq!(dmx.read().unwrap().len(), 16);
+        assert!(set(17).is_err() && set(0).is_err());
+        // Een show met lampen op universe 5 past altijd; minder kan dan niet.
+        assert!(set(2).is_ok());
+        let mut show = sterklicht_show::Show::default();
+        let lamp = r#"{"number":1,"type_key":"generic/dimmer","mode":"1-kanaals","universe":5,"address":1}"#;
+        show.patch.fixtures.push(serde_json::from_str(lamp).unwrap());
+        s.show.apply(ShowCmd::OpenShow { text: show.to_json() }).unwrap();
+        assert_eq!((s.show.universes(), dmx.read().unwrap().len()), (5, 5));
+        assert!(set(4).unwrap_err().contains("universe 5"));
+        assert!(set(6).is_ok());
+        s.show.apply(ShowCmd::NewShow).unwrap();
+        assert!(set(2).is_ok());
     }
 
     #[test]

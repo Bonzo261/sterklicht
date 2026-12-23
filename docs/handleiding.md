@@ -76,6 +76,13 @@ opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
 
+**Aantal universes** (1 t/m 16) kies je in hetzelfde venster. Alleen universes
+met lampen erop gaan het netwerk op, en universes waarvan je op **Kanalen** een
+los kanaal open zet. Een lege show stuurt dus niets. Haal je de laatste lamp van
+een universe weg, dan gaat die nog twee seconden op 0 mee, zodat er geen licht
+blijft staan. Een USB-DMX-adapter krijgt zijn universe altijd. Open je een show
+die meer universes gebruikt, dan komen die er vanzelf bij.
+
 Heb je nog geen node, dan kun je er zelf een maken van een Raspberry Pi en een
 USB-DMX-adapter, met de [Sterklicht-node](https://bonzo261.github.io/sterklicht/node.html).
 
@@ -203,7 +210,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 | `--sacn` | Ook sACN versturen, via multicast |
 | `--sacn-unicast <IP>` | sACN direct naar één node |
 | `--interface <IP>` | IP-adres van de netwerkkaart die naar de nodes gaat |
-| `--universes <N>` | Aantal universes (standaard 2) |
+| `--universes <N>` | Aantal universes, 1 t/m 64 (anders de keuze in Beheer › Netwerk) |
 | `--port <N>` | Poort van de bedienpagina (standaard 8080) |
 | `--reserve-port <N>` | Poort tussen hoofdcomputer en reservecomputer (standaard 8088, op allebei gelijk) |
 | `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
@@ -397,10 +404,13 @@ Sterklicht ook aan een ophangpunt met die naam. Goed om te weten:
 
 - Een lamp waarvan het profiel niet in het plan zit, wordt overgeslagen. Lees
   eerst het GDTF-bestand in en daarna het plan nog een keer (met bijwerken).
+- Plannen uit Capture bevatten soms profielen die niet zeggen wat de kanalen
+  doen. De lampen staan dan wel op hun plek en adres, en Sterklicht meldt het.
+  Kies ze op Patch en geef ze met **Wisselen…** een profiel uit de bibliotheek.
 - Past een lamp niet omdat er op dat adres al een andere staat, dan staat dat in
   het overzicht.
-- Gebruikt het plan meer universes dan Sterklicht nu heeft, start het programma
-  dan met `--universes` en het aantal (zie [Opties](#opties)).
+- Gebruikt het plan meer universes dan Sterklicht nu heeft, dan komen die erbij,
+  tot en met universe 16. Dat staat in het overzicht.
 - Truss, decor en andere 3D-voorwerpen komen niet mee. Opslaan als GDTF of MVR
   kan niet.
 - De draaiing van moving heads in 3D is nog niet met echte lampen gecontroleerd.

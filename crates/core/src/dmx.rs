@@ -96,6 +96,11 @@ impl DmxState {
         Self { universes: vec![Universe::default(); count as usize] }
     }
 
+    /// Meer of minder universes; wat blijft, houdt zijn waarden.
+    pub fn resize(&mut self, count: u16) {
+        self.universes.resize(count as usize, Universe::default());
+    }
+
     /// Aantal universes.
     pub fn len(&self) -> u16 {
         self.universes.len() as u16

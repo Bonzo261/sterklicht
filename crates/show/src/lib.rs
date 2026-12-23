@@ -51,7 +51,7 @@ pub use macros::{Macro, MacroAction, MacroStep, Macros};
 pub use master::{Submaster, Submasters};
 pub use media::Media;
 pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
-pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved};
+pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved, MAX_UNIVERSES};
 pub use playback::{ListPlayback, ListStatus, MoveInBlack, Playback, PlaybackStatus};
 pub use programmer::Programmer;
 pub use stage::{Decor, DecorKind, Place, RigKind, RigPosition, Stage};

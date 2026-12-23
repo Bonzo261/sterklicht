@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use sterklicht_lang::tr;
@@ -16,7 +16,7 @@ use crate::macros::{self, Fade, Fader, Runner};
 use crate::music::BeatClock;
 use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
-use sterklicht_core::{Renderer, CHANNELS};
+use sterklicht_core::{Renderer, SharedState, CHANNELS};
 use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
 use sterklicht_show::master::{
@@ -770,6 +770,14 @@ impl Renderer for ShowRenderer {
         }
         self.duty.frames.fetch_add(1, Ordering::Relaxed);
     }
+
+    fn used(&self) -> Option<Vec<u16>> {
+        let core = lock(&self.core);
+        let mut list: Vec<u16> = core.show.patch.fixtures.iter().map(|f| f.universe).collect();
+        list.sort_unstable();
+        list.dedup();
+        Some(list)
+    }
 }
 
 /// Een lamp met zijn plek op het toneel.
@@ -1287,8 +1295,13 @@ pub struct ShowControl {
     /// Wat er bij het laatste frame naar buiten ging.
     pub frames: SharedFrames,
     pub path: Option<PathBuf>,
-    pub universes: u16,
+    universes: Arc<AtomicU16>,
+    /// De losse kanalen: die groeien mee met het aantal universes.
+    dmx: Option<SharedState>,
 }
+
+/// Meer universes maakt een show er nooit vanzelf (een showbestand kan van alles bevatten).
+const UNIVERSE_LIMIT: u16 = 64;
 
 pub fn default_path() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("Sterklicht").join("show.json"))
@@ -1317,12 +1330,48 @@ fn number(s: &str) -> Result<CueNumber, String> {
 
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
+        let needed = show.patch.highest_universe().min(UNIVERSE_LIMIT);
         Self {
             duty: Arc::default(),
             core: Arc::new(Mutex::new(Core::new(show))),
             frames: Arc::new(Mutex::new(Vec::new())),
             path,
-            universes,
+            universes: Arc::new(AtomicU16::new(universes.max(needed))),
+            dmx: None,
+        }
+    }
+
+    /// Met de losse kanalen; die krijgen meteen het goede aantal universes.
+    pub fn with_dmx(mut self, dmx: SharedState) -> Self {
+        self.dmx = Some(dmx);
+        self.set_universes(self.universes());
+        self
+    }
+
+    /// Aantal universes.
+    pub fn universes(&self) -> u16 {
+        self.universes.load(Ordering::SeqCst)
+    }
+
+    /// Ander aantal universes. Nooit minder dan de lampen in de show nodig hebben.
+    pub fn set_universes(&self, count: u16) {
+        let needed = self.lock().show.patch.highest_universe().min(UNIVERSE_LIMIT);
+        self.store_universes(count.max(needed).max(1));
+    }
+
+    fn store_universes(&self, count: u16) {
+        self.universes.store(count, Ordering::SeqCst);
+        if let Some(dmx) = &self.dmx {
+            dmx.write().unwrap_or_else(|p| p.into_inner()).resize(count);
+        }
+    }
+
+    /// Meer universes als de lampen in de show dat vragen.
+    fn fit_universes(&self, show: &Show) {
+        let needed = show.patch.highest_universe().min(UNIVERSE_LIMIT);
+        if needed > self.universes() {
+            log::info!("{needed} universes, omdat de show ze gebruikt");
+            self.store_universes(needed);
         }
     }
 
@@ -1387,6 +1436,7 @@ impl ShowControl {
             core.set_live(l);
         }
         if new_show {
+            self.fit_universes(&core.show);
             self.save(&mut core);
         }
     }
@@ -1481,7 +1531,7 @@ impl ShowControl {
         options: mvr::Options,
     ) -> Result<mvr::Report, String> {
         let mut copy = self.lock().show.clone();
-        plan.import(&mut copy, options, self.universes)
+        plan.import(&mut copy, options, self.universes())
     }
 
     /// Voert een commando uit.
@@ -1541,6 +1591,7 @@ impl ShowControl {
             }
         };
         if changed.show {
+            self.fit_universes(&core.show);
             core.rev += 1;
             let current = core.show.active_cue;
             core.playback.follow(&core.show, current);
@@ -1683,7 +1734,7 @@ impl ShowControl {
     }
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
-        let universes = self.universes;
+        let universes = self.universes();
         let Core {
             show,
             rev,

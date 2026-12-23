@@ -77,6 +77,13 @@ at start-up (cable unplugged), Sterklicht picks one itself and tells you.
 
 By default Art-Net is on, as broadcast, with 2 universes.
 
+Choose the **Number of universes** (1 to 16) in the same window. Only universes
+with fixtures go out on the network, plus universes where you raise a single
+channel on **Channels**. So an empty show sends nothing. When you remove the last
+fixture from a universe, it is sent at 0 for two more seconds, so no light stays
+on. A USB DMX adapter always receives its universe. When you open a show that
+uses more universes, they are added automatically.
+
 If you don't have a node yet, you can build one from a Raspberry Pi and a
 USB-DMX adapter, with the [Sterklicht node](https://bonzo261.github.io/sterklicht/en/node.html).
 
@@ -204,7 +211,7 @@ precedence over the saved choice.
 | `--sacn` | Also send sACN, by multicast |
 | `--sacn-unicast <IP>` | sACN directly to one node |
 | `--interface <IP>` | IP address of the network card that leads to the nodes |
-| `--universes <N>` | Number of universes (default 2) |
+| `--universes <N>` | Number of universes, 1 to 64 (otherwise the choice in Settings › Network) |
 | `--port <N>` | Port of the control page (default 8080) |
 | `--reserve-port <N>` | Port between main and backup computer (default 8088, the same on both) |
 | `--network` | Make the control page available to other devices (such as a tablet) |
@@ -393,10 +400,13 @@ hanging position with that name in Sterklicht. Good to know:
 
 - A fixture whose profile is not in the plan is skipped. Import the GDTF file
   first and then the plan again (with updating).
+- Plans from Capture sometimes hold profiles that do not say what the channels
+  do. The fixtures still get their place and address, and Sterklicht tells you.
+  Select them on Patch and use **Swap…** to give them a profile from the library.
 - If a fixture does not fit because another one is already at that address, the
   overview says so.
-- If the plan uses more universes than Sterklicht has now, start the program
-  with `--universes` and the number (see [Options](#options)).
+- If the plan uses more universes than Sterklicht has now, they are added, up to
+  universe 16. The overview tells you so.
 - Truss, scenery and other 3D objects do not come along. Saving as GDTF or MVR
   is not possible.
 - The rotation of moving heads in 3D has not been checked with real fixtures yet.

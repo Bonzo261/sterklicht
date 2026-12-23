@@ -19,7 +19,7 @@ use sterklicht_lang::tr;
 use crate::file::Show;
 use crate::fixture::Mode;
 use crate::gdtf::{self, address, attr, child, children, Gdtf};
-use crate::patch::{Patch, PatchedFixture};
+use crate::patch::{Patch, PatchedFixture, MAX_UNIVERSES};
 use crate::stage::{project, Place, RigKind, RigPosition, Stage, MAX_SIZE};
 
 /// Hoe groot een profiel in het lichtplan mag zijn (beveiliging tegen rare bestanden).
@@ -267,8 +267,21 @@ fn walk<'a, 'i>(
 /// Lampen die iets gemeen hebben, op volgorde: "1, 2, 3 en nog 4".
 fn list(who: &[String]) -> String {
     const MAX: usize = 12;
-    let s = who[..who.len().min(MAX)].join(", ");
-    match who.len().saturating_sub(MAX) {
+    // Lampen zonder nummer staan er op naam in, en die is vaak voor allemaal gelijk.
+    let mut names: Vec<(&String, usize)> = Vec::new();
+    for w in who {
+        match names.iter_mut().find(|n| n.0 == w) {
+            Some(n) => n.1 += 1,
+            None => names.push((w, 1)),
+        }
+    }
+    let shown: Vec<String> = names
+        .iter()
+        .take(MAX)
+        .map(|(w, n)| if *n > 1 { format!("{n}× {w}") } else { w.to_string() })
+        .collect();
+    let s = shown.join(", ");
+    match names.iter().skip(MAX).map(|n| n.1).sum::<usize>() {
         0 => s,
         n => tr!("{s} en nog {n}" => "{s} and {n} more"),
     }
@@ -293,6 +306,7 @@ impl Plan {
     ) -> Result<Report, String> {
         let mut report = Report { lamps: self.lamps.len(), ..Default::default() };
         // Lampen met dezelfde reden bij elkaar, op volgorde van het plan.
+        let limit = universes.max(MAX_UNIVERSES);
         let mut problems: Vec<(String, Vec<String>)> = Vec::new();
         let mut problem = |why: String, who: String| match problems.iter_mut().find(|p| p.0 == why)
         {
@@ -331,12 +345,13 @@ impl Plan {
         let mut next = patch.next_free_number().max(reserved.iter().max().unwrap_or(&0) + 1);
         for i in order {
             let (l, old) = (&self.lamps[i], &updates[i]);
+            highest = l.addresses.iter().map(|a| (a - 1) / 512 + 1).fold(highest, u32::max);
             let who = match (l.number, l.name.is_empty()) {
                 (0, true) => format!("#{}", i + 1),
                 (0, false) => l.name.clone(),
                 (n, _) => n.to_string(),
             };
-            let result = self.fixture(l, &mut patch, universes, old.is_some()).and_then(|p| {
+            let result = self.fixture(l, &mut patch, limit, old.is_some()).and_then(|p| {
                 let (mut f, lookup) = p;
                 f.number = l.number;
                 if let Some(old) = old {
@@ -351,8 +366,7 @@ impl Plan {
                 } else if l.number == 0 || patch.fixtures.iter().any(|x| x.number == l.number) {
                     f.number = next;
                 }
-                highest = highest.max(f.universe);
-                patch.add(f.clone(), universes)?;
+                patch.add(f.clone(), limit)?;
                 Ok((f, lookup))
             });
             match (result, old) {
@@ -386,7 +400,7 @@ impl Plan {
                 (Err(e), None) => problem(e, who),
                 (Err(e), Some(old)) => {
                     // De lamp houdt wat hij had; kan dat niet meer, dan liever niets.
-                    patch.add(old.clone(), universes).map_err(|_| {
+                    patch.add(old.clone(), limit).map_err(|_| {
                         tr!(
                             "lamp {who} kan niet worden bijgewerkt ({e}), en zijn oude adres is dan al in gebruik. Er is niets veranderd." => "fixture {who} cannot be updated ({e}), and its old address is then already in use. Nothing has changed."
                         )
@@ -468,13 +482,33 @@ impl Plan {
         }
         if more > 0 {
             report.problems.push(
-                tr!("en nog {more} lampen die niet passen" => "and {more} more fixtures that do not fit"),
+                tr!("en nog meer dat niet past ({more})" => "and more that does not fit ({more})"),
             );
         }
-        if highest > universes {
+        let mut vague: Vec<String> = Vec::new();
+        for l in done.iter().map(|d| &self.lamps[d.lamp]) {
+            if let Some(Ok(p)) = self.profiles.get(&l.spec) {
+                if p.placeholder && !vague.contains(&p.fixture_type.name) {
+                    vague.push(p.fixture_type.name.clone());
+                }
+            }
+        }
+        if !vague.is_empty() {
             report.problems.push(tr!(
-                "dit plan gebruikt universe {highest}, en Sterklicht draait nu met {universes}. Start het programma met --universes {highest} en lees het plan opnieuw in." => "this plan uses universe {highest}, and Sterklicht is now running with {universes}. Start the program with --universes {highest} and import the plan again."
+                "{}: het profiel in dit plan zegt niet wat de kanalen doen. De lampen komen wel op hun plek; kies daarna met Wisselen… een profiel uit de bibliotheek of van de fabrikant" => "{}: the profile in this plan does not say what the channels do. The fixtures do get their place; then use Swap… to choose a profile from the library or the manufacturer",
+                list(&vague)
             ));
+        }
+        if highest > limit as u32 {
+            report.problems.push(tr!(
+                "dit plan gebruikt universe {highest}; Sterklicht gaat tot en met {limit}" => "this plan uses universe {highest}; Sterklicht goes up to {limit}"
+            ));
+        }
+        let needed = patch.highest_universe();
+        if needed > universes {
+            report.lines.push(
+                tr!("Sterklicht gaat van {universes} naar {needed} universes" => "Sterklicht goes from {universes} to {needed} universes"),
+            );
         }
         show.patch = patch;
         show.stage = stage;
@@ -548,6 +582,11 @@ impl Plan {
                     expect += lengths.and_then(|l| l.get(i)).copied().unwrap_or(0) as u32;
                 }
                 let universe = u16::try_from((first - 1) / 512 + 1).unwrap_or(u16::MAX);
+                if universe > universes {
+                    return Err(
+                        tr!("zit op een universe boven {universes}" => "is on a universe above {universes}"),
+                    );
+                }
                 (universe, ((first - 1) % 512 + 1) as u16)
             }
         };
@@ -565,12 +604,20 @@ impl Plan {
     }
 
     /// Ligt x = 0 tussen de lampen, dan is dat vrijwel altijd de middellijn.
+    /// Maar hangt meer dan de helft ruim vóór de voorrand, dan ligt het nulpunt
+    /// ergens anders, bijvoorbeeld achter op het podium.
     fn guess_origin(&self) -> Origin {
         let at: Vec<Vec3> = self.lamps.iter().filter_map(|l| l.pose).map(|p| p.at).collect();
         let low = |k: usize| at.iter().map(|p| p[k]).fold(f64::MAX, f64::min);
         let high = |k: usize| at.iter().map(|p| p[k]).fold(f64::MIN, f64::max);
         let max = MAX_SIZE as f64;
-        if low(1) < -max || high(1) > max || low(0) < -max || high(0) > max {
+        let in_front = at.iter().filter(|p| p[1] < -1.0).count();
+        if in_front * 2 > at.len()
+            || low(1) < -max
+            || high(1) > max
+            || low(0) < -max
+            || high(0) > max
+        {
             Origin::Fit
         } else if low(0) < 0.0 && high(0) > 0.0 {
             Origin::Centre
@@ -874,19 +921,42 @@ mod tests {
     }
 
     #[test]
+    fn nulpunt_achter_op_het_podium() {
+        let at_y = |n: u32, x: i32, y: i32| {
+            let place = format!("{I}{{{x},{y},4000}}");
+            lamp(
+                "S",
+                &n.to_string(),
+                "ACME@Spot.gdtf",
+                "Basic",
+                &at(0, &(n * 20).to_string()),
+                &place,
+            )
+        };
+        let rig = at_y(1, -2000, -6000) + &at_y(2, 2000, -6000) + &at_y(3, 0, -2000);
+        let mut show = Show::default();
+        assert_eq!(run(&mut show, &rig, false).origin, Some(Origin::Fit));
+        let y = |n: u32| show.stage.places[&n].y;
+        assert_eq!((y(1), y(3)), (show.stage.depth / 2.0 - 2.0, show.stage.depth / 2.0 + 2.0));
+        // Eén lamp in de zaal is gewoon frontlicht.
+        let rig = at_y(1, -2000, 3000) + &at_y(2, 2000, 3000) + &at_y(3, 0, -5000);
+        assert_eq!(run(&mut Show::default(), &rig, false).origin, Some(Origin::Centre));
+    }
+
+    #[test]
     fn wat_niet_past_staat_in_het_verslag() {
         let mut show = Show::default();
         let i = format!("{I}{{0,0,4000}}");
         let lamps = lamp("A", "1", "Weg@Lamp.gdtf", "x", &at(0, "1"), &i)
             + &lamp("B", "2", "ACME@Bar 4.gdtf", "Onzin", &at(0, "1"), &i)
             + &lamp("C", "3", "ACME@Bar 4.gdtf", "Pixels", &(at(1, "1") + &at(2, "200")), &i)
-            + &lamp("D", "4", "ACME@Spot.gdtf", "Bestaat niet", &at(0, "2000"), &i)
+            + &lamp("D", "4", "ACME@Spot.gdtf", "Bestaat niet", &at(0, "9000"), &i)
             + &lamp("E", "5", "", "", &at(0, "1"), &i);
         let r = run(&mut show, &lamps, true);
         // B heeft maar één modus: dan is de naam niet belangrijk.
         assert_eq!((r.lamps, r.done), (5, 1), "{:?}", r.problems);
         assert_eq!(r.problems.len(), 5, "{:?}", r.problems);
-        assert!(r.problems.last().unwrap().contains("--universes 4"));
+        assert!(r.problems.last().unwrap().contains("universe 18"));
         assert!(parse(&mvr("")).unwrap_err().contains("geen lampen"));
         assert!(parse(b"niets").is_err());
     }

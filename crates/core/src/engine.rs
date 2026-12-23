@@ -35,6 +35,9 @@ pub trait DmxOutput: Send {
     /// Wordt één keer aangeroepen als deze uitgang even niet meer mag sturen;
     /// daarna kan `send` gewoon weer komen.
     fn standby(&mut self, _universes: &[u16]) {}
+
+    /// Deze universes worden niet meer gebruikt en komen voorlopig niet meer.
+    fn release(&mut self, _universes: &[u16]) {}
 }
 
 /// Welke uitgangen nu sturen. Voor een reservecomputer: twee computers sturen
@@ -73,6 +76,43 @@ impl Gate {
 /// snel zijn.
 pub trait Renderer: Send + Sync {
     fn render(&self, now: Instant, frames: &mut [(u16, [u8; CHANNELS])]);
+
+    /// De universes waar iets op zit. Alleen die gaan het netwerk op, plus
+    /// universes met een open los kanaal. `None` = allemaal.
+    fn used(&self) -> Option<Vec<u16>> {
+        None
+    }
+}
+
+/// Zo lang gaat een universe die niet meer gebruikt wordt nog door (met wat
+/// er dan in staat: nullen), zodat een node niet het laatste licht vasthoudt.
+const LINGER: Duration = Duration::from_secs(2);
+
+/// Houdt bij welke universes het netwerk op gaan.
+#[derive(Default)]
+struct InUse {
+    /// Universe en tot wanneer hij nog mee moet.
+    until: Vec<(u16, Instant)>,
+}
+
+impl InUse {
+    /// Werkt de lijst bij. Geeft de universes die er net af zijn.
+    fn update(&mut self, used: impl Iterator<Item = u16>, now: Instant) -> Vec<u16> {
+        for u in used {
+            match self.until.iter_mut().find(|x| x.0 == u) {
+                Some(x) => x.1 = now + LINGER,
+                None => self.until.push((u, now + LINGER)),
+            }
+        }
+        let gone = self.until.iter().filter(|x| x.1 < now).map(|x| x.0).collect();
+        self.until.retain(|x| x.1 >= now);
+        self.until.sort_unstable();
+        gone
+    }
+
+    fn list(&self) -> Vec<u16> {
+        self.until.iter().map(|x| x.0).collect()
+    }
 }
 
 /// Status van één uitgang, om op het scherm te tonen.
@@ -216,12 +256,14 @@ fn run_loop(
     let mut render_failed = false;
     // Per uitgang: stuurde hij het vorige frame?
     let mut sending: Vec<bool> = vec![false; outputs.len()];
+    let mut in_use = InUse::default();
+    const EMPTY: [u8; CHANNELS] = [0; CHANNELS];
 
     while running.load(Ordering::SeqCst) {
         // Nieuwe uitgangen overnemen (bijv. een andere netwerkkaart gekozen).
         let replacement = pending.lock().ok().and_then(|mut p| p.take());
         if let Some(new_outputs) = replacement {
-            let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
+            let universes = in_use.list();
             for out in outputs.iter_mut() {
                 out.shutdown(&universes);
             }
@@ -246,6 +288,9 @@ fn run_loop(
             }
         }
 
+        // Losse kanalen die open staan, nog zonder de show.
+        let open: Vec<u16> = frame.iter().filter(|f| f.1 != EMPTY).map(|f| f.0).collect();
+
         if let Some(r) = &renderer {
             // Een fout in de show mag de uitvoer nooit stoppen: dan gaan alleen
             // de losse kanalen van dit frame naar buiten, en het volgende frame
@@ -266,6 +311,13 @@ fn run_loop(
             }
         }
 
+        let now = Instant::now();
+        let gone = match renderer.as_ref().and_then(|r| r.used()) {
+            Some(used) => in_use.update(used.into_iter().chain(open), now),
+            None => in_use.update(frame.iter().map(|f| f.0), now),
+        };
+        let network = in_use.list();
+
         let mode = gate.get();
         for (i, out) in outputs.iter_mut().enumerate() {
             let on = match mode {
@@ -275,8 +327,7 @@ fn run_loop(
             };
             if !on {
                 if std::mem::replace(&mut sending[i], false) {
-                    let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
-                    out.standby(&universes);
+                    out.standby(&network);
                 }
                 if let Some(s) = status.lock().ok().as_mut().and_then(|st| st.get_mut(i)) {
                     s.standby = true;
@@ -285,9 +336,23 @@ fn run_loop(
             }
             sending[i] = true;
             let mut error = None;
-            for (n, data) in &frame {
-                if let Err(e) = out.send(*n, data) {
-                    error = Some(e.to_string());
+            if out.is_own() {
+                // Een adapter aan deze computer krijgt zijn universe altijd.
+                for (n, data) in &frame {
+                    if let Err(e) = out.send(*n, data) {
+                        error = Some(e.to_string());
+                    }
+                }
+            } else {
+                for n in &network {
+                    // Een universe die net is weggehaald, gaat nog even op 0 mee.
+                    let data = frame.iter().find(|f| f.0 == *n).map_or(&EMPTY, |f| &f.1);
+                    if let Err(e) = out.send(*n, data) {
+                        error = Some(e.to_string());
+                    }
+                }
+                if !gone.is_empty() {
+                    out.release(&gone);
                 }
             }
             if let Ok(mut st) = status.lock() {
@@ -323,7 +388,7 @@ fn run_loop(
         }
     }
 
-    let universes: Vec<u16> = frame.iter().map(|(n, _)| *n).collect();
+    let universes = in_use.list();
     for out in outputs.iter_mut() {
         out.shutdown(&universes);
     }
@@ -474,6 +539,67 @@ mod tests {
         thread::sleep(Duration::from_millis(60));
         engine.stop();
         assert!(rec.lock().unwrap().frames.contains(&(1, 42)));
+    }
+
+    #[test]
+    fn alleen_gebruikte_universes_gaan_het_netwerk_op() {
+        struct Uses(Mutex<Vec<u16>>);
+        impl Renderer for Uses {
+            fn render(&self, _: Instant, _: &mut [(u16, [u8; CHANNELS])]) {}
+            fn used(&self) -> Option<Vec<u16>> {
+                Some(self.0.lock().unwrap().clone())
+            }
+        }
+        struct Net(TestOutput, Arc<Mutex<Vec<u16>>>);
+        impl DmxOutput for Net {
+            fn name(&self) -> String {
+                "net".into()
+            }
+            fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
+                self.0.send(universe, data)
+            }
+            fn release(&mut self, universes: &[u16]) {
+                self.1.lock().unwrap().extend(universes);
+            }
+        }
+        let state: SharedState = Arc::new(RwLock::new(DmxState::new(4)));
+        let uses = Arc::new(Uses(Mutex::new(vec![2])));
+        let (net, usb): (Arc<Mutex<Recorded>>, Arc<Mutex<Recorded>>) = Default::default();
+        let released: Arc<Mutex<Vec<u16>>> = Arc::default();
+        let mut engine = OutputEngine::start_with(
+            state.clone(),
+            vec![
+                Box::new(Net(TestOutput(net.clone()), released.clone())),
+                Box::new(OwnOutput(TestOutput(usb.clone()))),
+            ],
+            44,
+            Some(uses.clone()),
+        );
+        let seen = |r: &Arc<Mutex<Recorded>>| {
+            r.lock().unwrap().frames.clear();
+            thread::sleep(Duration::from_millis(200));
+            let mut l: Vec<u16> = r.lock().unwrap().frames.iter().map(|f| f.0).collect();
+            l.sort_unstable();
+            l.dedup();
+            l
+        };
+        assert_eq!(seen(&net), [2]);
+        assert_eq!(seen(&usb), [1, 2, 3, 4], "een eigen adapter krijgt altijd alles");
+        // Een los kanaal telt ook.
+        state.write().unwrap().set(4, 1, 9).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(seen(&net), [2, 4]);
+        // Niets meer in gebruik, en universe 4 bestaat niet meer: nog even nullen, dan stil.
+        uses.0.lock().unwrap().clear();
+        state.write().unwrap().resize(3);
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(seen(&net), [2, 4]);
+        assert!(net.lock().unwrap().frames.iter().all(|f| f.1 == 0), "op 0");
+        assert!(released.lock().unwrap().is_empty());
+        thread::sleep(LINGER);
+        assert_eq!(seen(&net), [0u16; 0]);
+        assert_eq!(*released.lock().unwrap(), [2, 4]);
+        engine.stop();
     }
 
     struct Crashing;

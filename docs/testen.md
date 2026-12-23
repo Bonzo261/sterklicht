@@ -500,3 +500,11 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 5. Klopt het aantal lampen, en staan nummers, adressen en plekken zoals in het plan? Hangen de lampen aan de goede trekken?
 6. Lees hetzelfde bestand nog een keer in en kies bijwerken: er komt niets dubbel, en je cues blijven werken.
 7. Druk op **Oops**: de show is weer zoals voor het inlezen.
+
+## Test voor het aantal universes
+
+1. Zet in **Beheer › Netwerk › Uitgangen instellen…** het aantal universes op 4. Op Kanalen en bij het patchen kun je nu tot universe 4 kiezen.
+2. Open de sniffer-app op je telefoon, of kijk op de webpagina van je node. Patch een lamp op universe 1: alleen universe 1 komt binnen.
+3. Patch ook een lamp op universe 3 en zet hem op vol. Nu komen 1 en 3 binnen, 2 en 4 niet.
+4. Verwijder de lamp op universe 3 terwijl hij aan is: het licht gaat uit, en na twee seconden komt universe 3 niet meer binnen.
+5. Zet op **Kanalen** een kanaal van universe 4 open: die komt binnen zolang het kanaal open staat.

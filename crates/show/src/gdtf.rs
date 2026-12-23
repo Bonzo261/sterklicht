@@ -34,6 +34,8 @@ pub struct Gdtf {
     pub breaks: HashMap<String, Vec<u16>>,
     /// Gaat de kop bij een hogere DMX-waarde naar de achterkant van de lamp?
     pub tilt_back: bool,
+    /// Zegt het profiel niet wat de kanalen doen? Zie [`Import::numbered`].
+    pub placeholder: bool,
 }
 
 /// Lees een `.gdtf`-bestand.
@@ -91,6 +93,7 @@ pub fn parse_xml(xml: &str) -> Result<Gdtf, String> {
         wheels,
         optics: Optics::default(),
         tilt_back: false,
+        numbered: numbered_only(ft),
     };
     let mut modes: Vec<Mode> = Vec::new();
     let mut breaks = HashMap::new();
@@ -115,6 +118,8 @@ pub fn parse_xml(xml: &str) -> Result<Gdtf, String> {
             "\"{name}\" heeft geen modus met DMX-kanalen" => "\"{name}\" has no mode with DMX channels"
         ));
     }
+    // Capture maakte vroeger ook profielen met voor elke modus alleen een dimmer.
+    let empty = modes.len() > 1 && modes.iter().all(|m| m.channels.len() == 1);
     let categories = categories(&modes, ft);
     // Het nummer van de fabrikant hoort bij de sleutel: twee verschillende
     // bestanden voor dezelfde lamp zitten elkaar dan niet in de weg.
@@ -129,6 +134,7 @@ pub fn parse_xml(xml: &str) -> Result<Gdtf, String> {
         key = format!("{key}-{id}");
     }
     Ok(Gdtf {
+        placeholder: out.numbered || empty,
         fixture_type: FixtureType {
             key,
             manufacturer: manufacturer.to_string(),
@@ -413,6 +419,24 @@ struct Import<'a> {
     smoke: bool,
     optics: Optics,
     tilt_back: bool,
+    /// Alle kanalen heten "Dimmer1", "Dimmer2", …: zo vult Capture een lichtplan
+    /// met profielen waarin alleen het aantal kanalen klopt. Er dan een dimmer
+    /// van maken zou bijvoorbeeld de pan laten draaien.
+    numbered: bool,
+}
+
+/// Zie [`Import::numbered`].
+fn numbered_only(ft: Node) -> bool {
+    let mut names = ft
+        .descendants()
+        .filter(|n| n.has_tag_name("LogicalChannel"))
+        .map(|n| attr(n, "Attribute"))
+        .peekable();
+    let number = |n: &str| n.strip_prefix("Dimmer").and_then(|d| d.parse::<u32>().ok());
+    let mut highest = 0;
+    names.peek().is_some()
+        && names.all(|n| number(n).inspect(|d| highest = highest.max(*d)).is_some())
+        && highest > 1
 }
 
 impl Import<'_> {
@@ -485,7 +509,10 @@ impl Import<'_> {
                 Attribute::Other(_) => spaced(main),
                 a => english(&a.key()),
             };
-            if let (Some(n), true) =
+            if self.numbered {
+                name = format!("DMX {}", p.slots[0] + 1);
+                attribute = Attribute::Other(name.clone());
+            } else if let (Some(n), true) =
                 (p.part.and_then(|x| pixels.iter().position(|y| *y == x)), attribute.per_pixel())
             {
                 attribute = attribute.at_pixel(n as u16 + 1);
@@ -1079,6 +1106,34 @@ pub(crate) mod tests {
         <DMXChannel DMXBreak="1" Offset="9" Geometry="Head"><LogicalChannel Attribute="Dimmer"><ChannelFunction Attribute="Dimmer"/></LogicalChannel></DMXChannel>
         <DMXChannel DMXBreak="1" Offset="10" Geometry="Head"><LogicalChannel Attribute="Prism1Pos"><ChannelFunction Attribute="Prism1Pos"/></LogicalChannel></DMXChannel>
       </DMXChannels></DMXMode><DMXMode Name="Leeg" Geometry="Base"><DMXChannels/></DMXMode></DMXModes></FixtureType></GDTF>"#;
+
+    #[test]
+    fn profiel_zonder_functies() {
+        let channel = |n: u32, a: &str| {
+            format!(
+                r#"<DMXChannel DMXBreak="1" Offset="{n}" Geometry="Base"><LogicalChannel Attribute="{a}"><ChannelFunction Attribute="{a}" DMXFrom="0/1"/></LogicalChannel></DMXChannel>"#
+            )
+        };
+        let mode = |n: &str, c: String| {
+            format!(
+                r#"<DMXMode Name="{n}" Geometry="Base"><DMXChannels>{c}</DMXChannels></DMXMode>"#
+            )
+        };
+        let file = |modes: String| {
+            parse_xml(&format!(r#"<GDTF><FixtureType Name="X" Manufacturer="Y"><DMXModes>{modes}</DMXModes></FixtureType></GDTF>"#)).unwrap()
+        };
+        let g = file(mode("A", channel(1, "Dimmer1") + &channel(2, "Dimmer2")));
+        assert!(g.placeholder);
+        let c = &g.fixture_type.modes[0].channels;
+        assert_eq!(c[0].attribute, Attribute::Other("DMX 1".into()), "geen dimmer");
+        assert_eq!(c.len(), 2);
+        // Een kanaal per modus, bij een lamp met meer modi.
+        assert!(
+            file(mode("A", channel(1, "Dimmer")) + &mode("B", channel(1, "Dimmer"))).placeholder
+        );
+        assert!(!file(mode("A", channel(1, "Dimmer"))).placeholder);
+        assert!(!file(mode("A", channel(1, "Dimmer") + &channel(2, "Pan"))).placeholder);
+    }
 
     #[test]
     fn pixels_uit_verwijzingen() {

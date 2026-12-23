@@ -15,6 +15,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct NetworkSettings {
+    /// Aantal universes. Alleen universes met lampen gaan het netwerk op.
+    pub universes: u16,
     /// IP van de netwerkkaart die naar de nodes gaat; `None` = automatisch.
     pub interface: Option<Ipv4Addr>,
     /// Art-Net aan of uit.
@@ -44,6 +46,7 @@ pub struct UsbDmx {
 impl Default for NetworkSettings {
     fn default() -> Self {
         Self {
+            universes: 2,
             interface: None,
             artnet: true,
             artnet_target: None,
@@ -167,6 +170,7 @@ mod tests {
         let path = temp_file("roundtrip");
         let s = Settings {
             network: NetworkSettings {
+                universes: 4,
                 interface: Some(Ipv4Addr::new(2, 0, 0, 1)),
                 artnet: true,
                 artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),

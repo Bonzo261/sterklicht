@@ -578,6 +578,7 @@
     <div class="admgroup" data-group="net" hidden>
       <div class="card form">
         <h2>DMX-uitgangen</h2>
+        <p class="muted small" id="adm-universes"></p>
         <p class="muted small" id="adm-net"></p>
         <p class="muted small" id="adm-usb"></p>
         <div class="actions"><button type="button" id="netbtn">Uitgangen instellen…</button></div>
@@ -943,6 +944,10 @@ sudo udevadm control --reload-rules</pre>
   <form method="dialog" id="netform">
     <h2 id="nettitle">DMX-uitgangen</h2>
     <div id="netwarn"></div>
+    <fieldset>
+      <legend>Aantal universes</legend>
+      <label class="row"><select id="universecount" aria-label="Aantal universes"></select> <span class="muted small">Alleen universes met lampen (of een open los kanaal) gaan het netwerk op.</span></label>
+    </fieldset>
     <fieldset>
       <legend>Netwerkkaart naar de nodes</legend>
       <select id="iface" aria-label="Netwerkkaart"></select>
