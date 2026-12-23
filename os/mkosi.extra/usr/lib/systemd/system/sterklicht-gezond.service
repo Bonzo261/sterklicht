@@ -1,0 +1,15 @@
+# Draait alleen bij een start die systemd-boot meetelt (na een update).
+# Mislukt hij, dan opnieuw opstarten: poging op is terug naar de vorige versie.
+[Unit]
+Description=Controleren of deze versie goed start
+After=sterklicht.service
+Before=boot-complete.target
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sterklicht-os/gezond
+TimeoutStartSec=180
+
+[Install]
+RequiredBy=boot-complete.target

@@ -1,0 +1,43 @@
+#!/bin/sh
+# Sterklicht OS: vaste IP-adressen (Beheer > Netwerk) omzetten naar
+# instellingen voor systemd-networkd. Draait bij het opstarten en na elke
+# wijziging. Invoer, één regel per netwerkpoort:
+#   <mac> <ip>/<bits> <gateway of -> <dns of ->
+# Sterklicht schrijft dit bestand als gewone gebruiker; regels die niet
+# precies kloppen worden daarom overgeslagen.
+set -eu
+INVOER=/var/lib/sterklicht-os/netwerk/poorten
+DOEL=/run/systemd/network
+MAC='([0-9a-f]{2}:){5}[0-9a-f]{2}'
+IP='([0-9]{1,3}\.){3}[0-9]{1,3}'
+
+mkdir -p "$DOEL"
+rm -f "$DOEL"/20-vast-*.network
+if [ -f "$INVOER" ]; then
+    grep -Ex "$MAC $IP/[0-9]{1,2} ($IP|-) ($IP|-)" "$INVOER" | while read -r mac adres gateway dns; do
+        {
+            echo "[Match]"
+            echo "MACAddress=$mac"
+            echo "Type=ether"
+            echo
+            echo "[Network]"
+            echo "Address=$adres"
+            [ "$gateway" = - ] || echo "Gateway=$gateway"
+            [ "$dns" = - ] || echo "DNS=$dns"
+            echo "DHCP=no"
+            echo "LinkLocalAddressing=ipv6"
+            # Het adres staat er ook als de kabel of switch nog uit is.
+            echo "ConfigureWithoutCarrier=yes"
+            echo
+            # Art-Net-broadcast en sACN-multicast hebben een route nodig, ook
+            # zonder router. Hoge metric: een echte router gaat altijd voor.
+            echo "[Route]"
+            echo "Destination=0.0.0.0/0"
+            echo "Scope=link"
+            echo "Metric=60000"
+        } >"$DOEL/20-vast-$(echo "$mac" | tr -d :).network"
+    done || true
+fi
+if systemctl -q is-active systemd-networkd.service; then
+    networkctl reload
+fi

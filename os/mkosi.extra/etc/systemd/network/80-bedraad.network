@@ -12,3 +12,10 @@ IPv6AcceptRA=yes
 [DHCPv4]
 # Niet wachten op DHCP om op te starten.
 RouteMetric=100
+
+[Route]
+# Zonder router (los switchje) toch Art-Net-broadcast en sACN kunnen sturen.
+# Hoge metric: een echte router gaat altijd voor.
+Destination=0.0.0.0/0
+Scope=link
+Metric=60001

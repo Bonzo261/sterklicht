@@ -431,7 +431,7 @@ function fillNetwork() {
 }
 
 // --- USB-DMX-adapters ------------------------------------------------------------
-const USB_KINDS = [["udmx", "uDMX"], ["pro", "DMX USB Pro"], ["open", "Open DMX / FTDI"], ["mdmx", "NX-DMX / M-DMX"]];
+const USB_KINDS = [["udmx", "uDMX"], ["pro", "DMX USB Pro"], ["open", "Open DMX / FTDI"], ["mdmx", "NX-DMX / M-DMX"], ["umx2", "SandBox UMX2"]];
 let usbRows = [];
 
 function usbPorts() { return netInfo ? netInfo.usb_ports || [] : []; }
@@ -442,7 +442,7 @@ function renderUsb() {
   usbRows.forEach((r, i) => {
     const port = el("select", { "aria-label": "Adapter" });
     for (const p of ports) port.append(new Option(p.description + " (" + p.port + ")", p.port));
-    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port.startsWith("mdmx") ? "NX-DMX " + r.port.replace(/^mdmx(#\d+)?:/, "DMX ") : r.port) + " (niet aangesloten)", r.port));
+    if (!ports.some((p) => p.port === r.port)) port.append(new Option((r.port.startsWith("udmx") ? "uDMX" : r.port.startsWith("mdmx") ? "NX-DMX " + r.port.replace(/^mdmx(#\d+)?:/, "DMX ") : r.port.startsWith("umx2") ? "UMX2 " + r.port.replace(/^umx2(#\d+)?:/, "DMX ") : r.port) + " (niet aangesloten)", r.port));
     port.value = r.port;
     const kind = el("select", { "aria-label": "Soort adapter" });
     for (const [k, label] of USB_KINDS) kind.append(new Option(label, k));
@@ -467,6 +467,7 @@ function renderUsb() {
   $("usbnone").textContent = ports.length === 0
     ? "Geen USB-DMX-adapter gevonden. Sluit hem aan en klik op Opnieuw zoeken."
     : usbRows.length === 0 ? "Gevonden: " + ports.map((p) => p.description).join(", ") + ". Klik op Adapter toevoegen." : "";
+  $("umx2-fw").hidden = !ports.some((p) => p.guess === "umx2") && !usbRows.some((r) => r.kind === "umx2");
   $("usbadd").disabled = ports.length > 0 && free.length === 0;
 }
 
@@ -481,6 +482,19 @@ $("usbadd").onclick = () => {
 };
 $("usbfind").onclick = () => { usbFinding = true; send({ type: "getnetwork" }); };
 let usbFinding = false;
+// Firmware voor de UMX2: Sterklicht bewaart het bestand en laadt het zelf in het kastje.
+$("umx2-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  const status = $("umx2-status");
+  try {
+    if (f.size > 65536) throw new Error("dit lijkt niet op sbumx2.bix uit de SandNet-installatie");
+    usbFinding = true;
+    const r = await fetch("/umx2-firmware", { method: "POST", body: f });
+    if (!r.ok) throw new Error(await r.text());
+    status.className = "small"; status.textContent = "Firmware bewaard. De UMX2 start nu vanzelf.";
+  } catch (err) { status.className = "warn"; status.textContent = "Firmware niet bewaard: " + err.message; }
+};
 
 function readNetwork() {
   const node = (mode, input, label) => {

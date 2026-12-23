@@ -1,9 +1,11 @@
-# Installeert een nieuw Sterklicht-pakket dat de Updates-knop heeft
-# gedownload, en start Sterklicht daarna opnieuw.
+# Zet de update die de Updates-knop heeft gedownload op de andere
+# systeemkopie. Sterklicht draait gewoon door.
 [Unit]
-Description=Sterklicht bijwerken
-ConditionPathExists=/var/lib/sterklicht-os/bijwerken/sterklicht.deb
+Description=Sterklicht OS bijwerken
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/sterklicht-os/bijwerken
+PrivateMounts=yes
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/lib/sterklicht-os/systeem installeer /var/lib/sterklicht-os/bijwerken/systeem.update

@@ -109,6 +109,8 @@ pub struct AppState {
     time: crate::timecode::TimeCtl,
     library: LibraryCtl,
     update: crate::update::UpdateCtl,
+    /// Sterklicht OS: er wordt een IP-adres ingesteld.
+    osnet_busy: Arc<std::sync::atomic::AtomicBool>,
     rdm: crate::rdm::RdmCtl,
     pairing: Pairing,
     /// Ingetrokken tablets: hun open verbindingen gaan dicht.
@@ -155,6 +157,7 @@ impl AppState {
             time,
             library,
             update: Default::default(),
+            osnet_busy: Default::default(),
             rdm: Default::default(),
             pairing: Pairing::default(),
             revoked: broadcast::channel(16).0,
@@ -429,6 +432,21 @@ pub enum ClientMsg {
     /// Nieuwe versie downloaden en installeren.
     #[serde(rename = "update_install")]
     UpdateInstall,
+    /// Sterklicht OS: bijwerken met een updatebestand op een USB-stick.
+    #[serde(rename = "update_usb")]
+    UpdateUsb,
+    /// Sterklicht OS: opnieuw opstarten met de vorige versie.
+    #[serde(rename = "update_back")]
+    UpdateBack,
+    /// Sterklicht OS: de netwerkpoorten opnieuw uitlezen.
+    #[serde(rename = "osnet_get")]
+    OsnetGet,
+    /// Sterklicht OS: vast IP-adres voor een netwerkpoort (`null`: automatisch).
+    #[serde(rename = "osnet_set")]
+    OsnetSet {
+        mac: String,
+        fixed: Option<crate::osnet::Fixed>,
+    },
     /// Na het vervangen van het AppImage: opnieuw starten.
     #[serde(rename = "update_restart")]
     UpdateRestart,
@@ -566,6 +584,14 @@ pub enum ServerMsg {
     Library(LibraryInfo),
     /// Updates van Sterklicht zelf.
     Update(crate::update::UpdateInfo),
+    /// Sterklicht OS: netwerkpoorten van de lichttafel zelf. `done`: antwoord
+    /// op een wijziging.
+    Osnet {
+        ports: Vec<crate::osnet::Port>,
+        busy: bool,
+        done: bool,
+        error: Option<String>,
+    },
     /// Volledig armatuurtype (antwoord op get_type).
     Fixturetype {
         fixture_type: sterklicht_show::FixtureType,
@@ -624,6 +650,11 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/bibliotheek",
             axum::routing::post(library_upload).layer(DefaultBodyLimit::max(200 * 1024 * 1024)),
+        )
+        .route(
+            "/umx2-firmware",
+            axum::routing::post(umx2_firmware)
+                .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
         )
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
@@ -898,6 +929,27 @@ async fn library_upload(
     }
 }
 
+/// Bewaart de firmware voor een SandBox UMX2 (gekozen in Beheer > Netwerk).
+/// Een ingestelde UMX2 probeert het vanzelf opnieuw en vindt dan het bestand.
+async fn umx2_firmware(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if peer.device.is_some_and(|d| !d.access.is_full()) {
+        return (StatusCode::FORBIDDEN, "deze tablet mag geen instellingen wijzigen")
+            .into_response();
+    }
+    match sterklicht_output::umx2::install_firmware(&body) {
+        Ok(()) => {
+            let _ = state.tx.send(to_json(&network_msg(&state)));
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
 async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
     let (name, text) = {
         let core = state.show.lock();
@@ -1087,6 +1139,47 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
         }
     }
     Ok(network_msg(state))
+}
+
+fn osnet_msg(busy: bool, done: bool, error: Option<String>) -> ServerMsg {
+    ServerMsg::Osnet { ports: crate::osnet::ports(), busy, done, error }
+}
+
+/// Geeft een netwerkpoort een ander adres. Ging de DMX via het oude adres,
+/// dan gaat hij daarna via het nieuwe.
+fn osnet_set(
+    state: &AppState,
+    mac: &str,
+    fixed: Option<crate::osnet::Fixed>,
+) -> Result<(), String> {
+    let (old, new) = crate::osnet::apply(mac, fixed)?;
+    let mut settings = state.net.settings.lock().map_err(|_| "interne fout")?.network.clone();
+    if settings.interface.is_some_and(|ip| old.contains(&ip)) {
+        settings.interface = new;
+    }
+    apply_network(state, settings)?;
+    Ok(())
+}
+
+/// De gekozen netwerkkaart kan later pas een adres krijgen (kabel er later
+/// in, router start traag). Zodra hij er is, gaat de DMX er weer via.
+pub fn watch_interface(state: AppState, mut present: bool) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let Some(settings) = state.net.settings.lock().ok().map(|s| s.network.clone()) else {
+            return;
+        };
+        let now = settings
+            .interface
+            .is_none_or(|ip| network::list_interfaces().iter().any(|i| i.ip == ip));
+        if now && !present {
+            log::info!("De gekozen netwerkkaart is er weer");
+            if let Ok(m) = apply_network(&state, settings) {
+                let _ = state.tx.send(to_json(&m));
+            }
+        }
+        present = now;
+    });
 }
 
 /// Voert een bericht van een scherm uit. Geeft de berichten terug die naar
@@ -1478,6 +1571,51 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             });
             ServerMsg::Update(state.update.info())
         }
+        ClientMsg::UpdateUsb => {
+            if crate::update::os_version().is_none() {
+                return Err("dit kan alleen op Sterklicht OS".into());
+            }
+            if !state.update.start("USB-stick zoeken…") {
+                return Err("er is al een update bezig".into());
+            }
+            let (up, tx) = (state.update.clone(), state.tx.clone());
+            std::thread::spawn(move || {
+                let send = |i| {
+                    let _ = tx.send(to_json(&ServerMsg::Update(i)));
+                };
+                up.install_usb(&send);
+                send(up.info());
+            });
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::UpdateBack => {
+            // Zo loopt er nooit een update op de kopie waar we naar terug gaan.
+            if !state.update.start("Terug naar de vorige versie…") {
+                return Err("er is een update bezig; wacht tot die klaar is".into());
+            }
+            let result = crate::update::go_back().and_then(|_| {
+                state.show.save_now();
+                crate::update::power(true)
+            });
+            state.update.stop();
+            result?;
+            ServerMsg::Update(state.update.info())
+        }
+        ClientMsg::OsnetGet => osnet_msg(false, false, None),
+        ClientMsg::OsnetSet { mac, fixed } => {
+            let state = state.clone();
+            if state.osnet_busy.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                return Err("het netwerk wordt al ingesteld".into());
+            }
+            std::thread::spawn(move || {
+                let error = osnet_set(&state, &mac, fixed).err();
+                state.osnet_busy.store(false, std::sync::atomic::Ordering::SeqCst);
+                for m in [network_msg(&state), admin_msg(&state), osnet_msg(false, true, error)] {
+                    let _ = state.tx.send(to_json(&m));
+                }
+            });
+            osnet_msg(true, false, None)
+        }
         ClientMsg::UpdateRestart => {
             state.update.restart()?;
             state.quit.notify_one();
@@ -1515,6 +1653,10 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::LibraryUpdate
             | ClientMsg::UpdateCheck
             | ClientMsg::UpdateInstall
+            | ClientMsg::UpdateUsb
+            | ClientMsg::UpdateBack
+            | ClientMsg::OsnetGet
+            | ClientMsg::OsnetSet { .. }
             | ClientMsg::UpdateRestart
             | ClientMsg::Power { .. }
             | ClientMsg::TimeSettings { .. }
@@ -1603,6 +1745,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&welcome_msg(&state)),
             to_json(&ServerMsg::Library(state.library.info())),
             to_json(&ServerMsg::Update(state.update.info())),
+            to_json(&osnet_msg(false, false, None)),
             to_json(&ServerMsg::Rdm(state.rdm.info())),
             to_json(&pairing_msg(&state)),
             to_json(&ServerMsg::You {

@@ -15,6 +15,7 @@ mod mdns;
 mod midi;
 mod midicon;
 mod network;
+mod osnet;
 mod pairing;
 mod rdm;
 mod settings;
@@ -218,9 +219,13 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let mut saved = settings_path.as_deref().map(settings::load).unwrap_or_default();
     if let Some(p) = &settings_path {
         log::info!("Instellingen: {}", p.display());
+        if let Some(dir) = p.parent() {
+            sterklicht_output::umx2::set_firmware_dir(dir.join("firmware"));
+        }
     }
     args.apply_to(&mut saved.network);
     let mut plan = network::plan(&saved.network, &network::list_interfaces());
+    let (saved_interface, plan_bind) = (saved.network.interface, plan.bind);
     let outputs = network::build_outputs(&mut plan);
     for o in &outputs {
         log::info!("Uitgang: {}", o.name());
@@ -357,6 +362,8 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             }
         });
     }
+    let present = saved_interface.is_none() || plan_bind.is_some();
+    web::watch_interface(app_state.clone(), present);
     let bye = app_state.sender();
     let app = web::router(app_state);
     let server = tokio::spawn(async move {
