@@ -27,7 +27,7 @@ use nusb::transfer::{Bulk, ControlOut, ControlType, Out, Recipient, TransferErro
 use nusb::MaybeFuture;
 use sterklicht_core::CHANNELS;
 
-use crate::usb::{box_port_name, describe, driver_problem, parse_box_port, Link, UsbKind, UsbPort};
+use crate::usb::{box_port_name, driver_problem, parse_box_port, Link, UsbKind, UsbPort};
 
 pub const UMX2_VID: u16 = 0x0547;
 pub const UMX2_PID: u16 = 0x535a;
@@ -49,7 +49,7 @@ const EP_OUT: u8 = 0x02;
 const HEADER: usize = 5;
 const PER_PACKET: usize = 64 - HEADER;
 
-const MISSING: &str = "De UMX2 heeft het bestand sbumx2.bix nodig (uit de SandNet-installatie). Kies het bij Beheer > Netwerk > Uitgangen instellen.";
+const MISSING: &str = "De UMX2 heeft het bestand sbumx2.bix nodig, uit de SandNet-installatie. Kies het met de knop Firmware voor UMX2 kiezen (Beheer > Netwerk > Uitgangen instellen).";
 
 // --- Firmwarebestand -------------------------------------------------------------
 
@@ -149,11 +149,8 @@ pub(crate) fn list() -> Vec<UsbPort> {
         for connector in 1..=2 {
             list.push(UsbPort {
                 port: box_port_name(PREFIX, i, connector),
-                // Zonder firmware noemt de chip zichzelf niet of anders.
-                description: format!(
-                    "{} · DMX {connector}",
-                    describe("Sand", "SandBox UMX2", UMX2_VID, UMX2_PID)
-                ),
+                // Vaste naam: zonder firmware vertelt de chip zelf niet wat hij is.
+                description: format!("UMX2 · DMX {connector}"),
                 vid: UMX2_VID,
                 pid: UMX2_PID,
                 serial: d.serial_number().map(str::to_string),

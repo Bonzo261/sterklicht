@@ -155,7 +155,7 @@ fn list_serial() -> Vec<UsbPort> {
     list
 }
 
-pub(crate) fn describe(manufacturer: &str, product: &str, vid: u16, pid: u16) -> String {
+fn describe(manufacturer: &str, product: &str, vid: u16, pid: u16) -> String {
     let parts: Vec<&str> = [manufacturer, product].into_iter().filter(|s| !s.is_empty()).collect();
     if parts.is_empty() {
         format!("USB {vid:04x}:{pid:04x}")

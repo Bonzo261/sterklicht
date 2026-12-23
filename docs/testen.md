@@ -345,7 +345,7 @@ Met de eigen hardware:
 
 ## Test voor de SandBox UMX2
 
-1. Sluit de UMX2 aan en open Beheer › Netwerk › Uitgangen instellen…. Bij USB-DMX-adapters staat "Gevonden: Sand · SandBox UMX2 · DMX 1" en DMX 2.
+1. Sluit de UMX2 aan en open Beheer › Netwerk › Uitgangen instellen…. Bij USB-DMX-adapters staat "Gevonden: UMX2 · DMX 1, UMX2 · DMX 2".
 2. **Adapter toevoegen**: er staat een gele melding dat `sbumx2.bix` nodig is. Kies een willekeurig ander bestand: dat wordt geweigerd.
 3. Kies `sbumx2.bix` uit de SandNet-installatie. De gele melding verdwijnt. Kies **Toepassen en bewaren**.
 4. Hang een lamp aan aansluiting DMX 1 en zet hem aan: hij reageert. Doe hetzelfde op DMX 2 met een tweede universe.

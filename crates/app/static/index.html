@@ -572,11 +572,7 @@
           </div>
         </div>
         <p class="muted small">Op de tekening staat bij elk element wat het nu doet, op de pagina's die op de MIDIcon staan. Wit = standaardfunctie, geel = eigen keuze; een eigen keuze geldt op elke pagina. Tik erop, of druk de knop op de MIDIcon zelf in, om er een andere functie op te leggen. De lampjes boven de playbacks, bij de pads en bij blackout laten zien wat er aan staat.</p>
-        <div id="umx2-fw" class="actions wrap" hidden>
-        <label class="filebtn">Firmware voor UMX2 kiezen…<input type="file" id="umx2-file" accept=".bix,.BIX"></label>
-        <span id="umx2-status" class="muted small" role="status">sbumx2.bix uit de SandNet-installatie. Eén keer per computer.</span>
-      </div>
-      <details class="usbhelp">
+        <details class="usbhelp">
           <summary>MIDIcon wordt niet gevonden?</summary>
           <p>Sterklicht zoekt een MIDI-poort met &quot;MIDIcon&quot; in de naam. Op sommige computers heet hij anders, bijvoorbeeld &quot;USB Audio Device&quot;. Vul dan hier (een deel van) die naam in. De namen die Sterklicht nu ziet, staan onder MIDI-apparaten.</p>
           <div class="learn">
@@ -755,6 +751,10 @@ sudo udevadm control --reload-rules</pre>
       <div class="actions wrap">
         <button type="button" id="usbadd">Adapter toevoegen</button>
         <button type="button" id="usbfind">Opnieuw zoeken</button>
+      </div>
+      <div id="umx2-fw" class="actions wrap" hidden>
+        <label class="filebtn">Firmware voor UMX2 kiezen…<input type="file" id="umx2-file" accept=".bix,.BIX"></label>
+        <span id="umx2-status" class="muted small" role="status">sbumx2.bix uit de SandNet-installatie. Eén keer per computer.</span>
       </div>
       <details class="usbhelp">
         <summary>Adapter wordt niet gevonden?</summary>
