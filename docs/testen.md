@@ -440,3 +440,14 @@ Dit kan met vier ledparren.
 3. Sleep het gele kruis: de bundels lopen vloeiend mee. Druk Oops: ze hangen weer zoals ze hingen.
 4. Tik op het hoofd van een poppetje: de spots schijnen in het gezicht.
 5. **Met een echte moving head**: zet hem op Toneel op de goede plek, hoogte en draaiing. Leg een stuk tape op de vloer, tik in 3D op dezelfde plek en kijk waar de bundel uitkomt. Draait hij de verkeerde kant op, zet dan Pan omkeren of Tilt omkeren aan en probeer opnieuw.
+
+## Test voor effecten op muziek
+
+1. Sluit je telefoon of mixer aan op de lijningang van de laptop, of gebruik de microfoon. Kies in **Beheer › Muziek** de ingang en zet **Meeluisteren** aan. Speel iets met een duidelijke drum: de balk beweegt en na een seconde of vijf staat er "maat gevonden". Klopt het tempo?
+2. Kies vier ledparren, geef ze op **Programmeren** een kleur en start **Klap**. Zet **Op de maat** aan en kies 1 tel: de lampen klappen mee.
+3. Valt het licht te laat, vul dan bij **Licht eerder** 40 in en kijk opnieuw.
+4. Stop Klap en start **Looplicht**, op de maat, 4 tellen. Tik op de 1 van de muziek op **Tik mee**: lamp 1 gaat aan en de rest volgt.
+5. Zet de muziek op pauze: het licht loopt door. Start een ander nummer: na een paar seconden loopt het licht daarmee gelijk.
+6. Neem het effect op in een cue, druk Clear en GO: het loopt weer op de maat.
+7. Zet **Meeluisteren** uit en tik vier keer mee: het tempo verandert mee.
+8. Trek de kabel van een USB-geluidskaart los: er komt een melding en het licht loopt door. Steek hem terug: na een paar tellen luistert hij weer.

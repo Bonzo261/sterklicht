@@ -139,7 +139,7 @@ const MIDI_FNS = [["go", "GO"], ["back", "Back"], ["pause", "Pause"], ["blackout
   ["smokestop", "Rook uit (noodstop)"], ["smokeburst", "Rookstoot"], ["smokehold", "Rook (vasthouden)"], ["hazetimer", "Haze-timer aan/uit"],
   ["group", "Groep selecteren"], ["preset", "Preset toepassen"], ["clear", "Programmer wissen"],
   ["macro", "Macro starten/stoppen"], ["macrostop", "Alle macro's stoppen"],
-  ["cue", "GO naar cue"], ["tcstart", "Tijdcode start/stop (eigen klok)"], ["tcreset", "Tijdcode naar begin (eigen klok)"]];
+  ["cue", "GO naar cue"], ["tcstart", "Tijdcode start/stop (eigen klok)"], ["tcreset", "Tijdcode naar begin (eigen klok)"], ["beattap", "Maat tikken (effecten op muziek)"]];
 const MIDI_WITH_ID = ["cue", "sub", "subgo", "subtoggle", "subspeed", "group", "preset", "macro"];
 for (const [v, l] of MIDI_FNS) $("midi-fn").append(new Option(l, v));
 /** Nummervak bij een functie: alleen als er een nummer bij hoort. Een cue mag 2.5 zijn. */
@@ -212,6 +212,7 @@ function bcfFnLabel(a) {
     case "clear": return "Programmer wissen";
     case "cue": return "GO cue " + id;
     case "tcstart": return "Tijdcode start/stop";
+    case "beattap": return "Maat tikken";
     case "tcreset": return "Tijdcode naar begin";
     case "macro": return macroName(id);
     case "macrostop": return "Macro's stoppen";
