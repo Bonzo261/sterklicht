@@ -219,6 +219,7 @@ pub enum Preset {
     Pulse,
     Chase,
     Strobe,
+    Hit,
     Flicker,
     Lightning,
     Ramp,
@@ -269,6 +270,10 @@ pub struct Effect {
     pub kind: Kind,
     /// Rondjes per minuut.
     pub bpm: f64,
+    /// Op de maat van de muziek: zoveel tellen duurt een rondje (bij een
+    /// stappen-chase: een stap). Dan telt `bpm` niet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beats: Option<f64>,
     /// Uitslag, 0..=100 %.
     pub size: f64,
     /// Hoeveel de lampen op elkaar achterlopen, 0..=100 %.
@@ -296,6 +301,9 @@ fn default_fade() -> f64 {
 
 pub const MIN_BPM: f64 = 1.0;
 pub const MAX_BPM: f64 = 600.0;
+/// Zoveel tellen mag een rondje duren.
+pub const MIN_BEATS: f64 = 0.25;
+pub const MAX_BEATS: f64 = 64.0;
 
 impl Effect {
     /// Een kant-en-klaar effect met gewone beginwaarden.
@@ -305,6 +313,7 @@ impl Effect {
             Preset::Pulse => (level(Attribute::Dimmer, Wave::Sine), 20.0, 60.0, 100.0),
             Preset::Chase => (level(Attribute::Dimmer, Wave::Chase), 60.0, 100.0, 100.0),
             Preset::Strobe => (level(Attribute::Dimmer, Wave::Square), 60.0, 100.0, 100.0),
+            Preset::Hit => (level(Attribute::Dimmer, Wave::RampDown), 120.0, 100.0, 0.0),
             Preset::Flicker => (level(Attribute::Dimmer, Wave::Flicker), 120.0, 50.0, 100.0),
             Preset::Lightning => (level(Attribute::Dimmer, Wave::Lightning), 6.0, 100.0, 0.0),
             Preset::Ramp => (level(Attribute::Dimmer, Wave::Ramp), 30.0, 100.0, 100.0),
@@ -345,6 +354,7 @@ impl Effect {
             fixtures,
             kind,
             bpm,
+            beats: None,
             size,
             spread,
             order: Order::Selection,
@@ -397,9 +407,23 @@ impl Effect {
         }
     }
 
+    /// Stopt dit effect na één keer?
+    pub fn once(&self) -> bool {
+        matches!(self.kind, Kind::Steps { once: true, .. })
+    }
+
+    /// Waar het rondje begint op een tel: een puls is op de tel op zijn felst.
+    pub fn beat_offset(&self) -> f64 {
+        match self.kind {
+            Kind::Level { wave: Wave::Sine, .. } => 0.5,
+            _ => 0.0,
+        }
+    }
+
     /// Waarden binnen de grenzen houden.
     pub fn clamp(&mut self) {
         self.bpm = if self.bpm.is_finite() { self.bpm.clamp(MIN_BPM, MAX_BPM) } else { 60.0 };
+        self.beats = self.beats.filter(|b| b.is_finite()).map(|b| b.clamp(MIN_BEATS, MAX_BEATS));
         self.size = if self.size.is_finite() { self.size.clamp(0.0, 100.0) } else { 100.0 };
         self.spread = if self.spread.is_finite() { self.spread.clamp(0.0, 100.0) } else { 0.0 };
         self.fade = if self.fade.is_finite() { self.fade.clamp(0.0, 30.0) } else { 0.0 };
@@ -594,6 +618,7 @@ impl Preset {
             Preset::Pulse => tr("Puls", "Pulse"),
             Preset::Chase => tr("Looplicht", "Chase"),
             Preset::Strobe => tr("Knipper", "Strobe"),
+            Preset::Hit => tr("Klap", "Hit"),
             Preset::Flicker => tr("Flikker", "Flicker"),
             Preset::Lightning => tr("Bliksem", "Lightning"),
             Preset::Ramp => tr("Zaagtand", "Sawtooth"),

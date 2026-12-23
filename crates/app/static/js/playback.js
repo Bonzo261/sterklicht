@@ -288,7 +288,7 @@ function renderCueEffects(c) {
   if (!c.effects.length) return;
   box.append(el("span", { class: "muted small" }, tx("Effecten in deze cue:")));
   for (const e of c.effects) {
-    box.append(el("span", { class: "fxstep" }, e.name,
+    box.append(el("span", { class: "fxstep" }, e.name + (e.beats ? tx(" (op de maat)") : ""),
       el("button", { type: "button", title: tx("Effect uit deze cue halen"),
         onclick: () => cmd("cue_remove_effect", { number: c.number, id: e.id }) }, "×")));
   }

@@ -1608,6 +1608,14 @@ mod tests {
         run(r#"{"op":"sub_level","id":1,"level":40000}"#);
         run(r#"{"op":"command","text":"1 @ 50"}"#);
         run(r#"{"op":"effect_start","preset":"pulse"}"#);
+        // En een op de maat, met een ander tempo dan waar de klok mee begint.
+        run(r#"{"op":"effect_start","preset":"pulse"}"#);
+        let mut e = a.programmer().effects[1].clone();
+        e.beats = Some(4.0);
+        a.apply(ShowCmd::EffectEdit { effect: e }).unwrap();
+        let t = Instant::now();
+        (0..4).for_each(|i| a.lock().beat.tap(t + Duration::from_millis(50 * i)));
+        a.lock().beat.follow(90.0, t + Duration::from_millis(150), t + Duration::from_millis(200));
         run(r#"{"op":"grandmaster","level":60000}"#);
         run(r#"{"op":"smoke_timer","on":true}"#);
         run(r#"{"op":"macro_store","id":50,"name":"m","steps":[
@@ -1631,6 +1639,7 @@ mod tests {
                 }
             }
         }
+        assert_eq!(a.lock().beat.bpm(), b.lock().beat.bpm());
         assert_eq!(a.masters(), b.masters());
         assert_eq!(a.macros().len(), 1);
         assert_eq!(b.macros().len(), 1);

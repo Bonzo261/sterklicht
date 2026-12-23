@@ -12,6 +12,7 @@ const PAGES: &[(&str, &str)] = &[
 
 /// Teksten in de pagina's die in het Engels hetzelfde blijven.
 const SAME: &[&str] = &[
+    "/sterklicht/beattap",
     "/sterklicht/blackout 1",
     "/sterklicht/cue/5",
     "/sterklicht/go",

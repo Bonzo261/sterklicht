@@ -63,6 +63,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/macros.js", "text/javascript; charset=utf-8", include_str!("../static/js/macros.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
+    ("/js/music.js", "text/javascript; charset=utf-8", include_str!("../static/js/music.js")),
     ("/js/timecode.js", "text/javascript; charset=utf-8", include_str!("../static/js/timecode.js")),
     ("/js/reserve.js", "text/javascript; charset=utf-8", include_str!("../static/js/reserve.js")),
     ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
@@ -112,6 +113,7 @@ pub struct AppState {
     show: ShowControl,
     midi: MidiCtx,
     time: crate::timecode::TimeCtl,
+    music: crate::music::MusicCtl,
     library: LibraryCtl,
     update: crate::update::UpdateCtl,
     /// Sterklicht OS: er wordt een IP-adres ingesteld.
@@ -144,6 +146,10 @@ impl AppState {
             show.clone(),
             net.settings.lock().map(|s| s.time.clone()).unwrap_or_default(),
         );
+        let music = crate::music::MusicCtl::new(
+            show.clone(),
+            net.settings.lock().map(|s| s.music.clone()).unwrap_or_default(),
+        );
         let library =
             LibraryCtl::load(net.settings_path.as_ref().and_then(|p| p.parent()).map(Into::into));
         Self {
@@ -161,6 +167,7 @@ impl AppState {
             show,
             midi,
             time,
+            music,
             library,
             update: Default::default(),
             osnet_busy: Default::default(),
@@ -301,6 +308,11 @@ impl AppState {
         self.time.clone()
     }
 
+    /// Meeluisteren met de muziek.
+    pub fn music(&self) -> crate::music::MusicCtl {
+        self.music.clone()
+    }
+
     /// Hiermee kunnen andere delen (zoals het paneel) iets naar alle schermen sturen.
     pub fn sender(&self) -> broadcast::Sender<String> {
         self.tx.clone()
@@ -439,6 +451,19 @@ pub enum ClientMsg {
     /// Geluidsingangen voor LTC opnieuw opzoeken.
     #[serde(rename = "time_inputs")]
     TimeInputs,
+    /// Meeluisteren met de muziek instellen.
+    #[serde(rename = "music_settings")]
+    MusicSettings {
+        settings: crate::music::MusicSettings,
+    },
+    /// Meeluisteren aan of uit.
+    #[serde(rename = "music_listen")]
+    MusicListen {
+        on: bool,
+    },
+    /// Geluidsingangen voor de muziek opnieuw opzoeken.
+    #[serde(rename = "music_inputs")]
+    MusicInputs,
     /// Gegevens voor het Beheer-scherm.
     #[serde(rename = "get_admin")]
     GetAdmin,
@@ -659,6 +684,8 @@ pub enum ServerMsg {
     Midi(MidiInfo),
     /// Tijdcode, en triggers van buitenaf.
     Time(crate::timecode::TimeInfo),
+    /// De maat van de muziek.
+    Music(crate::music::MusicInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
     /// Sterklicht stopt.
@@ -1640,6 +1667,21 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             state.time.scan_inputs();
             ServerMsg::Time(state.time.info())
         }
+        ClientMsg::MusicSettings { settings } => {
+            let settings = settings.check()?;
+            state.music.set(settings.clone());
+            save_settings(state, |s| s.music = settings)?;
+            ServerMsg::Music(state.music.info())
+        }
+        ClientMsg::MusicListen { on } => {
+            let settings = state.music.listen(on);
+            save_settings(state, |s| s.music = settings)?;
+            ServerMsg::Music(state.music.info())
+        }
+        ClientMsg::MusicInputs => {
+            state.music.scan_inputs();
+            ServerMsg::Music(state.music.info())
+        }
         ClientMsg::GetAdmin => admin_msg(state),
         ClientMsg::Quit => {
             state.reserve.plan_quit();
@@ -2015,6 +2057,8 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::Power { .. }
             | ClientMsg::TimeSettings { .. }
             | ClientMsg::TimeInputs
+            | ClientMsg::MusicSettings { .. }
+            | ClientMsg::MusicInputs
             | ClientMsg::Reserve { .. }
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
@@ -2050,6 +2094,7 @@ fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
                     | ShowCmd::Blackout { .. }
                     | ShowCmd::SmokeStop { .. }
                     | ShowCmd::SmokeBurst { .. }
+                    | ShowCmd::BeatTap
                     | ShowCmd::MacroRun { .. }
                     | ShowCmd::MacroStop { .. }
             ),
@@ -2093,6 +2138,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&output_msg(&state)),
             to_json(&state.midi.msg()),
             to_json(&ServerMsg::Time(state.time.info())),
+            to_json(&ServerMsg::Music(state.music.info())),
             to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
             to_json(&ServerMsg::Masters(state.show.masters())),
             to_json(&ServerMsg::Smoke(state.show.smoke())),

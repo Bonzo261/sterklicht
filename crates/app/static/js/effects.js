@@ -3,7 +3,7 @@
 // en "Effecten stoppen" op Afspelen.
 
 const FX_PRESETS = [
-  [tx("Intensiteit"), [["pulse", tx("Puls")], ["chase", tx("Looplicht")], ["strobe", tx("Knipper")], ["flicker", tx("Flikker")], ["lightning", tx("Bliksem")], ["ramp", tx("Zaagtand")]]],
+  [tx("Intensiteit"), [["pulse", tx("Puls")], ["chase", tx("Looplicht")], ["strobe", tx("Knipper")], ["hit", tx("Klap")], ["flicker", tx("Flikker")], ["lightning", tx("Bliksem")], ["ramp", tx("Zaagtand")]]],
   [tx("Kleur"), [["rainbow", tx("Regenboog")], ["color_switch", tx("Kleurwissel")], ["color_wave", tx("Kleurgolf")]]],
   [tx("Positie"), [["circle", tx("Cirkel")], ["eight", tx("Acht")], ["pan_swing", tx("Zwaai pan")], ["tilt_swing", tx("Zwaai tilt")]]],
   ["Beam", [["zoom_pulse", tx("Zoom-puls")], ["iris_pulse", tx("Iris-puls")]]],
@@ -22,6 +22,25 @@ const FX_GROUPS = [[0, tx("Elke lamp")], [2, tx("Om de 2")], [3, tx("Om de 3")],
 const BPM_MIN = 1, BPM_MAX = 600;
 const bpmToSlider = (b) => Math.round(Math.log(b / BPM_MIN) / Math.log(BPM_MAX / BPM_MIN) * 1000);
 const sliderToBpm = (v) => Math.round(BPM_MIN * Math.pow(BPM_MAX / BPM_MIN, v / 1000) * 10) / 10;
+// Op de maat: zoveel tellen duurt een rondje.
+const BEATS = [[0.25, tx("¼ tel")], [0.5, tx("½ tel")], [1, tx("1 tel")], [2, tx("2 tellen")], [3, tx("3 tellen")], [4, tx("4 tellen (1 maat)")],
+  [6, tx("6 tellen")], [8, tx("8 tellen (2 maten)")], [12, tx("12 tellen")], [16, tx("16 tellen (4 maten)")], [32, tx("32 tellen (8 maten)")]];
+/** Een lengte om mee te beginnen: bij een looplicht een tel per lamp, anders wat het dichtst bij de snelheid van nu ligt. */
+function firstBeats(e) {
+  const k = e.kind, slots = e.groups > 1 ? e.groups : e.fixtures.length;
+  if (k.type === "level" && k.wave === "chase" && !canPixels(e) && BEATS.some(([n]) => n === slots)) return slots;
+  const want = ((S.music && S.music.bpm) || 120) / e.bpm;
+  return [0.5, 1, 2, 4, 8, 16, 32].reduce((a, b) => (Math.abs(Math.log(b / want)) < Math.abs(Math.log(a / want)) ? b : a));
+}
+function toggleBeats(e) {
+  e.beats = e.beats ? null : firstBeats(e);
+  cmd("effect_edit", { effect: e });
+}
+function beatsRow(e) {
+  const list = BEATS.some(([n]) => n === e.beats) ? BEATS : [...BEATS, [e.beats, tx`${String(e.beats).replace(".", DEC)} tellen`]];
+  return el("div", { class: "fxrow" }, el("span", null, e.kind.type === "steps" ? tx("Eén stap") : tx("Eén rondje")),
+    el("div", { class: "breed" }, fxSelect(list, e.beats, (v) => { e.beats = Number(v); cmd("effect_edit", { effect: e }); })));
+}
 function speedLabel(bpm) {
   const s = 60 / bpm;
   return Math.round(bpm) + " BPM · " + (s >= 10 ? Math.round(s) : s.toFixed(1).replace(".", DEC)) + " s";
@@ -35,6 +54,7 @@ const FX_ICONS = {
   strobe: '<path d="M0 13H4V3H8V13H12V3H16V13H20V3H24V13H28V3H32"/>',
   flicker: '<path d="M0 10L3 5L5 12L8 3L11 9L13 6L16 13L19 4L22 10L25 7L28 12L32 5"/>',
   lightning: '<path class="f" d="M19 0L9 9H15L11 16L23 6H17L21 0Z"/>',
+  hit: '<path d="M1 14V2L11 14V2L21 14V2L31 14"/>',
   ramp: '<path d="M1 14L11 2V14L21 2V14L31 2V14"/>',
   rainbow: '<rect x="1" y="3" width="6" height="10" fill="#ff3030" stroke="none"/><rect x="7" y="3" width="6" height="10" fill="#ffb000" stroke="none"/><rect x="13" y="3" width="6" height="10" fill="#30d040" stroke="none"/><rect x="19" y="3" width="6" height="10" fill="#2a7bff" stroke="none"/><rect x="25" y="3" width="6" height="10" fill="#b040ff" stroke="none"/>',
   color_switch: '<rect x="3" y="3" width="10" height="10" rx="2" fill="#ff3030" stroke="none"/><path d="M15 8H18"/><rect x="19" y="3" width="10" height="10" rx="2" fill="#2a60ff" stroke="none"/>',
@@ -253,9 +273,13 @@ function renderEffects() {
       el("div", { class: "fxhead" },
         el("b", null, e.name), el("span", { class: "muted small" }, lamps),
         el("span", { class: "spacer" }),
-        isStill(e) ? null : el("button", { type: "button", class: "tap", onclick: () => fxTap(e) }, "Tap"),
+        isStill(e) ? null : el("button", { type: "button", class: "tap",
+          [e.beats ? "onpointerdown" : "onclick"]: () => (e.beats ? cmd("beat_tap") : fxTap(e)),
+          title: e.beats ? tx("Tik mee met de muziek; de eerste tik is de 1") : tx("Tik de snelheid") }, "Tap"),
+        isStill(e) ? null : el("button", { type: "button", class: "opmaat" + (e.beats ? " on" : ""), "aria-pressed": e.beats ? "true" : "false",
+          title: tx("Loopt mee met de maat van de muziek"), onclick: () => toggleBeats(e) }, tx("Op de maat")),
         el("button", { type: "button", class: "danger", onclick: () => cmd("effect_stop", { id: e.id }) }, "Stop")),
-      isStill(e) ? null : fxSlider(tx("Snelheid"), 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
+      isStill(e) ? null : e.beats ? beatsRow(e) : fxSlider(tx("Snelheid"), 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
       fxSlider(["steps", "media"].includes(e.kind.type) ? tx("Sterkte") : tx("Grootte"), 0, 100, Math.round(e.size),
         POSITION_KINDS.includes(e.kind.type) ? (v) => tx`${v}% (max ${Math.round(v / 4)}% uitslag)` : (v) => v + "%",
         (v) => { e.size = v; sendEffect(e); }),
