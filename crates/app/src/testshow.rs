@@ -80,7 +80,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
             "place": {"x": x, "y": y, "height": height, "rotation": rotation, "on": on}}))
     };
     for (i, n) in FRONT.iter().enumerate() {
-        place(*n, 1.5 + i as f64 * 1.8, -4.0, 6.0, 180.0, Some(1))?;
+        run(json!({"op": "place", "fixture": n, "place": {"x": 1.5 + i as f64 * 1.8,
+            "y": -4.0, "height": 6.0, "rotation": 180.0, "tilt": 52.0, "on": 1}}))?;
     }
     for (i, n) in WASHES.iter().enumerate() {
         place(*n, 1.5 + i as f64 * 3.0, 2.0, 7.0, 0.0, Some(2))?;
@@ -88,9 +89,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     for (i, n) in SPOTS.iter().enumerate() {
         place(*n, 1.5 + i as f64 * 3.0, 5.0, 7.0, 0.0, Some(3))?;
     }
-    // LED-pars op de vloer achterin, schuin over de vloer naar voren.
+    // LED-pars op de vloer achterin, schuin omhoog tegen het achterdoek.
     for (i, n) in PARS.iter().enumerate() {
-        place(*n, 0.75 + i as f64 * 1.5, 7.6, 0.3, 0.0, None)?;
+        run(json!({"op": "place", "fixture": n, "place": {"x": 0.75 + i as f64 * 1.5,
+            "y": 7.6, "height": 0.3, "rotation": 180.0, "tilt": 125.0, "on": null}}))?;
     }
     place(HAZER, -1.5, 7.0, 0.3, 90.0, None)?;
 
@@ -134,7 +136,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     }
     // Positiepresets voor de moving heads.
     let positions: [(&str, f64, f64); 3] =
-        [("Midden", 50.0, 50.0), ("Publiek", 50.0, 30.0), ("Achterdoek", 50.0, 70.0)];
+        [("Midden", 50.0, 50.0), ("Publiek", 50.0, 70.0), ("Achterdoek", 50.0, 30.0)];
     for (i, (name, pan, tilt)) in positions.iter().enumerate() {
         sel(&movers)?;
         set("pan", pct(*pan))?;

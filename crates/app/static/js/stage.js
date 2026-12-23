@@ -5,7 +5,9 @@
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const st = { mode: localStorage.getItem("sterklicht-stage-mode") || "select", nodes: new Map(), placing: null, drag: null, built: null,
-  live: localStorage.getItem("sterklicht-stage-live") === "1", rot: null };
+  live: localStorage.getItem("sterklicht-stage-live") === "1", rot: null, v3d: false };
+/** Kanteling van een gewone lamp als er niets is ingesteld (graden). */
+const TILT_DEFAULT = 40;
 /** Draaiing van een lamp, ook tijdens het draaien met het hendeltje. */
 const rotOf = (n) => (st.rot && st.rot.has(n) ? st.rot.get(n) : (placeOf(n) || { rotation: 0 }).rotation);
 
@@ -73,6 +75,7 @@ function buildStage() {
   const layer = svg("g", { id: "st-fixtures" });
   root.append(layer);
   liveLight.setStage(sd);
+  if (st.v3d) view3d.setStage(sd);
   for (const f of fixtures()) {
     const p = placeOf(f.number); if (!p) continue;
     const [x, y] = toSvg(p.x, p.y);
@@ -134,6 +137,7 @@ function setA(o, el, name, v) {
 }
 
 function updateStage() {
+  if (st.v3d) { update3d(); renderStageSideOne(); return; }
   const sel = new Set(selection());
   for (const [n, o] of st.nodes) {
     const out = S.output[n] || {};
@@ -182,6 +186,8 @@ function updateStage() {
  *  lampen schijnen schuin (40°) in hun draairichting, moving heads volgens
  *  pan/tilt (pan 540°, tilt 270°); bundel 30° (moving head 18°, of volgens zoom). */
 const MAX_STRIP_BEAMS = 8;
+/** Halve openingshoek van de bundel (graden). */
+const beamAngle = (f, out) => (out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : f.moving_head ? 18 : 30);
 let lightBuf = new Float32Array(0);
 function updateLight() {
   const deg = Math.PI / 180;
@@ -194,9 +200,9 @@ function updateLight() {
   for (const [n, o] of st.nodes) {
     const out = S.output[n] || {}, p = placeOf(n); if (!p) continue;
     const dim = Math.min(1, (out.dimmer ?? 0) / FULL);
-    const beamDeg = out.zoom !== undefined ? 8 + (out.zoom / FULL) * 37 : o.f.moving_head ? 18 : 30;
+    const beamDeg = beamAngle(o.f, out);
     const h = Math.max(0.5, p.height);
-    let tilt = 40, ang = rotOf(n) * deg;
+    let tilt = p.tilt ?? TILT_DEFAULT, ang = rotOf(n) * deg;
     if (o.f.moving_head) {
       const pan = (out.pan ?? FULL / 2) / FULL, tl = (out.tilt ?? FULL / 2) / FULL;
       tilt = (tl - 0.5) * 270;
@@ -205,10 +211,13 @@ function updateLight() {
     }
     const t = Math.min(75, tilt) * deg;
     // Lengte op de vloer en breedte aan het eind (schuine afstand × bundel).
-    const len = Math.max(0.6, h * Math.tan(t));
-    const half = Math.max(0.15, (h / Math.cos(t)) * Math.tan(beamDeg / 2 * deg));
+    let len = Math.max(0.6, h * Math.tan(t));
+    let half = Math.max(0.15, (h / Math.cos(t)) * Math.tan(beamDeg / 2 * deg));
+    // Een gewone lamp die horizontaal of omhoog schijnt raakt de vloer niet: een korte bundel.
+    const up = !o.f.moving_head && tilt >= 85;
+    if (up) { len = Math.max(0.6, 2.5 * Math.sin(tilt * deg)); half = 2.5 * Math.tan(beamDeg / 2 * deg); }
     const [sx, sy] = toSvg(p.x, p.y);
-    const col = tileColor(n) || "#fff1c9", on = dim > 0.01 && tilt < 85 ? 0.2 + 0.8 * dim : 0;
+    const col = tileColor(n) || "#fff1c9", on = dim > 0.01 && (tilt < 85 || up) ? 0.2 + 0.8 * dim : 0;
     const count = parts(o.f), rad = rotOf(n) * deg;
     for (let j = 0; j < count; j++) {
       let x = sx, y = sy, c = col;
@@ -231,6 +240,31 @@ function updateLight() {
   liveLight.set(lightBuf, i);
 }
 
+/** Lampgegevens voor de 3D-weergave (zie V3_STRIDE in view3d.js). Een moving
+ *  head die laag en los staat, staat op de vloer: die schijnt in het midden
+ *  recht omhoog in plaats van recht naar beneden. */
+let buf3d = new Float32Array(0);
+function update3d() {
+  const sel = new Set(selection()), list = fixtures().filter((f) => placeOf(f.number));
+  if (buf3d.length < list.length * V3_STRIDE) buf3d = new Float32Array(list.length * V3_STRIDE);
+  list.forEach((f, i) => {
+    const n = f.number, p = placeOf(n), out = S.output[n] || {};
+    const standing = f.moving_head && !p.on && p.height < 1.5;
+    let dir;
+    if (f.moving_head) {
+      const pan = (out.pan ?? FULL / 2) / FULL, tilt = (out.tilt ?? FULL / 2) / FULL;
+      // Ondersteboven draait pan de andere kant op.
+      dir = aimDir(p.rotation + (standing ? -1 : 1) * (pan - 0.5) * 540, (tilt - 0.5) * 270);
+      if (standing) dir[2] = -dir[2];
+    } else dir = aimDir(p.rotation, p.tilt ?? TILT_DEFAULT);
+    const kind = (f.moving_head ? V3.mover : 0) | (standing ? V3.standing : 0) | (sel.has(n) ? V3.sel : 0)
+      | (p.on && (rigOf(p.on) || {}).kind !== "tower" ? V3.hung : 0);
+    buf3d.set([n, p.x, p.y, p.height, ...dir, beamAngle(f, out) / 2 * Math.PI / 180,
+      Math.min(1, (out.dimmer ?? 0) / FULL), ...hexRgb(tileColor(n) || "#fff1c9"), kind], i * V3_STRIDE);
+  });
+  view3d.set(buf3d, list.length);
+}
+
 /** "#rrggbb" (of "#rgb", "rgb(…)") naar r, g, b van 0 tot 1. */
 const rgbCache = new Map();
 function hexRgb(c) {
@@ -250,16 +284,47 @@ function setLive(on) {
   st.live = on; localStorage.setItem("sterklicht-stage-live", on ? "1" : "0");
   $("st-live").classList.toggle("on", on);
   $("stage").classList.toggle("live", on);
-  $("st-quality").hidden = !on;
-  liveLight.setOn(on);
+  $("st-quality").hidden = !on && !st.v3d;
+  liveLight.setOn(on && !st.v3d);
   for (const o of st.nodes.values()) o.c = {};  // halo en bundellijn weer bijwerken
   if (st.nodes.size) updateStage();
 }
 liveLight.init($("stage"));
 $("st-live").onclick = () => setLive(!st.live);
 $("st-quality").value = liveLight.quality;
-$("st-quality").onchange = (e) => liveLight.setQuality(e.target.value);
+$("st-quality").onchange = (e) => { liveLight.setQuality(e.target.value); view3d.lightDirty = true; view3d.request(); };
 setLive(st.live);
+
+// --- 3D-weergave ---------------------------------------------------------------
+view3d.init($("stage").parentNode);
+view3d.onPick = (n) => cmd(n === null ? "select" : "toggle", n === null ? { fixtures: [] } : { fixture: n });
+const key3d = () => "sterklicht-stage-3d-" + screenNo;
+/** Wisselen tussen het bovenaanzicht en 3D. Per scherm onthouden. */
+function set3d(on) {
+  st.v3d = on; localStorage.setItem(key3d(), on ? "1" : "0");
+  st.placing = null;
+  $("st-3d").classList.toggle("on", on);
+  $("stage").parentNode.classList.toggle("in3d", on);
+  $("st3d-tools").hidden = !on;
+  for (const id of ["st-live", "st-mode", "st-unplaced-card"]) $(id).hidden = on;
+  view3d.setOn(on);
+  $("st3d-fail").hidden = !(on && view3d.failed);
+  setLive(st.live);
+  setStageMode(st.mode);
+  if (S.show) { if (on) view3d.setStage(stageData()); buildStage(); }
+}
+$("st-3d").onclick = () => set3d(!st.v3d);
+for (const b of document.querySelectorAll("#st3d-cams button")) b.onclick = () => view3d.preset(b.dataset.cam);
+function render3dOpts() {
+  $("st3d-haze").value = view3d.opts.haze;
+  $("st3d-num").classList.toggle("on", view3d.opts.numbers);
+  $("st3d-pop").classList.toggle("on", view3d.opts.person);
+}
+const opt3d = (key, v) => { view3d.opts[key] = v; view3d.saveOpts(); view3d.lightDirty = true; view3d.request(); render3dOpts(); };
+$("st3d-haze").oninput = (e) => opt3d("haze", Number(e.target.value));
+$("st3d-num").onclick = () => opt3d("numbers", !view3d.opts.numbers);
+$("st3d-pop").onclick = () => opt3d("person", !view3d.opts.person);
+render3dOpts();
 
 // --- Bediening ---------------------------------------------------------------
 function fixtureDown(e, n, g) {
@@ -299,11 +364,11 @@ function attach(x, y, prev) {
     if (d < bd) { bd = d; best = { r, x: px, y: py }; }
   }
   const p = Object.assign({ height: 5, rotation: 0 }, prev || {});
-  if (!best) return { x, y, height: p.height, rotation: p.rotation, on: null };
+  if (!best) return { x, y, height: p.height, rotation: p.rotation, tilt: p.tilt, on: null };
   const r = best.r;
   // Net aan een ophangpunt in de zaal gehangen: naar het toneel laten wijzen.
   const rotation = !p.on && r.y1 < 0 && r.y2 < 0 && p.rotation === 0 ? 180 : p.rotation;
-  return { x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100, height: r.kind === "tower" ? Math.min(p.height, r.height) : r.height, rotation, on: r.id };
+  return { x: Math.round(best.x * 100) / 100, y: Math.round(best.y * 100) / 100, height: r.kind === "tower" ? Math.min(p.height, r.height) : r.height, rotation, tilt: p.tilt, on: r.id };
 }
 function dragMove(e) {
   const d = st.drag; if (!d) return;
@@ -390,7 +455,7 @@ function rigDown(e, id, g) {
 
 function renderRigCard() {
   const r = st.mode === "rig" ? rigOf(st.rigSel) : null;
-  $("st-rigcard").hidden = st.mode !== "rig";
+  $("st-rigcard").hidden = st.mode !== "rig" || st.v3d;
   $("st-rigone").hidden = !r;
   if (!r) return;
   $("st-rig-title").textContent = RIG_KIND[r.kind] + " · " + r.name;
@@ -493,7 +558,9 @@ function setStageMode(m) {
   $("stage").classList.toggle("moving", m === "move");
   $("stage").classList.toggle("rigmode", m === "rig");
   renderRigCard();
-  $("st-hint").textContent = m === "rig"
+  $("st-hint").textContent = st.v3d
+    ? "Sleep om rond te kijken, met de rechtermuisknop of twee vingers om te schuiven, en zoom met het wiel of door te knijpen. Tik een lamp aan om hem te selecteren."
+    : m === "rig"
     ? "Voeg trekken, bruggen en torens toe en sleep ze naar hun plek. Lampen die je er later op sleept, klikken eraan vast."
     : m === "select"
     ? "Tik een lamp aan om hem te (de)selecteren, of sleep een kader om meerdere te kiezen."
@@ -501,6 +568,7 @@ function setStageMode(m) {
 }
 for (const b of document.querySelectorAll("#st-mode button")) b.onclick = () => setStageMode(b.dataset.mode);
 setStageMode(st.mode);
+if (localStorage.getItem(key3d()) === "1") set3d(true);
 
 // --- Zijkant ----------------------------------------------------------------------
 const unplacedSelection = () => selection().filter((n) => fixture(n) && !placeOf(n));
@@ -545,7 +613,7 @@ function renderStageGroups() {
 
 function renderStageSideOne() {
   const sel = selection().filter((n) => placeOf(n));
-  const show = st.mode === "move" && sel.length > 0;
+  const show = (st.mode === "move" || st.v3d) && sel.length > 0;
   $("st-one").hidden = !show;
   if (!show) return;
   const p = placeOf(sel[0]), f = fixture(sel[0]);
@@ -556,6 +624,10 @@ function renderStageSideOne() {
   $("st-unplace").textContent = sel.length > 1 ? "Van het toneel halen (" + sel.length + ")" : "Van het toneel halen";
   if (document.activeElement !== $("st-height")) $("st-height").value = p.height;
   if (document.activeElement !== $("st-rot")) $("st-rot").value = Math.round(p.rotation);
+  // Moving heads kantelen met hun eigen tilt.
+  const fixed = sel.filter((n) => !(fixture(n) || {}).moving_head);
+  $("st-tilt-row").hidden = !fixed.length;
+  if (fixed.length && document.activeElement !== $("st-tilt")) $("st-tilt").value = Math.round(placeOf(fixed[0]).tilt ?? TILT_DEFAULT);
   $("st-one").dataset.n = sel.join(",");
 }
 const oneList = () => ($("st-one").dataset.n || "").split(",").filter(Boolean).map(Number).filter((n) => placeOf(n));
@@ -565,6 +637,10 @@ const placeAll = (fn) => {
 };
 $("st-height").onchange = () => placeAll(() => ({ height: Number($("st-height").value) || 0 }));
 $("st-rot").onchange = () => placeAll(() => ({ rotation: Number($("st-rot").value) || 0 }));
+$("st-tilt").onchange = () => {
+  const v = $("st-tilt").value === "" ? null : Number($("st-tilt").value);
+  placeAll((p, i, list) => ((fixture(list[i]) || {}).moving_head ? {} : { tilt: v }));
+};
 $("st-unplace").onclick = () => cmd("unplace", { fixtures: oneList() });
 // Uitlijnen: op één lijn (gemiddelde diepte), of gelijk verdelen tussen de buitenste twee.
 $("st-line").onclick = () => {

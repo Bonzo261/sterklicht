@@ -76,6 +76,13 @@ opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
 
+Heb je nog geen node, dan kun je er zelf een maken van een Raspberry Pi en een
+USB-DMX-adapter, met de [Sterklicht-node](https://bonzo261.github.io/sterklicht/node.html).
+
+Wil je zien of het signaal aankomt? De Android-app
+[Art-Net Sniffer](https://bonzo261.github.io/sterklicht/sniffer.html) toont welke
+Art-Net en sACN er op je netwerk binnenkomt.
+
 ### USB-DMX-adapter (zonder node)
 
 Heb je geen node, dan kan DMX ook rechtstreeks uit de computer via een
@@ -362,8 +369,9 @@ het toneel** aan te tikken en daarna op het toneel, of met **Allemaal in een
 rij voorop**.
 
 - **Verplaatsen**: sleep een lamp naar zijn plek (stapjes van 25 cm). Rechts
-  stel je dan de hoogte en de draaiing in (0° = naar het publiek), of haal je
-  hem van het toneel.
+  stel je dan de hoogte, de draaiing (0° = naar het publiek) en de kanteling in
+  (0° = recht naar beneden, 90° = horizontaal, 180° = recht omhoog), of haal je
+  hem van het toneel. Een moving head kantelt met zijn eigen tilt.
 - **Selecteren**: tik lampen aan, of sleep een kader om meerdere tegelijk. De
   selectie is dezelfde als bij Programmeren, dus je kunt meteen een kleur of
   intensiteit geven. Bij **Groepen** tik je een hele groep in één keer aan.
@@ -399,8 +407,8 @@ welk ophangpunt hij hangt, en **Op ophangpunt / plek** sorteert de lijst zo.
 
 Met **Live licht** zie je per lamp de bundel: een driehoek vanaf de lamp tot
 waar het licht de vloer raakt, in zijn kleur en zo fel als de intensiteit.
-Gewone lampen schijnen schuin (40°) in hun **draaiing** (0° = naar het publiek,
-180° = naar achteren), moving heads volgens pan en tilt. De bundel is 30°
+Gewone lampen schijnen in hun **draaiing** (0° = naar het publiek,
+180° = naar achteren) en **kanteling** (40° als je niets invult), moving heads volgens pan en tilt. De bundel is 30°
 (moving head 18°, of volgens de zoom als die er is); hoe hoger de lamp hangt,
 hoe langer en breder de driehoek. Het is een benadering om snel te zien wat er
 aan staat, geen lichtberekening.
@@ -414,8 +422,31 @@ tekent Live licht via de grafische chip als die er is, en alleen als er iets
 verandert. De keuze geldt per scherm.
 
 Elke lamp toont live zijn kleur en intensiteit. Een moving head (vierkant
-kader) toont met een streep ongeveer waar hij heen schijnt. Een 3D-weergave
-kan later op dezelfde plekken en hoogtes verder bouwen.
+kader) toont met een streep ongeveer waar hij heen schijnt.
+
+**3D-weergave**: tik op **3D** en je ziet het toneel in de ruimte, met de
+ophangpunten, de lampen, hun bundels en de lichtvlekken op de vloer en het
+achterdoek. Alles staat op de plekken en hoogtes van het bovenaanzicht, en
+loopt live mee met cues, effecten en de programmer (en met Preview).
+
+- **Rondkijken**: sleep om te draaien, sleep met de rechtermuisknop, Shift of
+  twee vingers om te schuiven, en zoom met het wiel of door te knijpen.
+  **Zaal**, **Schuin**, **Zijkant** en **Boven** zijn vaste standpunten.
+- **Selecteren**: tik een lamp aan; tik ernaast om de selectie leeg te maken.
+  Rechts stel je dan hoogte, draaiing en kanteling in en zie je de bundel
+  meteen meebewegen. Verplaatsen en ophangpunten tekenen doe je in het
+  bovenaanzicht: tik nog eens op **3D**.
+- **Haze**: hoe goed je de bundels in de lucht ziet. Helemaal links zie je
+  alleen de lichtvlekken. Dit is alleen beeld; het bedient de hazer niet.
+- **Poppetje**: iemand van 1,75 m op het toneel, om te zien of het licht op
+  een gezicht valt.
+- **Kwaliteit** is dezelfde keuze als bij Live licht. Laag tekent geen bundels.
+
+Een losse moving head lager dan 1,5 m staat in 3D op de vloer en schijnt in het
+midden recht omhoog. Ook 3D is een benadering: geen schaduwen, gobo's, shutters
+of decor, en een moving head draait 540° pan en 270° tilt. Elk scherm onthoudt
+zelf of 3D aan staat en waar je kijkt. 3D gebruikt de grafische chip (WebGL);
+zonder grafische chip werkt het ook, maar minder scherp en minder vloeiend.
 
 ### Programmeren
 
@@ -543,8 +574,7 @@ fader op: de fader is dan de sterkte van het effect.
   stoppen** (op Afspelen) stoppen alles.
 
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
-gewoon op. Effecten opnemen in een cue of op een fader komt in een volgende
-stap.
+gewoon op.
 
 ### Pixels: ledstrips en ledbars
 
@@ -583,7 +613,8 @@ andersom hangt loopt vanzelf goed mee. Zet **Per pixel** uit om elke bar als
 
 **Op het Toneel** staat een strip op ware lengte, met de kleur van elke pixel.
 Draai hem met het hendeltje of het vakje Draaiing: bij 0° ligt hij dwars, met
-pixel 1 links.
+pixel 1 links. In 3D is een strip nog één lamp, met de gemiddelde kleur van zijn
+pixels.
 
 ### Rook en haze
 
@@ -842,6 +873,11 @@ back-up, en gaat na een herstart verder bij de cue waar hij was:
 Onder **Beheer** › **Showbestand** kun je de show downloaden (bijv. voor een
 andere computer), een show openen of een nieuwe beginnen.
 
+Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
+minuten als er iets is veranderd, en vóór een show wordt geopend of
+teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
+Onder **Beheer** › **Back-ups** zet je er een terug.
+
 ### Testshow
 
 Wil je Sterklicht proberen zonder eigen lampen, kies dan **Testshow** op het
@@ -862,11 +898,6 @@ huidige show gaat eerst in een back-up. De testshow is een klein theater van
 
 Zet op **Toneel** **Live licht** aan en druk GO: je ziet de kleuren en bundels
 meteen op de tekening.
-
-Daarnaast maakt Sterklicht **automatische back-ups**: bij het starten, elke 10
-minuten als er iets is veranderd, en vóór een show wordt geopend of
-teruggezet. De nieuwste 50 blijven bewaard (map `back-ups` naast de show).
-Onder **Beheer** › **Back-ups** zet je er een terug.
 
 ### Meerdere schermen
 
@@ -899,7 +930,9 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
 
-**Andere MIDI-apparaten** (een keyboard, padcontroller of faderbox): sluit het
+### Andere MIDI-apparaten
+
+Bij een ander MIDI-apparaat leer je Sterklicht zelf wat elke knop doet (een keyboard, padcontroller of faderbox). Sluit het
 apparaat aan, kies bij **MIDI-apparaten** een functie, druk op **Leren** en
 beweeg de knop of fader. De koppeling wordt bewaard. Functies: GO, Back,
 Pause, Blackout, Grandmaster, een submaster, **Effecten stoppen**, **Snelheid
@@ -911,7 +944,9 @@ alle effecten**, **Snelheid effecten submaster N** (fader of draaiknop: midden
 **GO naar cue** (met het cuenummer), **Tijdcode start/stop** en **Tijdcode naar
 begin** kunnen ook. Naast noten en CC's kun je een **Program Change** leren.
 
-**Tijdcode en triggers**: waar de tijdcode vandaan komt (zie
+### Tijdcode en triggers
+
+Hier kies je waar de tijdcode vandaan komt (zie
 [Tijdcode en tijdstip](#tijdcode-en-tijdstip)), en of andere programma's cues
 mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte.
 
@@ -940,15 +975,19 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 Elk adres begint met `/sterklicht`. Een knop die bij loslaten nog een 0 stuurt,
 werkt gewoon: die 0 telt niet.
 
-**Updates**: Sterklicht zoekt kort na het starten of er een nieuwe versie is
+### Updates
+
+Sterklicht zoekt kort na het starten of er een nieuwe versie is
 (er komt dan een geel bolletje bij **Beheer**). Met **Zoeken naar updates**
 kijk je zelf. **Nu bijwerken** downloadt de nieuwe versie: op Windows start de
 installer en sluit Sterklicht af (de show blijft bewaard); bij het AppImage op
 Linux wordt het bestand vervangen en start je opnieuw. Bij het .deb-pakket
 opent de downloadpagina. Werk niet bij tijdens een voorstelling.
 
-**Tablet**: zet het vinkje aan en start Sterklicht opnieuw. Daarna staan onder
-**Tablet** de adressen die je op de tablet opent (zelfde wifi/netwerk).
+### Tablet of telefoon
+
+Zet in **Beheer** › **Tablet** het vinkje aan en start Sterklicht opnieuw. Daarna staan daar
+de adressen die je op de tablet opent (zelfde wifi/netwerk).
 Het makkelijkste is `http://sterklicht.local:8080`: dat blijft hetzelfde, ook
 als de computer een ander IP-adres krijgt (iPad, iPhone, Windows, macOS en de
 meeste Android-toestellen kennen zulke `.local`-namen). Lukt dat niet, gebruik
@@ -1059,6 +1098,39 @@ Verandert iets op een scherm, dan schuiven de motorfaders mee.
 
 **Linux:** werkt de BCF2000 niet, controleer dan dat je gebruiker in de groep
 `audio` zit.
+
+## Elation MIDIcon
+
+Sluit de MIDIcon met USB aan. Sterklicht herkent hem vanzelf en gebruikt de
+vaste MIDI-indeling uit de handleiding van Elation; op het paneel zelf hoef je
+niets in te stellen. Het gaat om de eerste MIDIcon, met 8 faders, 32 knoppen en
+12 pads.
+
+De standaardindeling:
+
+| Op de MIDIcon | Wat het doet |
+| --- | --- |
+| Fader 1–8 | Submaster 1–8 (per pagina 8 verder) |
+| Master | Grandmaster |
+| Blackout | Blackout (lampje = blackout) |
+| Bovenste knop (a) onder een playback | Submaster aan/uit; bij een cuelijst-fader GO |
+| Onderste knop (c) onder een playback | Submaster vol zolang je drukt (flash) |
+| Knoppen 1–16 rechts | Groep 1–16 |
+| Knoppen 17–32 rechts | Preset 1–16 |
+| S1, S2, S3, S4 | GO, Back, Pause, programmer wissen |
+| Pads 1–5 | Rookstoot, rook (vasthouden), haze-timer, rook-noodstop, effecten stoppen |
+| Wiel 1 | Snelheid van alle effecten |
+
+De paginaknoppen links bladeren door de submasters, die rechts door de groepen
+en presets, allebei 16 pagina's. De lampjes en de displays doen mee.
+
+**Zelf indelen** gaat in **Beheer** › **Bediening** › **Elation MIDIcon**. Tik op
+de tekening op een element (of druk de knop op het paneel in) en kies een andere
+functie. Een eigen keuze staat in geel en geldt op elke pagina.
+
+**Wordt hij niet gevonden?** Sterklicht zoekt een MIDI-poort met "MIDIcon" in de
+naam. Op sommige computers heet hij anders, bijvoorbeeld "USB Audio Device".
+Vul dan onder **MIDIcon wordt niet gevonden?** een deel van die naam in.
 
 ## Elgato Stream Deck
 

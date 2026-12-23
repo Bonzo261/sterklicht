@@ -459,6 +459,20 @@ svg.stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-actio
 /* Live licht: canvas onder de SVG; de vlakken van de SVG worden doorzichtig. */
 canvas.stagelight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .stagewrap:has(svg.rigmode) canvas.stagelight { opacity: 0.55; }
+/* 3D-weergave (view3d.js): canvas met daarboven de lampnummers. */
+canvas.stage3d, canvas.stage3d-labels { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas.stage3d { touch-action: none; cursor: grab; }
+canvas.stage3d:active { cursor: grabbing; }
+canvas.stage3d-labels { pointer-events: none; }
+canvas.stage3d[hidden], canvas.stage3d-labels[hidden] { display: none; }
+.stagewrap.in3d svg.stage { display: none; }
+.st3d-tools { display: flex; align-items: center; gap: 8px; }
+.st3d-tools[hidden] { display: none; }
+.st3d-tools button { min-width: 0; padding: 0 12px; }
+.st3d-tools label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.st3d-tools input[type=range] { width: 90px; }
+.st3d-fail { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); }
+.st3d-fail[hidden] { display: none; }
 svg.stage.moving .fx { cursor: grab; }
 svg.stage .fx { cursor: pointer; }
 svg.stage .floor { fill: #15171b; stroke: #3a3e45; stroke-width: 0.04; }

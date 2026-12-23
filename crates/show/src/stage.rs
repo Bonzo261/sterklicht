@@ -5,7 +5,7 @@
 //! kijkt, `y` van de voorrand (0) naar achteren; negatief is de zaal. Links
 //! van 0 en rechts van `width` liggen de coulissen. `height` is de hanghoogte
 //! en `rotation` de draaiing in graden (0 = naar het publiek); die zijn er voor
-//! de richting van de bundel en een latere 3D-weergave.
+//! de richting van de bundel en de 3D-weergave.
 
 use std::collections::BTreeMap;
 
@@ -19,6 +19,10 @@ pub struct Place {
     pub height: f32,
     #[serde(default)]
     pub rotation: f32,
+    /// Kanteling van een gewone lamp in graden: 0 = recht naar beneden,
+    /// 90 = horizontaal, 180 = recht omhoog. Leeg = schuin naar beneden (40°).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt: Option<f32>,
     /// Het ophangpunt waar de lamp aan hangt (schuift mee als dat verplaatst).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on: Option<u32>,
@@ -167,6 +171,7 @@ impl Stage {
         (p.x, p.y) = self.clamp_xy(p.x, p.y);
         p.height = p.height.clamp(0.0, 30.0);
         p.rotation = p.rotation.rem_euclid(360.0);
+        p.tilt = p.tilt.filter(|t| t.is_finite()).map(|t| t.clamp(0.0, 180.0));
         if p.on.is_some_and(|id| self.position(id).is_none()) {
             p.on = None;
         }
@@ -261,7 +266,7 @@ mod tests {
     use super::*;
 
     fn at(x: f32, y: f32) -> Place {
-        Place { x, y, height: 5.0, rotation: 0.0, on: None }
+        Place { x, y, height: 5.0, rotation: 0.0, tilt: None, on: None }
     }
 
     #[test]
@@ -314,6 +319,24 @@ mod tests {
         s.remove_position(id);
         assert_eq!(s.places[&5].on, None);
         assert!(s.positions.is_empty());
+    }
+
+    #[test]
+    fn kanteling_blijft_bewaard() {
+        let mut s = Stage::default();
+        s.place(1, Place { tilt: Some(120.0), ..at(1.0, 1.0) }).unwrap();
+        s.place(2, Place { tilt: Some(-20.0), ..at(1.0, 1.0) }).unwrap();
+        s.place(3, at(1.0, 1.0)).unwrap();
+        s.resize(6.0, 4.0, None, None).unwrap();
+        assert_eq!(s.places[&1].tilt, Some(120.0));
+        assert_eq!(s.places[&2].tilt, Some(0.0));
+        let json = serde_json::to_string(&s).unwrap();
+        assert_eq!(
+            json.matches("tilt").count(),
+            2,
+            "zonder kanteling staat hij niet in het bestand"
+        );
+        assert_eq!(serde_json::from_str::<Stage>(&json).unwrap(), s);
     }
 
     #[test]

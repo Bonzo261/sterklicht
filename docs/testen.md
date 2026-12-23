@@ -406,3 +406,13 @@ Zonder ledstrip kun je alles behalve stap 7 op het scherm bekijken.
 5. Selecteer beide strips en start **Regenboog**, volgorde **Links → rechts**: de kleuren lopen van de ene strip door in de andere. Zet **Per pixel** uit: elke strip heeft één kleur.
 6. Draai strip 2 naar 180°: de regenboog loopt nog steeds van links naar rechts.
 7. Met een echte strip of bar: maak pixel 1 rood, 2 groen en 3 blauw. Kloppen de kleuren niet, kies dan een andere volgorde. Zit pixel 1 aan de goede kant?
+
+## Test voor de 3D-weergave
+
+1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken en een poppetje.
+2. Druk een paar keer GO: de pars kleuren het achterdoek blauw, het front komt op, en bij cue 5 draaien de spots rondjes en lopen de kleuren door.
+3. Sleep, zoom en schuif, ook met twee vingers op een touchscreen. Tik op **Zaal**, **Schuin**, **Zijkant** en **Boven**.
+4. Tik een frontlamp aan en verander rechts de **Kanteling**: de bundel beweegt mee. Druk Oops: hij staat weer zoals hij stond.
+5. Zet **Haze** helemaal naar links: alleen de lichtvlekken blijven over.
+6. Zet je eigen lampen op de juiste hoogte en richting en vergelijk met het echte toneel: klopt de kant waar een moving head heen draait?
+7. Start Sterklicht opnieuw: het scherm staat weer in 3D, vanuit hetzelfde standpunt.

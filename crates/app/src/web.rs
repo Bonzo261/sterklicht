@@ -69,6 +69,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/welcome.js", "text/javascript; charset=utf-8", include_str!("../static/js/welcome.js")),
     ("/js/fixture.js", "text/javascript; charset=utf-8", include_str!("../static/js/fixture.js")),
     ("/js/stage.js", "text/javascript; charset=utf-8", include_str!("../static/js/stage.js")),
+    ("/js/view3d.js", "text/javascript; charset=utf-8", include_str!("../static/js/view3d.js")),
     ("/js/print.js", "text/javascript; charset=utf-8", include_str!("../static/js/print.js")),
     ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
     ("/js/tablet.js", "text/javascript; charset=utf-8", include_str!("../static/js/tablet.js")),

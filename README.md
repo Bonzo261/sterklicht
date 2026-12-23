@@ -24,6 +24,7 @@ wat een knop doet.
 **Opbouwen**
 - Patch met de ingebouwde [Open Fixture Library](https://open-fixture-library.org): honderden armaturen, ook moving heads, doorzoekbaar op merk, naam, soort en aantal kanalen. Eigen armaturen maak je zelf.
 - Toneel in bovenaanzicht met trekken, bruggen en torens, en **Live licht**: zie waar het licht valt, in kleur.
+- **3D-weergave** van het toneel met bundels en lichtvlekken, live mee met cues en effecten.
 - Patchlijst afdrukken met adressen, DIP-switches en plattegrond.
 - **RDM**: lampen op afstand vinden, laten knipperen (identify) en hun adres, modus en naam instellen, via een Art-Net-node of Enttec DMX USB Pro met RDM.
 
@@ -58,6 +59,8 @@ wat een knop doet.
 | --- | --- |
 | ![Afspelen](docs/img/afspelen.png) | ![Toneel](docs/img/toneel.png) |
 
+![Het toneel in 3D](docs/img/toneel-3d.png)
+
 ## Snel beginnen
 
 1. Download de nieuwste versie bij [Releases](https://github.com/Bonzo261/sterklicht/releases/latest):
@@ -68,7 +71,7 @@ wat een knop doet.
 5. Ga naar **Programmeren**, tik lampen aan, zet ze klaar en druk op **Opnemen**.
 6. Ga naar **Spelen** en druk op **GO** (of de spatiebalk).
 
-Uitgebreide uitleg staat in de [handleiding](docs/handleiding.md).
+Uitgebreide uitleg staat in de [handleiding](https://bonzo261.github.io/sterklicht/handleiding/) op de website, of [hier in de repo](docs/handleiding.md).
 
 ## Wat je nodig hebt
 
@@ -114,10 +117,10 @@ in [Systeemeisen: hoe ze gemeten zijn](docs/systeemeisen.md).
 
 ## Status
 
-Sterklicht is nog in ontwikkeling en wordt getest in een klein theater. Wat er
-nog komt staat in het plan: onder andere cues die vanzelf lopen (follow en
-wait), tijden per soort, Move in Black, Blind, meerdere cuelijsten en een
-3D-weergave. Vind je een fout of mis je iets, maak dan een
+Sterklicht is nog in ontwikkeling en wordt getest in een klein theater. Wat het
+kan, wat het (nog) niet kan en welke apparatuur getest is, staat op de
+[website](https://bonzo261.github.io/sterklicht/functies.html). Vind je een
+fout of mis je iets, maak dan een
 [issue](https://github.com/Bonzo261/sterklicht/issues) aan.
 
 ## Documentatie

@@ -1007,9 +1007,10 @@ mod tests {
     fn volgorde_op_het_toneel() {
         let mut show = test_show();
         for (f, x) in [(1u32, 6.0f32), (2, 2.0), (3, 4.0)] {
-            show.stage
-                .places
-                .insert(f, crate::stage::Place { x, y: 1.0, height: 5.0, rotation: 0.0, on: None });
+            show.stage.places.insert(
+                f,
+                crate::stage::Place { x, y: 1.0, height: 5.0, rotation: 0.0, tilt: None, on: None },
+            );
         }
         let mut e = Effect::new(1, vec![1, 2, 3], Preset::Chase);
         e.order = Order::LeftRight;
