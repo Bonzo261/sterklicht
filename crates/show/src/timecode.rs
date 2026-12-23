@@ -294,6 +294,11 @@ impl ClockChase {
         self.last = None;
     }
 
+    /// Doe alsof het `now` seconden na middernacht was: alles daarna start nog.
+    pub fn resume_from(&mut self, now: u32) {
+        self.last = Some(now as i64);
+    }
+
     /// Het is nu `now` seconden na middernacht: welke cue moet er starten?
     pub fn step(&mut self, cues: &CueList, now: u32) -> Option<CueNumber> {
         let now = now as i64;

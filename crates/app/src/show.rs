@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -185,7 +186,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
 }
 
 /// Een lopend effect met zijn eigen klok.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EffectRun {
     pub effect: Effect,
     /// Hoeveel rondjes al gedraaid (loopt door bij een andere snelheid).
@@ -199,9 +200,10 @@ pub struct EffectRun {
 }
 
 /// Alle lopende effecten.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Effects {
     pub runs: Vec<EffectRun>,
+    #[serde(with = "sterklicht_show::ago::option")]
     last: Option<Instant>,
 }
 
@@ -322,6 +324,29 @@ impl Effects {
     }
 }
 
+/// De stand van het afspelen en de bediening, zonder de show zelf: alles wat
+/// een reservecomputer nodig heeft om op dit punt verder te gaan.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Live {
+    programmer: Programmer,
+    playback: Playback,
+    sub_levels: BTreeMap<u32, u16>,
+    grandmaster: u16,
+    blackout: bool,
+    check: Check,
+    blind: bool,
+    effects: Effects,
+    cue_fx: Effects,
+    sub_fx: Effects,
+    smoke: Smoke,
+    fx_speed: f64,
+    sub_speed: BTreeMap<u32, f64>,
+    sub_play: BTreeMap<u32, ListPlayback>,
+    clock: crate::timecode::Clock,
+    macros: Runner,
+}
+
 /// Lampen stellen (richten): de gekozen lampen vol in open wit, moving heads
 /// in het midden (of waar de programmer ze heeft), en eventueel de rest uit.
 /// Wordt niet bewaard en verandert niets aan cues of programmer.
@@ -404,6 +429,49 @@ impl Core {
             }
         }
         core
+    }
+
+    /// De stand van nu, voor een andere computer.
+    pub fn live(&self, now: Instant) -> Live {
+        Live {
+            programmer: self.programmer.clone(),
+            playback: self.playback.snapshot(),
+            sub_levels: self.sub_levels.clone(),
+            grandmaster: self.grandmaster,
+            blackout: self.blackout,
+            check: self.check.clone(),
+            blind: self.blind,
+            effects: self.effects.clone(),
+            cue_fx: self.cue_fx.clone(),
+            sub_fx: self.sub_fx.clone(),
+            smoke: self.smoke.snapshot(now),
+            fx_speed: self.fx_speed,
+            sub_speed: self.sub_speed.clone(),
+            sub_play: self.sub_play.clone(),
+            clock: self.clock.snapshot(now),
+            macros: self.macros.clone(),
+        }
+    }
+
+    /// Neemt de stand van een andere computer over (die dezelfde show heeft).
+    fn set_live(&mut self, live: Live) {
+        self.programmer = live.programmer;
+        self.playback.adopt(live.playback);
+        self.sub_levels = live.sub_levels;
+        self.grandmaster = live.grandmaster;
+        self.blackout = live.blackout;
+        self.check = live.check;
+        self.blind = live.blind;
+        self.effects = live.effects;
+        self.cue_fx = live.cue_fx;
+        self.sub_fx = live.sub_fx;
+        self.smoke = live.smoke;
+        self.fx_speed = live.fx_speed;
+        self.sub_speed = live.sub_speed;
+        self.sub_play = live.sub_play;
+        self.clock = live.clock;
+        self.macros = live.macros;
+        self.show.active_cue = self.playback.status(&self.show, Instant::now()).current;
     }
 
     /// Alle waarden zoals ze nu naar buiten gaan: cuelijst, submasters,
@@ -574,6 +642,7 @@ fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
 pub struct ShowRenderer {
     core: SharedCore,
     frames: SharedFrames,
+    duty: Arc<Duty>,
 }
 
 /// De laatste DMX-frames zoals ze echt naar buiten gingen (voor het uitvoerscherm).
@@ -591,6 +660,7 @@ impl Renderer for ShowRenderer {
             last.clear();
             last.extend_from_slice(frames);
         }
+        self.duty.frames.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -1058,9 +1128,23 @@ const MASTERS: Changed = Changed { show: false, programmer: false, playback: fal
 /// Niets om te sturen (de rookstand gaat elke 100 ms mee).
 const NONE: Changed = Changed { show: false, programmer: false, playback: false, masters: false };
 
+/// Heeft deze computer het licht, of loopt hij mee met een andere?
+#[derive(Debug, Default)]
+pub struct Duty {
+    /// Loopt mee: bediening doet hier niets.
+    passive: AtomicBool,
+    /// Telt de uitgerekende frames: zo zie je dat de uitvoerlus nog leeft.
+    frames: AtomicU64,
+    /// Wanneer hier voor het laatst iets is bediend.
+    operated: Mutex<Option<Instant>>,
+}
+
+const PASSIVE: &str = "Deze computer loopt mee met de andere en bedient nu niets. Neem eerst het licht over (Beheer › Reservecomputer).";
+
 /// De show met opslag.
 #[derive(Clone)]
 pub struct ShowControl {
+    duty: Arc<Duty>,
     pub core: SharedCore,
     /// Wat er bij het laatste frame naar buiten ging.
     pub frames: SharedFrames,
@@ -1096,6 +1180,7 @@ fn number(s: &str) -> Result<CueNumber, String> {
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
         Self {
+            duty: Arc::default(),
             core: Arc::new(Mutex::new(Core::new(show))),
             frames: Arc::new(Mutex::new(Vec::new())),
             path,
@@ -1105,7 +1190,67 @@ impl ShowControl {
 
     /// De renderer voor de uitvoerlus.
     pub fn renderer(&self) -> ShowRenderer {
-        ShowRenderer { core: self.core.clone(), frames: self.frames.clone() }
+        ShowRenderer {
+            core: self.core.clone(),
+            frames: self.frames.clone(),
+            duty: self.duty.clone(),
+        }
+    }
+
+    /// Loopt deze computer mee met een andere, die het licht heeft?
+    pub fn passive(&self) -> bool {
+        self.duty.passive.load(Ordering::SeqCst)
+    }
+
+    /// Als [`Self::passive`], met de uitleg voor op het scherm.
+    pub fn check_active(&self) -> Result<(), String> {
+        if self.passive() {
+            Err(PASSIVE.into())
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn set_passive(&self, on: bool) {
+        self.duty.passive.store(on, Ordering::SeqCst);
+    }
+
+    /// Aantal uitgerekende frames sinds het starten.
+    pub fn frame_count(&self) -> u64 {
+        self.duty.frames.load(Ordering::Relaxed)
+    }
+
+    /// Hoeveel seconden geleden hier iets is bediend, als dat na `since` was.
+    pub fn operated_since(&self, since: Instant) -> Option<f64> {
+        let at = self.duty.operated.lock().ok().and_then(|o| *o)?;
+        (at > since).then(|| sterklicht_show::ago::seconds(at))
+    }
+
+    /// Iemand haalde het licht met de hand hierheen: dat telt als bedienen.
+    pub fn mark_operated(&self) {
+        if let Ok(mut o) = self.duty.operated.lock() {
+            *o = Some(Instant::now());
+        }
+    }
+
+    /// Neemt show en stand over van de computer die het licht heeft. Een nieuwe
+    /// show wordt meteen bewaard, zodat hij ook na een herstart hier staat.
+    pub fn follow(&self, show: Option<Show>, live: Option<Live>) {
+        let mut core = self.lock();
+        let new_show = show.is_some();
+        if let Some(s) = show {
+            core.show = s;
+            core.rev += 1;
+            core.cue_fx_for = None;
+            // Ongedaan maken zou hier een andere show terughalen.
+            core.history = History::default();
+        }
+        if let Some(l) = live {
+            core.set_live(l);
+        }
+        if new_show {
+            self.save(&mut core);
+        }
     }
 
     /// De DMX-waarden van het laatste frame, per universe (leeg als de uitvoer nog niet liep).
@@ -1195,10 +1340,12 @@ impl ShowControl {
     }
 
     fn apply_at(&self, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
+        self.check_active()?;
         let mut guard = self.lock();
         let core = &mut *guard;
         let started = matches!(cmd, ShowCmd::MacroRun { .. });
         let changed = self.apply_core(core, cmd, now, None)?;
+        self.mark_operated();
         // Stappen zonder wachttijd gaan meteen.
         Ok(if started { changed.or(self.run_macros(core, now)) } else { changed })
     }
@@ -1261,6 +1408,10 @@ impl ShowControl {
         let core = &mut *guard;
         if !core.macros.busy() {
             return Default::default();
+        }
+        // De computer die het licht heeft, voert de stappen uit.
+        if self.passive() {
+            return (Changed::default(), Vec::new(), core.macros.status(now));
         }
         let changed = self.run_macros(core, now);
         (changed, std::mem::take(&mut core.macros.errors), core.macros.status(now))

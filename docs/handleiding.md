@@ -205,6 +205,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 | `--interface <IP>` | IP-adres van de netwerkkaart die naar de nodes gaat |
 | `--universes <N>` | Aantal universes (standaard 2) |
 | `--port <N>` | Poort van de bedienpagina (standaard 8080) |
+| `--reserve-port <N>` | Poort tussen hoofdcomputer en reservecomputer (standaard 8088, op allebei gelijk) |
 | `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
 | `--no-browser` | Browser niet automatisch openen |
 | `--no-bcf2000` | Niet zoeken naar een BCF2000 |
@@ -915,6 +916,63 @@ Alles wat met de opstelling te maken heeft: **Netwerk** (DMX naar de nodes),
 **RDM-lampen** (lampen op afstand instellen),
 **Showbestand**, **Back-ups**, **MIDI-apparaten**, **Tablet**, **Schermen** en
 waar de bestanden staan.
+
+### Reservecomputer
+
+Een tweede computer met Sterklicht loopt mee met de show. Valt de eerste uit,
+dan neemt de tweede het licht over: zelfde cue, zelfde punt in de fade, en
+dezelfde stand van faders, programmer, effecten, macro's en rook.
+
+**Nodig**
+
+- Twee computers met dezelfde versie van Sterklicht, op dezelfde switch als de
+  nodes. Liefst met een kabel; wifi kan haperen.
+- Op allebei de goede uitgangen in **Beheer › Netwerk** en evenveel universes.
+  Klopt er iets niet, dan staat dat in Beheer › Reservecomputer.
+
+**Koppelen**
+
+1. Op de computer waar je bedient: **Beheer › Reservecomputer › Dit is de
+   hoofdcomputer**.
+2. Op de andere: **Dit is de reserve**, en dan **Koppelen** achter de naam van de
+   hoofdcomputer. Staat hij er niet bij, vul dan zijn IP-adres in.
+3. Op beide schermen staat dezelfde code. Kies op de hoofdcomputer
+   **Toestaan**.
+
+De reserve krijgt nu de show van de hoofdcomputer (van zijn eigen show wordt
+eerst een back-up gemaakt) en stuurt zelf niets meer het netwerk op. Bedienen
+kan er dan niet. Op de hoofdcomputer zie je bovenin **Reserve** met een groen
+bolletje zolang de reserve klaarstaat.
+
+**Als de hoofdcomputer uitvalt**
+
+- Na 1,5 seconde stilte neemt de reserve het licht over. De nodes houden tot die
+  tijd het laatste beeld vast. Wil je zelf beslissen, zet dan **Vanzelf
+  overnemen** uit; je drukt dan op **Licht hierheen halen**.
+- Komt de hoofdcomputer terug, dan loopt hij eerst mee met de reserve. Het licht
+  gaat pas terug als jij op **Licht teruggeven** (op de reserve) of **Licht
+  hierheen halen** (op de hoofdcomputer) drukt. Dat gaat zonder sprong.
+- Sluit je de hoofdcomputer gewoon af, dan neemt de reserve niets over. Zo gaat
+  het licht na de voorstelling niet ineens weer aan. Zet daarom altijd eerst het
+  licht over als je de hoofdcomputer tijdens een voorstelling wilt herstarten.
+- Was alleen de kabel los en staan ze allebei nog aan, dan houdt straks de
+  computer het licht waar je het laatst iets hebt bediend.
+
+**Goed om te weten**
+
+- **Art-Net**: sommige nodes mengen het beeld van twee computers tot 10 seconden
+  na het laatste pakket (de hoogste waarde wint). Lampen die in die tijd omlaag
+  moeten, volgen dan iets later. Bij sACN speelt dit niet: de reserve stuurt met
+  prioriteit 101 en de hoofdcomputer met 100.
+- **USB-DMX** hangt aan één computer. Heb je één adapter, stel hem dan op allebei in
+  en steek hem na het overnemen over. Heeft de reserve een eigen adapter, dan
+  stuurt die steeds dezelfde stand mee; zet er een DMX-merger of omschakelaar
+  tussen.
+- Panelen, MIDI, tijdcode-instellingen en tablets stel je op elke computer apart
+  in. Komt de tijdcode via MIDI of geluid, dan moet die naar allebei.
+- Rook die je met de hand vasthoudt, stopt bij het overnemen.
+- Windows kan vragen of Sterklicht het netwerk op mag: sta dat toe. De
+  verbinding gebruikt poort 8088 (TCP en UDP).
 
 ### Andere MIDI-apparaten
 
