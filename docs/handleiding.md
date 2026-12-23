@@ -79,6 +79,10 @@ Standaard staat Art-Net aan, als broadcast, met 2 universes.
 Heb je nog geen node, dan kun je er zelf een maken van een Raspberry Pi en een
 USB-DMX-adapter, met de [Sterklicht-node](https://bonzo261.github.io/sterklicht/node.html).
 
+Wil je zien of het signaal aankomt? De Android-app
+[Art-Net Sniffer](https://bonzo261.github.io/sterklicht/sniffer.html) toont welke
+Art-Net en sACN er op je netwerk binnenkomt.
+
 ### USB-DMX-adapter (zonder node)
 
 Heb je geen node, dan kan DMX ook rechtstreeks uit de computer via een
