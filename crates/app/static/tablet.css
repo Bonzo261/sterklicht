@@ -37,7 +37,8 @@ button:disabled { opacity: .4; }
 .tabs button { min-height: 56px; font-size: 18px; font-weight: 600; }
 
 main { grid-area: main; min-height: 0; overflow: hidden; }
-.page { height: 100%; padding: var(--gap); display: grid; gap: var(--gap); min-height: 0; }
+/* minmax(0, …): een lange rij groepen schuift binnen zijn vak in plaats van de pagina breder te maken. */
+.page { height: 100%; padding: var(--gap); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-height: 0; }
 .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
 .label b { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 16px; margin-left: 6px; }
 .row { display: flex; gap: var(--gap); flex-wrap: wrap; }
