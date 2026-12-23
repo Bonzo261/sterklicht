@@ -439,6 +439,7 @@ loopt live mee met cues, effecten en de programmer (en met Preview).
   altijd. Sleep het gele kruis om bij te sturen. Een gele stippellijn toont waar
   elke gekozen lamp heen wijst, ook als hij uit is. Elke lamp kiest de kortste
   draai; kan hij er niet bij, dan blijft hij staan en krijg je een melding.
+  **Let op:** richten is nog niet met echte moving heads getest.
   Of het klopt met het echte toneel hangt af van plek, hoogte en draaiing op
   Toneel. Draait een lamp in het echt de andere kant op, zet dan **Pan
   omkeren** of **Tilt omkeren** aan bij Patch.
