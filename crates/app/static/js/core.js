@@ -41,6 +41,9 @@ function message(text, bad) {
   $("message").className = bad ? "bad" : "";
 }
 
+/** Het programmavenster meldt waar een bestand staat; een browser laat dat zelf zien. */
+window.savedFile = (path) => message(path ? tx`Opgeslagen: ${path}` : tx("Opslaan is niet gelukt."), !path);
+
 function send(obj) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }

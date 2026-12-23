@@ -194,7 +194,7 @@ table.patch input[type=checkbox] { width: 22px; height: 22px; accent-color: var(
 ul.types { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 ul.types li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 ul.types li .grow { min-width: 0; }
-ul.types li button { min-height: 36px; font-size: 13px; }
+ul.types li :is(button, .btn) { min-height: 36px; font-size: 13px; }
 
 /* Kanalen */
 #page-chan { flex-direction: column; }
@@ -439,7 +439,7 @@ table.fbch select { width: 210px; }
 table.fbch td.num { width: 60px; color: var(--muted); font-weight: 700; }
 button.mini { min-height: 40px; min-width: 40px; padding: 0 8px; }
 ul.types li { gap: 6px; }
-ul.types li button { min-height: 40px; padding: 0 10px; }
+ul.types li :is(button, .btn) { min-height: 40px; padding: 0 10px; }
 table.fbch { table-layout: fixed; }
 table.fbch th:nth-child(1) { width: 64px; } table.fbch th:nth-child(2) { width: 22%; }
 table.fbch th:nth-child(3) { width: 380px; } table.fbch th:nth-child(4) { width: 56px; }

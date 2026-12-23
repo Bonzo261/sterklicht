@@ -23,7 +23,7 @@ wat een knop doet.
 
 **Opbouwen**
 - Patch met de ingebouwde [Open Fixture Library](https://open-fixture-library.org): honderden armaturen, ook moving heads, doorzoekbaar op merk, naam, soort en aantal kanalen. Eigen armaturen maak je zelf.
-- Profielen van fabrikanten (GDTF) en complete lichtplannen (MVR, uit bijvoorbeeld Vectorworks of grandMA3) inlezen.
+- Profielen van fabrikanten (GDTF) en complete lichtplannen (MVR, uit bijvoorbeeld Vectorworks of grandMA3) inlezen en opslaan.
 - Toneel in bovenaanzicht met trekken, bruggen en torens, en **Live licht**: zie waar het licht valt, in kleur.
 - **3D-weergave** van het toneel met bundels en lichtvlekken, live mee met cues en effecten.
 - Patchlijst afdrukken met adressen, DIP-switches en plattegrond.
