@@ -21,6 +21,7 @@ function captureView() {
     fixView,
     kp: { ...kpPrefs },
     stage: st.mode,
+    stage3d: st.v3d,
   };
 }
 
@@ -33,6 +34,7 @@ function applyView(v) {
   if (s.pool) { poolTab = s.pool; localStorage.setItem("sterklicht-pool", poolTab); renderGroups(); }
   if (s.fixView) setFixView(s.fixView);
   if (s.stage) setStageMode(s.stage);
+  if (s.stage3d !== undefined) set3d(s.stage3d);
   if (s.kp) { Object.assign(kpPrefs, s.kp); showKp(!!kpPrefs.open); placeKp(); }
   lastView = v.id;
   renderViewBtn();

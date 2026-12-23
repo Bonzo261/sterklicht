@@ -394,3 +394,13 @@ Met andere apparaten of programma's:
 5. Zet beide universes tegelijk aan het faden: geen geflikker en geen kanalen op de verkeerde aansluiting.
 6. Trek de USB-kabel los en steek hem weer in: binnen enkele seconden is het licht terug.
 7. Sluit Sterklicht af en start het opnieuw: het licht komt terug zonder het kastje los te halen.
+
+## Test voor de 3D-weergave
+
+1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken en een poppetje.
+2. Druk een paar keer GO: de pars kleuren het achterdoek blauw, het front komt op, en bij cue 5 draaien de spots rondjes en lopen de kleuren door.
+3. Sleep, zoom en schuif, ook met twee vingers op een touchscreen. Tik op **Zaal**, **Schuin**, **Zijkant** en **Boven**.
+4. Tik een frontlamp aan en verander rechts de **Kanteling**: de bundel beweegt mee. Druk Oops: hij staat weer zoals hij stond.
+5. Zet **Haze** helemaal naar links: alleen de lichtvlekken blijven over.
+6. Zet je eigen lampen op de juiste hoogte en richting en vergelijk met het echte toneel: klopt de kant waar een moving head heen draait?
+7. Start Sterklicht opnieuw: het scherm staat weer in 3D, vanuit hetzelfde standpunt.

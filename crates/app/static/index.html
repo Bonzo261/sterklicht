@@ -297,8 +297,20 @@
       <h2>Toneel</h2>
       <span class="muted small" id="st-hint"></span>
       <span class="spacer"></span>
+      <div class="st3d-tools" id="st3d-tools" hidden>
+        <div class="seg2" id="st3d-cams">
+          <button type="button" data-cam="zaal" title="Vanuit de zaal">Zaal</button>
+          <button type="button" data-cam="schuin" title="Schuin van boven">Schuin</button>
+          <button type="button" data-cam="zij" title="Vanaf de linkerkant">Zijkant</button>
+          <button type="button" data-cam="boven" title="Recht van boven">Boven</button>
+        </div>
+        <label class="small" title="Hoe goed je de bundels in de lucht ziet. Helemaal links: alleen de lichtvlekken.">Haze <input type="range" id="st3d-haze" min="0" max="100" step="5"></label>
+        <button type="button" id="st3d-num" title="Lampnummers tonen">Nummers</button>
+        <button type="button" id="st3d-pop" title="Een poppetje van 1,75 m midden op het toneel, om te zien hoe het licht op iemand valt">Poppetje</button>
+      </div>
+      <button type="button" id="st-3d" title="Het toneel in 3D: lampen, bundels en waar het licht valt">3D</button>
       <button type="button" id="st-live" title="Toon waar het licht op de vloer valt, met kleur en intensiteit">Live licht</button>
-      <select id="st-quality" hidden title="Kwaliteit van Live licht. Laag: vlekken in plaats van bundels, 6 keer per seconde (voor een eenvoudige laptop). Normaal: bundels, 30 keer per seconde. Hoog: bundels, zo vloeiend als het scherm kan.">
+      <select id="st-quality" hidden title="Kwaliteit van Live licht en 3D. Laag: vlekken in plaats van bundels, 6 keer per seconde (voor een eenvoudige laptop). Normaal: bundels, 30 keer per seconde. Hoog: bundels, zo vloeiend als het scherm kan.">
         <option value="laag">Kwaliteit: laag</option>
         <option value="normaal">Kwaliteit: normaal</option>
         <option value="hoog">Kwaliteit: hoog</option>
@@ -309,7 +321,7 @@
         <button type="button" data-mode="rig">Ophangpunten</button>
       </div>
     </div>
-    <div class="stagewrap"><svg id="stage" class="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Bovenaanzicht van het toneel"></svg></div>
+    <div class="stagewrap"><svg id="stage" class="stage" xmlns="http://www.w3.org/2000/svg" aria-label="Bovenaanzicht van het toneel"></svg><p class="st3d-fail" id="st3d-fail" hidden>3D werkt niet op deze computer: het scherm kan geen WebGL tekenen. Gebruik Live licht in het bovenaanzicht.</p></div>
   </div>
   <div class="stageside">
     <div class="card form" id="st-rigcard" hidden>
@@ -339,7 +351,7 @@
         <div class="actions"><button type="button" id="st-rig-del" class="danger">Verwijderen</button></div>
       </div>
     </div>
-    <div class="card form">
+    <div class="card form" id="st-unplaced-card">
       <h2>Nog niet op het toneel</h2>
       <p class="muted small" id="st-unplaced-hint"></p>
       <div class="chips" id="st-unplaced"></div>
@@ -359,8 +371,9 @@
         <label>Hoogte (m) <input type="number" id="st-height" min="0" max="30" step="0.1"></label>
         <label>Draaiing (°) <input type="number" id="st-rot" min="0" max="359" step="15"></label>
       </div>
+      <label id="st-tilt-row">Kanteling (°) <input type="number" id="st-tilt" min="0" max="180" step="5" title="0° = recht naar beneden, 90° = horizontaal, 180° = recht omhoog"></label>
       <p class="small" id="st-one-on"></p>
-      <p class="muted small uitleg">Draaiing 0° = naar het publiek. Gebruikt voor de richting van moving heads (en later 3D).</p>
+      <p class="muted small uitleg">Draaiing 0° = naar het publiek, 180° = naar achteren. Kanteling 0° = recht naar beneden, 90° = horizontaal, 180° = recht omhoog; een moving head kantelt met zijn eigen tilt.</p>
       <div class="actions wrap" id="st-align">
         <button type="button" id="st-line">Op één lijn</button>
         <button type="button" id="st-spread">Gelijk verdelen</button>
@@ -1035,6 +1048,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/welcome.js"></script>
 <script src="/js/fixture.js"></script>
 <script src="/js/livelight.js"></script>
+<script src="/js/view3d.js"></script>
 <script src="/js/stage.js"></script>
 <script src="/js/print.js"></script>
 <script src="/js/library.js"></script>
