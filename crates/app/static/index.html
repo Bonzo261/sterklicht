@@ -198,6 +198,16 @@
           <label class="row" title="Schuiven in twee kolommen, zodat er meer in beeld past"><input type="checkbox" id="attr-compact"> Compact</label>
         </div>
       </div>
+      <div class="pixelbar" id="pixelbar" hidden>
+        <div class="pixelhead">
+          <b>Pixels</b>
+          <button type="button" class="small" id="px-all" title="Weer de hele lamp tegelijk">Hele lamp</button>
+          <button type="button" class="small" id="px-odd" title="Pixel 1, 3, 5, …">Om en om</button>
+          <button type="button" class="small" id="px-swap" title="Kies juist de andere pixels">Omdraaien</button>
+          <span class="muted small" id="pixelinfo"></span>
+        </div>
+        <div class="pixelgrid" id="pixelgrid"></div>
+      </div>
       <div class="attrbody" id="attrs"></div>
       <div class="attrbody" id="fx-card" hidden>
         <div class="cardhead">
@@ -207,6 +217,11 @@
           <button type="button" id="fx-stop" class="danger" hidden>Alles stoppen</button>
         </div>
         <div class="chips" id="fx-waves"></div>
+        <div class="fxgroup" id="fx-mediagroup">
+          <span class="muted small">Beeld</span>
+          <span class="fxgroup" id="fx-media"></span>
+          <label class="filebtn" id="fx-medialabel" title="Elke lamp of pixel krijgt de kleur van het beeld op zijn plek">Foto of GIF…<input type="file" id="fx-mediafile" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp" multiple></label>
+        </div>
         <p class="muted small" id="fx-empty">Er loopt nog geen effect.</p>
         <div id="fx-list"></div>
       </div>
@@ -286,6 +301,7 @@
         <button type="button" id="lib-open" class="primary">Zoeken in de bibliotheek…</button>
         <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
         <button type="button" id="fb-new">Eigen armatuur maken…</button>
+        <button type="button" id="strip-new">Ledstrip maken…</button>
       </div>
       <ul class="types" id="types"></ul>
     </div>
@@ -967,7 +983,7 @@ sudo udevadm control --reload-rules</pre>
     <label class="field fbmname">Naam van deze modus <input type="text" id="fb-mname" placeholder="bijv. 7-kanaals"></label>
     <div class="tablewrap fbtable">
       <table class="fbch">
-        <thead><tr><th>Kanaal</th><th>Naam</th><th>Functie</th><th>Fijn</th><th>Begin (0–255)</th><th>Bereiken (naam=waarde, …)</th><th></th></tr></thead>
+        <thead><tr><th>Kanaal</th><th>Naam</th><th>Functie</th><th title="Alleen bij bars en strips met losse pixels">Pixel</th><th>Fijn</th><th>Begin (0–255)</th><th>Bereiken (naam=waarde, …)</th><th></th></tr></thead>
         <tbody id="fb-rows"></tbody>
       </table>
     </div>

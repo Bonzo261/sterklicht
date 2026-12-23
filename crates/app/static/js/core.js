@@ -8,6 +8,7 @@ const S = {
   prog: null,      // programmer: selectie en waarden
   play: null,      // afspelen
   output: {},      // uitvoer per armatuur en attribuut
+  pixels: {},      // kleur per pixel, alleen van lampen met losse pixels
   panel: null,     // BCF2000
   masters: null,   // grandmaster, blackout, submasterfaders
   midi: null,      // andere MIDI-apparaten
@@ -334,7 +335,11 @@ on("masters", (m) => { S.masters = m; });
 on("midi", (m) => { S.midi = m; });
 on("programmer", (m) => { S.prog = m; });
 on("playback", (m) => { S.play = m; });
-on("output", (m) => { if (!m.preview) S.live = m.levels; S.output = S.preview ? S.preview.levels : m.levels; });
+on("output", (m) => {
+  if (!m.preview) { S.live = m.levels; S.livePixels = m.pixels || {}; }
+  S.output = S.preview ? S.preview.levels : m.levels;
+  S.pixels = (S.preview ? S.preview.pixels : m.pixels) || {};
+});
 
 // --- Preview en Blind ----------------------------------------------------------
 // Preview: dit scherm toont de stand van een cue in plaats van het toneel
@@ -346,7 +351,7 @@ function startPreview(cue) {
   if (!previewCue) {
     S.preview = null; renderPreviewBadge();
     // Terug naar het toneel zoals het nu is.
-    if (S.live) for (const fn of handlers["output"] || []) fn({ type: "output", levels: S.live });
+    if (S.live) for (const fn of handlers["output"] || []) fn({ type: "output", levels: S.live, pixels: S.livePixels });
     return;
   }
   send({ type: "preview", cue: previewCue });
@@ -359,8 +364,8 @@ function renderPreviewBadge() {
 }
 on("preview", (m) => {
   if (m.cue !== previewCue) return;
-  S.preview = m; S.output = m.levels; renderPreviewBadge();
-  for (const fn of handlers["output"] || []) fn({ type: "output", levels: m.levels, preview: true });
+  S.preview = m; S.output = m.levels; S.pixels = m.pixels || {}; renderPreviewBadge();
+  for (const fn of handlers["output"] || []) fn({ type: "output", levels: m.levels, pixels: m.pixels, preview: true });
 });
 $("previewbadge").onclick = () => startPreview(null);
 // Een cue of de programmer verandert: de preview opnieuw ophalen.

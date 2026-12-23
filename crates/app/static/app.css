@@ -124,6 +124,14 @@ button.paused { background: var(--navy); border-color: var(--yellow); }
 .attrs { flex: 1; overflow: hidden; }
 .attrbody { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .attrbody > * { flex: none; }
+/* Losse pixels kiezen (bars, strips, pixelparren). */
+.pixelbar { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
+.pixelbar[hidden] { display: none; }
+.pixelhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pixelgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 2px; max-height: 132px; overflow: auto; touch-action: none; user-select: none; cursor: pointer; }
+.pixelgrid .px { height: 28px; border-radius: 4px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+.pixelgrid .px.on { border-color: var(--yellow); box-shadow: inset 0 0 0 1px #000; }
 .attrbar { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .attrtabs { display: flex; gap: 4px; flex-wrap: wrap; }
 .attrtabs button { min-height: 44px; padding: 0 12px; font-size: 14px; }
@@ -485,6 +493,8 @@ svg.stage .num { fill: #fff; font-size: 0.34px; font-weight: 700; paint-order: s
 svg.stage .beam { stroke-width: 0.12; stroke-linecap: round; pointer-events: none; }
 svg.stage .mhmark { fill: none; stroke: #9AA0A6; stroke-width: 0.05; pointer-events: none; }
 svg.stage .halo { pointer-events: none; }
+svg.stage .stripedge { fill: #000; stroke: #555b68; stroke-width: 0.04; }
+svg.stage .fx.sel .stripedge { stroke: var(--yellow); stroke-width: 0.08; }
 svg.stage .fx.prog .lamp { stroke: var(--navy2); stroke-width: 0.1; }
 svg.stage .fx.sel .lamp { stroke: var(--yellow); stroke-width: 0.12; }
 svg.stage .fx.sel .mhmark { stroke: var(--yellow); }
@@ -641,6 +651,12 @@ button.checkbtn { background: var(--yellow); color: #141414; border: 0; font-wei
 .fxgroup { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fxgroup > span { margin-right: 2px; }
 .fxgroup button { min-width: 0; padding: 6px 12px; }
+.fxmedia { display: inline-flex; }
+.fxmedia img { width: 32px; height: 20px; object-fit: cover; border-radius: 3px; flex: none; }
+.fxmedia .naam { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxmedia .fxbtn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.fxmedia .weg { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 6px 10px; color: var(--muted); }
+.filebtn.bezig { opacity: .5; pointer-events: none; }
 .fxcolors { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; grid-column: span 2; }
 .fxsteps { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .fxstep { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }

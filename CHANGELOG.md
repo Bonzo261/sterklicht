@@ -8,6 +8,14 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Pixels**: bij ledstrips, ledbars, pixelbuizen en pixelparren heeft elke
+  pixel een eigen kleur en intensiteit. Kies ze op Programmeren met tikken of
+  slepen. Regenboog, looplicht en andere effecten op kleur en intensiteit
+  lopen over de pixels, en op het Toneel zie je elke pixel op zijn plek.
+- **Foto's en GIF's** over je lampen: elke lamp of pixel krijgt de kleur van het
+  beeld op zijn plek. Stil of schuivend, over de lampen of het hele toneel, en
+  gewoon mee in cues en op faders. Op Programmeren, bij Effecten.
+- **Ledstrip maken…** op Patch: aantal pixels, lengte en kleurvolgorde.
 - **3D-weergave**: knop **3D** op Toneel laat het toneel in de ruimte zien, met
   ophangpunten, lampen, bundels, gobo's en lichtvlekken, live mee met cues en
   effecten.
@@ -23,6 +31,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
   gebruikt hem ook.
+
+### Verbeterd
+
+- Bars en buizen met pixels uit de armatuurbibliotheek: tot nu toe kreeg
+  alleen de eerste pixel de kleur die je koos. Voeg het profiel opnieuw toe om
+  dit in een bestaande show te krijgen.
 
 ### Opgelost
 

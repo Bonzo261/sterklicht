@@ -24,7 +24,7 @@ use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
+    media, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
     PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show,
     Value, Values, FULL,
 };
@@ -123,6 +123,9 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         OpenShow { .. } => ("show openen", None),
         RestoreBackup { .. } => ("back-up terugzetten", None),
         Rename { .. } => ("naam van de show", Some("rename".into())),
+        MediaAdd { .. } => ("beeld toevoegen", None),
+        MediaRemove { .. } => ("beeld verwijderen", None),
+        EffectMedia { .. } => ("effect starten", None),
         ImportOfl { .. } | AddLibraryType { .. } => ("profiel toevoegen", None),
         RemoveType { .. } => ("profiel verwijderen", None),
         SaveType { .. } => ("profiel bewaren", None),
@@ -142,6 +145,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         PlaceMany { .. } => ("lampen verplaatsen", Some("placemany".into())),
         Unplace { .. } => ("lampen van het toneel halen", None),
         Select { .. } | Toggle { .. } | SelectGroup { .. } => ("selectie", Some("select".into())),
+        SelectPixels { .. } => ("pixels kiezen", Some("select".into())),
+        AddStrip { .. } => ("ledstrip maken", None),
         Command { .. } => ("commando", None),
         Set { attr, .. } => ("waarde", Some(format!("set:{}", attr.key()))),
         SetOne { fixture, attr, .. } => ("waarde", Some(format!("one:{fixture}:{}", attr.key()))),
@@ -373,16 +378,18 @@ fn apply_check(out: &mut Levels, show: &Show, prog: &Levels, check: &Check) {
         }
         let mut v: BTreeMap<Attribute, u16> = BTreeMap::new();
         for ch in r.mode.channels.iter().filter(|c| !c.fine) {
-            let level = match ch.attribute {
+            let level = match ch.attribute.base() {
                 Attribute::Red | Attribute::Green | Attribute::Blue | Attribute::White => FULL,
                 Attribute::Cyan | Attribute::Magenta | Attribute::Yellow => 0,
                 Attribute::Pan | Attribute::Tilt => FULL / 2 + 1,
                 _ => continue,
             };
-            v.insert(ch.attribute.clone(), level);
+            v.insert(ch.attribute.base().clone(), level);
         }
         if let Some(p) = prog.get(&n) {
             v.extend(p.iter().map(|(a, x)| (a.clone(), *x)));
+            // Ook pixels die in de programmer uit staan gaan aan.
+            v.retain(|a, _| a.pixel().is_none() || a.is_color_mix());
         }
         v.insert(Attribute::Dimmer, FULL);
         // Stellen raakt rook nooit.
@@ -632,6 +639,22 @@ fn max_effect_id(show: &Show) -> u32 {
     show.cues.max_effect_id().max(show.submasters.max_effect_id())
 }
 
+/// Gebruikt dit effect beeld `id`?
+fn shows_media(e: &Effect, id: u32) -> bool {
+    matches!(e.kind, effect::Kind::Media { media, .. } if media == id)
+}
+
+/// Gebruikt een cue of fader beeld `id`?
+fn media_in_show(show: &Show, id: u32) -> bool {
+    let in_cues = |l: &sterklicht_show::CueList| {
+        l.cues.iter().flat_map(|c| &c.effects).any(|e| shows_media(e, id))
+    };
+    in_cues(&show.cues)
+        || show.submasters.list.iter().any(|s| {
+            s.effects.iter().any(|e| shows_media(e, id)) || s.cues.as_ref().is_some_and(in_cues)
+        })
+}
+
 pub type SharedCore = Arc<Mutex<Core>>;
 
 fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
@@ -698,6 +721,12 @@ pub enum ShowCmd {
     ImportOfl {
         filename: String,
         text: String,
+    },
+    /// Profiel voor een ledstrip of pixelbar maken, bijv. 60 pixels "GRB".
+    AddStrip {
+        pixels: u16,
+        order: String,
+        length_cm: u16,
     },
     /// Profiel uit de ingebouwde bibliotheek (de kern vult het in, niet de schermen).
     #[serde(skip_deserializing)]
@@ -783,6 +812,10 @@ pub enum ShowCmd {
     },
     Toggle {
         fixture: u32,
+    },
+    /// Alleen deze pixels (vanaf 1) van de selectie; leeg = de hele lamp.
+    SelectPixels {
+        pixels: Vec<u16>,
     },
     Command {
         text: String,
@@ -1018,6 +1051,19 @@ pub enum ShowCmd {
     /// Nieuw effect op de geselecteerde lampen.
     EffectStart {
         preset: effect::Preset,
+    },
+    /// Een foto of GIF over de geselecteerde lampen.
+    EffectMedia {
+        media: u32,
+    },
+    /// Foto of GIF in de show (de kern leest het bestand, niet de schermen).
+    #[serde(skip_deserializing)]
+    MediaAdd {
+        name: String,
+        frames: Arc<sterklicht_show::media::Frames>,
+    },
+    MediaRemove {
+        id: u32,
     },
     EffectEdit {
         effect: Effect,
@@ -1596,6 +1642,11 @@ impl ShowControl {
                 add_type_checked(show, fixture_type, universes, message)?;
                 SHOW
             }
+            ShowCmd::AddStrip { pixels, order, length_cm } => {
+                let t = sterklicht_show::fixture::strip_type(pixels, &order, length_cm)?;
+                add_type_checked(show, t, universes, message)?;
+                SHOW
+            }
             ShowCmd::SaveType { key, fixture_type } => {
                 let mut t = fixture_type;
                 t.name = t.name.trim().to_string();
@@ -1803,6 +1854,10 @@ impl ShowControl {
             }
             ShowCmd::Toggle { fixture } => {
                 programmer.toggle(show, fixture);
+                PROG
+            }
+            ShowCmd::SelectPixels { pixels } => {
+                programmer.select_pixels(pixels);
                 PROG
             }
             ShowCmd::Command { text } => {
@@ -2365,6 +2420,41 @@ impl ShowControl {
                 *message = Some(format!("Effect {} loopt", preset.label()));
                 PROG
             }
+            ShowCmd::EffectMedia { media } => {
+                if programmer.selection.is_empty() {
+                    return Err("Kies eerst lampen voor het beeld".into());
+                }
+                let m = show
+                    .media
+                    .iter()
+                    .find(|m| m.id == media)
+                    .ok_or("dat beeld zit niet meer in de show")?;
+                let fixtures = programmer.selection.clone();
+                effects.start(Effect::with_media(0, fixtures, m), max_effect_id(show) + 1);
+                *message = Some(format!("Beeld {} loopt", m.name));
+                PROG
+            }
+            ShowCmd::MediaAdd { name, frames } => {
+                let used: usize = show.media.iter().map(|m| m.frames.size()).sum();
+                if used + frames.size() > media::MAX_TOTAL {
+                    return Err(
+                        "er zitten te veel beelden in de show; haal er eerst een weg".into()
+                    );
+                }
+                let id = show.media.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+                let name = name.trim().chars().take(40).collect::<String>();
+                let name = if name.is_empty() { format!("Beeld {id}") } else { name };
+                *message = Some(format!("Beeld {name} toegevoegd"));
+                show.media.push(sterklicht_show::Media { id, name, frames });
+                SHOW
+            }
+            ShowCmd::MediaRemove { id } => {
+                if effects.active().iter().any(|e| shows_media(e, id)) || media_in_show(show, id) {
+                    return Err("dit beeld is nog in gebruik: stop het effect, of haal het uit de cue of van de fader".into());
+                }
+                show.media.retain(|m| m.id != id);
+                SHOW
+            }
             ShowCmd::EffectEdit { effect } => {
                 effects.edit(effect)?;
                 PROG
@@ -2481,6 +2571,7 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
             highlight: core.programmer.highlight,
+            pixels: core.programmer.pixels.clone(),
             blind: core.blind,
             message,
             check: core.check.clone(),
@@ -2530,6 +2621,21 @@ impl ShowControl {
         self.lock().levels(Instant::now())
     }
 
+    /// De uitvoer voor de schermen: waarden per lamp, en apart de kleuren van
+    /// losse pixels (dat scheelt veel tekst bij lange strips).
+    pub fn screen(&self, mut levels: Levels) -> (Levels, PixelColors) {
+        let core = self.lock();
+        let mut pixels = PixelColors::new();
+        for r in core.show.patch.resolved().filter(|r| r.mode.pixel_count() > 0) {
+            let Some(attrs) = levels.get_mut(&r.fixture.number) else { continue };
+            if let Some(c) = sterklicht_show::render::pixel_colors(r.mode, attrs) {
+                pixels.insert(r.fixture.number, c);
+                attrs.retain(|a, _| a.pixel().is_none());
+            }
+        }
+        (levels, pixels)
+    }
+
     /// Preview: hoe een cue eruitziet, zonder hem af te spelen. Staat Blind
     /// aan, dan ligt de programmer eroverheen (waar je blind aan werkt).
     pub fn preview(&self, number: &str) -> Result<Levels, String> {
@@ -2544,6 +2650,9 @@ impl ShowControl {
         Ok(out)
     }
 }
+
+/// Per lamp de kleur van elke pixel ("#rrggbb").
+pub type PixelColors = BTreeMap<u32, Vec<String>>;
 
 /// Laat een fader in `seconds` naar `percent` lopen.
 fn start_fade(
@@ -2795,6 +2904,10 @@ pub struct FixtureInfo {
     /// Hoeken en standen uit het profiel, voor de 3D-weergave.
     pub optics: sterklicht_show::Optics,
     pub controls: Vec<ControlInfo>,
+    /// Lampen met pixels: plek van elke pixel in meters vanaf het midden
+    /// (naar rechts, naar achteren) bij draaiing 0.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pixels: Vec<[f32; 2]>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2853,6 +2966,16 @@ pub struct ShowData {
     pub stage: sterklicht_show::Stage,
     pub mib: sterklicht_show::MoveInBlack,
     pub macros: Vec<Macro>,
+    pub media: Vec<MediaInfo>,
+}
+
+/// Een foto of GIF; het plaatje zelf staat op `/beeld/{id}`.
+#[derive(Debug, Clone, Serialize)]
+pub struct MediaInfo {
+    pub id: u32,
+    pub name: String,
+    pub frames: usize,
+    pub seconds: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2862,6 +2985,8 @@ pub struct ProgrammerData {
     /// Volgende/vorige: de ene lamp waar je nu aan werkt.
     pub single: Option<u32>,
     pub highlight: bool,
+    /// Gekozen pixels (leeg = de hele lamp).
+    pub pixels: Vec<u16>,
     /// Blind: de programmer komt niet op het toneel.
     pub blind: bool,
     pub message: Option<String>,
@@ -2875,7 +3000,11 @@ pub struct ProgrammerData {
 
 fn swatch(values: &Levels) -> Option<String> {
     let attrs = values.values().next()?;
-    let get = |a: Attribute| attrs.get(&a).map(|v| (*v >> 8) as f64);
+    let get = |a: Attribute| {
+        // Een preset met alleen losse pixels: de kleur van de eerste pixel.
+        let v = attrs.get(&a).or_else(|| attrs.iter().find(|(k, _)| *k.base() == a).map(|x| x.1));
+        v.map(|v| (*v >> 8) as f64)
+    };
     let (r, g, b) = (get(Attribute::Red), get(Attribute::Green), get(Attribute::Blue));
     let (c, m, y) = (get(Attribute::Cyan), get(Attribute::Magenta), get(Attribute::Yellow));
     let w = get(Attribute::White).unwrap_or(0.0);
@@ -2922,6 +3051,7 @@ pub fn show_data(show: &Show) -> ShowData {
             type_name: r.kind.name.clone(),
             footprint: r.mode.footprint(),
             moving_head: r.kind.is_moving_head(),
+            pixels: r.mode.pixel_offsets(),
             optics: r.kind.optics.clone(),
             controls: r
                 .mode
@@ -3020,6 +3150,16 @@ pub fn show_data(show: &Show) -> ShowData {
         stage: show.stage.clone(),
         mib: show.mib,
         macros: show.macros.list.clone(),
+        media: show
+            .media
+            .iter()
+            .map(|m| MediaInfo {
+                id: m.id,
+                name: m.name.clone(),
+                frames: m.frames.delays.len(),
+                seconds: m.frames.seconds(),
+            })
+            .collect(),
     }
 }
 
@@ -3446,6 +3586,34 @@ mod tests {
         assert_eq!(p.values[&2][&Attribute::Dimmer], Value::Raw(500));
         assert_eq!(p.values[&3][&Attribute::Dimmer], Value::Raw(1000));
         assert!(c.apply(cmd(r#"{"op":"fan","attr":"pan","from":0,"to":1}"#)).is_err());
+    }
+
+    #[test]
+    fn ledstrip_met_losse_pixels() {
+        let c = ShowControl::new(Show::default(), None, 1);
+        let run = |j: &str| c.apply(serde_json::from_str(j).unwrap());
+        run(r#"{"op":"add_strip","pixels":4,"order":"GRB","length_cm":100}"#).unwrap();
+        assert!(run(r#"{"op":"add_strip","pixels":200,"order":"RGB","length_cm":100}"#).is_err());
+        run(r#"{"op":"patch_add","count":2,"fixture":{"number":1,"type_key":"strip/4-grb-100",
+            "mode":"12-kanaals","universe":1,"address":1}}"#)
+        .unwrap();
+        let f = &c.data().fixtures[0];
+        assert_eq!((f.pixels.len(), f.controls.len()), (4, 4), "bediening van de hele lamp");
+        run(r#"{"op":"select","fixtures":[1]}"#).unwrap();
+        run(r#"{"op":"set","attr":"dimmer","value":65535}"#).unwrap();
+        run(r#"{"op":"select_pixels","pixels":[2]}"#).unwrap();
+        run(r#"{"op":"set","attr":"red","value":0}"#).unwrap();
+        run(r#"{"op":"record","number":"1","mode":"track"}"#).unwrap();
+        run(r#"{"op":"goto","number":"1","snap":true}"#).unwrap();
+        // De schermen krijgen de pixels als kleuren, niet als losse waarden.
+        let (levels, pixels) = c.screen(c.output());
+        assert_eq!(pixels[&1], ["#ffffff", "#00ffff", "#ffffff", "#ffffff"]);
+        assert!(!pixels.contains_key(&2));
+        assert!(levels[&1].keys().all(|a| a.pixel().is_none()));
+        // En de show komt heel terug uit het bestand.
+        let show = c.lock().show.clone();
+        assert_eq!(Show::from_json(&show.to_json()).unwrap(), show);
+        assert!(show.to_json().contains("px2:red"));
     }
 
     #[test]
@@ -3882,5 +4050,40 @@ mod tests {
         c.macro_tick(at(t, 3.0));
         assert_eq!(c.lock().sub_level(2), 0);
         assert!(c.lock().sub_play[&2].current().is_none(), "dicht laat de lijst los");
+    }
+
+    #[test]
+    fn beeld_toevoegen_gebruiken_en_weghalen() {
+        let c = ShowControl::new(Show::default(), None, 1);
+        for t in [
+            r#"{"op":"patch_add","count":4,"fixture":{"number":1,"label":"Par","type_key":"sterklicht/rgbw","mode":"4-kanaals","universe":1,"address":1}}"#,
+            r#"{"op":"select","fixtures":[1,2,3,4]}"#,
+        ] {
+            c.apply(cmd(t)).unwrap();
+        }
+        // Een BMP van 2 × 1: rood en blauw.
+        let mut bmp = vec![0x42, 0x4D, 62, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0];
+        bmp.extend([2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 8, 0, 0, 0]);
+        bmp.extend([0; 16]);
+        bmp.extend([0, 0, 255, 255, 0, 0, 0, 0]);
+        let frames = Arc::new(media::decode(&bmp).unwrap());
+        c.apply(ShowCmd::MediaAdd { name: " Vlag ".into(), frames }).unwrap();
+        assert_eq!(show_data(&c.lock().show).media[0].name, "Vlag");
+        // De schermen kunnen zelf geen beeldpunten sturen.
+        assert!(serde_json::from_str::<ShowCmd>(r#"{"op":"media_add","name":"x"}"#).is_err());
+
+        c.apply(cmd(r#"{"op":"effect_media","media":1}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"effect_media","media":9}"#)).is_err());
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        let e = c.apply(cmd(r#"{"op":"media_remove","id":1}"#)).unwrap_err();
+        assert!(e.contains("in gebruik"), "{e}");
+        let show = c.lock().show.clone();
+        assert_eq!(Show::from_json(&show.to_json()).unwrap(), show);
+        c.apply(cmd(r#"{"op":"delete_cue","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_stop_all"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"media_remove","id":1}"#)).unwrap();
+        assert!(c.lock().show.media.is_empty());
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert_eq!(c.lock().show.media.len(), 1);
     }
 }

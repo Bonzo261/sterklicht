@@ -68,6 +68,7 @@ function renderWaves() {
   for (const [group, list] of FX_PRESETS) {
     box.append(el("div", { class: "fxgroup" }, el("span", { class: "muted small" }, group),
       list.map(([p, label]) => el("button", { type: "button", class: "fxbtn", onclick: () => cmd("effect_start", { preset: p }) }, fxIcon(p), label))));
+    if (group === "Kleur") box.append($("fx-mediagroup"));
   }
 }
 
@@ -170,9 +171,76 @@ function fxTap(e) {
   cmd("effect_edit", { effect: e });
 }
 
+const MEDIA_AREAS = [["lamps", "Lampen"], ["stage", "Toneel"]];
+const MEDIA_VIEWS = [["top", "Van boven"], ["front", "Vanuit de zaal"]];
+const MEDIA_MOTIONS = [["still", "Stil"], ["left", "Naar links"], ["right", "Naar rechts"], ["up", "Omhoog"], ["down", "Omlaag"]];
+const mediaList = () => (S.show && S.show.media) || [];
+const mediaOf = (e) => mediaList().find((m) => m.id === e.kind.media);
+/** Een stilstaande foto heeft geen snelheid. */
+const isStill = (e) => e.kind.type === "media" && e.kind.motion === "still" && (mediaOf(e) || {}).frames === 1;
+
+/** Knoppen voor foto's en GIF's: starten, weghalen, en een bestand kiezen. */
+function renderMedia() {
+  const box = $("fx-media"); if (!box) return;
+  const list = mediaList();
+  const key = JSON.stringify(list);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.replaceChildren(...list.map((m) => el("span", { class: "fxmedia" },
+    el("button", { type: "button", class: "fxbtn", title: m.name + (m.frames > 1 ? " (" + m.seconds.toFixed(1).replace(".", ",") + " s)" : ""),
+      onclick: () => cmd("effect_media", { media: m.id }) },
+      el("img", { src: "/beeld/" + m.id + "?n=" + encodeURIComponent(m.name), alt: "" }), el("span", { class: "naam" }, m.name)),
+    el("button", { type: "button", class: "weg", title: m.name + " uit de show halen", "aria-label": m.name + " uit de show halen",
+      onclick: () => cmd("media_remove", { id: m.id }) }, "×"))));
+}
+
+/** Foto's en GIF's inlezen; zijn er lampen gekozen, dan loopt de laatste meteen. */
+async function addMedia(files) {
+  const label = $("fx-medialabel");
+  label.classList.add("bezig");
+  let id = 0;
+  for (const f of files) {
+    try {
+      const r = await fetch("/beeld?naam=" + encodeURIComponent(f.name.replace(/\.[^.]+$/, "")), { method: "POST", body: f });
+      const text = await r.text();
+      if (!r.ok) throw new Error(r.status === 413 ? "het bestand is te groot" : text);
+      id = Number(text);
+    } catch (err) { errorUntil = performance.now() + 6000; message(f.name + ": " + err.message, true); }
+  }
+  label.classList.remove("bezig");
+  if (id && selection().length) cmd("effect_media", { media: id });
+}
+
+/** Instellingen van een beeld: waar het ligt en hoe het schuift. */
+function mediaRows(e) {
+  const k = e.kind;
+  const pick = (list, key) => fxSelect(list, k[key], (v) => { k[key] = v; cmd("effect_edit", { effect: e }); });
+  const places = (S.show && S.show.stage && S.show.stage.places) || {};
+  const loose = e.fixtures.filter((n) => !places[n]).length;
+  return [
+    el("div", { class: "fxrow" }, el("span", null, "Vlak"), pick(MEDIA_AREAS, "area"), pick(MEDIA_VIEWS, "view")),
+    el("div", { class: "fxrow" }, el("span", null, "Beweging"), pick(MEDIA_MOTIONS, "motion"), canPixels(e) ? pixelToggle(e) : null),
+    loose ? el("p", { class: "muted small" }, loose === e.fixtures.length
+      ? "Deze lampen staan nog niet op het Toneel. Het beeld ligt er nu op volgorde van kiezen overheen."
+      : (loose === 1 ? "1 lamp staat" : loose + " lampen staan") + " nog niet op het Toneel en " + (loose === 1 ? "doet" : "doen") + " niet mee.") : null,
+  ];
+}
+
+/** Kan dit effect over losse pixels lopen (kleur of intensiteit, op een lamp met pixels)? */
+function canPixels(e) {
+  const k = e.kind;
+  return (k.type === "rainbow" || k.type === "colors" || k.type === "media" || (k.type === "level" && k.attribute === "dimmer"))
+    && e.fixtures.some((n) => { const f = fixture(n); return f && f.pixels; });
+}
+function pixelToggle(e) {
+  const box = el("input", { type: "checkbox", checked: !e.whole });
+  box.onchange = () => { e.whole = !box.checked; cmd("effect_edit", { effect: e }); };
+  return el("label", { class: "row", title: "Aan: het effect loopt over de pixels. Uit: elke bar of strip doet mee als één lamp." }, box, " Per pixel");
+}
+
 function renderEffects() {
   const list = effects();
-  const key = JSON.stringify(list);
+  const key = JSON.stringify([list, mediaList(), Object.keys((S.show && S.show.stage && S.show.stage.places) || {})]);
   if (key === fxShown || fxBusy) return;
   fxShown = key;
   const box = $("fx-list"); box.replaceChildren();
@@ -185,19 +253,20 @@ function renderEffects() {
       el("div", { class: "fxhead" },
         el("b", null, e.name), el("span", { class: "muted small" }, lamps),
         el("span", { class: "spacer" }),
-        el("button", { type: "button", class: "tap", onclick: () => fxTap(e) }, "Tap"),
+        isStill(e) ? null : el("button", { type: "button", class: "tap", onclick: () => fxTap(e) }, "Tap"),
         el("button", { type: "button", class: "danger", onclick: () => cmd("effect_stop", { id: e.id }) }, "Stop")),
-      fxSlider("Snelheid", 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
-      fxSlider(e.kind.type === "steps" ? "Sterkte" : "Grootte", 0, 100, Math.round(e.size),
+      isStill(e) ? null : fxSlider("Snelheid", 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
+      fxSlider(["steps", "media"].includes(e.kind.type) ? "Sterkte" : "Grootte", 0, 100, Math.round(e.size),
         POSITION_KINDS.includes(e.kind.type) ? (v) => v + "% (max " + Math.round(v / 4) + "% uitslag)" : (v) => v + "%",
         (v) => { e.size = v; sendEffect(e); }),
       e.kind.type === "colors" ? colorRow(e) : null,
-      e.kind.type === "steps" ? stepRows(e) : [
+      e.kind.type === "steps" ? stepRows(e) : e.kind.type === "media" ? mediaRows(e) : [
         fxSlider("Spreiding", 0, 100, Math.round(e.spread), (v) => v + "%", (v) => { e.spread = v; sendEffect(e); }),
         el("div", { class: "fxrow" },
           el("span", null, "Volgorde"),
           fxSelect(ORDERS, e.order, (v) => { e.order = v; cmd("effect_edit", { effect: e }); }),
-          fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }))]));
+          fxSelect(FX_GROUPS, e.groups, (v) => { e.groups = Number(v); cmd("effect_edit", { effect: e }); }),
+          canPixels(e) ? pixelToggle(e) : null)]));
   }
 }
 
@@ -211,3 +280,5 @@ on("programmer", () => {
   $("pl-fxstop").textContent = n === 1 ? "Effect stoppen" : "Effecten stoppen (" + n + ")";
 });
 renderWaves();
+on("showdata", () => { renderMedia(); renderEffects(); });
+$("fx-mediafile").onchange = (e) => { const files = [...e.target.files]; e.target.value = ""; addMedia(files); };

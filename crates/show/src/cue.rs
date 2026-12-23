@@ -322,11 +322,6 @@ impl CueList {
         self.cues.iter().flat_map(|c| c.effects.iter().map(|e| e.id)).max().unwrap_or(0)
     }
 
-    /// Waarde zoals hij geldt vlak vóór cue `index`.
-    fn before(&self, index: usize, fixture: u32, a: &Attribute) -> Option<Value> {
-        self.cues[..index].iter().rev().find_map(|c| c.values.get(&fixture)?.get(a).copied())
-    }
-
     /// Volgend vrij heel nummer na de laatste cue.
     pub fn next_number(&self) -> CueNumber {
         self.cues.last().map_or(CueNumber::whole(1), |c| c.number.next_whole())
@@ -395,6 +390,9 @@ impl CueList {
         if let Some(prev) = at.checked_sub(1) {
             for (f, attrs) in self.tracked(prev) {
                 for a in attrs.into_keys() {
+                    // Een pixel met een eigen kleur: de lamp als geheel terugzetten
+                    // is genoeg, dat wist de pixels.
+                    let a = if a.is_color_mix() { a.base().clone() } else { a };
                     let d = default(f, &a);
                     values.entry(f).or_default().entry(a).or_insert(Value::Raw(d));
                 }
@@ -434,26 +432,36 @@ impl CueList {
         if mode == RecordMode::CueOnly && index + 1 < self.cues.len() {
             // De volgende cue zet de waarde van vóór deze cue terug, tenzij hij
             // zelf al iets voor dat attribuut heeft.
+            let state = self.tracked(index);
             let mut restore = Values::new();
             for (f, attrs) in &values {
                 for a in attrs.keys() {
-                    let next_has =
-                        self.cues[index + 1].values.get(f).is_some_and(|m| m.contains_key(a));
-                    if next_has {
+                    let next = self.cues[index + 1].values.get(f);
+                    let sets = |a: &Attribute| next.is_some_and(|m| m.contains_key(a));
+                    if sets(a) || (a.is_color_mix() && sets(a.base())) {
                         continue;
                     }
                     // Wat gold er in deze cue vóór de wijziging? Anders de beginwaarde.
-                    let old = self.cues[index]
-                        .values
-                        .get(f)
-                        .and_then(|m| m.get(a))
-                        .copied()
-                        .or_else(|| self.before(index, *f, a))
+                    let was = state.get(f);
+                    let get = |a: &Attribute| was.and_then(|m| m.get(a)).copied();
+                    let old = get(a)
+                        .or_else(|| if a.is_color_mix() { get(a.base()) } else { None })
                         .unwrap_or_else(|| Value::Raw(default(*f, a)));
-                    restore.entry(*f).or_default().insert(a.clone(), old);
+                    let back = restore.entry(*f).or_default();
+                    back.insert(a.clone(), old);
+                    // Een kleur voor de hele lamp wiste de eigen kleur van pixels.
+                    if a.pixel().is_none() && a.is_color_mix() {
+                        for (k, v) in was.into_iter().flatten() {
+                            if k.pixel().is_some() && k.base() == a && !sets(k) {
+                                back.insert(k.clone(), *v);
+                            }
+                        }
+                    }
                 }
             }
-            merge(&mut self.cues[index + 1].values, &restore);
+            // Wat de volgende cue zelf zet, gaat voor.
+            merge(&mut restore, &self.cues[index + 1].values);
+            self.cues[index + 1].values = restore;
         }
         merge(&mut self.cues[index].values, &values);
     }

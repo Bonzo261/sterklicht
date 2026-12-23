@@ -293,8 +293,11 @@ bibliotheek…** bij Profielen) en typ een merk of naam, bijvoorbeeld `robe`,
 `par rgbw` of `b117`. Je kunt ook filteren op soort (Moving Head, Color
 Changer, …) en op aantal kanalen: handig voor een lamp zonder merk, waarvan je
 alleen de kanaaltabel in de handleiding hebt. Met **Toevoegen** komt het
-profiel in je show en staat het klaar bij Armaturen toevoegen. LED-bars met
-pixels en kanalen die van functie wisselen worden ook gelezen.
+profiel in je show en staat het klaar bij Armaturen toevoegen. Kanalen
+die van functie wisselen worden ook gelezen, en bij LED-bars, pixelbuizen en
+pixelparren krijgt elke pixel zijn eigen kleur (zie
+[Pixels](#pixels-ledstrips-en-ledbars)). Kies daarvoor de modus met de pixels:
+de korte modus kleurt de hele bar tegelijk.
 
 De bibliotheek bijwerken doe je bij **Beheer** › **Armatuurbibliotheek**:
 **Bijwerken via internet** haalt de nieuwste versie van GitHub. Heeft de
@@ -574,6 +577,8 @@ tik op een effect. Het loopt meteen en zwelt in een seconde aan.
   springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
   uit.
 
+- **Beeld**: een foto of GIF over je lampen. Zie [Foto's en GIF's](#fotos-en-gifs).
+
 Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
 een cirkel) slaat het effect gewoon over.
 
@@ -602,6 +607,82 @@ fader op: de fader is dan de sterkte van het effect.
 
 Stellen gaat altijd voor een effect, en grandmaster en blackout werken er
 gewoon op.
+
+### Pixels: ledstrips en ledbars
+
+Van ledstrips, ledbars, pixelbuizen en pixelparren kan elke pixel een eigen
+kleur en intensiteit hebben.
+
+**Patchen.** Een bar of buis zoek je op in de armatuurbibliotheek; kies de
+modus met de pixels. Voor een ledstrip kies je op Patch, bij Profielen,
+**Ledstrip maken…**: vul het aantal pixels, de lengte en de volgorde van de
+kleuren in (staat op de strip of in de controller, vaak GRB). De strip staat
+daarna klaar bij Armaturen toevoegen. Je hebt een controller nodig die Art-Net,
+sACN of DMX begrijpt. In één universe passen 170 pixels RGB of 128 pixels
+RGBW; is de strip langer, patch hem dan in stukken.
+
+Had je zo'n bar al in een show van vóór deze versie? Voeg het profiel dan
+opnieuw toe uit de bibliotheek, dan komen de pixels erin. Waarden die je toen
+per pixel als losse functie had opgenomen, moet je opnieuw maken.
+
+**Kleuren.** Kies je een bar of strip, dan kleur je eerst gewoon de hele lamp.
+Op de tabjes Intensiteit en Kleur staan ook zijn **Pixels**: tik of sleep over
+de vakjes om er een paar te kiezen, en kleur en intensiteit gaan alleen
+daarheen. Met **Fan** loopt een waarde uit over de gekozen pixels. **Hele
+lamp** zet de keuze weer uit. Goed om te weten:
+
+- Geef je daarna de hele lamp een kleur, dan vervallen de losse kleuren.
+- De intensiteit van een pixel telt binnen die van de lamp: staat de lamp op
+  50% en de pixel op 50%, dan brandt de pixel op 25%. Staat de lamp uit, dan
+  zie je niets.
+- Losse pixels gaan gewoon mee in cues, presets en submasters, en faden mee.
+
+**Effecten.** Effecten op kleur en intensiteit (regenboog, looplicht, vuur)
+lopen over de pixels, ook over meer strips heen. Met de volgorde **Links →
+rechts** kijkt Sterklicht waar elke pixel op het toneel zit, dus een strip die
+andersom hangt loopt vanzelf goed mee. Zet **Per pixel** uit om elke bar als
+één lamp te laten meedoen.
+
+**Op het Toneel** staat een strip op ware lengte, met de kleur van elke pixel.
+Draai hem met het hendeltje of het vakje Draaiing: bij 0° ligt hij dwars, met
+pixel 1 links. In 3D is een strip nog één lamp, met de gemiddelde kleur van zijn
+pixels.
+
+### Foto's en GIF's
+
+Leg een foto of GIF over je lampen: elke lamp krijgt de kleur die het beeld op
+zijn plek heeft. Bij ledstrips en bars geldt dat per pixel. Het werkt met alle
+lampen die kleur mengen: parren, spots, moving heads, bars en strips.
+
+1. Zet de lampen op het **Toneel** op hun plek.
+2. Kies ze op **Programmeren** en zet hun intensiteit open. Het beeld stuurt
+   alleen de kleur.
+3. Tik bij **Effecten** op **Foto of GIF…** en kies een bestand (JPG, PNG, WebP,
+   BMP of GIF, hooguit 40 MB). Het beeld loopt meteen en krijgt een eigen knop,
+   zodat je het later nog eens kunt gebruiken.
+
+Daarna stel je in:
+
+- **Vlak**: **Lampen** legt het beeld precies om de gekozen lampen, **Toneel**
+  over het hele toneel. **Van boven** kijkt op de plattegrond: de bovenkant van
+  het beeld is achter op het toneel. **Vanuit de zaal** gebruikt de hoogte van
+  de lampen, handig voor lampen boven elkaar.
+- **Beweging**: laat het beeld naar links, rechts, omhoog of omlaag schuiven,
+  één keer rond per rondje. Zo beweegt ook een gewone foto.
+- **Snelheid**: een GIF begint op zijn eigen snelheid.
+- **Sterkte**: hoeveel van het beeld over de kleur van de lampen heen komt.
+
+Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
+
+- Weinig lampen betekent een grof beeld: met vier parren zie je vier
+  kleurvlakken. Kies dan beelden met grote, heldere kleuren.
+- Zwart in het beeld is uit.
+- Bij moving heads telt waar ze hangen, niet waar ze heen schijnen.
+- Sterklicht maakt het beeld klein (64 punten breed of hoog, hooguit 150
+  beelden) en bewaart het in de show. Met **×** haal je het eruit, zolang geen
+  cue of fader het gebruikt.
+- Video's kun je nog niet inlezen. Maak er een GIF van, liefst korter dan een
+  halve minuut.
 
 ### Rook en haze
 

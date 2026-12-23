@@ -594,6 +594,8 @@ pub enum ServerMsg {
     Preview {
         cue: String,
         levels: sterklicht_show::Levels,
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        pixels: crate::show::PixelColors,
     },
     /// Gevonden Art-Net-nodes.
     #[serde(rename = "artnet_nodes")]
@@ -620,6 +622,9 @@ pub enum ServerMsg {
     /// Uitvoer per armatuur en attribuut (voor de tegels op het scherm).
     Output {
         levels: sterklicht_show::Levels,
+        /// Kleuren van losse pixels, alleen van lampen waar die gezet zijn.
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        pixels: crate::show::PixelColors,
     },
     /// Wat er echt naar buiten gaat: DMX-waarden per universe, na alles.
     Dmxout {
@@ -734,6 +739,12 @@ pub fn router(state: AppState) -> Router {
             axum::routing::post(umx2_firmware)
                 .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
         )
+        .route(
+            "/beeld",
+            axum::routing::post(media_upload)
+                .layer(DefaultBodyLimit::max(sterklicht_show::media::MAX_FILE + 1024)),
+        )
+        .route("/beeld/{id}", get(media_png))
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
@@ -881,6 +892,12 @@ fn pairing_msg(state: &AppState) -> ServerMsg {
     ServerMsg::Pairing { requests: state.pairing.waiting(), devices: state.pairing.infos(&devices) }
 }
 
+/// De uitvoer van dit moment, voor de schermen.
+fn output_msg(state: &AppState) -> ServerMsg {
+    let (levels, pixels) = state.show.screen(state.show.output());
+    ServerMsg::Output { levels, pixels }
+}
+
 pub(crate) fn to_json(msg: &ServerMsg) -> String {
     serde_json::to_string(msg).expect("bericht is altijd te serialiseren")
 }
@@ -957,7 +974,7 @@ fn spawn_show_ticker(state: AppState) {
                 let _ = state.tx.send(play.clone());
                 last_play = play;
             }
-            let out = to_json(&ServerMsg::Output { levels: state.show.output() });
+            let out = to_json(&output_msg(&state));
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
@@ -1030,6 +1047,63 @@ async fn umx2_firmware(
             StatusCode::NO_CONTENT.into_response()
         }
         Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct MediaName {
+    #[serde(default)]
+    naam: String,
+}
+
+/// Leest een foto of GIF en zet hem in de show. Antwoordt met het id.
+async fn media_upload(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    axum::extract::Query(q): axum::extract::Query<MediaName>,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if peer.device.is_some_and(|d| !d.access.is_full()) {
+        return (StatusCode::FORBIDDEN, "deze tablet mag de show niet wijzigen").into_response();
+    }
+    let show = state.show.clone();
+    // Inlezen kan even duren en mag de uitvoer niet ophouden.
+    let result = tokio::task::spawn_blocking(move || {
+        let frames = Arc::new(sterklicht_show::media::decode(&body)?);
+        let changed = show.apply(ShowCmd::MediaAdd { name: q.naam, frames: frames.clone() })?;
+        let id = show
+            .lock()
+            .show
+            .media
+            .iter()
+            .rev()
+            .find(|m| Arc::ptr_eq(&m.frames, &frames))
+            .map(|m| m.id);
+        Ok((show_msgs(&show, changed), id.unwrap_or(0)))
+    })
+    .await
+    .unwrap_or_else(|_| Err("dit bestand is niet te lezen als foto of GIF".to_string()));
+    match result {
+        Ok((msgs, id)) => {
+            for m in msgs {
+                let _ = state.tx.send(to_json(&m));
+            }
+            id.to_string().into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+/// Het eerste beeld van een foto of GIF, als plaatje op de knop.
+async fn media_png(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<u32>,
+) -> axum::response::Response {
+    let frames = state.show.lock().show.media.iter().find(|m| m.id == id).map(|m| m.frames.clone());
+    match frames {
+        Some(f) => ([(header::CONTENT_TYPE, "image/png")], f.png()).into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
     }
 }
 
@@ -1522,8 +1596,8 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::Preview { cue } => {
-            let levels = state.show.preview(&cue)?;
-            ServerMsg::Preview { cue, levels }
+            let (levels, pixels) = state.show.screen(state.show.preview(&cue)?);
+            ServerMsg::Preview { cue, levels, pixels }
         }
         ClientMsg::Reserve { order } => {
             // De regelthread voert het uit en stuurt de nieuwe stand rond.
@@ -1836,7 +1910,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::ShowData(state.show.data())),
             to_json(&ServerMsg::Programmer(state.show.programmer())),
             to_json(&ServerMsg::Playback(state.show.playback())),
-            to_json(&ServerMsg::Output { levels: state.show.output() }),
+            to_json(&output_msg(&state)),
             to_json(&state.midi.msg()),
             to_json(&ServerMsg::Time(state.time.info())),
             to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),

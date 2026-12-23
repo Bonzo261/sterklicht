@@ -10,7 +10,7 @@ use crate::cue::{CueList, CueNumber, GroupTimes, Part, Trigger};
 use crate::file::Show;
 use crate::fixture::Attribute;
 use crate::palette::Palettes;
-use crate::values::Levels;
+use crate::values::{align_pixels, overlay, Levels};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Fade {
@@ -203,11 +203,9 @@ impl Playback {
             let tracked = show.palettes.resolve_all(&show.cues.tracked(i));
             for (f, attrs) in tracked {
                 if let Some(entry) = out.get_mut(&f) {
-                    for (a, v) in attrs {
-                        if entry.contains_key(&a) {
-                            entry.insert(a, v);
-                        }
-                    }
+                    let known: BTreeMap<Attribute, u16> =
+                        attrs.into_iter().filter(|(a, _)| entry.contains_key(a.base())).collect();
+                    overlay(entry, &known);
                 }
             }
         }
@@ -224,17 +222,18 @@ impl Playback {
         if f <= 0.0 {
             return;
         }
-        let Some(next) = self.next_state(show, rev, self.current) else { return };
+        let Some(mut next) = self.next_state(show, rev, self.current) else { return };
         for (n, attrs) in out.iter_mut() {
             if attrs.get(&Attribute::Dimmer) != Some(&0) {
                 continue;
             }
-            let Some(to) = next.get(n) else { continue };
+            let Some(to) = next.get_mut(n) else { continue };
             if to.get(&Attribute::Dimmer).is_none_or(|v| *v == 0) {
                 continue;
             }
+            align_pixels(attrs, to);
             for (a, v) in attrs.iter_mut() {
-                if matches!(a, Attribute::Dimmer | Attribute::Fog | Attribute::Fan) {
+                if matches!(a.base(), Attribute::Dimmer | Attribute::Fog | Attribute::Fan) {
                     continue;
                 }
                 if let Some(t) = to.get(a) {
@@ -286,13 +285,15 @@ impl Playback {
         let mut out = target;
         for (f, attrs) in out.iter_mut() {
             let Some(from_attrs) = fade.from.get(f) else { continue };
+            let mut from_attrs = from_attrs.clone();
+            align_pixels(&mut from_attrs, attrs);
             let (fade_in, fade_out, base_delay) =
                 fade.parts.get(f).copied().unwrap_or((fade.fade_in, fade.fade_out, fade.delay));
             for (a, to) in attrs.iter_mut() {
                 let Some(&from) = from_attrs.get(a) else { continue };
                 let (time, delay) = match fade.groups.of(a) {
                     Some(t) => (t.fade, t.delay),
-                    None if *a == Attribute::Dimmer && *to < from => (fade_out, base_delay),
+                    None if *a.base() == Attribute::Dimmer && *to < from => (fade_out, base_delay),
                     None => (fade_in, base_delay),
                 };
                 *to = mix(from, *to, fraction(elapsed, delay, time));
@@ -593,8 +594,15 @@ impl ListPlayback {
             return target;
         }
         let mut out = Levels::new();
+        let mut target = target;
+        let mut olds = f.from.clone();
+        for (n, attrs) in &mut target {
+            if let Some(from) = olds.get_mut(n) {
+                align_pixels(from, attrs);
+            }
+        }
         for (n, attrs) in &target {
-            let from = f.from.get(n);
+            let from = olds.get(n);
             let entry = out.entry(*n).or_default();
             for (a, to) in attrs {
                 let old = from.and_then(|m| m.get(a)).copied();
@@ -612,7 +620,7 @@ impl ListPlayback {
         }
         // Wat de vorige cue had en deze niet: intensiteit loopt naar 0, de rest
         // blijft staan tot de fade klaar is.
-        for (n, attrs) in &f.from {
+        for (n, attrs) in &olds {
             for (a, old) in attrs {
                 if target.get(n).is_some_and(|m| m.contains_key(a)) {
                     continue;
@@ -764,6 +772,67 @@ pub fn after(t: Instant, secs: f64) -> Instant {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Een strip van 3 pixels als lamp 9.
+    fn strip_show() -> Show {
+        let mut show = crate::programmer::tests::test_show();
+        let t = crate::fixture::strip_type(3, "RGB", 100).unwrap();
+        let strip = crate::patch::PatchedFixture {
+            options: Default::default(),
+            number: 9,
+            label: String::new(),
+            type_key: t.key.clone(),
+            mode: t.modes[0].name.clone(),
+            universe: 1,
+            address: 100,
+        };
+        show.patch.add_type(t).unwrap();
+        show.patch.add(strip, 1).unwrap();
+        show
+    }
+
+    #[test]
+    fn pixels_tracken_en_faden() {
+        use crate::cue::RecordMode;
+        use crate::fixture::FULL;
+        use crate::values::{Value, Values};
+        let mut show = strip_show();
+        let red = Attribute::Red;
+        let px = red.at_pixel(2);
+        let set = |list: &[(&Attribute, u16)]| -> Values {
+            let m = list.iter().map(|(a, v)| ((*a).clone(), Value::Raw(*v))).collect();
+            Values::from([(9, m)])
+        };
+        let dflt = |_: u32, a: &Attribute| if a.is_color_mix() { FULL } else { 0 };
+        let n = CueNumber::whole;
+        let rec = |show: &mut Show, k: u32, v: Values, mode| {
+            show.cues.record(n(k), v, mode, &dflt).unwrap()
+        };
+        rec(&mut show, 1, set(&[(&red, 0), (&px, 1000)]), RecordMode::Track);
+        rec(&mut show, 2, set(&[(&red, 2000)]), RecordMode::Track);
+        let at = |show: &Show, i: usize| Playback::cue_levels(show, Some(i))[&9].clone();
+        assert_eq!((at(&show, 0)[&red], at(&show, 0)[&px]), (0, 1000));
+        assert!(!at(&show, 1).contains_key(&px), "hele lamp gekleurd: pixel volgt");
+        // Halverwege de fade zit de pixel tussen zijn eigen kleur en die van de lamp.
+        let t = Instant::now();
+        let mut p = Playback::default();
+        p.goto(&show, 1, t, n(1), true).unwrap();
+        p.go(&show, 1, t).unwrap();
+        let l = p.levels(&show, 1, after(t, 1.5));
+        assert_eq!((l[&9][&red], l[&9][&px]), (1000, 1500));
+        // Alleen deze cue: daarna heeft de pixel zijn kleur terug.
+        show.cues.delete(n(2)).unwrap();
+        rec(&mut show, 3, set(&[(&Attribute::Blue, 1)]), RecordMode::Track);
+        rec(&mut show, 2, set(&[(&red, 2000)]), RecordMode::CueOnly);
+        assert!(!at(&show, 1).contains_key(&px));
+        assert_eq!((at(&show, 2)[&red], at(&show, 2)[&px]), (0, 1000));
+        // Een losse pixel alleen in deze cue: daarna weer de kleur van de lamp.
+        let px3 = red.at_pixel(3);
+        show.cues.update(n(2), set(&[(&px3, 7)]), RecordMode::CueOnly, &dflt).unwrap();
+        assert_eq!(at(&show, 1)[&px3], 7);
+        let last = at(&show, 2);
+        assert_eq!((last[&px], crate::values::level_of(&last, &px3)), (1000, Some(0)));
+    }
     use crate::cue::RecordMode;
     use crate::values::{Value, Values};
     const FULL: u16 = u16::MAX;

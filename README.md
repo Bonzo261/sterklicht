@@ -32,6 +32,7 @@ wat een knop doet.
 - Commandoregel (`1 thru 4 @ 70`), keypad, tegels of lijst met kleurcode, en een encoderbalk.
 - Groepen en presets als tegels; presets by reference: pas je een preset aan, dan veranderen alle cues mee.
 - Kleurenwiel, Lee-filterkleuren, pan/tilt-vlak.
+- Ledstrips en ledbars met een eigen kleur per pixel, en effecten die eroverheen lopen.
 - Effecten: golven (sinus, zaagtand, …) en stappen-chases, in cues en op submasters.
 - **Oops**: tot 50 stappen ongedaan maken.
 
