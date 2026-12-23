@@ -8,9 +8,11 @@
 //!   zich af zodat de installer de bestanden kan vervangen.
 //! - **Linux (AppImage)**: het nieuwe AppImage vervangt het oude; daarna
 //!   opnieuw starten.
-//! - **Sterklicht OS** (de eigen lichttafel-computer): het .deb-pakket wordt
-//!   gedownload en door een systeemdienst geïnstalleerd; Sterklicht start
-//!   daarna vanzelf opnieuw.
+//! - **Sterklicht OS** (de eigen lichttafel-computer): er staan twee kopieën
+//!   van het hele systeem op de schijf. Een systeemdienst zet de update op de
+//!   kopie die niet draait, terwijl Sterklicht doorloopt. Na opnieuw opstarten
+//!   draait de nieuwe versie; start die niet goed, dan komt de oude vanzelf
+//!   terug. Kan ook vanaf een USB-stick. Zie `os/`.
 //! - **Anders** (.deb, of de browserversie): de downloadpagina openen.
 
 use std::io::Read;
@@ -46,6 +48,26 @@ pub struct UpdateInfo {
     pub restart: bool,
     /// Versie van Sterklicht OS, als Sterklicht daarop draait.
     pub os: Option<String>,
+    /// Sterklicht OS: de twee systeemkopieën.
+    pub system: Option<SystemInfo>,
+}
+
+/// Stand van de systeemkopieën (Sterklicht OS). Een versie is hier
+/// `<os>-<sterklicht>`, bijv. `2026.1-0.8.0`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SystemInfo {
+    /// Deze versie draait nu.
+    pub active: String,
+    /// Hier kun je naar terug.
+    pub previous: Option<String>,
+    /// Staat klaar voor de volgende start.
+    pub ready: Option<String>,
+    /// Startte niet goed; de vorige versie is teruggekomen.
+    pub failed: Option<String>,
+    #[serde(skip)]
+    busy: Option<String>,
+    #[serde(skip)]
+    error: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -90,10 +112,16 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 
 /// Bestand dat Sterklicht OS meebrengt (zie `os/` in de broncode).
 const OS_RELEASE: &str = "/etc/sterklicht-os-release";
-/// Hier zet Sterklicht een nieuw pakket neer voor de installatiedienst.
-const OS_INBOX: &str = "/var/lib/sterklicht-os/bijwerken/sterklicht.deb";
-/// Systeemdienst die het pakket installeert en Sterklicht herstart.
+/// Hier zet Sterklicht een gedownloade update neer voor de systeemdienst.
+const OS_INBOX: &str = "/var/lib/sterklicht-os/bijwerken/systeem.update";
+/// Zet die update op de andere systeemkopie.
 const OS_UPDATE_UNIT: &str = "sterklicht-bijwerken.service";
+/// Idem, met de nieuwste update op een USB-stick.
+const OS_USB_UNIT: &str = "sterklicht-bijwerken-usb.service";
+/// Volgende keer met de vorige versie starten.
+const OS_BACK_UNIT: &str = "sterklicht-terug.service";
+/// Stand van de systeemkopieën, geschreven door die diensten.
+const OS_STATE: &str = "/run/sterklicht-os/systeem";
 
 /// Versie van Sterklicht OS, als we daarop draaien.
 pub fn os_version() -> Option<String> {
@@ -111,6 +139,29 @@ fn parse_os_release(text: &str) -> String {
         .map(|v| v.trim().trim_matches('"').to_string())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| "onbekend".into())
+}
+
+/// Stand van de systeemkopieën, als we op Sterklicht OS draaien.
+fn system_info() -> Option<SystemInfo> {
+    os_version()?;
+    std::fs::read_to_string(OS_STATE).ok().map(|t| parse_system(&t))
+}
+
+fn parse_system(text: &str) -> SystemInfo {
+    let get = |key: &str| {
+        text.lines()
+            .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+    };
+    SystemInfo {
+        active: get("actief").unwrap_or_default(),
+        previous: get("vorige"),
+        ready: get("klaar"),
+        failed: get("mislukt"),
+        busy: get("bezig"),
+        error: get("fout"),
+    }
 }
 
 /// Hoe op deze computer geïnstalleerd wordt.
@@ -136,7 +187,7 @@ fn pick(assets: &[Asset], how: &str) -> Option<Asset> {
     let ends = match how {
         "installer" => "-setup.exe",
         "appimage" => ".appimage",
-        "os" => "_amd64.deb",
+        "os" => "_amd64.update",
         _ => return None,
     };
     assets.iter().find(|a| a.name.to_lowercase().ends_with(ends)).cloned()
@@ -178,6 +229,7 @@ impl UpdateCtl {
         let mut i = self.info.lock().map(|i| i.clone()).unwrap_or_default();
         i.current = CURRENT.to_string();
         i.os = os_version();
+        i.system = system_info();
         if i.how.is_empty() {
             i.how = how().to_string();
         }
@@ -199,6 +251,11 @@ impl UpdateCtl {
         i.busy = Some(what.to_string());
         i.error = None;
         true
+    }
+
+    /// Klaar met iets dat met [`start`](Self::start) begon.
+    pub fn stop(&self) {
+        self.set(|i| i.busy = None);
     }
 
     /// Zoek naar een nieuwe versie (blokkeert: roep aan vanuit een thread).
@@ -260,7 +317,17 @@ impl UpdateCtl {
         let how = how();
         let asset = pick(&rel.assets, how)
             .ok_or("geen bestand voor deze computer; download hem via de pagina")?;
-        let bytes = self.download(&asset, progress)?;
+        if how == "os" {
+            // Honderden MB: rechtstreeks naar de schijf, niet via het geheugen.
+            let inbox = std::path::Path::new(OS_INBOX);
+            self.download_file(&asset, inbox, progress).inspect_err(|_| {
+                let _ = std::fs::remove_file(inbox);
+            })?;
+            self.system_job(OS_UPDATE_UNIT, progress)?;
+            return Ok(false);
+        }
+        let mut bytes = Vec::new();
+        self.download(&asset, &mut bytes, progress)?;
         match how {
             "installer" => {
                 let path = std::env::temp_dir().join(format!("Sterklicht-{latest}-setup.exe"));
@@ -282,21 +349,64 @@ impl UpdateCtl {
                 });
                 Ok(false)
             }
-            "os" => {
-                write_new(std::path::Path::new(OS_INBOX), &bytes)?;
-                start_unit(OS_UPDATE_UNIT)
-                    .map_err(|e| format!("kan de installatie niet starten: {e}"))?;
-                self.set(|i| {
-                    i.busy = Some("Installeren… Sterklicht start zo vanzelf opnieuw.".into())
-                });
-                progress(self.info());
-                Ok(false)
-            }
             _ => Err("download de nieuwe versie via de pagina".into()),
         }
     }
 
-    fn download(&self, asset: &Asset, progress: &dyn Fn(UpdateInfo)) -> Result<Vec<u8>, String> {
+    /// Sterklicht OS: bijwerken vanaf een USB-stick (blokkeert).
+    pub fn install_usb(&self, progress: &dyn Fn(UpdateInfo)) {
+        let result = self.system_job(OS_USB_UNIT, progress);
+        self.set(|i| {
+            i.busy = None;
+            i.error = result.err();
+        });
+    }
+
+    /// Laat een systeemdienst werken en toon intussen waar hij mee bezig is.
+    fn system_job(&self, unit: &str, progress: &dyn Fn(UpdateInfo)) -> Result<(), String> {
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let result = std::thread::scope(|s| {
+            let job = s.spawn(|| {
+                let r = run_unit(unit);
+                done.store(true, std::sync::atomic::Ordering::SeqCst);
+                r
+            });
+            let mut shown = None;
+            while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(300));
+                let busy = system_info().and_then(|i| i.busy);
+                if busy.is_some() && busy != shown {
+                    self.set(|i| i.busy = busy.clone());
+                    shown = busy;
+                    progress(self.info());
+                }
+            }
+            job.join().unwrap_or_else(|_| Err("interne fout".into()))
+        });
+        // De dienst zegt zelf het duidelijkst wat er misging.
+        result.map_err(|e| system_info().and_then(|i| i.error).unwrap_or(e))?;
+        self.set(|i| i.busy = None);
+        Ok(())
+    }
+
+    fn download_file(
+        &self,
+        asset: &Asset,
+        path: &std::path::Path,
+        progress: &dyn Fn(UpdateInfo),
+    ) -> Result<(), String> {
+        let err = |e| format!("kan de update niet bewaren: {e}");
+        let mut file = std::fs::File::create(path).map_err(err)?;
+        self.download(asset, &mut file, progress)?;
+        file.sync_all().map_err(err)
+    }
+
+    fn download(
+        &self,
+        asset: &Asset,
+        out: &mut dyn std::io::Write,
+        progress: &dyn Fn(UpdateInfo),
+    ) -> Result<(), String> {
         let resp = agent()
             .get(&asset.browser_download_url)
             .call()
@@ -306,8 +416,8 @@ impl UpdateCtl {
             .and_then(|v| v.parse::<u64>().ok())
             .unwrap_or(asset.size)
             .max(1);
-        let mut reader = resp.into_reader().take(1 << 30);
-        let mut out = Vec::with_capacity(total as usize);
+        let mut reader = resp.into_reader().take(4 << 30);
+        let mut size = 0u64;
         let mut buf = [0u8; 64 * 1024];
         let mut shown = u64::MAX;
         loop {
@@ -315,18 +425,19 @@ impl UpdateCtl {
             if n == 0 {
                 break;
             }
-            out.extend_from_slice(&buf[..n]);
-            let pct = (out.len() as u64 * 100 / total).min(100);
+            out.write_all(&buf[..n]).map_err(|e| format!("kan de download niet bewaren: {e}"))?;
+            size += n as u64;
+            let pct = (size * 100 / total).min(100);
             if pct / 5 != shown {
                 shown = pct / 5;
                 self.set(|i| i.busy = Some(format!("Downloaden… {pct}%")));
                 progress(self.info());
             }
         }
-        if asset.size > 0 && out.len() as u64 != asset.size {
+        if asset.size > 0 && size != asset.size {
             return Err("de download is niet compleet; probeer het opnieuw".into());
         }
-        Ok(out)
+        Ok(())
     }
 
     /// Start het (nieuwe) AppImage; daarna sluit deze Sterklicht af.
@@ -339,10 +450,11 @@ impl UpdateCtl {
     }
 }
 
-/// Zet een systeemdienst aan het werk (mag op Sterklicht OS via polkit).
-fn start_unit(unit: &str) -> Result<(), String> {
+/// Voert een systeemdienst uit en wacht tot hij klaar is (mag op Sterklicht
+/// OS via polkit).
+pub(crate) fn run_unit(unit: &str) -> Result<(), String> {
     let out = std::process::Command::new("systemctl")
-        .args(["start", "--no-block", unit])
+        .args(["start", unit])
         .output()
         .map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -350,6 +462,14 @@ fn start_unit(unit: &str) -> Result<(), String> {
     } else {
         Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
     }
+}
+
+/// Sterklicht OS: terug naar de vorige versie. Daarna opnieuw opstarten.
+pub fn go_back() -> Result<(), String> {
+    if os_version().is_none() {
+        return Err("teruggaan kan alleen op Sterklicht OS".into());
+    }
+    run_unit(OS_BACK_UNIT).map_err(|e| system_info().and_then(|i| i.error).unwrap_or(e))
 }
 
 /// Zet de lichttafel-computer uit of herstart hem (alleen op Sterklicht OS).
@@ -370,18 +490,6 @@ pub fn power(reboot: bool) -> Result<(), String> {
             String::from_utf8_lossy(&out.stderr).trim()
         ))
     }
-}
-
-/// Schrijf een bestand en dwing het naar schijf (stroom eraf mag daarna).
-fn write_new(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    use std::io::Write;
-    let tmp = path.with_extension("download");
-    let mut f =
-        std::fs::File::create(&tmp).map_err(|e| format!("kan het pakket niet bewaren: {e}"))?;
-    f.write_all(bytes)
-        .and_then(|_| f.sync_all())
-        .and_then(|_| std::fs::rename(&tmp, path))
-        .map_err(|e| format!("kan het pakket niet bewaren: {e}"))
 }
 
 /// Vervang een bestand veilig: eerst ernaast schrijven, dan hernoemen.
@@ -431,9 +539,21 @@ mod tests {
             a("Sterklicht_0.8.0_x64-setup.exe"),
             a("Sterklicht_0.8.0_amd64.AppImage"),
             a("Sterklicht_0.8.0_amd64.deb"),
-            a("sterklicht-os-2026.1.img.xz"),
+            a("Sterklicht-OS_2026.1_met_0.8.0_amd64.img.xz"),
+            a("Sterklicht-OS_2026.1_met_0.8.0_amd64.update"),
         ];
-        assert_eq!(pick(&list, "os").unwrap().name, "Sterklicht_0.8.0_amd64.deb");
+        assert_eq!(pick(&list, "os").unwrap().name, "Sterklicht-OS_2026.1_met_0.8.0_amd64.update");
+        assert!(pick(&list[..4], "os").is_none(), "nooit een los pakket");
+    }
+
+    #[test]
+    fn stand_van_de_systeemkopieen() {
+        let i = parse_system(
+            "actief=2026.1-0.8.0\nvorige=\nklaar=\nmislukt=2026.2-0.9.0\nbezig=\nfout=\n",
+        );
+        assert_eq!(i.active, "2026.1-0.8.0");
+        assert_eq!(i.failed.as_deref(), Some("2026.2-0.9.0"));
+        assert_eq!((i.previous, i.ready, i.busy, i.error), (None, None, None, None));
     }
 
     #[test]

@@ -1,0 +1,7 @@
+[Unit]
+Description=Volgende keer met de vorige versie van Sterklicht OS starten
+
+[Service]
+Type=oneshot
+PrivateMounts=yes
+ExecStart=/usr/lib/sterklicht-os/systeem terug
