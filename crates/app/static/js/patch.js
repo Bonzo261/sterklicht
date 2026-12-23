@@ -304,7 +304,7 @@ $("show-test").onclick = async () => {
   if (await ask(tx("Testshow laden?"), [{ text: tx("De huidige show wordt vervangen door de testshow. Er wordt eerst een back-up van gemaakt.") }], tx("Testshow laden"))) send({ type: "test_show" });
 };
 $("show-demo").onclick = async () => {
-  if (await ask("Demoshow laden?", [{ text: "De huidige show wordt vervangen door de demoshow. Er wordt eerst een back-up van gemaakt." }], "Demoshow laden")) send({ type: "demo_show" });
+  if (await ask(tx("Demoshow laden?"), [{ text: tx("De huidige show wordt vervangen door de demoshow. Er wordt eerst een back-up van gemaakt.") }], tx("Demoshow laden"))) send({ type: "demo_show" });
 };
 
 on("programmer", (m) => { if (m.message && /Profiel|gewisseld/.test(m.message)) message(m.message); });

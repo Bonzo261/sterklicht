@@ -7,6 +7,7 @@
 //! `tools/demobeelden.py`.
 
 use serde_json::{json, Value as Json};
+use sterklicht_lang::tr;
 use sterklicht_show::effect::{Area, Effect, Kind, Motion, Order, StepMode, View};
 use sterklicht_show::media::decode;
 use sterklicht_show::{FixtureType, Show};
@@ -94,7 +95,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         c.apply(ShowCmd::AddLibraryType { fixture_type: t })?;
     }
     run(json!({"op": "add_strip", "pixels": 32, "order": "GRB", "length_cm": 600}))?;
-    run(json!({"op": "rename", "name": "Demoshow"}))?;
+    run(json!({"op": "rename", "name": tr("Demoshow", "Showcase")}))?;
 
     // Patch.
     let patch = |first: u32, count: u32, label: &str, key: &str, mode: &str, at: (u16, u16)| {
@@ -107,8 +108,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     patch(21, 8, "Par", "sterklicht/rgbw", "4-kanaals", (1, 157))?;
     patch(31, 6, "Front", "sterklicht/dimmer", "1-kanaals", (1, 189))?;
     patch(HAZER, 1, "Hazer", "sterklicht/hazer-2", "2-kanaals", (1, 195))?;
-    patch(51, 3, "Ledwand", "strip/32-grb-600", "96-kanaals", (1, 201))?;
-    patch(54, 5, "Ledwand", "strip/32-grb-600", "96-kanaals", (2, 1))?;
+    patch(51, 3, tr("Ledwand", "LED wall"), "strip/32-grb-600", "96-kanaals", (1, 201))?;
+    patch(54, 5, tr("Ledwand", "LED wall"), "strip/32-grb-600", "96-kanaals", (2, 1))?;
 
     // Toneel van 14 x 9 m met een zaalbrug, twee trekken en twee torens.
     run(json!({"op": "stage_size", "width": 14, "depth": 9, "audience": 8, "wings": 3}))?;
@@ -116,11 +117,11 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "rig_add", "position": {"name": name, "kind": kind,
             "x1": from[0], "y1": from[1], "x2": to[0], "y2": to[1], "height": height}}))
     };
-    rig("Zaalbrug", "bridge", [1.0, -4.0], [13.0, -4.0], 6.0)?; // 1
-    rig("Trek 1", "bar", [0.5, 1.5], [13.5, 1.5], 7.0)?; // 2
-    rig("Trek 2", "bar", [0.5, 4.5], [13.5, 4.5], 7.0)?; // 3
-    rig("Toren links", "tower", [0.5, 4.0], [0.5, 4.0], 4.0)?; // 4
-    rig("Toren rechts", "tower", [13.5, 4.0], [13.5, 4.0], 4.0)?; // 5
+    rig(tr("Zaalbrug", "FOH bridge"), "bridge", [1.0, -4.0], [13.0, -4.0], 6.0)?; // 1
+    rig(tr("Trek 1", "Bar 1"), "bar", [0.5, 1.5], [13.5, 1.5], 7.0)?; // 2
+    rig(tr("Trek 2", "Bar 2"), "bar", [0.5, 4.5], [13.5, 4.5], 7.0)?; // 3
+    rig(tr("Toren links", "Tower left"), "tower", [0.5, 4.0], [0.5, 4.0], 4.0)?; // 4
+    rig(tr("Toren rechts", "Tower right"), "tower", [13.5, 4.0], [13.5, 4.0], 4.0)?; // 5
     let mut heads = Vec::new();
     let place = |n: u32, at: [f64; 3], rotation: f64, tilt: Option<f64>, on: Option<u32>| {
         run(json!({"op": "place", "fixture": n, "place": {"x": at[0], "y": at[1],
@@ -157,14 +158,32 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
             "width": size[0], "depth": size[1], "height": size[2], "color": color}}))
     };
     let person = [0.5, 0.4, 1.75];
-    decor("Drumpodium", "block", [7.0, 4.2, 0.0, 0.0], [3.0, 2.0, 0.5], "#6f675c")?;
-    decor("Zanger", "person", [7.0, 1.4, 0.0, 0.0], person, "#a5a7b0")?;
+    decor(
+        tr("Drumpodium", "Drum riser"),
+        "block",
+        [7.0, 4.2, 0.0, 0.0],
+        [3.0, 2.0, 0.5],
+        "#6f675c",
+    )?;
+    decor(tr("Zanger", "Singer"), "person", [7.0, 1.4, 0.0, 0.0], person, "#a5a7b0")?;
     decor("Drummer", "person", [7.0, 4.4, 0.5, 0.0], [0.5, 0.4, 1.4], "#8d8f99")?;
-    decor("Trom", "column", [7.0, 3.7, 0.5, 0.0], [0.7, 0.7, 0.6], "#a03030")?;
-    decor("Gitarist", "person", [4.2, 2.2, 0.0, 0.0], person, "#8d8f99")?;
-    decor("Bassist", "person", [9.8, 2.2, 0.0, 0.0], person, "#8d8f99")?;
-    decor("Versterker links", "block", [3.0, 4.2, 0.0, 10.0], [1.2, 0.6, 1.2], "#4a4a50")?;
-    decor("Versterker rechts", "block", [11.0, 4.2, 0.0, 350.0], [1.2, 0.6, 1.2], "#4a4a50")?;
+    decor(tr("Trom", "Bass drum"), "column", [7.0, 3.7, 0.5, 0.0], [0.7, 0.7, 0.6], "#a03030")?;
+    decor(tr("Gitarist", "Guitarist"), "person", [4.2, 2.2, 0.0, 0.0], person, "#8d8f99")?;
+    decor(tr("Bassist", "Bass player"), "person", [9.8, 2.2, 0.0, 0.0], person, "#8d8f99")?;
+    decor(
+        tr("Versterker links", "Amplifier left"),
+        "block",
+        [3.0, 4.2, 0.0, 10.0],
+        [1.2, 0.6, 1.2],
+        "#4a4a50",
+    )?;
+    decor(
+        tr("Versterker rechts", "Amplifier right"),
+        "block",
+        [11.0, 4.2, 0.0, 350.0],
+        [1.2, 0.6, 1.2],
+        "#4a4a50",
+    )?;
 
     // Groepen.
     let join = |lists: &[&[u32]]| -> Vec<u32> { lists.concat() };
@@ -179,9 +198,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     group(2, "Washes", &WASHES)?;
     group(3, "Pars", &PARS)?;
     group(4, "Front", &FRONT)?;
-    group(5, "Ledwand", &STRIPS)?;
+    group(5, tr("Ledwand", "LED wall"), &STRIPS)?;
     group(6, "Moving heads", &movers)?;
-    group(7, "Alle kleur", &color)?;
+    group(7, tr("Alle kleur", "All colour"), &color)?;
     clear()?;
 
     // Kleurpresets: de spots pakken het vak van het wiel, de rest mengt.
@@ -190,12 +209,12 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         clear()
     };
     let colors: [(u32, &str, [f64; 3], u16); 6] = [
-        (WHITE, "Wit", [100.0, 90.0, 75.0], 5),
-        (RED, "Rood", [100.0, 0.0, 0.0], 16),
+        (WHITE, tr("Wit", "White"), [100.0, 90.0, 75.0], 5),
+        (RED, tr("Rood", "Red"), [100.0, 0.0, 0.0], 16),
         (AMBER, "Amber", [100.0, 45.0, 0.0], 27),
-        (BLUE, "Blauw", [0.0, 10.0, 100.0], 60),
-        (CYAN, "Cyaan", [0.0, 80.0, 100.0], 71),
-        (PURPLE, "Paars", [60.0, 0.0, 100.0], 82),
+        (BLUE, tr("Blauw", "Blue"), [0.0, 10.0, 100.0], 60),
+        (CYAN, tr("Cyaan", "Cyan"), [0.0, 80.0, 100.0], 71),
+        (PURPLE, tr("Paars", "Purple"), [60.0, 0.0, 100.0], 82),
     ];
     for (id, name, [r, g, b], wheel) in colors {
         sel(&mix)?;
@@ -222,11 +241,11 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "aim", "aims": aims}))?;
         preset(id, name, "position")
     };
-    point(SINGER, "Zanger", &|_| [7.0, 1.4, 1.2])?;
+    point(SINGER, tr("Zanger", "Singer"), &|_| [7.0, 1.4, 1.2])?;
     point(DRUMMER, "Drummer", &|_| [7.0, 4.4, 1.4])?;
     point(BAND, "Band", &|i| [[4.2, 2.2, 1.0], [7.0, 1.4, 1.0], [9.8, 2.2, 1.0]][i / 2])?;
-    point(AUDIENCE, "Publiek", &|i| [1.0 + i as f64 * 2.4, -5.0, 1.0])?;
-    point(FANNED, "Waaier", &|i| [-2.0 + i as f64 * 3.6, 0.5, 0.0])?;
+    point(AUDIENCE, tr("Publiek", "Audience"), &|i| [1.0 + i as f64 * 2.4, -5.0, 1.0])?;
+    point(FANNED, tr("Waaier", "Fan-out"), &|i| [-2.0 + i as f64 * 3.6, 0.5, 0.0])?;
     // Beam: gobo in of uit, washes open en breed.
     for (id, name, gobo) in [(NO_GOBO, "Open", 0), (GOBO, "Gobo", slot(70))] {
         sel(&SPOTS)?;
@@ -240,8 +259,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
 
     // Beelden voor de ledwand.
     for (name, bytes) in [
-        ("Zonsondergang", &include_bytes!("demoshow/zonsondergang.png")[..]),
-        ("Vuur", &include_bytes!("demoshow/vuur.gif")[..]),
+        (tr("Zonsondergang", "Sunset"), &include_bytes!("demoshow/zonsondergang.png")[..]),
+        (tr("Vuur", "Fire"), &include_bytes!("demoshow/vuur.gif")[..]),
         ("Sterklicht", &include_bytes!("demoshow/tekst.gif")[..]),
     ] {
         let frames = std::sync::Arc::new(decode(bytes)?);
@@ -300,10 +319,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     image(&STRIPS, SUNSET, Motion::Left, Some(1.0))?;
     record(
         1,
-        "Zaal open",
+        tr("Zaal open", "Doors open"),
         5.0,
-        json!({"scene": "Inloop",
-        "note": "De foto schuift over de ledwand. De haze-timer loopt vanaf hier."}),
+        json!({"scene": tr("Inloop", "Pre-show"),
+        "note": tr("De foto schuift over de ledwand. De haze-timer loopt vanaf hier.", "The photo slides across the LED wall. The haze timer runs from here.")}),
     )?;
     smoke(1, json!({"timer": {"level": 30.0, "on": 4.0, "every": 60.0}}))?;
 
@@ -313,7 +332,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 40, &[BLUE])?;
     look(5, 30, &[WHITE])?;
     image(&STRIPS, SUNSET, Motion::Still, None)?;
-    record(2, "Band komt op", 4.0, json!({}))?;
+    record(2, tr("Band komt op", "Band enters"), 4.0, json!({}))?;
 
     // --- Op de maat ---
     dark()?;
@@ -326,8 +345,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         3,
         "Intro",
         1.0,
-        json!({"scene": "Nummer 1: op de maat",
-        "note": "Zet Meeluisteren aan in Beheer › Muziek, of tik de maat mee.",
+        json!({"scene": tr("Nummer 1: op de maat", "Song 1: on the beat"),
+        "note": tr("Zet Meeluisteren aan in Beheer › Muziek, of tik de maat mee.", "Turn on Listen in Settings › Music, or tap along."),
         "parts": [{"fixtures": SPOTS, "fade_in": 2.0, "fade_out": 2.0, "delay": 1.0}]}),
     )?;
 
@@ -338,7 +357,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 80, &[PURPLE])?;
     fx(&WASHES, "pulse", &beats(4.0))?;
     fx(&STRIPS, "color_wave", &beats(8.0))?;
-    record(4, "Couplet", 2.0, json!({}))?;
+    record(4, tr("Couplet", "Verse"), 2.0, json!({}))?;
 
     dark()?;
     look(4, 60, &[])?;
@@ -350,7 +369,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&WASHES, "chase", &|e| (e.beats, e.groups) = (Some(2.0), 2))?;
     fx(&PARS, "hit", &beats(1.0))?;
     image(&STRIPS, FIRE, Motion::Still, None)?;
-    record(5, "Refrein", 0.5, json!({}))?;
+    record(5, tr("Refrein", "Chorus"), 0.5, json!({}))?;
 
     dark()?;
     look(4, 100, &[])?;
@@ -358,11 +377,16 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(2, 100, &[WHITE, AUDIENCE])?;
     look(3, 100, &[WHITE])?;
     look(5, 100, &[WHITE])?;
-    record(6, "Slotklap", 0.0, json!({"note": "Met een rookstoot. Cue 7 komt vanzelf."}))?;
+    record(
+        6,
+        tr("Slotklap", "Final hit"),
+        0.0,
+        json!({"note": tr("Met een rookstoot. Cue 7 komt vanzelf.", "With a smoke burst. Cue 7 follows by itself.")}),
+    )?;
     smoke(6, json!({"burst": {"level": 80.0, "seconds": 2.0}}))?;
 
     dark()?;
-    record(7, "Donker", 2.0, json!({"trigger": {"kind": "wait", "seconds": 1.5}}))?;
+    record(7, tr("Donker", "Dark"), 2.0, json!({"trigger": {"kind": "wait", "seconds": 1.5}}))?;
 
     // --- Ballade ---
     dark()?;
@@ -378,10 +402,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&STRIPS, "flicker", &|e| e.bpm = 30.0)?;
     record(
         8,
-        "Alleen de zanger",
+        tr("Alleen de zanger", "Singer only"),
         6.0,
-        json!({"scene": "Ballade",
-        "note": "De spots zijn in het donker al gedraaid: Move in Black."}),
+        json!({"scene": tr("Ballade", "Ballad"),
+        "note": tr("De spots zijn in het donker al gedraaid: Move in Black.", "The spots have already turned in the dark: Move in Black.")}),
     )?;
 
     dark()?;
@@ -392,9 +416,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     image(&STRIPS, SUNSET, Motion::Still, None)?;
     record(
         9,
-        "Zon komt op",
+        tr("Zon komt op", "Sunrise"),
         10.0,
-        json!({"trigger": {"kind": "follow"}, "note": "Komt vanzelf na cue 8.",
+        json!({"trigger": {"kind": "follow"}, "note": tr("Komt vanzelf na cue 8.", "Follows cue 8 by itself."),
         "times": {"color": {"fade": 4.0}}}),
     )?;
 
@@ -406,10 +430,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     image(&STRIPS, TEXT, Motion::Still, None)?;
     record(
         10,
-        "Tekst",
+        tr("Tekst", "Text"),
         1.0,
-        json!({"scene": "Lichtshow op tijdcode", "trigger": at(0),
-        "note": "Druk op Tijdcode en start de klok: cue 10 t/m 17 gaan vanzelf. Met GO kan ook."}),
+        json!({"scene": tr("Lichtshow op tijdcode", "Light show on timecode"), "trigger": at(0),
+        "note": tr("Druk op Tijdcode en start de klok: cue 10 t/m 17 gaan vanzelf. Met GO kan ook.", "Press Timecode and start the clock: cues 10 to 17 run by themselves. GO works too.")}),
     )?;
 
     dark()?;
@@ -417,7 +441,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 60, &[BLUE])?;
     fx(&SPOTS, "tilt_swing", &|e| (e.beats, e.spread) = (Some(8.0), 100.0))?;
     fx(&STRIPS, "pulse", &|e| (e.beats, e.order) = (Some(4.0), Order::InsideOut))?;
-    record(11, "Waaier", 1.0, json!({"trigger": at(8)}))?;
+    record(11, tr("Waaier", "Fan-out"), 1.0, json!({"trigger": at(8)}))?;
 
     dark()?;
     look(1, 80, &[WHITE, DRUMMER, GOBO])?;
@@ -425,7 +449,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 100, &[WHITE])?;
     look(5, 100, &[WHITE])?;
     fx(&mix, "rainbow", &|e| (e.beats, e.order) = (Some(8.0), Order::LeftRight))?;
-    record(12, "Regenboog", 1.0, json!({"trigger": at(16)}))?;
+    record(12, tr("Regenboog", "Rainbow"), 1.0, json!({"trigger": at(16)}))?;
 
     dark()?;
     look(1, 100, &[PURPLE, AUDIENCE, GOBO])?;
@@ -454,7 +478,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     steps(&PARS)?;
     look(5, 50, &[PURPLE])?;
     fx(&STRIPS, "color_switch", &beats(2.0))?;
-    record(13, "Stappen", 0.5, json!({"trigger": at(24)}))?;
+    record(13, tr("Stappen", "Steps"), 0.5, json!({"trigger": at(24)}))?;
 
     dark()?;
     look(1, 100, &[RED, BAND, GOBO])?;
@@ -463,14 +487,14 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 100, &[WHITE])?;
     fx(&PARS, "flicker", &|_| ())?;
     image(&STRIPS, FIRE, Motion::Still, None)?;
-    record(14, "Vuur", 1.0, json!({"trigger": at(32)}))?;
+    record(14, tr("Vuur", "Fire"), 1.0, json!({"trigger": at(32)}))?;
 
     dark()?;
     look(1, 100, &[WHITE, SINGER, NO_GOBO])?;
     look(2, 40, &[BLUE, BAND])?;
     look(5, 40, &[CYAN])?;
     fx(&STRIPS, "pulse", &|e| (e.beats, e.order) = (Some(8.0), Order::LeftRight))?;
-    record(15, "Rust", 2.0, json!({"trigger": at(40)}))?;
+    record(15, tr("Rust", "Calm"), 2.0, json!({"trigger": at(40)}))?;
 
     dark()?;
     look(1, 100, &[CYAN, FANNED, GOBO])?;
@@ -483,10 +507,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&PARS, "rainbow", &|e| (e.beats, e.fade) = (Some(4.0), 0.0))?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
     tune(&|e| e.fade = 0.0)?;
-    record(16, "Alles tegelijk", 0.5, json!({"trigger": at(48)}))?;
+    record(16, tr("Alles tegelijk", "Everything at once"), 0.5, json!({"trigger": at(48)}))?;
 
     dark()?;
-    record(17, "Zwart", 0.0, json!({"trigger": at(56)}))?;
+    record(17, tr("Zwart", "Black"), 0.0, json!({"trigger": at(56)}))?;
 
     // --- Slot ---
     dark()?;
@@ -496,10 +520,15 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 60, &[AMBER])?;
     look(5, 100, &[WHITE])?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
-    record(18, "Applaus", 2.0, json!({"scene": "Slot"}))?;
+    record(18, tr("Applaus", "Applause"), 2.0, json!({"scene": tr("Slot", "Finish")}))?;
 
     dark()?;
-    record(19, "Einde", 4.0, json!({"note": "De haze-timer stopt hier."}))?;
+    record(
+        19,
+        tr("Einde", "End"),
+        4.0,
+        json!({"note": tr("De haze-timer stopt hier.", "The haze timer stops here.")}),
+    )?;
     smoke(19, json!({"timer_off": true}))?;
 
     // Lampen die uit staan alvast klaarzetten voor de volgende cue.
@@ -514,12 +543,14 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     };
     look(4, 80, &[])?;
     sub(1, "Front")?;
-    run(json!({"op": "sub_group", "id": 2, "group": 5, "name": "Ledwand"}))?;
+    run(json!({"op": "sub_group", "id": 2, "group": 5, "name": tr("Ledwand", "LED wall")}))?;
     look(3, 100, &[WHITE])?;
     look(2, 100, &[WHITE, AUDIENCE, NO_GOBO])?;
     sub(3, "Blinder")?;
-    run(json!({"op": "sub_list", "id": 4, "name": "Sfeer"}))?;
-    for (label, preset) in [("Warm", AMBER), ("Koud", BLUE), ("Paars", PURPLE)] {
+    run(json!({"op": "sub_list", "id": 4, "name": tr("Sfeer", "Mood")}))?;
+    for (label, preset) in
+        [("Warm", AMBER), (tr("Koud", "Cold"), BLUE), (tr("Paars", "Purple"), PURPLE)]
+    {
         look(2, 80, &[preset, BAND, NO_GOBO])?;
         look(3, 80, &[preset])?;
         run(json!({"op": "sub_record", "id": 4, "label": label}))?;
@@ -527,13 +558,13 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     }
     look(5, 100, &[WHITE])?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
-    sub(5, "Tekst op leds")?;
+    sub(5, tr("Tekst op leds", "Text on LEDs"))?;
     look(1, 100, &[CYAN, AUDIENCE, GOBO])?;
     fx(&SPOTS, "pan_swing", &|e| (e.beats, e.spread) = (Some(8.0), 50.0))?;
-    sub(6, "Spots zwaaien")?;
+    sub(6, tr("Spots zwaaien", "Spots swinging"))?;
     look(3, 100, &[RED])?;
     fx(&PARS, "hit", &beats(1.0))?;
-    sub(7, "Klap op de maat")?;
+    sub(7, tr("Klap op de maat", "Hit on the beat"))?;
 
     // --- Macro's ---
     let make = |id: u32, name: &str, steps: Json| {
@@ -548,7 +579,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     )?;
     make(
         2,
-        "Rook en zwaaien",
+        tr("Rook en zwaaien", "Smoke and swing"),
         json!([
             {"do": "smoke_burst"},
             {"wait": 1.0, "do": "sub", "id": 6, "level": 100, "fade": 1.0},
@@ -556,14 +587,14 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     )?;
     make(
         3,
-        "Halve snelheid",
+        tr("Halve snelheid", "Half speed"),
         json!([
             {"do": "fx_speed", "speed": 0.5},
             {"wait": 8.0, "do": "fx_speed", "speed": 1.0}]),
     )?;
     make(
         4,
-        "Pauze",
+        tr("Pauze", "Interval"),
         json!([
             {"do": "goto", "cue": "19"},
             {"wait": 5.0, "do": "goto", "cue": "1"}]),
