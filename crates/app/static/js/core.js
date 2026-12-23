@@ -317,7 +317,9 @@ on("surface", (m) => {
   $("panelname").title = !m.name ? "Sluit een BCF2000 aan via USB"
     : m.foreign ? "De BCF2000 staat op een andere preset. Zie Beheer > Bediening > BCF2000." : m.name;
 });
-on("error", (m) => message(m.message, true));
+// Een foutmelding blijft minstens 4 seconden staan, ook als er intussen licht verandert.
+let errorUntil = 0;
+on("error", (m) => { errorUntil = performance.now() + 4000; message(m.message, true); });
 on("bye", () => {
   stopped = true;
   document.body.replaceChildren(el("div", { class: "bye" },
@@ -378,7 +380,7 @@ function connect() {
   ws.onopen = () => { retry = 500; message(""); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.type !== "error" && m.type !== "status" && m.type !== "output" && m.type !== "playback" && $("message").className === "bad" && !netWarn()) message("");
+    if (m.type !== "error" && m.type !== "status" && m.type !== "output" && m.type !== "playback" && m.type !== "macros" && $("message").className === "bad" && performance.now() > errorUntil && !netWarn()) message("");
     for (const fn of handlers[m.type] || []) fn(m);
   };
   ws.onclose = () => {

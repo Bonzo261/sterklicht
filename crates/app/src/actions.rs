@@ -1,5 +1,5 @@
 //! Functies die je op een paneel kunt leggen: GO, Back, Pause, blackout,
-//! grandmaster, submasters, groepen en presets. De BCF2000, de Stream Deck en
+//! grandmaster, submasters, groepen, presets en macro's. De BCF2000, de Stream Deck en
 //! andere MIDI-apparaten gebruiken dezelfde functies.
 
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,10 @@ pub enum Action {
     Preset(u32),
     /// Programmer wissen.
     Clear,
+    /// Macro starten, of stoppen als hij loopt.
+    Macro(u32),
+    /// Alle lopende macro's stoppen.
+    MacroStop,
 }
 
 impl Action {
@@ -79,6 +83,8 @@ impl Action {
             Action::Group(id) => format!("Groep {id}"),
             Action::Preset(id) => format!("Preset {id}"),
             Action::Clear => "Programmer wissen".into(),
+            Action::Macro(id) => format!("Macro {id}"),
+            Action::MacroStop => "Macro's stoppen".into(),
         }
     }
 }
@@ -119,6 +125,8 @@ pub fn run(show: &ShowControl, action: Action, level: Option<u8>) -> Vec<ServerM
         Action::Group(id) => ShowCmd::SelectGroup { id },
         Action::Preset(id) => ShowCmd::ApplyPreset { id },
         Action::Clear => ShowCmd::Clear,
+        Action::Macro(id) => ShowCmd::MacroRun { id },
+        Action::MacroStop => ShowCmd::MacroStop { id: None },
     };
     match show.apply(cmd) {
         Ok(changed) => show_msgs(show, changed),
@@ -157,6 +165,8 @@ mod tests {
         assert_eq!(a, Action::Grandmaster);
         assert_eq!(serde_json::to_string(&Action::Group(2)).unwrap(), r#"{"fn":"group","id":2}"#);
         assert_eq!(serde_json::to_string(&Action::Clear).unwrap(), r#"{"fn":"clear"}"#);
+        assert_eq!(serde_json::to_string(&Action::Macro(4)).unwrap(), r#"{"fn":"macro","id":4}"#);
+        assert_eq!(serde_json::to_string(&Action::MacroStop).unwrap(), r#"{"fn":"macrostop"}"#);
     }
 
     #[test]

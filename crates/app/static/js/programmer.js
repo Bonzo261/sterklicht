@@ -219,9 +219,10 @@ function updateFixList() {
 
 // --- Pools: groepen en presets als tegels -----------------------------------
 // Bovenaan Programmeren: één rij tabjes (Groepen, Intensiteit, Kleur, Positie,
-// Beam) met de groepen of presets als tegels. Tik = toepassen, de laatste tegel
-// slaat op. Rechts klikken of lang drukken = verwijderen.
-const POOLS = [["group", "Groepen"], ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"]];
+// Beam, Macro's) met de groepen, presets of macro's als tegels. Tik = toepassen,
+// de laatste tegel slaat op. Rechts klikken of lang drukken = verwijderen (bij
+// een macro: wijzigen).
+const POOLS = [["group", "Groepen"], ["intensity", "Intensiteit"], ["color", "Kleur"], ["position", "Positie"], ["beam", "Beam"], ["macro", "Macro's"]];
 let poolTab = localStorage.getItem("sterklicht-pool") || "group";
 if (!POOLS.some(([k]) => k === poolTab)) poolTab = "group";
 
@@ -244,7 +245,7 @@ function onHold(elm, fn) {
 function renderPoolTabs() {
   const box = $("pooltabs"); box.replaceChildren();
   for (const [k, label] of POOLS) {
-    const n = k === "group" ? (S.show ? S.show.groups.length : 0) : (S.show ? S.show.presets.filter((p) => p.kind === k).length : 0);
+    const n = k === "group" ? (S.show ? S.show.groups.length : 0) : k === "macro" ? (S.show ? S.show.macros.length : 0) : (S.show ? S.show.presets.filter((p) => p.kind === k).length : 0);
     box.append(el("button", { type: "button", role: "tab", class: k === poolTab ? "on" : null, "aria-selected": k === poolTab ? "true" : "false",
       onclick: () => { poolTab = k; localStorage.setItem("sterklicht-pool", k); renderGroups(); } },
     label, n ? el("span", { class: "cnt" }, String(n)) : null));
@@ -263,8 +264,10 @@ function poolTile(id, name, opts, onclick, onremove) {
 
 function renderGroups() {
   renderPoolTabs();
+  $("poolhint").textContent = poolTab === "macro" ? "Tik = starten of stoppen · rechts klikken of lang drukken = wijzigen" : "Tik = toepassen · rechts klikken of lang drukken = verwijderen";
   const box = $("pool"); box.replaceChildren();
   if (!S.show) return;
+  if (poolTab === "macro") { renderMacroPool(box); return; }
   const sel = selection();
   const same = (a) => a.length === sel.length && a.every((n) => sel.includes(n));
   if (poolTab === "group") {
