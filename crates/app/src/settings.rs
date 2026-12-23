@@ -33,7 +33,7 @@ pub struct NetworkSettings {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsbDmx {
     /// `udmx` (de eerste uDMX), `udmx:<serienummer>`, `mdmx:1` of `mdmx:2`
-    /// (aansluiting van een NX-DMX), of een seriële poort zoals `COM3` of
+    /// (aansluiting van een NX-DMX), `umx2:1` of `umx2:2` (UMX2), of een seriële poort zoals `COM3` of
     /// `/dev/ttyUSB0`.
     pub port: String,
     pub kind: sterklicht_output::UsbKind,

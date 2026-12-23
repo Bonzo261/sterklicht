@@ -216,6 +216,9 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let mut saved = settings_path.as_deref().map(settings::load).unwrap_or_default();
     if let Some(p) = &settings_path {
         log::info!("Instellingen: {}", p.display());
+        if let Some(dir) = p.parent() {
+            sterklicht_output::umx2::set_firmware_dir(dir.join("firmware"));
+        }
     }
     args.apply_to(&mut saved.network);
     let mut plan = network::plan(&saved.network, &network::list_interfaces());

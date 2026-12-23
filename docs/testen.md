@@ -342,3 +342,13 @@ Met de eigen hardware:
 4. Fader 1 tot 8 bewegen de faders op het scherm; GO, Back en Pause werken bij elke druk (niet om de keer). Het bolletje is groen.
 5. Trek de USB-kabel los en steek hem weer in: de melding "Klaar" is weg en alles werkt nog.
 
+
+## Test voor de SandBox UMX2
+
+1. Sluit de UMX2 aan en open Beheer › Netwerk › Uitgangen instellen…. Bij USB-DMX-adapters staat "Gevonden: Sand · SandBox UMX2 · DMX 1" en DMX 2.
+2. **Adapter toevoegen**: er staat een gele melding dat `sbumx2.bix` nodig is. Kies een willekeurig ander bestand: dat wordt geweigerd.
+3. Kies `sbumx2.bix` uit de SandNet-installatie. De gele melding verdwijnt. Kies **Toepassen en bewaren**.
+4. Hang een lamp aan aansluiting DMX 1 en zet hem aan: hij reageert. Doe hetzelfde op DMX 2 met een tweede universe.
+5. Zet beide universes tegelijk aan het faden: geen geflikker en geen kanalen op de verkeerde aansluiting.
+6. Trek de USB-kabel los en steek hem weer in: binnen enkele seconden is het licht terug.
+7. Sluit Sterklicht af en start het opnieuw: het licht komt terug zonder het kastje los te halen.

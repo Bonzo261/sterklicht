@@ -90,6 +90,7 @@ en universe 2 via een node), of in plaats daarvan (zet Art-Net dan uit).
 | **uDMX** | Anyma uDMX en de vele klonen | Windows: eenmalig de **WinUSB**-driver erop zetten met [Zadig](https://zadig.akeo.ie) (kies "uDMX", driver WinUSB, Install Driver). Linux: met het .deb-pakket geregeld; met de AppImage eenmalig een udev-regel (staat in het programma). |
 | **DMX USB Pro** | Enttec DMX USB Pro, DMXking ultraDMX Pro/Micro, Eurolite USB-DMX512 Pro | Verschijnt als COM-poort (Windows) of `/dev/ttyUSB…` (Linux). Geen COM-poort? Zet in Apparaatbeheer onder Geavanceerd "Load VCP" aan. |
 | **Open DMX / FTDI** | Enttec Open DMX USB, goedkope "USB naar DMX"-kabels | Sterklicht maakt het DMX-signaal zelf, zo'n 40 keer per seconde. |
+| **SandBox UMX2** | Sand Network Systems UMX2 | Twee aansluitingen (DMX 1 en DMX 2), dus twee universes. Kies één keer de firmware `sbumx2.bix` uit de SandNet-installatie met **Firmware voor UMX2 kiezen…**; dat bestand is van Sand en zit niet in Sterklicht. Windows: WinUSB via Zadig. Linux: met het .deb-pakket geregeld; met de AppImage eenmalig een udev-regel (staat in het programma). |
 
 Op Linux heb je voor Pro en Open DMX toegang tot de seriële poort nodig:
 `sudo usermod -aG dialout $USER` en opnieuw inloggen.

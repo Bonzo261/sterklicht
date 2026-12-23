@@ -33,7 +33,7 @@ function renderNetSummary() {
   if (s.sacn) parts.push("sACN " + (s.sacn_target ? "naar " + s.sacn_target : "multicast"));
   const iface = s.interface ? "netwerkkaart " + s.interface : "netwerkkaart automatisch";
   $("adm-net").textContent = (parts.length ? parts.join(" · ") + " · " + iface : "Geen netwerkuitgang aan");
-  const kinds = { udmx: "uDMX", pro: "DMX USB Pro", open: "Open DMX", mdmx: "NX-DMX" };
+  const kinds = { udmx: "uDMX", pro: "DMX USB Pro", open: "Open DMX", mdmx: "NX-DMX", umx2: "UMX2" };
   const usb = (s.usb || []).map((u) => kinds[u.kind] + " → universe " + u.universe);
   $("adm-usb").textContent = usb.length ? "USB: " + usb.join(" · ") : "Geen USB-DMX-adapter ingesteld.";
 }

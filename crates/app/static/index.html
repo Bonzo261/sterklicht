@@ -572,7 +572,11 @@
           </div>
         </div>
         <p class="muted small">Op de tekening staat bij elk element wat het nu doet, op de pagina's die op de MIDIcon staan. Wit = standaardfunctie, geel = eigen keuze; een eigen keuze geldt op elke pagina. Tik erop, of druk de knop op de MIDIcon zelf in, om er een andere functie op te leggen. De lampjes boven de playbacks, bij de pads en bij blackout laten zien wat er aan staat.</p>
-        <details class="usbhelp">
+        <div id="umx2-fw" class="actions wrap" hidden>
+        <label class="filebtn">Firmware voor UMX2 kiezen…<input type="file" id="umx2-file" accept=".bix,.BIX"></label>
+        <span id="umx2-status" class="muted small" role="status">sbumx2.bix uit de SandNet-installatie. Eén keer per computer.</span>
+      </div>
+      <details class="usbhelp">
           <summary>MIDIcon wordt niet gevonden?</summary>
           <p>Sterklicht zoekt een MIDI-poort met &quot;MIDIcon&quot; in de naam. Op sommige computers heet hij anders, bijvoorbeeld &quot;USB Audio Device&quot;. Vul dan hier (een deel van) die naam in. De namen die Sterklicht nu ziet, staan onder MIDI-apparaten.</p>
           <div class="learn">
@@ -760,6 +764,9 @@ sudo udevadm control --reload-rules</pre>
 sudo udevadm control --reload-rules</pre>
         <p><b>Obsidian NX-DMX / Martin M-DMX:</b> het kastje heeft twee DMX-aansluitingen; elke aansluiting is een eigen regel (DMX 1 en DMX 2), dus twee universes uit één kastje. Op Windows werkt de driver die met Onyx wordt geïnstalleerd (of WinUSB via Zadig). Onyx moet dicht zijn: maar één programma tegelijk kan het kastje gebruiken. Op Linux met de AppImage geef je jezelf toegang met:</p>
         <pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="11be", MODE="0666"' | sudo tee /etc/udev/rules.d/50-nxdmx.rules
+sudo udevadm control --reload-rules</pre>
+        <p><b>SandBox UMX2:</b> het kastje heeft twee DMX-aansluitingen (DMX 1 en DMX 2), dus twee universes. Het heeft geen eigen programma: Sterklicht laadt bij het starten de firmware van Sand erin. Kies daarvoor één keer het bestand <code>sbumx2.bix</code> uit de SandNet-installatie. Op Windows is WinUSB nodig (via Zadig). Op Linux met de AppImage geef je jezelf toegang met deze opdracht, en steek het kastje daarna opnieuw in:</p>
+        <pre>echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="0547", ATTR{idProduct}=="535a", MODE="0666"' | sudo tee /etc/udev/rules.d/50-umx2.rules
 sudo udevadm control --reload-rules</pre>
         <p><b>Enttec DMX USB Pro / Open DMX op Linux:</b> zet jezelf in de groep dialout (<code>sudo usermod -aG dialout $USER</code>) en log opnieuw in.</p>
         <p><b>Enttec op Windows:</b> zie je geen COM-poort, zet dan in Apparaatbeheer bij de adapter onder Geavanceerd "Load VCP" aan.</p>
