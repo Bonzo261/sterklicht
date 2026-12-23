@@ -1,0 +1,76 @@
+titel: The Sterklicht node
+uitleg: Turn a Raspberry Pi and a USB-DMX adapter into your own Art-Net node. With screenshots and a guide: installing, connecting to Sterklicht and testing.
+nl: node.html
+
+<section class="band navy nodekop"><div class="breed">
+<h1>The Sterklicht node</h1>
+<p class="inleiding">Turn a Raspberry Pi and a USB-DMX adapter into your own Art-Net node. The adapter sits near the lights and your laptop stays in the control room. Free and open source, just like Sterklicht.</p>
+<svg class="keten" viewBox="0 0 1000 250" role="img" aria-label="Sterklicht on a laptop sends Art-Net over the network to the Raspberry Pi. The Pi passes it on over USB to the DMX adapter, which drives the lights.">
+<defs><linearGradient id="bundel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffed00" stop-opacity=".85"/><stop offset="1" stop-color="#ffed00" stop-opacity="0"/></linearGradient></defs>
+<g fill="none" stroke="#ffed00" stroke-width="4" stroke-linecap="round"><path d="M214 128C270 170 300 170 362 132"/><path d="M516 132C560 160 580 160 622 134"/><path d="M738 132C790 170 810 70 868 60"/></g>
+<g><path d="M52 58h146a8 8 0 0 1 8 8v88H44V66a8 8 0 0 1 8-8z" fill="#0b0c0e" stroke="#c9d0ea" stroke-width="3"/><path d="M26 154h198l12 14a6 6 0 0 1-5 9H19a6 6 0 0 1-5-9z" fill="#c9d0ea"/>
+<rect x="56" y="72" width="88" height="10" rx="3" fill="#1a2c67"/><rect x="56" y="88" width="88" height="8" rx="3" fill="#2a2d33"/><rect x="56" y="102" width="88" height="8" rx="3" fill="#2a2d33"/><rect x="152" y="72" width="42" height="24" rx="4" fill="#ffed00"/><path d="M60 142v-20M74 142v-14M88 142v-24M102 142v-9" stroke="#ffed00" stroke-width="5" stroke-linecap="round"/></g>
+<g><rect x="362" y="82" width="154" height="94" rx="9" fill="#2f9e6b"/><circle cx="374" cy="94" r="5" fill="#1a2c67"/><circle cx="504" cy="94" r="5" fill="#1a2c67"/><circle cx="374" cy="164" r="5" fill="#1a2c67"/><circle cx="504" cy="164" r="5" fill="#1a2c67"/><rect x="388" y="89" width="102" height="10" fill="#0b0c0e"/><path d="M392 94h96" stroke="#ffed00" stroke-width="4" stroke-dasharray="3 3"/><rect x="410" y="112" width="42" height="42" rx="3" fill="#0b0c0e"/><rect x="466" y="118" width="26" height="22" rx="2" fill="#0b0c0e"/><rect x="354" y="116" width="26" height="30" rx="2" fill="#c9d0ea"/><rect x="498" y="120" width="26" height="24" rx="2" fill="#c9d0ea"/></g>
+<g><rect x="622" y="106" width="116" height="54" rx="10" fill="#0b0c0e" stroke="#c9d0ea" stroke-width="3"/><circle cx="712" cy="133" r="15" fill="#c9d0ea"/><g fill="#0b0c0e"><circle cx="706" cy="127" r="2.5"/><circle cx="718" cy="127" r="2.5"/><circle cx="704" cy="136" r="2.5"/><circle cx="720" cy="136" r="2.5"/><circle cx="712" cy="141" r="2.5"/></g><circle cx="642" cy="133" r="5" fill="#4cc38a"/></g>
+<path d="M888 92L820 214H980L932 92Z" fill="url(#bundel)"/><path d="M860 22h100" stroke="#c9d0ea" stroke-width="5" stroke-linecap="round"/><path d="M910 22v16" stroke="#c9d0ea" stroke-width="5"/><path d="M886 38h48l10 54h-68z" fill="#0b0c0e" stroke="#c9d0ea" stroke-width="3"/>
+<g fill="#fff" font-family="Inter, sans-serif" font-size="19" font-weight="600" text-anchor="middle"><text x="125" y="212">Sterklicht</text><text x="439" y="212">Raspberry Pi</text><text x="680" y="212">DMX adapter</text><text x="900" y="240">Lights</text></g>
+<g fill="#ffed00" font-family="Inter, sans-serif" font-size="17" text-anchor="middle"><text x="289" y="190">Art-Net</text><text x="569" y="180">USB</text><text x="800" y="172">DMX</text></g></svg>
+<p class="knoppen"><a class="knop geel" href="https://github.com/Bonzo261/sterklicht-node/releases/latest">Download the node</a> <a class="knop" href="#install">Guide</a> <a href="https://github.com/Bonzo261/sterklicht-node">Source code on GitHub</a></p>
+</div></section>
+
+<div class="tekst breedtekst">
+<p class="let">The web page of the node is still in Dutch. Where a button matters, this page gives the Dutch name with the English meaning in brackets.</p>
+<h2 id="see">See what comes in</h2>
+<p>The node has its own web page, which also works on your phone. For each universe you see whether Art-Net is arriving, from which computer, and whether packets are missing.</p>
+<beeld naam="node-status" alt="The Status page of the node: universes 1 and 2 receiving Art-Net, 44 packets per second">
+<div class="duo">
+<div><beeld naam="node-kanalen" alt="The Kanalen page: all DMX channels with their value in per cent"><h3>Kanalen (channels)</h3><p>All 512 channels live, in per cent or from 0 to 255. A channel that has just changed gets a yellow outline.</p></div>
+<div><beeld naam="node-testen" alt="The Testen page: sixteen sliders at 50%"><h3>Testen (test)</h3><p>Set channels yourself, without a lighting desk. Handy when rigging. Close the page and the node goes back to listening to Art-Net.</p></div>
+</div>
+
+<h2 id="needs">What you need</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Raspberry Pi</th><td>Zero W, Zero 2 W, 3, 4 or 5. The Zero W only has Wi-Fi; for performances, choose a Pi with a network port.</td></tr>
+<tr><th scope="row">DMX adapter</th><td>A uDMX (one universe), or a Martin M-DMX, Obsidian NX-DMX or SandBox UMX2 (two universes). Two uDMX adapters on one Pi also work.</td></tr>
+<tr><th scope="row">USB adapter</th><td>For a Zero only: micro-USB to USB (OTG), in the port marked <strong>USB</strong>, not PWR.</td></tr>
+<tr><th scope="row">SD card</th><td>With Raspberry Pi OS Lite.</td></tr>
+</tbody></table></div>
+<p>The node receives Art-Net. It does not support sACN or RDM.</p>
+
+<h2 id="install">Installing</h2>
+<ol class="stappen">
+<li><h3>Put Raspberry Pi OS Lite on the SD card</h3><p>Use <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a>. Enter a name for the Pi, a user name, your Wi-Fi and SSH there. For the Zero W, choose the <strong>32-bit</strong> version.</p></li>
+<li><h3>Download the package</h3><p>Get the <code>.deb</code> file from the <a href="https://github.com/Bonzo261/sterklicht-node/releases/latest">latest release</a>: <strong>armhf</strong> for the Zero W and other 32-bit installations, <strong>arm64</strong> for 64-bit.</p></li>
+<li><h3>Install it on the Pi</h3><p>Copy the file to the Pi, log in with SSH and type:</p><pre><code>sudo apt install ./sterklicht-node_*_armhf.deb</code></pre><p>If you have the 64-bit version, type <code>arm64</code> instead of <code>armhf</code>. From then on the node starts by itself, also after the Pi restarts.</p></li>
+<li><h3>Open the web page</h3><p>In your browser, go to <code>http://name-of-your-pi.local</code>, using the name from step 1, or to the IP address of the Pi.</p></li>
+</ol>
+
+<h2 id="connect">Connecting to Sterklicht</h2>
+<ol class="stappen">
+<li><h3>Find the node</h3><p>In Sterklicht, go to <strong>Settings</strong> › <strong>Network</strong> › <strong>Art-Net nodes</strong> and press <strong>Search</strong>. A ● after an output means that DMX is passing through it.</p>
+<beeld naam="node-gevonden" alt="Sterklicht has found the node, with universe 1 on output A and universe 2 on output B"></li>
+<li><h3>Choose the universe</h3><p>With <strong>Set up…</strong> you give the node another name and choose the universe for each output. The node remembers this. The numbers are the same as in Sterklicht.</p></li>
+<li><h3>Send straight to the node</h3><p>If the Pi is on Wi-Fi, go to <strong>Set up outputs…</strong>, choose <strong>To one node</strong> under Art-Net and enter the IP address of the Pi. Over Wi-Fi this is more reliable than broadcast.</p></li>
+</ol>
+
+<h2 id="settings">Settings and updates</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Network</th><td>Search for Wi-Fi networks and add them, or give the Pi a fixed IP address, for example 2.0.0.10.</td></tr>
+<tr><th scope="row">Signal lost</th><td>For each output, choose whether the node holds the last look or goes to black, and after how many seconds.</td></tr>
+<tr><th scope="row">Two lighting desks</th><td>The node merges two sources: the highest value wins, or the latest.</td></tr>
+<tr><th scope="row">Password</th><td>If other people can get on your network, set a password for the web page under <strong>Instellingen</strong> (settings).</td></tr>
+<tr><th scope="row">Without a network</th><td>All settings are also in <code>sterklicht-node.toml</code> on the SD card. You can edit that file on your PC.</td></tr>
+<tr><th scope="row">Updating</th><td>Under <strong>Systeem</strong> (system) › <strong>Zoeken naar updates</strong> (check for updates). The Pi needs internet access for this.</td></tr>
+</tbody></table></div>
+
+<h2 id="problems">If it doesn't work</h2>
+<h3>You can't reach the web page</h3>
+<p>If the node finds no network for a minute and a half, it creates a Wi-Fi network of its own, with its own name. Connect to it (the password is <code>sterklicht</code>, unless you changed it) and open <code>http://10.42.0.1</code>. Then choose the right Wi-Fi network under <strong>Netwerk</strong> (network).</p>
+<h3>Status stays at "Wacht op signaal" (waiting for signal)</h3>
+<p>Check that Art-Net is on in Sterklicht, that the Pi and the computer are on the same network and that the universe is right. The Android app <a href="sniffer.html">Art-Net Sniffer</a> shows whether Sterklicht is sending Art-Net.</p>
+<h3>The node receives Art-Net, but the lights do nothing</h3>
+<p>Check on <strong>Kanalen</strong> that the values change, and raise a channel on <strong>Testen</strong>. If the light still does nothing, check the adapter, the DMX cable and the address of the fixture.</p>
+<h3>A SandBox UMX2 is not recognised</h3>
+<p>This box gets its firmware from the node. Put <code>sbumx2.bix</code> from the SandNet installation next to <code>sterklicht-node.toml</code> on the SD card. The file belongs to the manufacturer and is not in the package.</p>
+<p>Still stuck? <a href="https://github.com/Bonzo261/sterklicht-node/issues">Ask on GitHub</a>. All options are in the <a href="https://github.com/Bonzo261/sterklicht-node#readme">README of the node</a>.</p>
+</div>
