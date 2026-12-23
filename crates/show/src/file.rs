@@ -94,6 +94,9 @@ pub struct Show {
     /// Macro's: meerdere handelingen onder één knop.
     #[serde(default)]
     pub macros: crate::macros::Macros,
+    /// Foto's en GIF's voor effecten.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media: Vec<crate::media::Media>,
 }
 
 impl Default for Show {
@@ -113,6 +116,7 @@ impl Default for Show {
             smoke: Default::default(),
             mib: Default::default(),
             macros: Default::default(),
+            media: Vec::new(),
         }
     }
 }

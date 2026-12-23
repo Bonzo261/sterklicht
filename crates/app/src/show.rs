@@ -23,7 +23,7 @@ use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
+    media, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
     PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show,
     Value, Values, FULL,
 };
@@ -122,6 +122,9 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         OpenShow { .. } => ("show openen", None),
         RestoreBackup { .. } => ("back-up terugzetten", None),
         Rename { .. } => ("naam van de show", Some("rename".into())),
+        MediaAdd { .. } => ("beeld toevoegen", None),
+        MediaRemove { .. } => ("beeld verwijderen", None),
+        EffectMedia { .. } => ("effect starten", None),
         ImportOfl { .. } | AddLibraryType { .. } => ("profiel toevoegen", None),
         RemoveType { .. } => ("profiel verwijderen", None),
         SaveType { .. } => ("profiel bewaren", None),
@@ -568,6 +571,22 @@ fn max_effect_id(show: &Show) -> u32 {
     show.cues.max_effect_id().max(show.submasters.max_effect_id())
 }
 
+/// Gebruikt dit effect beeld `id`?
+fn shows_media(e: &Effect, id: u32) -> bool {
+    matches!(e.kind, effect::Kind::Media { media, .. } if media == id)
+}
+
+/// Gebruikt een cue of fader beeld `id`?
+fn media_in_show(show: &Show, id: u32) -> bool {
+    let in_cues = |l: &sterklicht_show::CueList| {
+        l.cues.iter().flat_map(|c| &c.effects).any(|e| shows_media(e, id))
+    };
+    in_cues(&show.cues)
+        || show.submasters.list.iter().any(|s| {
+            s.effects.iter().any(|e| shows_media(e, id)) || s.cues.as_ref().is_some_and(in_cues)
+        })
+}
+
 pub type SharedCore = Arc<Mutex<Core>>;
 
 fn lock(core: &SharedCore) -> MutexGuard<'_, Core> {
@@ -962,6 +981,19 @@ pub enum ShowCmd {
     /// Nieuw effect op de geselecteerde lampen.
     EffectStart {
         preset: effect::Preset,
+    },
+    /// Een foto of GIF over de geselecteerde lampen.
+    EffectMedia {
+        media: u32,
+    },
+    /// Foto of GIF in de show (de kern leest het bestand, niet de schermen).
+    #[serde(skip_deserializing)]
+    MediaAdd {
+        name: String,
+        frames: Arc<sterklicht_show::media::Frames>,
+    },
+    MediaRemove {
+        id: u32,
     },
     EffectEdit {
         effect: Effect,
@@ -2237,6 +2269,41 @@ impl ShowControl {
                 *message = Some(format!("Effect {} loopt", preset.label()));
                 PROG
             }
+            ShowCmd::EffectMedia { media } => {
+                if programmer.selection.is_empty() {
+                    return Err("Kies eerst lampen voor het beeld".into());
+                }
+                let m = show
+                    .media
+                    .iter()
+                    .find(|m| m.id == media)
+                    .ok_or("dat beeld zit niet meer in de show")?;
+                let fixtures = programmer.selection.clone();
+                effects.start(Effect::with_media(0, fixtures, m), max_effect_id(show) + 1);
+                *message = Some(format!("Beeld {} loopt", m.name));
+                PROG
+            }
+            ShowCmd::MediaAdd { name, frames } => {
+                let used: usize = show.media.iter().map(|m| m.frames.size()).sum();
+                if used + frames.size() > media::MAX_TOTAL {
+                    return Err(
+                        "er zitten te veel beelden in de show; haal er eerst een weg".into()
+                    );
+                }
+                let id = show.media.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+                let name = name.trim().chars().take(40).collect::<String>();
+                let name = if name.is_empty() { format!("Beeld {id}") } else { name };
+                *message = Some(format!("Beeld {name} toegevoegd"));
+                show.media.push(sterklicht_show::Media { id, name, frames });
+                SHOW
+            }
+            ShowCmd::MediaRemove { id } => {
+                if effects.active().iter().any(|e| shows_media(e, id)) || media_in_show(show, id) {
+                    return Err("dit beeld is nog in gebruik: stop het effect, of haal het uit de cue of van de fader".into());
+                }
+                show.media.retain(|m| m.id != id);
+                SHOW
+            }
             ShowCmd::EffectEdit { effect } => {
                 effects.edit(effect)?;
                 PROG
@@ -2748,6 +2815,16 @@ pub struct ShowData {
     pub stage: sterklicht_show::Stage,
     pub mib: sterklicht_show::MoveInBlack,
     pub macros: Vec<Macro>,
+    pub media: Vec<MediaInfo>,
+}
+
+/// Een foto of GIF; het plaatje zelf staat op `/beeld/{id}`.
+#[derive(Debug, Clone, Serialize)]
+pub struct MediaInfo {
+    pub id: u32,
+    pub name: String,
+    pub frames: usize,
+    pub seconds: f64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2922,6 +2999,16 @@ pub fn show_data(show: &Show) -> ShowData {
         stage: show.stage.clone(),
         mib: show.mib,
         macros: show.macros.list.clone(),
+        media: show
+            .media
+            .iter()
+            .map(|m| MediaInfo {
+                id: m.id,
+                name: m.name.clone(),
+                frames: m.frames.delays.len(),
+                seconds: m.frames.seconds(),
+            })
+            .collect(),
     }
 }
 
@@ -3812,5 +3899,40 @@ mod tests {
         c.macro_tick(at(t, 3.0));
         assert_eq!(c.lock().sub_level(2), 0);
         assert!(c.lock().sub_play[&2].current().is_none(), "dicht laat de lijst los");
+    }
+
+    #[test]
+    fn beeld_toevoegen_gebruiken_en_weghalen() {
+        let c = ShowControl::new(Show::default(), None, 1);
+        for t in [
+            r#"{"op":"patch_add","count":4,"fixture":{"number":1,"label":"Par","type_key":"sterklicht/rgbw","mode":"4-kanaals","universe":1,"address":1}}"#,
+            r#"{"op":"select","fixtures":[1,2,3,4]}"#,
+        ] {
+            c.apply(cmd(t)).unwrap();
+        }
+        // Een BMP van 2 × 1: rood en blauw.
+        let mut bmp = vec![0x42, 0x4D, 62, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0];
+        bmp.extend([2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0, 0, 0, 8, 0, 0, 0]);
+        bmp.extend([0; 16]);
+        bmp.extend([0, 0, 255, 255, 0, 0, 0, 0]);
+        let frames = Arc::new(media::decode(&bmp).unwrap());
+        c.apply(ShowCmd::MediaAdd { name: " Vlag ".into(), frames }).unwrap();
+        assert_eq!(show_data(&c.lock().show).media[0].name, "Vlag");
+        // De schermen kunnen zelf geen beeldpunten sturen.
+        assert!(serde_json::from_str::<ShowCmd>(r#"{"op":"media_add","name":"x"}"#).is_err());
+
+        c.apply(cmd(r#"{"op":"effect_media","media":1}"#)).unwrap();
+        assert!(c.apply(cmd(r#"{"op":"effect_media","media":9}"#)).is_err());
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        let e = c.apply(cmd(r#"{"op":"media_remove","id":1}"#)).unwrap_err();
+        assert!(e.contains("in gebruik"), "{e}");
+        let show = c.lock().show.clone();
+        assert_eq!(Show::from_json(&show.to_json()).unwrap(), show);
+        c.apply(cmd(r#"{"op":"delete_cue","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_stop_all"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"media_remove","id":1}"#)).unwrap();
+        assert!(c.lock().show.media.is_empty());
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert_eq!(c.lock().show.media.len(), 1);
     }
 }

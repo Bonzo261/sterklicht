@@ -407,6 +407,17 @@ Zonder ledstrip kun je alles behalve stap 7 op het scherm bekijken.
 6. Draai strip 2 naar 180°: de regenboog loopt nog steeds van links naar rechts.
 7. Met een echte strip of bar: maak pixel 1 rood, 2 groen en 3 blauw. Kloppen de kleuren niet, kies dan een andere volgorde. Zit pixel 1 aan de goede kant?
 
+## Test voor foto's en GIF's
+
+Dit kan met vier ledparren.
+
+1. Zet de parren op het Toneel naast elkaar, kies ze op Programmeren en zet ze vol.
+2. Tik bij Effecten op **Foto of GIF…** en kies een kleurige foto. Elke par krijgt de kleur van zijn stuk van de foto, van links naar rechts zoals je het vanuit de zaal ziet.
+3. Zet **Beweging** op **Naar links**: de kleuren schuiven van par naar par. Verander de snelheid.
+4. Kies een GIF. Speelt hij op zijn gewone snelheid?
+5. Neem het op als cue, druk op Clear en speel de cue af: het beeld komt terug. Tik op **×** bij het beeld: Sterklicht weigert, omdat de cue het gebruikt.
+6. Sluit Sterklicht af en start opnieuw: het beeld zit nog in de show.
+
 ## Test voor de 3D-weergave
 
 1. Laad de testshow, ga naar **Toneel** en tik op **3D**. Je ziet het toneel schuin van boven, met een zaalbrug, twee trekken, decor en twee poppetjes.

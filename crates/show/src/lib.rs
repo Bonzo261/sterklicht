@@ -23,6 +23,7 @@ pub mod fixture;
 pub mod library;
 pub mod macros;
 pub mod master;
+pub mod media;
 pub mod ofl;
 pub mod palette;
 pub mod patch;
@@ -44,6 +45,7 @@ pub use fixture::{
 };
 pub use macros::{Macro, MacroAction, MacroStep, Macros};
 pub use master::{Submaster, Submasters};
+pub use media::Media;
 pub use palette::{FixtureGroup, Palettes, Preset, PresetKind};
 pub use patch::{FixtureOptions, Patch, PatchedFixture, Resolved};
 pub use playback::{ListPlayback, ListStatus, MoveInBlack, Playback, PlaybackStatus};

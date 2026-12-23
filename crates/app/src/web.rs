@@ -662,6 +662,12 @@ pub fn router(state: AppState) -> Router {
             axum::routing::post(umx2_firmware)
                 .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
         )
+        .route(
+            "/beeld",
+            axum::routing::post(media_upload)
+                .layer(DefaultBodyLimit::max(sterklicht_show::media::MAX_FILE + 1024)),
+        )
+        .route("/beeld/{id}", get(media_png))
         .route("/sterklicht", get(|| async { ALIVE }))
         .fallback(static_file)
         .layer(axum::middleware::from_fn_with_state(state.clone(), gate))
@@ -959,6 +965,63 @@ async fn umx2_firmware(
             StatusCode::NO_CONTENT.into_response()
         }
         Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct MediaName {
+    #[serde(default)]
+    naam: String,
+}
+
+/// Leest een foto of GIF en zet hem in de show. Antwoordt met het id.
+async fn media_upload(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    axum::extract::Query(q): axum::extract::Query<MediaName>,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
+    if peer.device.is_some_and(|d| !d.access.is_full()) {
+        return (StatusCode::FORBIDDEN, "deze tablet mag de show niet wijzigen").into_response();
+    }
+    let show = state.show.clone();
+    // Inlezen kan even duren en mag de uitvoer niet ophouden.
+    let result = tokio::task::spawn_blocking(move || {
+        let frames = Arc::new(sterklicht_show::media::decode(&body)?);
+        let changed = show.apply(ShowCmd::MediaAdd { name: q.naam, frames: frames.clone() })?;
+        let id = show
+            .lock()
+            .show
+            .media
+            .iter()
+            .rev()
+            .find(|m| Arc::ptr_eq(&m.frames, &frames))
+            .map(|m| m.id);
+        Ok((show_msgs(&show, changed), id.unwrap_or(0)))
+    })
+    .await
+    .unwrap_or_else(|_| Err("dit bestand is niet te lezen als foto of GIF".to_string()));
+    match result {
+        Ok((msgs, id)) => {
+            for m in msgs {
+                let _ = state.tx.send(to_json(&m));
+            }
+            id.to_string().into_response()
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
+    }
+}
+
+/// Het eerste beeld van een foto of GIF, als plaatje op de knop.
+async fn media_png(
+    State(state): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<u32>,
+) -> axum::response::Response {
+    let frames = state.show.lock().show.media.iter().find(|m| m.id == id).map(|m| m.frames.clone());
+    match frames {
+        Some(f) => ([(header::CONTENT_TYPE, "image/png")], f.png()).into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "Niet gevonden").into_response(),
     }
 }
 

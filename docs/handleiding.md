@@ -576,6 +576,8 @@ tik op een effect. Het loopt meteen en zwelt in een seconde aan.
   springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
   uit.
 
+- **Beeld**: een foto of GIF over je lampen. Zie [Foto's en GIF's](#fotos-en-gifs).
+
 Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
 een cirkel) slaat het effect gewoon over.
 
@@ -644,6 +646,42 @@ andersom hangt loopt vanzelf goed mee. Zet **Per pixel** uit om elke bar als
 Draai hem met het hendeltje of het vakje Draaiing: bij 0° ligt hij dwars, met
 pixel 1 links. In 3D is een strip nog één lamp, met de gemiddelde kleur van zijn
 pixels.
+
+### Foto's en GIF's
+
+Leg een foto of GIF over je lampen: elke lamp krijgt de kleur die het beeld op
+zijn plek heeft. Bij ledstrips en bars geldt dat per pixel. Het werkt met alle
+lampen die kleur mengen: parren, spots, moving heads, bars en strips.
+
+1. Zet de lampen op het **Toneel** op hun plek.
+2. Kies ze op **Programmeren** en zet hun intensiteit open. Het beeld stuurt
+   alleen de kleur.
+3. Tik bij **Effecten** op **Foto of GIF…** en kies een bestand (JPG, PNG, WebP,
+   BMP of GIF, hooguit 40 MB). Het beeld loopt meteen en krijgt een eigen knop,
+   zodat je het later nog eens kunt gebruiken.
+
+Daarna stel je in:
+
+- **Vlak**: **Lampen** legt het beeld precies om de gekozen lampen, **Toneel**
+  over het hele toneel. **Van boven** kijkt op de plattegrond: de bovenkant van
+  het beeld is achter op het toneel. **Vanuit de zaal** gebruikt de hoogte van
+  de lampen, handig voor lampen boven elkaar.
+- **Beweging**: laat het beeld naar links, rechts, omhoog of omlaag schuiven,
+  één keer rond per rondje. Zo beweegt ook een gewone foto.
+- **Snelheid**: een GIF begint op zijn eigen snelheid.
+- **Sterkte**: hoeveel van het beeld over de kleur van de lampen heen komt.
+
+Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
+
+- Weinig lampen betekent een grof beeld: met vier parren zie je vier
+  kleurvlakken. Kies dan beelden met grote, heldere kleuren.
+- Zwart in het beeld is uit.
+- Bij moving heads telt waar ze hangen, niet waar ze heen schijnen.
+- Sterklicht maakt het beeld klein (64 punten breed of hoog, hooguit 150
+  beelden) en bewaart het in de show. Met **×** haal je het eruit, zolang geen
+  cue of fader het gebruikt.
+- Video's kun je nog niet inlezen. Maak er een GIF van, liefst korter dan een
+  halve minuut.
 
 ### Rook en haze
 
