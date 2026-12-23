@@ -60,6 +60,48 @@ pub struct RigPosition {
     pub height: f32,
 }
 
+/// Soort decorstuk.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DecorKind {
+    /// Blok: praktikabel, wand, tafel.
+    Block,
+    /// Zuil: rond, `width` en `depth` zijn de doorsneden.
+    Column,
+    /// Een poppetje; alleen `height` telt.
+    Person,
+}
+
+/// Een decorstuk op het toneel, voor de 3D-weergave (vangt licht, geeft schaduw).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Decor {
+    #[serde(default)]
+    pub id: u32,
+    pub name: String,
+    pub kind: DecorKind,
+    /// Het midden van het stuk.
+    pub x: f32,
+    pub y: f32,
+    /// Hoogte van de onderkant boven de vloer.
+    #[serde(default)]
+    pub z: f32,
+    pub width: f32,
+    pub depth: f32,
+    pub height: f32,
+    #[serde(default)]
+    pub rotation: f32,
+    /// Kleur als "#rrggbb".
+    #[serde(default = "default_color")]
+    pub color: String,
+}
+
+fn default_color() -> String {
+    "#9a9a9a".into()
+}
+
+/// Meer stukken decor kan de 3D-weergave niet vlot tekenen.
+pub const MAX_DECOR: usize = 100;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Stage {
     pub width: f32,
@@ -72,6 +114,8 @@ pub struct Stage {
     pub wings: f32,
     #[serde(default)]
     pub positions: Vec<RigPosition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decor: Vec<Decor>,
     /// Plek per armatuurnummer. Armaturen zonder plek staan nog niet op het toneel.
     #[serde(default)]
     pub places: BTreeMap<u32, Place>,
@@ -92,6 +136,7 @@ impl Default for Stage {
             audience: default_audience(),
             wings: default_wings(),
             positions: Vec::new(),
+            decor: Vec::new(),
             places: BTreeMap::new(),
         }
     }
@@ -152,6 +197,9 @@ impl Stage {
             let (x1, y1) = self.clamp_xy(r.x1, r.y1);
             let (x2, y2) = self.clamp_xy(r.x2, r.y2);
             self.positions[i] = RigPosition { x1, y1, x2, y2, ..r };
+        }
+        for i in 0..self.decor.len() {
+            (self.decor[i].x, self.decor[i].y) = self.clamp_xy(self.decor[i].x, self.decor[i].y);
         }
         Ok(())
     }
@@ -228,6 +276,50 @@ impl Stage {
         }
         self.positions[i] = r;
         Ok(())
+    }
+
+    fn check_decor(&self, d: &mut Decor) -> Result<(), String> {
+        finite(&[d.x, d.y, d.z, d.width, d.depth, d.height, d.rotation])?;
+        d.name = d.name.trim().to_string();
+        if d.name.is_empty() {
+            return Err("geef het decorstuk een naam".into());
+        }
+        let hex = d.color.strip_prefix('#').unwrap_or("");
+        if hex.len() != 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("ongeldige kleur".into());
+        }
+        (d.x, d.y) = self.clamp_xy(d.x, d.y);
+        d.z = d.z.clamp(0.0, 30.0);
+        d.rotation = d.rotation.rem_euclid(360.0);
+        for v in [&mut d.width, &mut d.depth, &mut d.height] {
+            *v = v.clamp(0.02, MAX_SIZE);
+        }
+        Ok(())
+    }
+
+    /// Voegt een decorstuk toe en geeft het nummer.
+    pub fn add_decor(&mut self, mut d: Decor) -> Result<u32, String> {
+        if self.decor.len() >= MAX_DECOR {
+            return Err(format!("er kunnen hooguit {MAX_DECOR} decorstukken op het toneel"));
+        }
+        self.check_decor(&mut d)?;
+        d.id = self.decor.iter().map(|p| p.id).max().unwrap_or(0) + 1;
+        let id = d.id;
+        self.decor.push(d);
+        Ok(id)
+    }
+
+    pub fn update_decor(&mut self, mut d: Decor) -> Result<(), String> {
+        self.check_decor(&mut d)?;
+        let Some(old) = self.decor.iter_mut().find(|p| p.id == d.id) else {
+            return Err(format!("decorstuk {} bestaat niet", d.id));
+        };
+        *old = d;
+        Ok(())
+    }
+
+    pub fn remove_decor(&mut self, id: u32) {
+        self.decor.retain(|d| d.id != id);
     }
 
     /// Haalt een ophangpunt weg; de lampen blijven op hun plek, los.
@@ -310,6 +402,41 @@ mod tests {
         s.remove_position(id);
         assert_eq!(s.places[&5].on, None);
         assert!(s.positions.is_empty());
+    }
+
+    #[test]
+    fn decor_toevoegen_wijzigen_en_weghalen() {
+        let mut s = Stage::default();
+        assert!(
+            !serde_json::to_string(&s).unwrap().contains("decor"),
+            "leeg = niet in het bestand"
+        );
+        let d = Decor {
+            id: 0,
+            name: " Praktikabel ".into(),
+            kind: DecorKind::Block,
+            x: 50.0,
+            y: 2.0,
+            z: -1.0,
+            width: 2.0,
+            depth: 1.0,
+            height: 0.0,
+            rotation: -90.0,
+            color: "#a08060".into(),
+        };
+        let id = s.add_decor(d.clone()).unwrap();
+        let p = &s.decor[0];
+        assert_eq!((p.name.as_str(), p.x, p.z, p.rotation), ("Praktikabel", 13.0, 0.0, 270.0));
+        assert!(p.height > 0.0, "nooit plat");
+        s.update_decor(Decor { id, x: 3.0, height: 0.4, ..d.clone() }).unwrap();
+        assert_eq!((s.decor[0].x, s.decor[0].height), (3.0, 0.4));
+        assert!(s.update_decor(Decor { id: 9, ..d.clone() }).is_err());
+        assert!(s.add_decor(Decor { color: "rood".into(), ..d.clone() }).is_err());
+        assert!(s.add_decor(Decor { width: f32::NAN, ..d }).is_err());
+        let json = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<Stage>(&json).unwrap(), s);
+        s.remove_decor(id);
+        assert!(s.decor.is_empty());
     }
 
     #[test]

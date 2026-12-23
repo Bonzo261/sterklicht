@@ -435,15 +435,34 @@ loopt live mee met cues, effecten en de programmer (en met Preview).
   bovenaanzicht: tik nog eens op **3D**.
 - **Haze**: hoe goed je de bundels in de lucht ziet. Helemaal links zie je
   alleen de lichtvlekken. Dit is alleen beeld; het bedient de hazer niet.
-- **Poppetje**: iemand van 1,75 m op het toneel, om te zien of het licht op
-  een gezicht valt.
+- **Gobo's**: een gobo zie je in de lichtvlek en als strepen in de bundel, en
+  hij draait mee als het profiel weet wanneer hij draait. Het zijn
+  standaardvormen (stippen, sterren, lijnen, …), gekozen op de naam in het
+  profiel; niet het echte plaatje van jouw lamp.
+- **Strobe en shutter**: een lamp met de shutter dicht is donker, en een strobe
+  knippert rustig, hoe snel de echte ook staat.
 - **Kwaliteit** is dezelfde keuze als bij Live licht. Laag tekent geen bundels.
 
 Een losse moving head lager dan 1,5 m staat in 3D op de vloer en schijnt in het
-midden recht omhoog. Ook 3D is een benadering: geen schaduwen, gobo's, shutters
-of decor, en een moving head draait 540° pan en 270° tilt. Elk scherm onthoudt
+midden recht omhoog. Hoe ver hij draait en hoe breed de bundel is komt uit het
+profiel; staat het er niet in, dan rekent Sterklicht met 540° pan, 270° tilt en
+een bundel van 18° (gewone lamp 30°). Lampen die al in je show stonden kennen die
+hoeken pas als je hun profiel opnieuw uit de bibliotheek toevoegt. 3D blijft een
+benadering: licht weerkaatst niet. Elk scherm onthoudt
 zelf of 3D aan staat en waar je kijkt. 3D gebruikt de grafische chip (WebGL);
 zonder grafische chip werkt het ook, maar minder scherp en minder vloeiend.
+
+**Decor**: in de stand **Decor** (en altijd in 3D) zet je blokken, wanden,
+zuilen en poppetjes op het toneel. In 3D vangen ze licht en geven ze schaduw, zo
+zie je of een gezicht belicht is en waar een wand het licht tegenhoudt.
+
+- Voeg rechts een stuk toe en sleep het naar zijn plek (stapjes van 10 cm). In
+  3D tik je het eerst aan; daarna kun je het slepen.
+- Rechts stel je naam, kleur, maten, draaiing en plek in. Met **Boven de vloer**
+  zet je iets hoger, bijvoorbeeld een poppetje op een praktikabel van 0,4 m.
+- Decor staat in de show en stuurt niets aan. Maximaal 100 stukken; staan er meer
+  dan 24 vormen in één bundel (een poppetje telt voor twee), dan geven alleen
+  de dichtstbijzijnde schaduw.
 
 ### Programmeren
 
