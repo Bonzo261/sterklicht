@@ -32,6 +32,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   licht over als de eerste uitvalt, op hetzelfde punt in de cue, met faders,
   programmer, effecten en macro's. Koppelen doe je in Beheer ›
   Reservecomputer. Met een knop geef je het licht zonder sprong over.
+- **Demoshow**: een concertpodium dat laat zien wat Sterklicht kan, met een
+  ledwand, decor in 3D, effecten op de maat, een lichtshow op tijdcode en
+  macro's. Naast de testshow, op het welkomstscherm en in Beheer ›
+  Showbestand.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht

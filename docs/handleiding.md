@@ -1009,6 +1009,41 @@ huidige show gaat eerst in een back-up. De testshow is een klein theater van
 Zet op **Toneel** **Live licht** aan en druk GO: je ziet de kleuren en bundels
 meteen op de tekening.
 
+### Demoshow
+
+De **demoshow** laat zien wat Sterklicht allemaal kan. Kies **Demoshow** op het
+welkomstscherm of **Beheer** › **Showbestand** › **Demoshow laden**; de huidige
+show gaat eerst in een back-up. Je ziet een concertpodium van 14 x 9 m met een
+band, spots, washes, pars aan twee torens, een hazer en een ledwand van 8 strips
+met elk 32 pixels. Alles past in 2 universes.
+
+Open **Toneel**, zet **Live licht** aan of kies **3D**, en druk GO:
+
+| Cues | Wat je ziet |
+| --- | --- |
+| 1–2 Inloop | Een foto schuift over de ledwand; de haze-timer loopt |
+| 3–7 Op de maat | Effecten op de tel, een GIF met vuur, een rookstoot en een cue die vanzelf volgt |
+| 8–9 Ballade | Twee spots op de zanger, in het donker al gedraaid met Move in Black |
+| 10–17 Lichtshow | Elke 8 seconden een cue, op tijdcode |
+| 18–19 Slot | Applaus en einde |
+
+- **Lichtshow op tijdcode:** druk op **Afspelen** op **Tijdcode** en dan op
+  **Start**. Cue 10 t/m 17 gaan vanzelf, in een kleine minuut. Met GO kan ook.
+- **Op de maat:** zonder muziek lopen de effecten op 120 tellen per minuut. Zet
+  **Meeluisteren** aan in **Beheer** › **Muziek**, of tik de maat mee.
+- **Faders:** een gewone submaster (Front), een groepsmaster (Ledwand), een
+  cuelijst-fader (Sfeer) en faders met een beeld of effect erop.
+- **Macro's:** Blinder, Rook en zwaaien, Halve snelheid en Pauze.
+- **Richten:** kies in 3D de groep Spots, zet **Richten** aan en tik op iemand
+  van de band.
+
+De ledwand zie je op de plattegrond per pixel. In 3D heeft elke strip één kleur,
+het gemiddelde van zijn pixels.
+
+> Heb je lampen aangesloten? Zet dan eerst de uitgangen uit of de grandmaster
+> laag. De demoshow heeft een eigen patch en stuurt ook rook, felle flitsen en
+> snelle bewegingen.
+
 ### Meerdere schermen
 
 Elk browservenster is een **scherm** met zijn eigen tabbladen. Standaard:

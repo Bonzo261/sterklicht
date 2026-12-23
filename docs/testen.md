@@ -212,6 +212,16 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Na cue 4 start cue 5 (Feest) na 4 s vanzelf: de pars lopen door de regenboog en de spots draaien rondjes.
 4. In Beheer staat er een back-up van de show van vóór de testshow.
 
+## Test voor de demoshow
+
+1. Kies op het welkomstscherm **Demoshow** (of Beheer › Showbestand › **Demoshow laden**): 35 lampen, 19 cues.
+2. Open **Toneel** met **Live licht**. Druk GO: over de ledwand schuift een zonsondergang. Bij cue 5 zie je vuur.
+3. Kies **3D** en loop door cue 3 t/m 9. In cue 3 wijzen de spots naar de drummer, in cue 8 twee naar de zanger.
+4. Druk bij cue 6 op GO: na anderhalve seconde wordt het vanzelf donker (cue 7).
+5. Ga naar **Afspelen**, druk op **Tijdcode** en **Start**: cue 10 t/m 17 starten elke 8 seconden, en eindigen in het donker.
+6. Druk op de macro **Blinder**: washes en pars gaan kort vol aan.
+7. Trek fader 2 (Ledwand) omlaag: de ledwand dimt in elke cue.
+
 ## Test voor Move in Black
 
 1. Laad de testshow. Kies op Afspelen **Move in Black**, vink het aan en bewaar: de knop wordt geel.

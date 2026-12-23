@@ -11,6 +11,7 @@ module.exports = [
     h("installeren", "installing", "Installing", ["Installing"]),
     h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, demo show or open show"),
     h("testshow", "demo-show", "The demo show", ["Demo show"], "The demo show on the Stage tab, with Live light on"),
+    h("demoshow", "showcase", "The showcase", ["Showcase"]),
     h("scherm", "screen", "The screen", ["The screen layout"]),
   ] },
   { groep: "Connecting DMX", lijst: [

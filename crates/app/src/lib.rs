@@ -9,6 +9,7 @@
 
 mod actions;
 mod deck;
+mod demoshow;
 mod library;
 pub mod macros;
 mod mdns;
