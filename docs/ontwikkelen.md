@@ -62,7 +62,9 @@ De website staat in `site/` en komt op GitHub Pages
   handleiding uit [manual.en.md](manual.en.md) met `hoofdstukken.en.js`. Pas bij
   een wijziging allebei de talen aan; het bouwen waarschuwt als een pagina of
   hoofdstuk nog niet in de andere taal bestaat. Menu, knoppen en voet staan in
-  `site/talen.js`. Gebruik in de Engelse handleiding dezelfde knopnamen als in
+  `site/talen.js`. Engelse schermafbeeldingen staan in `site/img/en/`
+  met dezelfde naam als de Nederlandse; ontbreekt er een, dan komt de
+  Nederlandse in beeld. Gebruik in de Engelse handleiding dezelfde knopnamen als in
   het programma.
 - De versie en de downloadknoppen komen van GitHub en worden na elke release
   bijgewerkt.

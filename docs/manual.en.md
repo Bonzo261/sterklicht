@@ -88,7 +88,7 @@ Art-Net and sACN is coming in on your network.
 
 Without a node, DMX can also come straight out of the computer through a
 USB-DMX adapter. Under **Settings** › **Network** › **Set up outputs…** you find
-**USB-DMX adapters**. Connect the adapter, click **Search again** and then
+**USB DMX adapters**. Connect the adapter, click **Search again** and then
 **Add adapter**. For each adapter, choose the type and the universe it sends.
 You can do this alongside Art-Net and sACN (for example universe 1 over USB and
 universe 2 through a node), or instead of them (then turn Art-Net off).
@@ -155,7 +155,7 @@ For each fixture:
   this differs per fixture). Press again (**Identify off**) to stop, or
   **Identify all off** at the top.
 - **Set up…** sends a new name, a new DMX address and/or another mode to the
-  fixture itself. Under **or: address of a fixture in the patch** you choose a
+  fixture itself. Under **or: address of a fixture from the patch** you choose a
   fixture from the patch: the real fixture then gets that address and, if needed,
   the mode with the same number of channels. That way you set all fixtures to
   match the patch in one go, without climbing a ladder. The address has to stay
@@ -248,7 +248,7 @@ there is something in the programmer, with **Clear** next to it), **Views**,
   its header (double-click the header = back to its place). With **Pin** it stays
   open when you change tabs;
 - the **current cue** with its progress, and the next cue;
-- the **playback bar**: 7 submasters and the grand master, the same 8 faders as
+- the **playback bar**: 7 submasters and the grandmaster, the same 8 faders as
   the BCF2000 in Masters mode. ▲ and ▼ change the page;
 - **Blackout**, **Pause**, **Back** and **GO**. On Playback, large Pause, Back
   and GO buttons are already on screen, so they are left out of the bottom bar.
@@ -271,7 +271,7 @@ the show file.
 
 ## Working with Sterklicht
 
-At start-up Sterklicht asks what you want: **continue** with the last show (at
+At start-up Sterklicht asks what you want: **resume** the last show (at
 the cue where you were), start a **new show**, or **open a show** (a show file).
 If you have several screens open, the welcome screen closes on all of them as
 soon as you choose on one.
@@ -297,8 +297,8 @@ pixel gets its own colour (see [Pixels](#pixels-led-strips-and-led-bars)). For
 that, choose the mode with the pixels: the short mode colours the whole bar at
 once.
 
-You update the library under **Settings** › **Fixture library**: **Update from
-the internet** gets the latest version from GitHub. If the lighting computer has
+You update the library under **Settings** › **Fixture library**: **Update via
+internet** gets the latest version from GitHub. If the lighting computer has
 no internet, download the zip from
 [github.com/OpenLightingProject/open-fixture-library](https://github.com/OpenLightingProject/open-fixture-library)
 on another computer (**Code** › **Download ZIP**) and choose it with **Update
@@ -307,7 +307,7 @@ from zip file…**. Profiles that are already in your show don't change.
 A single file works too: on open-fixture-library.org choose **Download** ›
 **Open Fixture Library JSON** and import it with **Import OFL profile…**.
 
-If your fixture isn't there, make it yourself with **Make your own fixture…**:
+If your fixture isn't there, make it yourself with **Create your own fixture…**:
 enter a manufacturer and name, and for each channel a name and a function
 (intensity, red, pan, gobo, … or a name of your own). You make a 16-bit function
 (such as Pan with Pan fine) with a second channel that has the same function and
@@ -363,7 +363,7 @@ converts the values if you change the type or mode there. You can undo a swap.
 
 A plan view of the stage, with the audience at the bottom. Set the width and
 depth on the right (in metres). Place fixtures by tapping them under **Not on
-stage yet** and then tapping the stage, or with **All in a row at the front**.
+the stage yet** and then tapping the stage, or with **All in a row at the front**.
 
 - **Move**: drag a fixture to its place (steps of 25 cm). On the right you then
   set the height, the rotation (0° = towards the audience) and the tilt (0° =
@@ -503,7 +503,7 @@ with a yellow border have values in the programmer.
 With the tabs on the right (Intensity, Colour, Position, Beam, Other, Effects,
 All) you choose what you see. **Changed only** shows only what is already in the
 programmer, **Compact** puts the sliders in two columns. Under Colour there is
-also a palette of **Lee filter colours**.
+also a palette of **gel colours (Lee)**.
 
 - **Pools**: at the top are the groups and presets as tiles, with the tabs Groups,
   Intensity, Colour, Position and Beam. Tap a tile to apply it. The last tile
@@ -586,7 +586,7 @@ carries on without a hitch. An effect keeps running in the following cues, until
 cue with **Effects off** (tick it when editing the cue). If you record the same
 effect again later, that cue changes the effect instead of starting a second one.
 In the cue list, "+1 fx" marks a cue with an effect; when editing you take it out
-with **×**. With **Faders → Save programmer to submaster**, a running effect goes
+with **×**. With **Faders → Store programmer to submaster**, a running effect goes
 onto the fader: the fader is then the strength of the effect.
 
 - **Speed** in BPM (cycles per minute), also with **Tap**: tap two or more times on
@@ -601,7 +601,7 @@ onto the fader: the fader is then the strength of the effect.
 - **Stop** lets the effect fade away in a second. **Clear** and **Stop effects** (on
   Playback) stop everything.
 
-Focusing always takes precedence over an effect, and grand master and blackout
+Focusing always takes precedence over an effect, and grandmaster and blackout
 simply work on it.
 
 ### Effects to music
@@ -649,7 +649,7 @@ On LED strips, LED bars, pixel tubes and pixel pars, every pixel can have its ow
 colour and intensity.
 
 **Patching.** You look up a bar or tube in the fixture library; choose the mode
-with the pixels. For an LED strip, go to Patch and choose **Make LED strip…** under
+with the pixels. For an LED strip, go to Patch and choose **Create LED strip…** under
 Profiles: enter the number of pixels, the length and the order of the colours
 (printed on the strip or set in the controller, often GRB). The strip is then ready
 under Add fixtures. You need a controller that understands Art-Net, sACN or DMX.
@@ -698,11 +698,11 @@ fixtures that mix colours: pars, spots, moving heads, bars and strips.
 
 Then you set:
 
-- **Area**: **Fixtures** fits the image exactly around the selected fixtures,
+- **Plane**: **Fixtures** fits the image exactly around the selected fixtures,
   **Stage** covers the whole stage. **From above** looks at the plan: the top of the
   image is upstage. **From the house** uses the height of the fixtures, handy for
   fixtures above each other.
-- **Movement**: makes the image slide left, right, up or down, once around per
+- **Motion**: makes the image slide left, right, up or down, once around per
   cycle. That way an ordinary photo moves too.
 - **Speed**: a GIF starts at its own speed.
 - **Strength**: how much of the image covers the colour of the fixtures.
@@ -739,7 +739,7 @@ and amount) share one slider.
 - **Smoke off** (top right, also on the tablet) is the emergency stop: all smoke and
   haze at 0 until you release it again.
 
-Safety: grand master, blackout, Focusing and effects leave the smoke alone. A smoke
+Safety: grandmaster, blackout, Focusing and effects leave the smoke alone. A smoke
 machine (not a hazer) that gets smoke from a cue for longer than the maximum
 duration (30 s by default) switches off by itself, with a message. After starting
 Sterklicht, the smoke from the cue list only takes part after the first GO.
@@ -872,7 +872,7 @@ macro**. Give it a name and add actions with **+ Step**:
 | Kind | Actions |
 | --- | --- |
 | Cue list | GO, Back, Pause, Go to cue |
-| Faders | Submaster or grand master to a level (with a fade time), blackout on/off/toggle, GO, Back and Go to cue on a cue list fader |
+| Faders | Submaster or grandmaster to a level (with a fade time), blackout on/off/toggle, GO, Back and Go to cue on a cue list fader |
 | Programmer | Select a group, apply a preset, a command such as `1 thru 4 @ 50`, clear the programmer |
 | Effects | Stop effects, speed of all effects |
 | Smoke | Smoke burst, haze timer on/off, smoke emergency stop on/off |
@@ -905,13 +905,13 @@ the tablet the macros are under **Cues**, also on a tablet that may only play ba
 
 ### Faders
 
-Submasters, grand master and blackout. Prepare something on **Programming** and press
-**Save programmer to submaster** here. With the fader you add those fixtures (the
+Submasters, grandmaster and blackout. Prepare something on **Programming** and press
+**Store programmer to submaster** here. With the fader you add those fixtures (the
 highest intensity wins; the submaster takes over colour and position as soon as it is
-above 0). The **grand master** dims everything, **Blackout** puts everything to black
+above 0). The **grandmaster** dims everything, **Blackout** puts everything to black
 (the button flashes red while blackout is on).
 
-The first 7 submasters and the grand master are also in the bottom bar of every screen
+The first 7 submasters and the grandmaster are also in the bottom bar of every screen
 (the playback bar).
 
 **Group masters.** With **New group master…** you make a fader that dims all fixtures of
@@ -944,7 +944,7 @@ Deck you can put **GO cue list fader** on a key.
 ### Output
 
 What is really going out now, per DMX channel, as a percentage or 0–255: everything
-combined (cue list, programmer, submasters, single channels, grand master and
+combined (cue list, programmer, submasters, single channels, grandmaster and
 blackout). A yellow line marks the start of each fixture; tap a channel to see which
 fixture it belongs to.
 
@@ -968,11 +968,11 @@ Sterklicht also makes **automatic backups**: at start-up, every 10 minutes if so
 has changed, and before a show is opened or restored. The latest 50 are kept (the
 `back-ups` folder next to the show). You restore one under **Settings** › **Backups**.
 
-### Demo show
+### Test show
 
-To try Sterklicht without lights of your own, choose **Demo show** on the welcome screen
-or **Settings** › **Show file** › **Load demo show**. The current show goes into a backup
-first. The demo show is a small theatre of 12 x 8 m with:
+To try Sterklicht without lights of your own, choose **Test show** on the welcome screen
+or **Settings** › **Show file** › **Load test show**. The current show goes into a backup
+first. The test show is a small theatre of 12 x 8 m with:
 
 - 4 spots with colour wheel and gobo (1–4) on Bar 2, 4 LED washes (11–14) on Bar 1, 8 LED
   RGBW pars (21–28) on the floor upstage, 6 front lights (31–36) on the FOH bridge and a
@@ -980,7 +980,7 @@ first. The demo show is a small theatre of 12 x 8 m with:
 - groups Spots, Washes, Pars, Front, Moving heads and Pars even;
 - colour presets (White, Red, Amber, Blue, Green, Purple), position presets (Centre,
   Audience, Backdrop) and a beam preset;
-- six cues: Preset, Entrance, Dialogue (spots come in 1 s later, a part cue), Red, Party
+- six cues: Preshow, Entrance, Dialogue (spots come in 1 s later, a part cue), Red, Party
   (starts by itself 4 s after Red, with effects) and End;
 - four submasters, one of them with a colour wave over the pars;
 - two macros: Interval and Applause.
@@ -1116,8 +1116,8 @@ ready.
 With any other MIDI device (a keyboard, pad controller or fader box) you teach Sterklicht
 what each button does. Connect the device, choose a function under **MIDI devices**, press
 **Learn** and move the button or fader. The assignment is saved. Functions: GO, Back, Pause,
-Blackout, Grand master, a submaster, **Stop effects**, **Speed of all effects**, **Effect
-speed of submaster N** (fader or encoder: centre = normal, fully left ¼×, right 4×),
+Blackout, Grandmaster, a submaster, **Stop effects**, **Speed of all effects**, **Speed of
+submaster effects** (fader or encoder: centre = normal, fully left ¼×, right 4×),
 **Smoke off** (emergency stop), **Smoke burst**, **Smoke (hold)** (smoke for as long as the
 button is pressed) and **Haze timer on/off**.
 
@@ -1142,7 +1142,7 @@ cues. **Last received** shows what came in and whether it worked.
 | `/sterklicht/go`, `/back`, `/pause` | GO, Back, Pause |
 | `/sterklicht/cue/5` | GO to cue 5 (or `/sterklicht/cue` with value 5) |
 | `/sterklicht/blackout 1` | Blackout on; `0` is off |
-| `/sterklicht/grandmaster 0.8` | Grand master, 0.0 to 1.0 |
+| `/sterklicht/grandmaster 0.8` | Grandmaster, 0.0 to 1.0 |
 | `/sterklicht/sub/3 0.5` | Submaster 3, 0.0 to 1.0 |
 | `/sterklicht/subgo/3` | GO on cue list fader 3 |
 | `/sterklicht/group/2`, `/preset/4` | Select a group, apply a preset |
@@ -1188,7 +1188,7 @@ On a tablet or phone you get dedicated screens that scale along, in landscape an
 
 You have to **pair** a tablet first. When it opens the address for the first time, it asks for
 a name and shows a four-digit code. The desk then shows **Tablet wants to pair** with the name
-and the same code. If the code matches, press **Allow**; otherwise **Refuse**. A paired tablet
+and the same code. If the code matches, press **Allow**; otherwise **Deny**. A paired tablet
 remembers this and can take control straight away next time. Under **Paired tablets** you see
 which tablets there are and whether they are connected now; with **Revoke** you take the access
 away again (the tablet then goes back to the pairing screen at once). Only the desk itself can
@@ -1196,7 +1196,7 @@ approve tablets, quit Sterklicht and turn tablet access on or off.
 
 **Tablet permissions.** Next to each paired tablet you choose what it may do:
 
-- **Everything**: Keypad, Focusing and Cues (as above);
+- **All**: Keypad, Focusing and Cues (as above);
 - **Playback only**: only the Cues screen, with GO, Back, Pause, jumping to a cue, macros, the
   smoke burst and the smoke emergency stop. Handy for a stage manager or a second operator;
 - **View only**: only see which cue is running and what comes next.
@@ -1217,7 +1217,7 @@ buttons at the bottom right. If that doesn't help, press **Send layout to the BC
 Settings › Control › BCF2000. Sterklicht then sets preset 1 of the unit correctly itself (this
 takes about 7 seconds). All buttons become ordinary push buttons.
 
-If you want to keep the preset on the unit as it is, open **MIDI layout of the unit** below that
+If you want to keep the preset on the unit as it is, open **MIDI layout of the panel** below that
 button and enter the MIDI channel and, for each row, the CC number of the first element (for
 example channel 10, fader 1 = CC 1, encoder 1 = CC 41, top button 1 = CC 21, bottom button 1 =
 CC 11). **Factory layout** resets everything.
@@ -1238,7 +1238,7 @@ In both modes:
 | Bottom row button 3 | Pause (light on when paused) |
 
 **Channels mode**: the 8 faders control 8 DMX channels at a time, a "bank". On the screen those
-channels are blue. With ◀ ▶ on **Channels**, or **Here**, you move the bank.
+channels are blue. With ◀ ▶ on **Channels**, or **Bring here**, you move the bank.
 
 | On the BCF2000 | What it does |
 | --- | --- |
@@ -1253,7 +1253,7 @@ channels are blue. With ◀ ▶ on **Channels**, or **Here**, you move the bank.
 | On the BCF2000 | What it does |
 | --- | --- |
 | Fader 1–7 | Submaster 1–7 (or 8–14 etc., see below) |
-| Fader 8 | Grand master |
+| Fader 8 | Grandmaster |
 | Top row buttons 1–7 | Submaster at full, or off again |
 | Top row button 8 | Blackout on/off (light = blackout) |
 | Bottom row buttons 5 and 6 | Previous / next 7 submasters |
@@ -1278,7 +1278,7 @@ The default layout:
 | On the MIDIcon | What it does |
 | --- | --- |
 | Fader 1–8 | Submaster 1–8 (8 further per page) |
-| Master | Grand master |
+| Master | Grandmaster |
 | Blackout | Blackout (light = blackout) |
 | Top button (a) below a playback | Submaster on/off; on a cue list fader GO |
 | Bottom button (c) below a playback | Submaster at full while you press (flash) |
@@ -1315,7 +1315,7 @@ The Stream Deck has **pages**. The default layout (15 keys):
 | --- | --- | --- | --- | --- |
 | GO | Back | Pause | Blackout | Page › |
 | Sub 1 | Sub 2 | Sub 3 | Sub 4 | Sub 5 |
-| Group 1 | Group 2 | Group 3 | Group 4 | Clear |
+| Group 1 | Group 2 | Group 3 | Group 4 | Erase |
 
 | Page 2 | | | | |
 | --- | --- | --- | --- | --- |
@@ -1336,7 +1336,7 @@ light"). The keys show what is happening:
 **Assigning your own functions** is done in **Settings** › **Control** › **Stream Deck**. The keys are
 shown there as on the device. Tap a key (or press it on the Stream Deck itself) and choose a
 function, a text of your own and a colour. With **+ Page** you make an extra page. The layout and the
-brightness are saved on this computer and apply to every show. **Reset everything to default** brings
+brightness are saved on this computer and apply to every show. **Reset all to default** brings
 back the default layout.
 
 **Linux:** the .deb package takes care of access to the Stream Deck (after installing, unplug it and

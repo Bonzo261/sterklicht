@@ -174,7 +174,9 @@ function tekenaar({ T, kopLink }) {
   };
   return render;
 }
-const beeld = (naam, alt, smal, diep) => {
+/** Een beeld uit img/; op de Engelse site uit img/en/, als het daar staat. */
+const beeld = (T, naam, alt, smal, diep) => {
+  if (fs.existsSync(path.join(HIER, "img", T.map, naam + ".webp"))) naam = T.map + naam;
   const [b, h] = webpMaat(path.join(HIER, "img", naam + ".webp"));
   return `<figure${smal ? ' class="smal"' : ""}><a href="${diep}img/${naam}.webp"><img src="${diep}img/${naam}.webp" alt="${esc(alt)}" width="${b}" height="${h}" loading="lazy"></a></figure>`;
 };
@@ -202,10 +204,10 @@ const plat = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&
 
 /** Kop van de pagina die met een beeld van het hele scherm begint. */
 const SCHERM = { nl: "De indeling van het scherm", en: "The screen layout" };
-/** Op de Engelse site: het programma of de schermafbeeldingen zijn nog Nederlands. */
+/** Op de Engelse site, zolang het programma in de nieuwste release nog Nederlands is. */
 const taalnoot = (T, metBeeld) => {
-  const t = [T.programmaNa && komtNog(T.programmaNa) && T.nederlands, metBeeld && T.beelden].filter(Boolean).join(" ");
-  return t ? `<p class="noot">${t}</p>` : "";
+  if (!T.programmaNa || !komtNog(T.programmaNa)) return "";
+  return `<p class="noot">${T.nederlands}${metBeeld ? " " + T.beelden : ""}</p>`;
 };
 function bouwHandleiding(b) {
   const { taal, T, delen, groepen, alle } = b, render = tekenaar(b), diep = "../" + (T.map ? "../" : ""), zoek = [];
@@ -221,11 +223,11 @@ ${groepen.map((g) => `<h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="
       return (n ? `<h2 id="${slug(k)}">${esc(k)}</h2>\n` : "") + marked.parse(md, { renderer: render });
     }).join("\n");
     const a = ankers(html, p); html = a.html;
-    if (p.koppen[0] === SCHERM[taal]) html = beeld("programmeren", T.schermbeeld, false, diep) + html;
+    if (p.koppen[0] === SCHERM[taal]) html = beeld(T, "programmeren", T.schermbeeld, false, diep) + html;
     if (p.beeld) {
       // Het beeld komt na de eerste alinea.
       const eind = html.indexOf("</p>") + 4;
-      html = html.slice(0, eind) + beeld(p.beeld, p.alt, p.smal, diep) + html.slice(eind);
+      html = html.slice(0, eind) + beeld(T, p.beeld, p.alt, p.smal, diep) + html.slice(eind);
     }
     const vorige = alle[i - 1], volgende = alle[i + 1];
     const opPagina = a.rij.length > 2 ? `<nav class="oppagina" aria-label="${T.oppagina}">${a.rij.map((x) => `<a href="#${x.id}">${x.naam}</a>`).join("")}</nav>` : "";
@@ -281,7 +283,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(n, a, !!s, diep)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);
