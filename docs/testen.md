@@ -342,6 +342,18 @@ Met de eigen hardware:
 4. Fader 1 tot 8 bewegen de faders op het scherm; GO, Back en Pause werken bij elke druk (niet om de keer). Het bolletje is groen.
 5. Trek de USB-kabel los en steek hem weer in: de melding "Klaar" is weg en alles werkt nog.
 
+## Test voor macro's
+
+1. Laad de testshow en ga naar cue 3. Onder de cuelijst op Afspelen staan twee macro's: **Pauze** en **Applaus**.
+2. Tik op **Pauze**: cue 6 (Einde) start, na 3 seconden cue 1, en submaster 1 (Front) loopt in 5 seconden naar 50%. De knop licht op en telt af; daarna is hij weer donker.
+3. Tik op **Applaus** en na een paar seconden nog een keer: hij stopt, en Front en Pars golf blijven staan waar ze zijn.
+4. Start **Pauze** opnieuw en schuif Front met de hand terwijl hij loopt: de fader blijft waar jij hem zet.
+5. Kies op Programmeren het tabje **Macro's** en druk **Nieuwe macro**. Noem hem `Rood front`, met de stappen **Commando** `g 3 @ vol`, **Preset toepassen** 2 (Rood) en na 2 seconden **Blackout** aan. Sla op en tik erop: de pars worden rood en na 2 seconden is alles zwart. Zet blackout weer uit en druk Oops: de pars zijn weer uit de programmer.
+6. Klik rechts (of druk lang) op de macro: je kunt hem wijzigen, kopiëren en verwijderen.
+7. **Stream Deck**: kies in Beheer › Bediening een lege knop, functie **Macro starten/stoppen**, nummer 2. Op de knop staat "Applaus". Druk erop: hij wordt geel en toont de stap; nog een keer drukken stopt hem.
+8. **MIDIcon**: leg macro 1 op knop b 1 en druk hem in: de macro start.
+9. **BCF2000**: leg macro 1 op een bovenste knop. Het lampje brandt zolang de macro loopt, en de motorfader van Front beweegt mee.
+10. Zet een tablet op **Alleen afspelen**: de macro's staan boven GO en werken. Met **GO vergrendelen** aan doen ze niets.
 
 ## Test voor de SandBox UMX2
 

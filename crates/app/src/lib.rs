@@ -10,6 +10,7 @@
 mod actions;
 mod deck;
 mod library;
+pub mod macros;
 mod mdns;
 mod midi;
 mod midicon;

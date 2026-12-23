@@ -57,6 +57,7 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/effects.js", "text/javascript; charset=utf-8", include_str!("../static/js/effects.js")),
     ("/js/smoke.js", "text/javascript; charset=utf-8", include_str!("../static/js/smoke.js")),
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
+    ("/js/macros.js", "text/javascript; charset=utf-8", include_str!("../static/js/macros.js")),
     ("/js/faders.js", "text/javascript; charset=utf-8", include_str!("../static/js/faders.js")),
     ("/js/admin.js", "text/javascript; charset=utf-8", include_str!("../static/js/admin.js")),
     ("/js/rdm.js", "text/javascript; charset=utf-8", include_str!("../static/js/rdm.js")),
@@ -504,6 +505,10 @@ pub enum ServerMsg {
     Masters(Masters),
     /// Rook en haze: wat er nu uitgaat, stoot, timer, noodstop.
     Smoke(crate::smoke::SmokeStatus),
+    /// Macro's die nu lopen.
+    Macros {
+        running: Vec<crate::macros::RunInfo>,
+    },
     Backups {
         list: Vec<BackupInfo>,
     },
@@ -573,6 +578,7 @@ pub struct StatusItem {
 pub fn router(state: AppState) -> Router {
     spawn_status_ticker(state.clone());
     spawn_show_ticker(state.clone());
+    crate::macros::spawn(state.show.clone(), state.tx.clone());
     Router::new()
         .route("/koppelen", get(|| async { Html(PAIR_HTML) }).post(pair_request))
         .route("/koppelen/status", get(pair_status))
@@ -1519,6 +1525,8 @@ fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
                     | ShowCmd::Blackout { .. }
                     | ShowCmd::SmokeStop { .. }
                     | ShowCmd::SmokeBurst { .. }
+                    | ShowCmd::MacroRun { .. }
+                    | ShowCmd::MacroStop { .. }
             ),
             _ => false,
         },
@@ -1562,6 +1570,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::Dmxout { values: state.show.dmx_out() }),
             to_json(&ServerMsg::Masters(state.show.masters())),
             to_json(&ServerMsg::Smoke(state.show.smoke())),
+            to_json(&ServerMsg::Macros { running: state.show.macros() }),
             to_json(&welcome_msg(&state)),
             to_json(&ServerMsg::Library(state.library.info())),
             to_json(&ServerMsg::Update(state.update.info())),
