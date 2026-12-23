@@ -206,6 +206,7 @@ precedence over the saved choice.
 | `--interface <IP>` | IP address of the network card that leads to the nodes |
 | `--universes <N>` | Number of universes (default 2) |
 | `--port <N>` | Port of the control page (default 8080) |
+| `--reserve-port <N>` | Port between main and backup computer (default 8088, the same on both) |
 | `--network` | Make the control page available to other devices (such as a tablet) |
 | `--no-browser` | Don't open the browser automatically |
 | `--no-bcf2000` | Don't look for a BCF2000 |
@@ -974,6 +975,61 @@ In the **browser version** a window remembers its number; you can also open
 Everything to do with the rig: **Network** (DMX to the nodes), **RDM fixtures** (setting up
 fixtures remotely), **Show file**, **Backups**, **MIDI devices**, **Tablet**, **Screens**
 and where the files are.
+
+### Backup computer
+
+A second computer running Sterklicht follows the show. If the first one fails, the second
+takes over the light: same cue, same point in the fade, and the same state of faders,
+programmer, effects, macros and smoke.
+
+**What you need**
+
+- Two computers with the same version of Sterklicht, on the same switch as the nodes.
+  Preferably with a cable; Wi-Fi can stutter.
+- The right outputs in **Settings** › **Network** on both, and the same number of
+  universes. If something doesn't match, **Settings** › **Backup computer** says so.
+
+**Pairing**
+
+1. On the computer you operate: **Settings** › **Backup computer** › **This is the main
+   computer**.
+2. On the other one: **This is the backup**, then **Pair** next to the name of the main
+   computer. If it isn't listed, enter its IP address.
+3. Both screens show the same code. Choose **Allow** on the main computer.
+
+The backup now receives the show from the main computer (its own show is backed up first)
+and no longer sends anything to the network itself. You can't operate it in that state. At
+the top of the main computer you see **Backup** with a green dot as long as the backup is
+ready.
+
+**If the main computer fails**
+
+- After 1.5 seconds of silence the backup takes over the light. Until then the nodes hold
+  the last look. To decide for yourself, turn off **Take over automatically**; you then
+  press **Bring light here**.
+- When the main computer returns, it first follows the backup. The light only goes back when
+  you press **Hand back light** (on the backup) or **Bring light here** (on the main
+  computer). There is no jump.
+- If you simply quit the main computer, the backup does not take over. That way the light
+  doesn't suddenly come back on after the show. So always move the light across first if you
+  want to restart the main computer during a show.
+- If only the cable was loose and both are still on, the computer you operated last keeps
+  the light.
+
+**Good to know**
+
+- **Art-Net**: some nodes merge the output of two computers for up to 10 seconds after the
+  last packet (the highest value wins). Fixtures that have to go down in that time follow a
+  little later. This doesn't apply to sACN: the backup sends with priority 101 and the main
+  computer with 100.
+- **USB-DMX** is attached to one computer. If you have one adapter, set it up on both and
+  move the plug after the takeover. If the backup has its own adapter, that one keeps
+  sending the same state; put a DMX merger or switch in between.
+- Control surfaces, MIDI, timecode settings and tablets are set up separately on each
+  computer. If timecode comes in over MIDI or audio, it has to go to both.
+- Smoke that you hold by hand stops at the takeover.
+- Windows may ask whether Sterklicht is allowed on the network: allow it. The connection
+  uses port 8088 (TCP and UDP).
 
 ### Other MIDI devices
 

@@ -886,6 +886,22 @@ table.patch.withrdm .rdmcol { display: table-cell; }
 
 /* Blind en Preview */
 button.blindbadge { background: #3a6df0; color: #fff; border: 0; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+.reservebar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 12px; padding: 8px 14px; font-weight: 600; background: #1A2C67; color: #fff; border: 1px solid #3a56b0; }
+.reservebar[hidden] { display: none; }
+.reservebar.warn { background: #5a4a00; border-color: var(--yellow); margin: 0; font-size: inherit; }
+.reservebar.bad { background: #6b1616; border-color: var(--bad); }
+.reservebar span { flex: 1; }
+.rsvcard p { margin: 0; }
+button.reservebadge { white-space: nowrap; font-size: 14px; }
+@media (max-width: 1700px) {
+  body.has-reserve header button { padding-left: 8px; padding-right: 8px; }
+  body.has-reserve header { gap: 8px; }
+}
+.rsvwarn { padding-left: 20px; margin: 0; }
+.rsvwarn:empty { display: none; }
+#rsv-role { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+#rsv-role button[aria-pressed="true"] { background: var(--yellow); color: #000; border-color: var(--yellow); }
+#rsv-code { font-size: 56px; font-weight: 800; letter-spacing: 10px; color: var(--yellow); }
 button.previewbadge { background: #8a4df0; color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
 #prog-blind.on { background: #3a6df0; color: #fff; border-color: #3a6df0; }
 body.blind-on header { box-shadow: inset 0 -3px 0 #3a6df0; }

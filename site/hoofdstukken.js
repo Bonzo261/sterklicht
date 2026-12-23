@@ -46,6 +46,7 @@ module.exports = [
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", koppen: ["De show bewaren"] },
     { slug: "schermen", titel: "Meerdere schermen", koppen: ["Meerdere schermen"] },
+    { slug: "reservecomputer", titel: "Reservecomputer", koppen: ["Reservecomputer"], na: "0.8.0" },
     { slug: "updates", titel: "Beheer en updates", koppen: ["Beheer", "Updates"] },
     { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
   ] },
