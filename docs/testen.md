@@ -490,3 +490,21 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 6. Neem het effect op in een cue, druk Clear en GO: het loopt weer op de maat.
 7. Zet **Meeluisteren** uit en tik vier keer mee: het tempo verandert mee.
 8. Trek de kabel van een USB-geluidskaart los: er komt een melding en het licht loopt door. Steek hem terug: na een paar tellen luistert hij weer.
+
+## Test voor GDTF en MVR
+
+1. Haal op gdtf-share.com (gratis account) het profiel van een lamp die je echt hebt. Lees het in met **Patch › Profiel inlezen (GDTF, OFL)…** en patch de lamp in de modus die erop staat.
+2. Zet hem op vol en probeer kleur, gobo en strobe: doet de lamp wat er op het scherm staat? Druk op Clear: hij gaat uit.
+3. Bij een moving head: zet hem op **Toneel** en vergelijk 3D met de echte lamp. Gaat hij de andere kant op, noteer dan welke lamp en of het pan of tilt is.
+4. Vraag een lichtontwerper om een `.mvr`-export van een plan (uit Vectorworks, Capture of grandMA3). Lees hem in een nieuwe show in met **Lichtplan inlezen (MVR)…**.
+5. Klopt het aantal lampen, en staan nummers, adressen en plekken zoals in het plan? Hangen de lampen aan de goede trekken?
+6. Lees hetzelfde bestand nog een keer in en kies bijwerken: er komt niets dubbel, en je cues blijven werken.
+7. Druk op **Oops**: de show is weer zoals voor het inlezen.
+
+## Test voor het aantal universes
+
+1. Zet in **Beheer › Netwerk › Uitgangen instellen…** het aantal universes op 4. Op Kanalen en bij het patchen kun je nu tot universe 4 kiezen.
+2. Open de sniffer-app op je telefoon, of kijk op de webpagina van je node. Patch een lamp op universe 1: alleen universe 1 komt binnen.
+3. Patch ook een lamp op universe 3 en zet hem op vol. Nu komen 1 en 3 binnen, 2 en 4 niet.
+4. Verwijder de lamp op universe 3 terwijl hij aan is: het licht gaat uit, en na twee seconden komt universe 3 niet meer binnen.
+5. Zet op **Kanalen** een kanaal van universe 4 open: die komt binnen zolang het kanaal open staat.

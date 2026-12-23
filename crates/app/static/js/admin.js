@@ -32,6 +32,8 @@ function renderNetSummary() {
   const s = netInfo.settings, parts = [];
   if (s.artnet) parts.push("Art-Net " + (s.artnet_target ? tx`naar ${s.artnet_target}` : "broadcast"));
   if (s.sacn) parts.push("sACN " + (s.sacn_target ? tx`naar ${s.sacn_target}` : "multicast"));
+  const used = [...new Set((S.show ? S.show.fixtures : []).map((f) => f.universe))].sort((a, b) => a - b);
+  $("adm-universes").textContent = tx`Universes: ${s.universes}` + " · " + (used.length ? tx`met lampen, dus het netwerk op: ${used.join(", ")}` : tx("nog geen lampen, dus er gaat niets het netwerk op"));
   const iface = s.interface ? tx`netwerkkaart ${s.interface}` : tx("netwerkkaart automatisch");
   $("adm-net").textContent = (parts.length ? parts.join(" · ") + " · " + iface : tx("Geen netwerkuitgang aan"));
   const kinds = { udmx: "uDMX", pro: "DMX USB Pro", open: "Open DMX", mdmx: "NX-DMX", umx2: "UMX2" };
@@ -39,6 +41,7 @@ function renderNetSummary() {
   $("adm-usb").textContent = usb.length ? "USB: " + usb.join(" · ") : tx("Geen USB-DMX-adapter ingesteld.");
 }
 on("network", renderNetSummary);
+on("showdata", renderNetSummary);
 
 // --- Art-Net-nodes ---------------------------------------------------------------
 let nodeList = [];

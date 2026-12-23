@@ -8,6 +8,15 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **GDTF**: lees de lampprofielen in die fabrikanten zelf uitgeven (Robe, Clay
+  Paky, GLP, Elation en vele andere), met modi, wielen, gobo's en pixels. Op
+  Patch, bij Profielen.
+- **Lichtplan inlezen (MVR)**: een compleet plan uit bijvoorbeeld Vectorworks,
+  Capture of grandMA3 in één keer in je show: lampen met profiel, nummer en
+  adres, op hun plek op het toneel en aan hun ophangpunt. Je ziet eerst wat er
+  gaat gebeuren, en een nieuwe versie van het plan werkt de bestaande lampen bij.
+- **Aantal universes** instellen in Beheer › Netwerk, tot 16. Een show of
+  lichtplan met meer universes zet ze er zelf bij.
 - **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen
   Nederlands en English. Alle schermen, tablets en meldingen gaan meteen mee,
   zonder dat het licht verandert.
@@ -46,6 +55,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Verbeterd
 
+- Alleen universes met lampen, of met een open los kanaal, gaan nog het netwerk
+  op. USB-DMX-adapters krijgen hun universe altijd.
 - Bars en buizen met pixels uit de armatuurbibliotheek: tot nu toe kreeg
   alleen de eerste pixel de kleur die je koos. Voeg het profiel opnieuw toe om
   dit in een bestaande show te krijgen.

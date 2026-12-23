@@ -167,6 +167,10 @@ impl DmxOutput for SacnOutput {
         self.shutdown(universes);
     }
 
+    fn release(&mut self, universes: &[u16]) {
+        self.shutdown(universes);
+    }
+
     /// E1.31 vraagt bij stoppen drie pakketten met "stream terminated".
     fn shutdown(&mut self, universes: &[u16]) {
         let empty = [0u8; CHANNELS];

@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use sterklicht_lang::tr;
@@ -16,7 +16,7 @@ use crate::macros::{self, Fade, Fader, Runner};
 use crate::music::BeatClock;
 use crate::smoke::{self, Smoke, SmokeStatus};
 use serde::{Deserialize, Serialize};
-use sterklicht_core::{Renderer, CHANNELS};
+use sterklicht_core::{Renderer, SharedState, CHANNELS};
 use sterklicht_show::effect::{self, Effect};
 use sterklicht_show::file::load_with_backup;
 use sterklicht_show::master::{
@@ -26,9 +26,9 @@ use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::{
     file::{Screen, TABS},
-    media, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction, MacroStep,
-    PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode, Show,
-    Value, Values, FULL,
+    media, mvr, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
+    MacroStep, PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode,
+    Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -130,6 +130,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         MediaAdd { .. } => (tr("beeld toevoegen", "add image"), None),
         MediaRemove { .. } => (tr("beeld verwijderen", "delete image"), None),
         EffectMedia { .. } => (tr("effect starten", "start effect"), None),
+        ImportPlan { .. } => (tr("lichtplan inlezen", "import lighting plan"), None),
         ImportOfl { .. } | AddLibraryType { .. } => (tr("profiel toevoegen", "add profile"), None),
         RemoveType { .. } => (tr("profiel verwijderen", "delete profile"), None),
         SaveType { .. } => (tr("profiel bewaren", "save profile"), None),
@@ -769,6 +770,14 @@ impl Renderer for ShowRenderer {
         }
         self.duty.frames.fetch_add(1, Ordering::Relaxed);
     }
+
+    fn used(&self) -> Option<Vec<u16>> {
+        let core = lock(&self.core);
+        let mut list: Vec<u16> = core.show.patch.fixtures.iter().map(|f| f.universe).collect();
+        list.sort_unstable();
+        list.dedup();
+        Some(list)
+    }
 }
 
 /// Een lamp met zijn plek op het toneel.
@@ -816,6 +825,12 @@ pub enum ShowCmd {
     #[serde(skip_deserializing)]
     AddLibraryType {
         fixture_type: sterklicht_show::FixtureType,
+    },
+    /// Een lichtplan (MVR) in de show zetten (de kern leest het bestand).
+    #[serde(skip_deserializing)]
+    ImportPlan {
+        plan: Arc<mvr::Plan>,
+        options: mvr::Options,
     },
     RemoveType {
         key: String,
@@ -1280,8 +1295,13 @@ pub struct ShowControl {
     /// Wat er bij het laatste frame naar buiten ging.
     pub frames: SharedFrames,
     pub path: Option<PathBuf>,
-    pub universes: u16,
+    universes: Arc<AtomicU16>,
+    /// De losse kanalen: die groeien mee met het aantal universes.
+    dmx: Option<SharedState>,
 }
+
+/// Meer universes maakt een show er nooit vanzelf (een showbestand kan van alles bevatten).
+const UNIVERSE_LIMIT: u16 = 64;
 
 pub fn default_path() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("Sterklicht").join("show.json"))
@@ -1310,12 +1330,48 @@ fn number(s: &str) -> Result<CueNumber, String> {
 
 impl ShowControl {
     pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
+        let needed = show.patch.highest_universe().min(UNIVERSE_LIMIT);
         Self {
             duty: Arc::default(),
             core: Arc::new(Mutex::new(Core::new(show))),
             frames: Arc::new(Mutex::new(Vec::new())),
             path,
-            universes,
+            universes: Arc::new(AtomicU16::new(universes.max(needed))),
+            dmx: None,
+        }
+    }
+
+    /// Met de losse kanalen; die krijgen meteen het goede aantal universes.
+    pub fn with_dmx(mut self, dmx: SharedState) -> Self {
+        self.dmx = Some(dmx);
+        self.set_universes(self.universes());
+        self
+    }
+
+    /// Aantal universes.
+    pub fn universes(&self) -> u16 {
+        self.universes.load(Ordering::SeqCst)
+    }
+
+    /// Ander aantal universes. Nooit minder dan de lampen in de show nodig hebben.
+    pub fn set_universes(&self, count: u16) {
+        let needed = self.lock().show.patch.highest_universe().min(UNIVERSE_LIMIT);
+        self.store_universes(count.max(needed).max(1));
+    }
+
+    fn store_universes(&self, count: u16) {
+        self.universes.store(count, Ordering::SeqCst);
+        if let Some(dmx) = &self.dmx {
+            dmx.write().unwrap_or_else(|p| p.into_inner()).resize(count);
+        }
+    }
+
+    /// Meer universes als de lampen in de show dat vragen.
+    fn fit_universes(&self, show: &Show) {
+        let needed = show.patch.highest_universe().min(UNIVERSE_LIMIT);
+        if needed > self.universes() {
+            log::info!("{needed} universes, omdat de show ze gebruikt");
+            self.store_universes(needed);
         }
     }
 
@@ -1380,6 +1436,7 @@ impl ShowControl {
             core.set_live(l);
         }
         if new_show {
+            self.fit_universes(&core.show);
             self.save(&mut core);
         }
     }
@@ -1467,6 +1524,16 @@ impl ShowControl {
         }
     }
 
+    /// Wat er gebeurt als je dit lichtplan inleest, zonder iets te veranderen.
+    pub fn preview_plan(
+        &self,
+        plan: &mvr::Plan,
+        options: mvr::Options,
+    ) -> Result<mvr::Report, String> {
+        let mut copy = self.lock().show.clone();
+        plan.import(&mut copy, options, self.universes())
+    }
+
     /// Voert een commando uit.
     pub fn apply(&self, cmd: ShowCmd) -> Result<Changed, String> {
         self.apply_at(cmd, Instant::now())
@@ -1524,6 +1591,7 @@ impl ShowControl {
             }
         };
         if changed.show {
+            self.fit_universes(&core.show);
             core.rev += 1;
             let current = core.show.active_cue;
             core.playback.follow(&core.show, current);
@@ -1666,7 +1734,7 @@ impl ShowControl {
     }
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
-        let universes = self.universes;
+        let universes = self.universes();
         let Core {
             show,
             rev,
@@ -1733,6 +1801,26 @@ impl ShowControl {
             }
             ShowCmd::AddLibraryType { fixture_type } => {
                 add_type_checked(show, fixture_type, universes, message)?;
+                SHOW
+            }
+            ShowCmd::ImportPlan { plan, options } => {
+                let report = plan.import(show, options, universes)?;
+                if report.done == 0 {
+                    return Err(tr(
+                        "geen enkele lamp uit dit plan kon worden ingelezen",
+                        "not a single fixture from this plan could be imported",
+                    )
+                    .into());
+                }
+                for (n, old) in report.swapped {
+                    if let Some(new) = show.patch.get(n).map(|r| r.mode.clone()) {
+                        convert_fixture(show, programmer, n, &old, &new);
+                    }
+                }
+                let n = report.done;
+                *message = Some(
+                    tr!("Lichtplan ingelezen: {n} lampen" => "Lighting plan imported: {n} fixtures"),
+                );
                 SHOW
             }
             ShowCmd::AddStrip { pixels, order, length_cm } => {

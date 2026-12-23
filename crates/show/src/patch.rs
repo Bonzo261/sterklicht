@@ -5,6 +5,9 @@ use sterklicht_lang::tr;
 
 use crate::fixture::{FixtureType, Mode};
 
+/// Zoveel universes kun je in Sterklicht instellen.
+pub const MAX_UNIVERSES: u16 = 16;
+
 /// Eén gepatchte armatuur.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatchedFixture {
@@ -182,6 +185,11 @@ impl Patch {
     }
 
     /// Controleert een (nieuwe of gewijzigde) armatuur tegen de rest.
+    /// Hoogste universe waar een lamp op zit; 0 als er geen lampen zijn.
+    pub fn highest_universe(&self) -> u16 {
+        self.fixtures.iter().map(|f| f.universe).max().unwrap_or(0)
+    }
+
     /// `replacing` is het nummer van de armatuur die wordt aangepast.
     pub fn check(
         &self,

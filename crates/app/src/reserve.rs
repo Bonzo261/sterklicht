@@ -381,7 +381,7 @@ fn differences(main: &Facts, backup: &Facts) -> Vec<String> {
     }
     if backup.universes < main.universes {
         out.push(tr!(
-            "De hoofdcomputer heeft {} universes en de reserve {}. Start de reserve ook met --universes {}." => "The main computer has {} universes and the backup {}. Start the backup with --universes {} too.",
+            "De hoofdcomputer heeft {} universes en de reserve {}. Zet het op de reserve ook op {} (Beheer › Netwerk)." => "The main computer has {} universes and the backup {}. Set the backup to {} too (Settings › Network).",
             main.universes, backup.universes, main.universes
         ));
     }
@@ -1544,7 +1544,7 @@ mod tests {
         let backup = Facts { version: "2".into(), universes: 2, artnet: true, ..Facts::default() };
         let d = differences(&main, &backup);
         assert_eq!(d.len(), 4, "{d:?}");
-        assert!(d[1].contains("--universes 4") && d[2].contains("sACN") && d[3].contains("USB"));
+        assert!(d[1].contains("4 universes") && d[2].contains("sACN") && d[3].contains("USB"));
         // Meer op de reserve is geen probleem.
         assert!(differences(&Facts { version: "2".into(), ..Facts::default() }, &backup).is_empty());
     }

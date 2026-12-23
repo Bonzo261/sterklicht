@@ -76,6 +76,13 @@ opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
 
+**Aantal universes** (1 t/m 16) kies je in hetzelfde venster. Alleen universes
+met lampen erop gaan het netwerk op, en universes waarvan je op **Kanalen** een
+los kanaal open zet. Een lege show stuurt dus niets. Haal je de laatste lamp van
+een universe weg, dan gaat die nog twee seconden op 0 mee, zodat er geen licht
+blijft staan. Een USB-DMX-adapter krijgt zijn universe altijd. Open je een show
+die meer universes gebruikt, dan komen die er vanzelf bij.
+
 Heb je nog geen node, dan kun je er zelf een maken van een Raspberry Pi en een
 USB-DMX-adapter, met de [Sterklicht-node](https://bonzo261.github.io/sterklicht/node.html).
 
@@ -203,7 +210,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 | `--sacn` | Ook sACN versturen, via multicast |
 | `--sacn-unicast <IP>` | sACN direct naar één node |
 | `--interface <IP>` | IP-adres van de netwerkkaart die naar de nodes gaat |
-| `--universes <N>` | Aantal universes (standaard 2) |
+| `--universes <N>` | Aantal universes, 1 t/m 64 (anders de keuze in Beheer › Netwerk) |
 | `--port <N>` | Poort van de bedienpagina (standaard 8080) |
 | `--reserve-port <N>` | Poort tussen hoofdcomputer en reservecomputer (standaard 8088, op allebei gelijk) |
 | `--network` | Bedienpagina ook bereikbaar maken voor andere apparaten (bijv. een tablet) |
@@ -307,7 +314,9 @@ lichtcomputer geen internet, download dan op een andere computer de zip van
 Profielen die al in je show zitten veranderen daardoor niet.
 
 Een los bestand kan ook: kies op open-fixture-library.org **Download** ›
-**Open Fixture Library JSON** en lees het in met **OFL-profiel inlezen…**.
+**Open Fixture Library JSON** en lees het in met **Profiel inlezen (GDTF,
+OFL)…**. Met dezelfde knop lees je **GDTF**-bestanden: profielen die
+fabrikanten zelf uitgeven, zie [GDTF en MVR](#gdtf-en-mvr).
 
 Staat je armatuur er niet tussen, maak hem dan zelf met **Eigen armatuur
 maken…**: geef fabrikant en naam, en per kanaal een naam en een functie
@@ -317,7 +326,7 @@ het vinkje **Fijn**. Bij **Begin** zet je de beginwaarde (kleurkanalen staan
 standaard op 255), en bij **Bereiken** kun je vaste standen opgeven, zoals
 `Open=0, Strobe=128`; die verschijnen als knoppen bij het programmeren. Een
 armatuur kan meerdere modi hebben. Met **Bewerken** pas je later een profiel
-aan (ook een ingelezen OFL-profiel), met **Kopie** maak je er een variant van.
+aan (ook een ingelezen OFL- of GDTF-profiel), met **Kopie** maak je er een variant van.
 
 Met **Patchlijst afdrukken** maak je een lijst om mee te nemen op de vloer:
 per lamp nummer, naam, type, modus, adres (van t/m) en de stand van de
@@ -361,6 +370,50 @@ eerste. Past het niet, dan verandert er niets en zie je waarom. Een profiel
 dat nog niet in de show zit, lees je eerst in of haal je uit de bibliotheek.
 Ook **Wijzigen** zet de waarden om als je daar het type of de modus verandert.
 Wisselen kun je ongedaan maken.
+
+### GDTF en MVR
+
+**GDTF** is het bestandsformaat waarin fabrikanten als Robe, Clay Paky, GLP en
+Elation de profielen van hun lampen uitgeven. Je vindt ze (met een gratis
+account) op [gdtf-share.com](https://gdtf-share.com) en vaak op de site van de
+fabrikant. Kies bij **Profielen** op Patch **Profiel inlezen (GDTF, OFL)…** en
+het `.gdtf`-bestand; het profiel staat daarna klaar bij Armaturen toevoegen.
+Alle modi, kleurenwielen, gobo's en standen van de shutter komen mee, en bij
+bars en pixelparren ook de plek van elke pixel. Zones van een wash en de losse
+lampen van een blinder zijn ook pixels. De 3D-modellen uit het bestand
+gebruikt Sterklicht niet.
+
+**MVR** is een compleet lichtplan uit een tekenprogramma zoals Vectorworks of
+Capture, of uit een andere tafel zoals grandMA3. Zo lees je het in:
+
+1. Kies op Patch **Lichtplan inlezen (MVR)…** en het `.mvr`-bestand. Er
+   verandert nog niets: je ziet eerst wat er in het plan zit en wat er niet lukt.
+2. Bestaat een nummer al in je show, kies dan of die lampen worden
+   **bijgewerkt** (type, adres en plek uit het plan; je cues, namen en
+   omkeringen blijven) of dat ze er **bij** komen met een nieuw nummer.
+   Bijwerken is handig als je een nieuwe versie van hetzelfde plan krijgt.
+3. Kies of de **plek op het toneel** meekomt, en waar het **nulpunt** van het
+   plan ligt. Meestal is dat het midden van de voorrand; Sterklicht doet zelf een
+   voorstel. Het toneel wordt zo nodig groter.
+4. Druk op **Inlezen**. Staat het niet goed, dan draait **Oops** alles in één
+   keer terug.
+
+Lampen krijgen het nummer, de naam en het adres uit het plan. Zonder adres
+krijgen ze het eerste vrije. Lampen aan dezelfde trek, brug of toren hangen in
+Sterklicht ook aan een ophangpunt met die naam. Goed om te weten:
+
+- Een lamp waarvan het profiel niet in het plan zit, wordt overgeslagen. Lees
+  eerst het GDTF-bestand in en daarna het plan nog een keer (met bijwerken).
+- Plannen uit Capture bevatten soms profielen die niet zeggen wat de kanalen
+  doen. De lampen staan dan wel op hun plek en adres, en Sterklicht meldt het.
+  Kies ze op Patch en geef ze met **Wisselen…** een profiel uit de bibliotheek.
+- Past een lamp niet omdat er op dat adres al een andere staat, dan staat dat in
+  het overzicht.
+- Gebruikt het plan meer universes dan Sterklicht nu heeft, dan komen die erbij,
+  tot en met universe 16. Dat staat in het overzicht.
+- Truss, decor en andere 3D-voorwerpen komen niet mee. Opslaan als GDTF of MVR
+  kan niet.
+- De draaiing van moving heads in 3D is nog niet met echte lampen gecontroleerd.
 
 ### Toneel
 

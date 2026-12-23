@@ -233,7 +233,6 @@ pub struct Link {
     dmx: SharedState,
     info: SharedInfo,
     show: ShowControl,
-    universes: u16,
     last_fader: [Option<u8>; 8],
     last_led: [Option<bool>; 24],
     last_enc: [Option<u8>; 8],
@@ -249,12 +248,11 @@ fn level8(v: u16) -> u8 {
 }
 
 impl Link {
-    pub fn new(dmx: SharedState, info: SharedInfo, show: ShowControl, universes: u16) -> Self {
+    pub fn new(dmx: SharedState, info: SharedInfo, show: ShowControl) -> Self {
         Self {
             dmx,
             info,
             show,
-            universes,
             last_fader: [None; 8],
             last_led: [None; 24],
             last_enc: [None; 8],
@@ -446,7 +444,7 @@ impl Link {
             {
                 let (u, f) = match index {
                     BTN_UNIVERSE_DOWN => (universe.saturating_sub(1).max(1), first),
-                    BTN_UNIVERSE_UP => ((universe + 1).min(self.universes), first),
+                    BTN_UNIVERSE_UP => ((universe + 1).min(self.show.universes()), first),
                     BTN_BANK_DOWN => (universe, first.saturating_sub(BANK).max(1)),
                     _ => (universe, (first + BANK).min(LAST_BANK_START)),
                 };
@@ -508,7 +506,7 @@ impl Link {
 
     /// Verplaatst de bank (ook vanaf een scherm). Geeft het bericht voor de schermen.
     pub fn move_bank(&mut self, universe: u16, first: u16) -> Vec<ServerMsg> {
-        set_bank(&self.info, self.universes, universe, first);
+        set_bank(&self.info, self.show.universes(), universe, first);
         vec![self.info_msg()]
     }
 
@@ -815,7 +813,7 @@ mod tests {
     fn link() -> Link {
         let dmx = Arc::new(RwLock::new(DmxState::new(2)));
         let show = ShowControl::new(sterklicht_show::Show::default(), None, 2);
-        Link::new(dmx, Arc::new(Mutex::new(SurfaceInfo::new())), show, 2)
+        Link::new(dmx, Arc::new(Mutex::new(SurfaceInfo::new())), show)
     }
 
     /// Een show met één dimmer en submaster 1 (dimmer vol).

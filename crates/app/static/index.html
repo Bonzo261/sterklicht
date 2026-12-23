@@ -298,10 +298,11 @@
     <div class="card form">
       <h2>Profielen</h2>
       <p class="muted small uitleg">Honderden armaturen staan in de ingebouwde bibliotheek (Open Fixture Library). Staat de jouwe er niet in,
-        lees dan een los OFL-bestand in of maak hem zelf.</p>
+        lees dan het GDTF-bestand van de fabrikant in (of een los OFL-bestand), of maak hem zelf.</p>
       <div class="actions wrap">
         <button type="button" id="lib-open" class="primary">Zoeken in de bibliotheek…</button>
-        <label class="filebtn">OFL-profiel inlezen…<input type="file" id="ofl-file" accept=".json,application/json" multiple></label>
+        <label class="filebtn" title="Een lampprofiel van de fabrikant (GDTF) of van open-fixture-library.org (OFL, .json)">Profiel inlezen (GDTF, OFL)…<input type="file" id="ofl-file" accept=".gdtf,.json,application/json" multiple></label>
+        <label class="filebtn" title="Lampen, adressen en ophangpunten uit een lichtplan van bijvoorbeeld Vectorworks, Capture of grandMA3">Lichtplan inlezen (MVR)…<input type="file" id="mvr-file" accept=".mvr"></label>
         <button type="button" id="fb-new">Eigen armatuur maken…</button>
         <button type="button" id="strip-new">Ledstrip maken…</button>
       </div>
@@ -577,6 +578,7 @@
     <div class="admgroup" data-group="net" hidden>
       <div class="card form">
         <h2>DMX-uitgangen</h2>
+        <p class="muted small" id="adm-universes"></p>
         <p class="muted small" id="adm-net"></p>
         <p class="muted small" id="adm-usb"></p>
         <div class="actions"><button type="button" id="netbtn">Uitgangen instellen…</button></div>
@@ -942,6 +944,10 @@ sudo udevadm control --reload-rules</pre>
   <form method="dialog" id="netform">
     <h2 id="nettitle">DMX-uitgangen</h2>
     <div id="netwarn"></div>
+    <fieldset>
+      <legend>Aantal universes</legend>
+      <label class="row"><select id="universecount" aria-label="Aantal universes"></select> <span class="muted small">Alleen universes met lampen (of een open los kanaal) gaan het netwerk op.</span></label>
+    </fieldset>
     <fieldset>
       <legend>Netwerkkaart naar de nodes</legend>
       <select id="iface" aria-label="Netwerkkaart"></select>

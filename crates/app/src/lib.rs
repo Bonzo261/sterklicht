@@ -53,9 +53,9 @@ use sterklicht_core::{DmxState, OutputEngine, DEFAULT_FPS};
 #[derive(Parser, Debug)]
 #[command(version, about)]
 pub struct Args {
-    /// Aantal DMX-universes
-    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
-    pub universes: u16,
+    /// Aantal DMX-universes (anders de instelling in Beheer)
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..=64))]
+    pub universes: Option<u16>,
 
     /// Art-Net naar dit adres: het IP van je node, of een broadcast-adres
     #[arg(long, value_name = "IP")]
@@ -113,6 +113,9 @@ pub struct Args {
 impl Args {
     /// Opties van de opdrachtregel gaan voor de bewaarde instellingen.
     fn apply_to(&self, s: &mut NetworkSettings) {
+        if let Some(n) = self.universes {
+            s.universes = n;
+        }
         if let Some(ip) = self.interface {
             s.interface = Some(ip);
         }
@@ -229,7 +232,6 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             )
         })?;
 
-    let state = Arc::new(RwLock::new(DmxState::new(args.universes)));
     let settings_path = settings_path0;
     let mut saved = settings_path.as_deref().map(settings::load).unwrap_or_default();
     if let Some(p) = &settings_path {
@@ -240,6 +242,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     }
     args.apply_to(&mut saved.network);
     let mut plan = network::plan(&saved.network, &network::list_interfaces());
+    let state = Arc::new(RwLock::new(DmxState::new(saved.network.universes)));
     let (saved_interface, plan_bind) = (saved.network.interface, plan.bind);
     let outputs = network::build_outputs(&mut plan, saved.reserve.sacn_priority());
     // Met een reservecomputer pas sturen als duidelijk is wie het licht heeft.
@@ -255,7 +258,8 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     if let Some(w) = &show_warning {
         log::warn!("{w}");
     }
-    let show_control = show::ShowControl::new(loaded, show_path, args.universes);
+    let show_control =
+        show::ShowControl::new(loaded, show_path, saved.network.universes).with_dmx(state.clone());
     {
         let core = show_control.lock();
         show_control.backup(&core.show, "bij-start");
@@ -263,7 +267,11 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let renderer: Arc<dyn sterklicht_core::Renderer> = Arc::new(show_control.renderer());
     let engine =
         OutputEngine::start_gated(state.clone(), outputs, args.fps, Some(renderer), reserve.gate());
-    log::info!("{} universe(s), {} frames per seconde", args.universes, args.fps.clamp(1, 60));
+    log::info!(
+        "{} universe(s), {} frames per seconde",
+        show_control.universes(),
+        args.fps.clamp(1, 60)
+    );
 
     if remote && !args.network {
         log::info!("Tablet-toegang staat aan (Beheer)");
@@ -300,7 +308,6 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let mut app_state = web::AppState::new(
         state.clone(),
         engine.status_handle(),
-        args.universes,
         web::NetworkControl {
             outputs: engine.outputs_handle(),
             settings: Arc::new(std::sync::Mutex::new(saved)),
@@ -330,8 +337,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         let map = std::sync::Arc::new(std::sync::RwLock::new(map));
         let device = sterklicht_control::start_bcf2000(map.clone(), events_tx);
         app_state = app_state.with_bcf2000(device.clone(), map);
-        let link =
-            surface::Link::new(state.clone(), surface_info, show_control.clone(), args.universes);
+        let link = surface::Link::new(state.clone(), surface_info, show_control.clone());
         surface::spawn(link, events_rx, device, app_state.sender());
         log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
     }

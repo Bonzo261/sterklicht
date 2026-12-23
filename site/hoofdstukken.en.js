@@ -22,6 +22,7 @@ module.exports = [
   ] },
   { groep: "Building a show", lijst: [
     h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show"),
+    h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"]),
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel"),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),

@@ -77,6 +77,13 @@ at start-up (cable unplugged), Sterklicht picks one itself and tells you.
 
 By default Art-Net is on, as broadcast, with 2 universes.
 
+Choose the **Number of universes** (1 to 16) in the same window. Only universes
+with fixtures go out on the network, plus universes where you raise a single
+channel on **Channels**. So an empty show sends nothing. When you remove the last
+fixture from a universe, it is sent at 0 for two more seconds, so no light stays
+on. A USB DMX adapter always receives its universe. When you open a show that
+uses more universes, they are added automatically.
+
 If you don't have a node yet, you can build one from a Raspberry Pi and a
 USB-DMX adapter, with the [Sterklicht node](https://bonzo261.github.io/sterklicht/en/node.html).
 
@@ -204,7 +211,7 @@ precedence over the saved choice.
 | `--sacn` | Also send sACN, by multicast |
 | `--sacn-unicast <IP>` | sACN directly to one node |
 | `--interface <IP>` | IP address of the network card that leads to the nodes |
-| `--universes <N>` | Number of universes (default 2) |
+| `--universes <N>` | Number of universes, 1 to 64 (otherwise the choice in Settings › Network) |
 | `--port <N>` | Port of the control page (default 8080) |
 | `--reserve-port <N>` | Port between main and backup computer (default 8088, the same on both) |
 | `--network` | Make the control page available to other devices (such as a tablet) |
@@ -305,7 +312,9 @@ on another computer (**Code** › **Download ZIP**) and choose it with **Update
 from zip file…**. Profiles that are already in your show don't change.
 
 A single file works too: on open-fixture-library.org choose **Download** ›
-**Open Fixture Library JSON** and import it with **Import OFL profile…**.
+**Open Fixture Library JSON** and import it with **Import profile (GDTF,
+OFL)…**. The same button imports **GDTF** files: profiles published by the
+manufacturers themselves, see [GDTF and MVR](#gdtf-and-mvr).
 
 If your fixture isn't there, make it yourself with **Create your own fixture…**:
 enter a manufacturer and name, and for each channel a name and a function
@@ -315,7 +324,7 @@ the **Fine** box ticked. Under **Start** you set the initial value (colour
 channels default to 255), and under **Ranges** you can enter fixed settings, such
 as `Open=0, Strobe=128`; these appear as buttons when programming. A fixture can
 have several modes. With **Edit** you change a profile later (an imported OFL
-profile too), with **Copy** you make a variant of it.
+or GDTF profile too), with **Copy** you make a variant of it.
 
 With **Print patch list** you make a list to take on stage: for each fixture the
 number, name, type, mode, address (from and to) and the setting of the DIP
@@ -358,6 +367,49 @@ fixtures are then placed one after the other, from the address of the first. If
 it doesn't fit, nothing changes and you see why. A profile that is not in the
 show yet has to be imported or taken from the library first. **Edit** also
 converts the values if you change the type or mode there. You can undo a swap.
+
+### GDTF and MVR
+
+**GDTF** is the file format in which manufacturers such as Robe, Clay Paky, GLP
+and Elation publish the profiles of their fixtures. You find them (with a free
+account) on [gdtf-share.com](https://gdtf-share.com) and often on the
+manufacturer's site. Under **Profiles** on Patch choose **Import profile (GDTF,
+OFL)…** and the `.gdtf` file; the profile is then ready under Add fixtures. All
+modes, colour wheels, gobos and shutter settings come along, and for bars and
+pixel pars the position of each pixel too. Zones of a wash and the separate
+lamps of a blinder are pixels as well. Sterklicht does not use the 3D models in
+the file.
+
+**MVR** is a complete lighting plan from a drawing program such as Vectorworks or
+Capture, or from another desk such as grandMA3. To import one:
+
+1. On Patch choose **Import lighting plan (MVR)…** and the `.mvr` file. Nothing
+   changes yet: you first see what is in the plan and what does not work.
+2. If a number already exists in your show, choose whether those fixtures are
+   **updated** (type, address and position from the plan; your cues, names and
+   inversions are kept) or **added** with a new number. Updating is useful when
+   you receive a new version of the same plan.
+3. Choose whether the **position on the stage** comes along, and where the
+   **origin** of the plan is. It is usually the centre of the front edge;
+   Sterklicht makes a suggestion. The stage grows if necessary.
+4. Press **Import**. If it isn't right, **Oops** undoes everything in one go.
+
+Fixtures get the number, name and address from the plan. Without an address they
+get the first free one. Fixtures on the same bar, bridge or tower also hang on a
+hanging position with that name in Sterklicht. Good to know:
+
+- A fixture whose profile is not in the plan is skipped. Import the GDTF file
+  first and then the plan again (with updating).
+- Plans from Capture sometimes hold profiles that do not say what the channels
+  do. The fixtures still get their place and address, and Sterklicht tells you.
+  Select them on Patch and use **Swap…** to give them a profile from the library.
+- If a fixture does not fit because another one is already at that address, the
+  overview says so.
+- If the plan uses more universes than Sterklicht has now, they are added, up to
+  universe 16. The overview tells you so.
+- Truss, scenery and other 3D objects do not come along. Saving as GDTF or MVR
+  is not possible.
+- The rotation of moving heads in 3D has not been checked with real fixtures yet.
 
 ### Stage
 
