@@ -8,7 +8,7 @@ Terug naar de [README](../README.md).
 Fase 1 is klaar als een lamp of DMX-tester reageert via een Art-Net- of sACN-node:
 
 1. Sluit de node aan op het netwerk van de computer en zet hem op Art-Net, universe 0 (of sACN, universe 1).
-2. Start Sterklicht en kies onder **Netwerk** de netwerkkaart naar de node. Werkt broadcast niet, kies dan "Naar één node" met het IP van de node.
+2. Start Sterklicht en kies onder **Netwerk** de netwerkkaart naar de node. Werkt broadcast niet, kies dan "Rechtstreeks naar deze nodes" met het IP van de node.
 3. Controleer bovenin de pagina dat de uitgang een groen bolletje heeft.
 4. Schuif de fader van het DMX-adres van een lamp omhoog. De lamp moet meegaan, zonder haperen.
 5. Open de pagina in een tweede browservenster: de faders bewegen in beide vensters mee.

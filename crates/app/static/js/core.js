@@ -309,7 +309,15 @@ function ask(title, fields, okLabel) {
 function renderStatus(outputs) {
   const s = $("status"); s.replaceChildren();
   if (!outputs.length) { s.textContent = tx("Geen uitgang actief: er gaat geen DMX naar buiten"); return; }
-  for (const o of outputs) {
+  // Meerdere Art-Net-nodes samen in één bolletje; een node met een fout staat apart.
+  const nodes = outputs.filter((o) => o.name.startsWith("Art-Net ") && (o.ok || o.standby));
+  const shown = nodes.length < 2 ? outputs : outputs.filter((o) => !nodes.includes(o) || o === nodes[0]);
+  for (const o of shown) {
+    if (o === nodes[0] && nodes.length > 1) {
+      s.append(el("span", { title: nodes.map((n) => n.name).join("\n") + (o.standby ? tx(" (stuurt nu niet)") : "") },
+        el("span", { class: "dot " + (o.standby ? "" : "ok") }), tx`Art-Net: ${nodes.length} nodes`));
+      continue;
+    }
     // Als reserve stuurt een netwerkuitgang niet: geen groen bolletje.
     const text = o.name + (o.standby ? tx(" (stuurt nu niet)") : o.ok ? "" : ": " + (o.error || tx("fout")));
     s.append(el("span", { title: text }, el("span", { class: "dot " + (o.standby ? "" : o.ok ? "ok" : "bad") }), text));
@@ -431,8 +439,12 @@ function fillNetwork() {
   for (let n = 1; n <= Math.max(16, s.universes); n++) count.append(new Option(String(n)));
   count.value = String(s.universes);
   $("artnet").checked = s.artnet;
-  document.querySelector('[name=artmode][value=' + (s.artnet_target ? "node" : "broadcast") + ']').checked = true;
-  $("arttarget").value = s.artnet_target || "";
+  document.querySelector('[name=artmode][value=' + (s.artnet_nodes.length ? "node" : "broadcast") + ']').checked = true;
+  artRows = s.artnet_nodes.map((n) => ({ ip: n.ip, universes: listText(n.universes) }));
+  artFinding = false;
+  $("artfind").disabled = false;
+  $("artinfo").textContent = "";
+  renderArt();
   $("sacn").checked = s.sacn;
   document.querySelector('[name=sacnmode][value=' + (s.sacn_target ? "node" : "multicast") + ']').checked = true;
   $("sacntarget").value = s.sacn_target || "";
@@ -440,6 +452,90 @@ function fillNetwork() {
   renderUsb();
   $("neterr").textContent = "";
   netDirty = false;
+}
+
+// --- Art-Net rechtstreeks naar nodes -----------------------------------------------
+let artRows = [], artFinding = false;
+
+/// [1, 3, 4, 5] wordt "1, 3-5".
+function listText(list) {
+  const out = [], s = [...list].sort((a, b) => a - b);
+  for (let i = 0; i < s.length; i++) {
+    const from = s[i];
+    while (s[i + 1] === s[i] + 1) i++;
+    out.push(s[i] > from ? from + "-" + s[i] : String(from));
+  }
+  return out.join(", ");
+}
+/// "1, 3-5" wordt [1, 3, 4, 5]; null als het niet te lezen is.
+function readList(text) {
+  const out = new Set();
+  for (const part of text.split(/[,;]/).map((p) => p.trim()).filter(Boolean)) {
+    const m = /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(part);
+    if (!m) return null;
+    const a = Number(m[1]), b = Number(m[2] || a);
+    if (a < 1 || b < a || b > 999) return null;
+    for (let u = a; u <= b; u++) out.add(u);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+function artMode() { return document.querySelector("[name=artmode]:checked").value; }
+
+function renderArt() {
+  const box = $("artlist"); box.replaceChildren();
+  $("artbox").hidden = artMode() !== "node";
+  if (!artRows.length) artRows.push({ ip: "", universes: "" });
+  for (const r of artRows) {
+    const ip = el("input", { type: "text", inputmode: "decimal", placeholder: "2.0.0.10", value: r.ip, "aria-label": tx("IP-adres Art-Net-node") });
+    const uni = el("input", { type: "text", value: r.universes, placeholder: tx("alle universes"), "aria-label": tx("Universes voor deze node") });
+    ip.oninput = () => { r.ip = ip.value; };
+    uni.oninput = () => { r.universes = uni.value; };
+    box.append(el("div", { class: "artrow" }, ip, uni,
+      el("button", { type: "button", class: "small", title: tx("Node weghalen"), onclick: () => { artRows = artRows.filter((x) => x !== r); netDirty = true; renderArt(); } }, tx("Weg"))));
+  }
+}
+$("artadd").onclick = () => {
+  artRows.push({ ip: "", universes: "" }); netDirty = true; renderArt();
+  $("artlist").lastElementChild.querySelector("input").focus();
+};
+$("artfind").onclick = () => { artFinding = true; send({ type: "artnet_discover" }); };
+on("artnet_nodes", (m) => {
+  if (!artFinding || !$("netdlg").open) return;
+  $("artfind").disabled = m.searching;
+  if (m.searching) { $("artinfo").textContent = tx("Zoeken…", "bezig"); return; }
+  artFinding = false;
+  if (m.error) { $("artinfo").textContent = m.error; return; }
+  // Een node met meer dan 4 poorten meldt zich een paar keer met hetzelfde adres.
+  const found = [...new Set(m.nodes.filter((n) => n.ports.some((p) => p.output)).map((n) => n.ip))];
+  const added = found.filter((ip) => !artRows.some((r) => r.ip.trim() === ip));
+  if (added.length) {
+    artRows = artRows.filter((r) => r.ip.trim()).concat(added.map((ip) => ({ ip, universes: "" })));
+    netDirty = true;
+    renderArt();
+  }
+  $("artinfo").textContent = !found.length ? tx("Geen nodes gevonden. Vul het IP-adres zelf in.")
+    : added.length ? tx`Toegevoegd: ${added.join(", ")}` : tx("Alle gevonden nodes staan al in de lijst.");
+});
+
+function readArtNodes() {
+  const rows = artRows.filter((r) => r.ip.trim() || r.universes.trim());
+  if (!rows.length) throw new Error(tx("Vul bij Art-Net minstens één node in, of kies Broadcast."));
+  const seen = new Set();
+  return rows.map((r) => {
+    const ip = r.ip.trim(), universes = readList(r.universes);
+    if (!IP.test(ip)) throw new Error(tx`Vul bij ${"Art-Net"} een geldig IP-adres in, bijvoorbeeld 2.0.0.10.`);
+    if (seen.has(ip)) throw new Error(tx`Node ${ip} staat er twee keer in.`);
+    if (!universes) throw new Error(tx`Universes bij node ${ip}: vul nummers in zoals 1, 3-5, of laat het leeg voor alles.`);
+    seen.add(ip);
+    return { ip, universes };
+  });
+}
+
+/// Universes met lampen die met deze instellingen nergens heen gaan.
+function missedUniverses(s) {
+  if (!s.artnet || s.sacn || !s.artnet_nodes.length || s.artnet_nodes.some((n) => !n.universes.length)) return [];
+  const sent = new Set([...s.artnet_nodes.flatMap((n) => n.universes), ...(s.usb || []).map((u) => u.universe)]);
+  return [...new Set((S.show ? S.show.fixtures : []).map((f) => f.universe))].filter((u) => !sent.has(u)).sort((a, b) => a - b);
 }
 
 // --- USB-DMX-adapters ------------------------------------------------------------
@@ -522,7 +618,7 @@ function readNetwork() {
     universes,
     interface: $("iface").value || null,
     artnet: $("artnet").checked,
-    artnet_target: $("artnet").checked ? node("artmode", "arttarget", "Art-Net") : null,
+    artnet_nodes: $("artnet").checked && artMode() === "node" ? readArtNodes() : [],
     sacn: $("sacn").checked,
     sacn_target: $("sacn").checked ? node("sacnmode", "sacntarget", "sACN") : null,
     usb: usbRows.map((r) => {
@@ -540,7 +636,7 @@ on("network", (m) => {
   usbFinding = false;
 });
 $("netform").addEventListener("input", () => { netDirty = true; });
-$("arttarget").addEventListener("focus", () => { document.querySelector("[name=artmode][value=node]").checked = true; });
+for (const r of document.querySelectorAll("[name=artmode]")) r.addEventListener("change", renderArt);
 $("sacntarget").addEventListener("focus", () => { document.querySelector("[name=sacnmode][value=node]").checked = true; });
 $("netbtn").onclick = () => { netDirty = false; fillNetwork(); $("netdlg").showModal(); send({ type: "getnetwork" }); };
 $("netcancel").onclick = () => $("netdlg").close();

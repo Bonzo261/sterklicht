@@ -7,7 +7,7 @@ use serde::Serialize;
 use sterklicht_core::DmxOutput;
 use sterklicht_output::{ArtNetOutput, SacnOutput, UsbDmxOutput};
 
-use crate::settings::{NetworkSettings, UsbDmx};
+use crate::settings::{ArtNetNode, NetworkSettings, UsbDmx};
 
 /// Een netwerkkaart met een IPv4-adres.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -46,8 +46,9 @@ pub fn directed_broadcast(ip: Ipv4Addr, netmask: Ipv4Addr) -> Ipv4Addr {
 pub struct Plan {
     /// Netwerkkaart om vanaf te versturen; `None` = het besturingssysteem kiest.
     pub bind: Option<Ipv4Addr>,
-    /// Art-Net-bestemming, of `None` als Art-Net uit staat.
-    pub artnet: Option<Ipv4Addr>,
+    /// Art-Net-bestemmingen: de gekozen nodes of één broadcast-adres. Leeg als
+    /// Art-Net uit staat.
+    pub artnet: Vec<ArtNetNode>,
     /// sACN: `None` = uit, `Some(None)` = multicast, `Some(Some(ip))` = naar één node.
     pub sacn: Option<Option<Ipv4Addr>>,
     /// USB-DMX-adapters.
@@ -70,11 +71,23 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
         found
     });
 
-    let artnet = settings.artnet.then(|| {
-        settings.artnet_target.unwrap_or_else(|| {
-            chosen.as_ref().and_then(|i| i.broadcast).unwrap_or(Ipv4Addr::BROADCAST)
-        })
-    });
+    let mut artnet: Vec<ArtNetNode> = Vec::new();
+    if settings.artnet {
+        for n in &settings.artnet_nodes {
+            if artnet.iter().any(|o| o.ip == n.ip) {
+                warnings.push(tr!(
+                    "Art-Net-node {} staat er twee keer in; de tweede is genegeerd." => "Art-Net node {} is listed twice; the second one is ignored.",
+                    n.ip
+                ));
+                continue;
+            }
+            artnet.push(n.clone());
+        }
+        if artnet.is_empty() {
+            let all = chosen.as_ref().and_then(|i| i.broadcast).unwrap_or(Ipv4Addr::BROADCAST);
+            artnet.push(all.into());
+        }
+    }
     let sacn = settings.sacn.then_some(settings.sacn_target);
     let mut usb: Vec<UsbDmx> = Vec::new();
     for u in &settings.usb {
@@ -90,7 +103,7 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
         }
         usb.push(u.clone());
     }
-    if artnet.is_none() && sacn.is_none() && usb.is_empty() {
+    if artnet.is_empty() && sacn.is_none() && usb.is_empty() {
         warnings.push(
             tr(
                 "Art-Net, sACN en USB-DMX staan allemaal uit: er gaat geen DMX naar buiten.",
@@ -106,9 +119,9 @@ pub fn plan(settings: &NetworkSettings, interfaces: &[Interface]) -> Plan {
 /// `priority`: prioriteit op sACN.
 pub fn build_outputs(plan: &mut Plan, priority: u8) -> Vec<Box<dyn DmxOutput>> {
     let mut outputs: Vec<Box<dyn DmxOutput>> = Vec::new();
-    if let Some(target) = plan.artnet {
-        match ArtNetOutput::new(target, plan.bind) {
-            Ok(o) => outputs.push(Box::new(o)),
+    for node in &plan.artnet {
+        match ArtNetOutput::new(node.ip, plan.bind) {
+            Ok(o) => outputs.push(Box::new(o.with_universes(node.universes.clone()))),
             Err(e) => plan
                 .warnings
                 .push(tr!("Art-Net kan niet starten: {e}" => "Art-Net cannot start: {e}")),
@@ -165,7 +178,7 @@ mod tests {
     fn standaard_is_artnet_broadcast_automatisch() {
         let p = plan(&NetworkSettings::default(), &ifaces());
         assert_eq!(p.bind, None);
-        assert_eq!(p.artnet, Some(Ipv4Addr::BROADCAST));
+        assert_eq!(p.artnet, [Ipv4Addr::BROADCAST.into()]);
         assert_eq!(p.sacn, None);
         assert!(p.warnings.is_empty());
     }
@@ -176,20 +189,34 @@ mod tests {
             NetworkSettings { interface: Some(Ipv4Addr::new(2, 0, 0, 1)), ..Default::default() };
         let p = plan(&s, &ifaces());
         assert_eq!(p.bind, Some(Ipv4Addr::new(2, 0, 0, 1)));
-        assert_eq!(p.artnet, Some(Ipv4Addr::new(2, 255, 255, 255)));
+        assert_eq!(p.artnet, [Ipv4Addr::new(2, 255, 255, 255).into()]);
     }
 
     #[test]
     fn vaste_node_gaat_voor_broadcast() {
         let s = NetworkSettings {
             interface: Some(Ipv4Addr::new(2, 0, 0, 1)),
-            artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),
+            artnet_nodes: vec![Ipv4Addr::new(2, 0, 0, 10).into()],
             sacn: true,
             ..Default::default()
         };
         let p = plan(&s, &ifaces());
-        assert_eq!(p.artnet, Some(Ipv4Addr::new(2, 0, 0, 10)));
+        assert_eq!(p.artnet, [Ipv4Addr::new(2, 0, 0, 10).into()]);
         assert_eq!(p.sacn, Some(None), "sACN via multicast");
+    }
+
+    #[test]
+    fn elke_node_krijgt_een_eigen_uitgang() {
+        let node = |last, universes| ArtNetNode { ip: Ipv4Addr::new(127, 0, 0, last), universes };
+        let s = NetworkSettings {
+            artnet_nodes: vec![node(2, vec![]), node(3, vec![2]), node(2, vec![4])],
+            ..Default::default()
+        };
+        let mut p = plan(&s, &ifaces());
+        assert_eq!(p.artnet, [node(2, vec![]), node(3, vec![2])]);
+        assert_eq!(p.warnings.len(), 1, "dubbele node wordt gemeld");
+        let names: Vec<String> = build_outputs(&mut p, 100).iter().map(|o| o.name()).collect();
+        assert_eq!(names, ["Art-Net naar 127.0.0.2", "Art-Net naar 127.0.0.3"]);
     }
 
     #[test]
@@ -198,7 +225,7 @@ mod tests {
             NetworkSettings { interface: Some(Ipv4Addr::new(10, 0, 0, 5)), ..Default::default() };
         let p = plan(&s, &ifaces());
         assert_eq!(p.bind, None);
-        assert_eq!(p.artnet, Some(Ipv4Addr::BROADCAST));
+        assert_eq!(p.artnet, [Ipv4Addr::BROADCAST.into()]);
         assert_eq!(p.warnings.len(), 1);
         assert!(p.warnings[0].contains("10.0.0.5"));
     }
@@ -207,7 +234,7 @@ mod tests {
     fn alles_uit_geeft_een_waarschuwing() {
         let s = NetworkSettings { artnet: false, ..Default::default() };
         let p = plan(&s, &ifaces());
-        assert_eq!(p.artnet, None);
+        assert_eq!(p.artnet, []);
         assert_eq!(p.sacn, None);
         assert_eq!(p.warnings.len(), 1);
     }

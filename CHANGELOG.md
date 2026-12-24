@@ -24,6 +24,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   in Sterklicht inlezen.
 - **Aantal universes** instellen in Beheer › Netwerk, tot 16. Een show of
   lichtplan met meer universes zet ze er zelf bij.
+- **Art-Net rechtstreeks naar meerdere nodes** (unicast), per node met alle of
+  alleen gekozen universes. Betrouwbaarder dan broadcast, vooral via wifi. Je
+  nodes laat je zoeken of vul je zelf in, bij Uitgangen instellen in Beheer ›
+  Netwerk. Broadcast blijft gewoon een keuze.
 - **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen
   Nederlands en English. Alle schermen, tablets en meldingen gaan meteen mee,
   zonder dat het licht verandert.

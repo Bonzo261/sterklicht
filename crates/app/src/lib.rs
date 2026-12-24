@@ -58,8 +58,9 @@ pub struct Args {
     pub universes: Option<u16>,
 
     /// Art-Net naar dit adres: het IP van je node, of een broadcast-adres
-    #[arg(long, value_name = "IP")]
-    pub artnet: Option<Ipv4Addr>,
+    /// (meerdere nodes: met komma's ertussen)
+    #[arg(long, value_name = "IP", value_delimiter = ',')]
+    pub artnet: Vec<Ipv4Addr>,
 
     /// Geen Art-Net versturen
     #[arg(long)]
@@ -119,9 +120,9 @@ impl Args {
         if let Some(ip) = self.interface {
             s.interface = Some(ip);
         }
-        if let Some(ip) = self.artnet {
+        if !self.artnet.is_empty() {
             s.artnet = true;
-            s.artnet_target = Some(ip);
+            s.artnet_nodes = self.artnet.iter().map(|ip| (*ip).into()).collect();
         }
         if self.no_artnet {
             s.artnet = false;

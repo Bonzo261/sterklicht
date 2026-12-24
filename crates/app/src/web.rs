@@ -1428,13 +1428,13 @@ fn network_msg(state: &AppState) -> ServerMsg {
 }
 
 /// Waar een ArtPoll heen gaat: de broadcast van elke netwerkkaart, de
-/// algemene broadcast en (als die is ingesteld) de vaste Art-Net-node.
+/// algemene broadcast en de ingestelde Art-Net-nodes.
 fn discover_targets(state: &AppState) -> Vec<std::net::Ipv4Addr> {
     let mut out: Vec<std::net::Ipv4Addr> =
         network::list_interfaces().into_iter().filter_map(|i| i.broadcast).collect();
     out.push(std::net::Ipv4Addr::BROADCAST);
-    if let Some(t) = state.net.settings.lock().ok().and_then(|s| s.network.artnet_target) {
-        out.push(t);
+    if let Ok(s) = state.net.settings.lock() {
+        out.extend(s.network.artnet_nodes.iter().map(|n| n.ip));
     }
     out.sort();
     out.dedup();
@@ -2519,18 +2519,16 @@ mod tests {
         let path = dir.join("instellingen.json");
         let s = state_with_path(Some(path.clone()));
         let msg: ClientMsg = serde_json::from_str(
-            r#"{"type":"network","settings":{"interface":null,"artnet":true,"artnet_target":"127.0.0.1","sacn":false,"sacn_target":null}}"#,
+            r#"{"type":"network","settings":{"interface":null,"artnet":true,"artnet_nodes":[{"ip":"127.0.0.1"},{"ip":"127.0.0.2","universes":[2]}],"sacn":false,"sacn_target":null}}"#,
         )
         .unwrap();
         let reply = to_json(&apply(&s, msg).unwrap()[0]);
-        assert!(reply.contains(r#""artnet_target":"127.0.0.1""#), "{reply}");
+        assert!(reply.contains(r#"{"ip":"127.0.0.2","universes":[2]}"#), "{reply}");
         let pending = s.net.outputs.lock().unwrap().take().expect("nieuwe uitgangen klaargezet");
-        assert_eq!(pending.len(), 1);
+        assert_eq!(pending.len(), 2);
         assert_eq!(pending[0].name(), "Art-Net naar 127.0.0.1");
-        assert_eq!(
-            settings::load(&path).network.artnet_target,
-            Some(std::net::Ipv4Addr::LOCALHOST)
-        );
+        assert_eq!(pending[1].name(), "Art-Net naar 127.0.0.2");
+        assert_eq!(settings::load(&path).network.artnet_nodes.len(), 2);
         let _ = std::fs::remove_dir_all(dir);
     }
 

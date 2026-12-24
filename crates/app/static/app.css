@@ -232,6 +232,9 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--b
   padding: 24px; width: min(560px, 92vw); }
 #netdlg { width: min(680px, 94vw); max-height: 92vh; overflow-y: auto; }
 .usbrow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 92px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.artrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+dialog .artrow input[type=text] { width: 100%; min-width: 0; }
+#artbox { margin-top: 8px; }
 .osnetport { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; }
 .osnetport + .osnetport { border-top: 1px solid var(--line); }
 .osnethead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
