@@ -1079,8 +1079,10 @@ meteen op de tekening.
 De **demoshow** laat zien wat Sterklicht allemaal kan. Kies **Demoshow** op het
 welkomstscherm of **Beheer** › **Showbestand** › **Demoshow laden**; de huidige
 show gaat eerst in een back-up. Je ziet een concertpodium van 14 x 9 m met een
-band, spots, washes, pars aan twee torens, een hazer en een ledwand van 8 strips
-met elk 32 pixels. Alles past in 2 universes.
+band en 59 lampen: spots en washes aan de trekken, spots op de vloer die omhoog
+waaieren, een ring van ledpars boven de band, pars aan twee torens, blinders, een
+hazer en een ledwand van 8 strips met elk 32 pixels. Hij gebruikt 3 universes;
+staat Sterklicht op minder, dan komen die er vanzelf bij.
 
 Open **Toneel**, zet **Live licht** aan of kies **3D**, en druk GO:
 
@@ -1099,6 +1101,8 @@ Open **Toneel**, zet **Live licht** aan of kies **3D**, en druk GO:
 - **Faders:** een gewone submaster (Front), een groepsmaster (Ledwand), een
   cuelijst-fader (Sfeer) en faders met een beeld of effect erop.
 - **Macro's:** Blinder, Rook en zwaaien, Halve snelheid en Pauze.
+- **Lichtplan:** sla het plan op Patch op met **Lichtplan opslaan (MVR)** om te
+  zien hoe het in je tekenprogramma aankomt.
 - **Richten:** kies in 3D de groep Spots, zet **Richten** aan en tik op iemand
   van de band.
 
