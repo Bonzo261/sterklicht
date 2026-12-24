@@ -504,6 +504,13 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 9. Druk op **Lichtplan opslaan (MVR)** en lees dat bestand in een nieuwe show in: aantal, nummers, adressen en plekken zijn gelijk.
 10. Heb je grandMA3 onPC (gratis), Capture of Vectorworks: open het `.mvr`-bestand daarin. Staan de lampen goed, en herkent het programma de profielen?
 
+## Test voor profielen delen
+
+1. Maak bij **Patch › Profielen** een armatuur met **Eigen armatuur maken…**. Erachter staat **Delen…**; bij een profiel uit de bibliotheek of van een fabrikant niet.
+2. Druk op **Delen…** en **Doorgaan**, in het programmavenster. Onderin staat waar het zip-bestand staat, en je gewone browser opent het formulier op GitHub met de naam van de lamp erin.
+3. Sleep het zip-bestand in het vak Profiel: GitHub neemt het aan. Je hoeft het niet te versturen.
+4. Lees het zip-bestand in een nieuwe show in met **Profiel inlezen (GDTF, OFL)…**: het profiel staat klaar bij Armaturen toevoegen.
+
 ## Test voor het aantal universes
 
 1. Zet in **Beheer › Netwerk › Uitgangen instellen…** het aantal universes op 4. Op Kanalen en bij het patchen kun je nu tot universe 4 kiezen.

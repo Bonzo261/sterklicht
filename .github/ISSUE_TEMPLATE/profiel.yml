@@ -1,0 +1,49 @@
+name: Lampprofiel insturen
+description: Een profiel dat je zelf in Sterklicht hebt gemaakt, voor op de website.
+title: "Profiel: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Druk in Sterklicht op **Patch** › **Profielen** achter je profiel op **Delen…**. Dan staat er een zip-bestand in je map Downloads. Uitleg: https://bonzo261.github.io/sterklicht/profielen.html
+  - type: input
+    id: lamp
+    attributes:
+      label: Merk en type van de lamp
+      placeholder: bijv. Showtec Compact Par 7 Q4
+    validations:
+      required: true
+  - type: textarea
+    id: profiel
+    attributes:
+      label: Profiel
+      description: Sleep het zip-bestand in dit vak.
+    validations:
+      required: true
+  - type: dropdown
+    id: getest
+    attributes:
+      label: Heb je het profiel op de echte lamp getest?
+      options:
+        - Ja, alle modi in het profiel
+        - Ja, maar niet alle modi
+        - Nog niet
+    validations:
+      required: true
+  - type: input
+    id: door
+    attributes:
+      label: Naam voor op de website
+      description: Zo staat er bij wie het profiel heeft gemaakt. Leeg laten mag.
+  - type: textarea
+    id: opmerkingen
+    attributes:
+      label: Goed om te weten
+      description: Bijvoorbeeld een link naar de handleiding van de lamp, of welke modi je niet hebt getest.
+  - type: checkboxes
+    id: akkoord
+    attributes:
+      label: Vrij te gebruiken
+      options:
+        - label: Ik heb dit profiel zelf gemaakt en iedereen mag het vrij gebruiken, aanpassen en verspreiden ([CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.nl)).
+          required: true

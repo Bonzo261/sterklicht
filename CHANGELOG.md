@@ -19,6 +19,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   je lichtplan aan een tekenprogramma. Op Patch, bij Profielen. In het
   programmavenster zie je onderin waar een bestand is opgeslagen, ook bij het
   downloaden van je show.
+- **Profielen delen**: met **Delen…** bij Profielen op Patch stuur je een
+  zelfgemaakt lampprofiel in voor de website. Daar kan iedereen het downloaden en
+  in Sterklicht inlezen.
 - **Aantal universes** instellen in Beheer › Netwerk, tot 16. Een show of
   lichtplan met meer universes zet ze er zelf bij.
 - **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen

@@ -23,6 +23,13 @@ module.exports = {
     zoeken: "Zoeken in de handleiding", zoekvoorbeeld: "bijv. blackout", inhoud: "Hoofdstukken", meer: "Meer",
     oppagina: "Op deze pagina", bladeren: "Bladeren", vorige: "Vorige", volgende: "Volgende",
     schermbeeld: "Het scherm Programmeren van Sterklicht",
+    profielen: {
+      leeg: "Er zijn nog geen profielen ingestuurd. Dat van jou kan het eerste zijn.",
+      let: `Staat er "Nog niet getest", dan is het profiel alleen met de handleiding van de lamp gemaakt. Probeer het dus eerst uit.`,
+      kop: ["Lamp", "Op de echte lamp", "Profiel"], getest: "Getest", ongetest: "Nog niet getest", download: "Downloaden",
+      modus: (m) => (/^\d+-kanaals$/.test(m.naam) ? m.naam : `${m.naam} (${m.kanalen} kanalen)`),
+      modi: (l) => `${l.length === 1 ? "Modus" : "Modi"}: ${l.join(", ")}`, door: (n) => `Gemaakt door ${n}`,
+    },
   },
   en: {
     map: "en/", paginas: "paginas/en", boek: "manual", bron: "manual.en.md", hoofdstukken: "./hoofdstukken.en.js",
@@ -44,6 +51,13 @@ module.exports = {
     zoeken: "Search the manual", zoekvoorbeeld: "e.g. blackout", inhoud: "Chapters", meer: "More",
     oppagina: "On this page", bladeren: "Previous and next", vorige: "Previous", volgende: "Next",
     schermbeeld: "The Programming screen in Sterklicht",
+    profielen: {
+      leeg: "No profiles have been submitted yet. Yours could be the first.",
+      let: `"Not tested yet" means that the profile was made from the fixture's manual only, so try it out first.`,
+      kop: ["Fixture", "On the real fixture", "Profile"], getest: "Tested", ongetest: "Not tested yet", download: "Download",
+      modus: (m) => (/^\d+-(kanaals|channel)$/.test(m.naam) ? m.naam.replace("-kanaals", "-channel") : `${m.naam} (${m.kanalen} channels)`),
+      modi: (l) => `${l.length === 1 ? "Mode" : "Modes"}: ${l.join(", ")}`, door: (n) => `Made by ${n}`,
+    },
     // Zolang het programma zelf nog Nederlands is (na deze versie komt Engels erin).
     programmaNa: "0.8.0",
     nederlands: `Sterklicht itself is still in Dutch. The next version lets you switch it to English.`,

@@ -326,6 +326,14 @@ as `Open=0, Strobe=128`; these appear as buttons when programming. A fixture can
 have several modes. With **Edit** you change a profile later (an imported OFL
 or GDTF profile too), with **Copy** you make a variant of it.
 
+**Sharing profiles.** [The website](https://bonzo261.github.io/sterklicht/en/profiles.html)
+has profiles made by others. You import them with **Import profile (GDTF,
+OFL)…**. If you made a fixture yourself, press **Share…** under **Profiles**.
+Sterklicht saves the profile as a zip file and opens the form for submitting it
+in your browser. You need a free GitHub account for that. The profile only
+appears on the website after it has been checked. To give it to just one person,
+save it with **GDTF** and send them that file.
+
 With **Print patch list** you make a list to take on stage: for each fixture the
 number, name, type, mode, address (from and to) and the setting of the DIP
 switches (switch 1 = 1, 2 = 2, 3 = 4, … 9 = 256). Choose the order: by number, by

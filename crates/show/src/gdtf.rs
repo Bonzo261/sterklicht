@@ -21,6 +21,8 @@ use crate::ofl::unique_names;
 
 /// Hoeveel een XML-bestand uitgepakt mag zijn (beveiliging tegen rare bestanden).
 const MAX_XML: u64 = 64 * 1024 * 1024;
+/// Hoeveel een `.gdtf` in een zip uitgepakt mag zijn (er zitten 3D-modellen in).
+const MAX_INNER: u64 = 300 * 1024 * 1024;
 /// Zo diep en zo veel onderdelen volgen we (tegen verwijzingen in een kringetje).
 const MAX_DEPTH: usize = 24;
 const MAX_PARTS: usize = 5000;
@@ -38,9 +40,28 @@ pub struct Gdtf {
     pub placeholder: bool,
 }
 
-/// Lees een `.gdtf`-bestand.
+/// Lees een `.gdtf`-bestand, of een zip met één zo'n bestand erin (zo wordt een
+/// profiel ingestuurd, zie [`crate::gdtf_write::write_zip`]).
 pub fn parse(bytes: &[u8]) -> Result<Gdtf, String> {
-    parse_xml(&unzip_xml(bytes, "description.xml")?)
+    match inner_gdtf(bytes) {
+        Some(inner) => parse_xml(&unzip_xml(&inner, "description.xml")?),
+        None => parse_xml(&unzip_xml(bytes, "description.xml")?),
+    }
+}
+
+/// Het enige `.gdtf`-bestand in een zip die zelf geen profiel is.
+fn inner_gdtf(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    if zip.file_names().any(|n| n.eq_ignore_ascii_case("description.xml")) {
+        return None;
+    }
+    let is_gdtf = |n: &str| n.to_lowercase().ends_with(".gdtf") && !n.starts_with("__MACOSX/");
+    let found: Vec<usize> =
+        (0..zip.len()).filter(|i| zip.name_for_index(*i).is_some_and(is_gdtf)).collect();
+    let [index] = found[..] else { return None };
+    let mut data = Vec::new();
+    zip.by_index(index).ok()?.take(MAX_INNER + 1).read_to_end(&mut data).ok()?;
+    (data.len() as u64 <= MAX_INNER).then_some(data)
 }
 
 /// Haalt een XML-bestand uit een zip.

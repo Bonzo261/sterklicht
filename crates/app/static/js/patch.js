@@ -212,10 +212,26 @@ function renderTypes() {
       el("button", { type: "button", onclick: () => editType(t.key) }, tx("Bewerken")),
       el("button", { type: "button", onclick: () => copyType(t.key) }, tx("Kopie")),
       el("a", { class: "btn", href: "/gdtf?key=" + encodeURIComponent(t.key), download: "", title: tx("Opslaan als GDTF-bestand, om te delen of in andere lichtsoftware te openen") }, "GDTF"),
+      // Alleen wat je zelf hebt gemaakt: de rest is van de fabrikant of staat al in de bibliotheek.
+      t.key.startsWith("eigen/") ? el("button", { type: "button", title: tx("Insturen voor de website van Sterklicht, zodat anderen het kunnen gebruiken"), onclick: () => shareType(t) }, tx("Delen…", "profiel")) : null,
       used.has(t.key) ? el("span", { class: "muted small" }, tx("in gebruik"))
         : el("button", { type: "button", class: "danger", onclick: () => cmd("remove_type", { key: t.key }) }, tx("Weg"))));
   }
   if (!ul.children.length) ul.append(el("li", { class: "muted small" }, tx("Nog geen eigen profielen. Ingebouwd: dimmer, LED RGB, RGBW en dimmer + RGB. Lees een profiel in (GDTF of OFL) of maak er zelf een.")));
+}
+
+/** Een eigen profiel insturen voor de website: zip opslaan en het formulier op GitHub openen. */
+async function shareType(t) {
+  const [form, site] = LANG === "en" ? ["profile.yml", "bonzo261.github.io/sterklicht/en/profiles.html"] : ["profiel.yml", "bonzo261.github.io/sterklicht/profielen.html"];
+  const name = t.manufacturer + " " + t.name;
+  if (!await ask(tx`"${name}" delen`, [
+    { text: tx("Anderen kunnen je profiel dan downloaden op de website van Sterklicht. Je stuurt het zelf in op GitHub (een gratis account is nodig) en het wordt eerst nagekeken.") },
+    { text: tx("Met Doorgaan wordt het profiel als zip-bestand opgeslagen en opent het formulier in je browser. Sleep het zip-bestand daar in het vak Profiel.") },
+    { text: tx`Geen internet op deze computer? Neem het zip-bestand mee naar een andere computer. De uitleg staat op ${site}` },
+  ], tx("Doorgaan"))) return;
+  const save = el("a", { href: "/gdtf?zip=true&key=" + encodeURIComponent(t.key), download: "" });
+  document.body.append(save); save.click(); save.remove();
+  window.open("https://github.com/Bonzo261/sterklicht/issues/new?" + new URLSearchParams({ template: form, title: tx`Profiel: ${name}`, lamp: name }), "_blank", "noopener");
 }
 
 on("hello", () => { fillUniverses(); autoFill(); });
@@ -287,7 +303,7 @@ function readFile(file) {
 $("ofl-file").onchange = async (e) => {
   for (const f of e.target.files) {
     try {
-      if (!/\.gdtf$/i.test(f.name)) { cmd("import_ofl", { filename: f.name, text: await readFile(f) }); continue; }
+      if (!/\.(gdtf|zip)$/i.test(f.name)) { cmd("import_ofl", { filename: f.name, text: await readFile(f) }); continue; }
       const r = await fetch("/gdtf", { method: "POST", body: f });
       const text = await r.text();
       if (!r.ok) throw text;

@@ -1346,6 +1346,9 @@ fn attachment(kind: &str, file: &str, data: Vec<u8>) -> axum::response::Response
 #[derive(Deserialize)]
 struct TypeQuery {
     key: String,
+    /// In een zip, om in te sturen voor de website.
+    #[serde(default)]
+    zip: bool,
 }
 
 /// Een profiel uit de show als GDTF-bestand.
@@ -1358,8 +1361,15 @@ async fn gdtf_download(
         let e = tr("dit profiel staat niet in de show", "this profile is not in the show");
         return Err((axum::http::StatusCode::NOT_FOUND, e.into()));
     };
-    let file = sterklicht_show::gdtf_write::file_name(&t);
-    let data = in_background(move || sterklicht_show::gdtf_write::write(&t)).await?;
+    let mut file = sterklicht_show::gdtf_write::file_name(&t);
+    if q.zip {
+        file = file.replace(".gdtf", ".zip");
+    }
+    let data = in_background(move || match q.zip {
+        true => sterklicht_show::gdtf_write::write_zip(&t),
+        false => sterklicht_show::gdtf_write::write(&t),
+    })
+    .await?;
     Ok(attachment("application/octet-stream", &file, data))
 }
 
@@ -2461,13 +2471,16 @@ mod tests {
     async fn profiel_en_lichtplan_opslaan() {
         let s = state();
         let plan = || plan_download(State(s.clone()));
-        let kind = |key: &str| {
-            let q = TypeQuery { key: key.into() };
+        let kind = |key: &str, zip: bool| {
+            let q = TypeQuery { key: key.into(), zip };
             gdtf_download(State(s.clone()), axum::extract::Query(q))
         };
         // Zonder lampen valt er niets op te slaan.
         assert_eq!(plan().await.unwrap_err().0, axum::http::StatusCode::BAD_REQUEST);
-        assert_eq!(kind("bestaat/niet").await.unwrap_err().0, axum::http::StatusCode::NOT_FOUND);
+        assert_eq!(
+            kind("bestaat/niet", false).await.unwrap_err().0,
+            axum::http::StatusCode::NOT_FOUND
+        );
         let key = {
             let mut core = s.show.lock();
             core.show = crate::demoshow::build(&|k| {
@@ -2487,9 +2500,11 @@ mod tests {
             "attachment; filename=\"Premi_re 1.mvr\"; filename*=UTF-8''Premi%C3%A8re%201.mvr"
         );
         sterklicht_show::mvr::parse(&data).unwrap();
-        let (name, data) = read(kind(&key).await.unwrap()).await;
-        assert!(name.contains(".gdtf"), "{name}");
-        sterklicht_show::gdtf::parse(&data).unwrap();
+        for (zip, end) in [(false, ".gdtf\""), (true, ".zip\"")] {
+            let (name, data) = read(kind(&key, zip).await.unwrap()).await;
+            assert!(name.contains(end), "{name}");
+            sterklicht_show::gdtf::parse(&data).unwrap();
+        }
     }
 
     #[test]

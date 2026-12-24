@@ -12,6 +12,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { marked } = require("marked");
 const TALEN = require("./talen.js");
+const PROFIELEN = require("./profielen.js")();
 
 const HIER = __dirname;
 const UIT = path.join(HIER, "uit");
@@ -267,6 +268,22 @@ fs.mkdirSync(UIT);
 for (const m of ["img", "lettertypen"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
 for (const f of ["stijl.css", "toneel.js", "zoek.js"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
 
+// De ingestuurde profielen, onder een naam die in elke link werkt.
+fs.mkdirSync(path.join(UIT, "profielen"));
+for (const p of PROFIELEN) {
+  p.link = `profielen/${slug(p.merk + " " + p.naam)}.gdtf`;
+  if (fs.existsSync(path.join(UIT, p.link))) throw new Error(`Twee profielen heten ${p.link}`);
+  fs.copyFileSync(p.bron, path.join(UIT, p.link));
+}
+/** De tabel op de pagina met profielen. */
+function profielen(T, diep) {
+  const P = T.profielen;
+  if (!PROFIELEN.length) return `<p class="noot">${P.leeg}</p>`;
+  return `<div class="scroll"><table class="apparaat"><thead><tr>${P.kop.map((k) => `<th>${k}</th>`).join("")}</tr></thead><tbody>${PROFIELEN.map((p) =>
+    `<tr><th scope="row">${esc(p.merk)} ${esc(p.naam)}</th><td><span class="staat ${p.getest ? "ja" : "nee"}">${p.getest ? P.getest : P.ongetest}</span></td><td><a href="${diep}${p.link}" download="${esc(p.bestand)}">${P.download}</a><br>${P.modi(p.modi.map((m) => esc(P.modus(m))))}${p.door ? `<br>${P.door(esc(p.door))}` : ""}</td></tr>`).join("")}</tbody></table></div>
+<p>${P.let}</p>`;
+}
+
 /** De losse pagina's van een taal. Eerste regels: "titel: …", "uitleg: …" en eventueel "klas:" en "script:", dan een lege regel. */
 const losse = (taal) => fs.readdirSync(path.join(HIER, TALEN[taal].paginas)).filter((f) => f.endsWith(".html")).map((f) => {
   const [kop, ...rest] = lees(`${TALEN[taal].paginas}/${f}`).split("\n\n");
@@ -283,7 +300,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);

@@ -1,0 +1,49 @@
+name: Submit a fixture profile
+description: A profile you made yourself in Sterklicht, for the website.
+title: "Profile: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        In Sterklicht, press **Share…** next to your profile under **Patch** › **Profiles**. That puts a zip file in your Downloads folder. Instructions: https://bonzo261.github.io/sterklicht/en/profiles.html
+  - type: input
+    id: lamp
+    attributes:
+      label: Make and model of the fixture
+      placeholder: e.g. Showtec Compact Par 7 Q4
+    validations:
+      required: true
+  - type: textarea
+    id: profiel
+    attributes:
+      label: Profile
+      description: Drag the zip file into this box.
+    validations:
+      required: true
+  - type: dropdown
+    id: getest
+    attributes:
+      label: Have you tested the profile on the real fixture?
+      options:
+        - Yes, all modes in the profile
+        - Yes, but not all modes
+        - Not yet
+    validations:
+      required: true
+  - type: input
+    id: door
+    attributes:
+      label: Name to show on the website
+      description: This shows who made the profile. You can leave it empty.
+  - type: textarea
+    id: opmerkingen
+    attributes:
+      label: Good to know
+      description: For example a link to the fixture's manual, or which modes you have not tested.
+  - type: checkboxes
+    id: akkoord
+    attributes:
+      label: Free to use
+      options:
+        - label: I made this profile myself and anyone may freely use, change and distribute it ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)).
+          required: true

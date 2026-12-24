@@ -13,7 +13,7 @@ use sterklicht_lang::tr;
 
 use clap::Parser;
 use sterklicht::{start, sterklicht_running, Args, Running};
-use tauri::webview::{DownloadEvent, PageLoadEvent};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
@@ -177,6 +177,20 @@ fn main() {
                         let _ = w.eval(format!("savedFile({path})"));
                     }
                     true
+                })
+                // Een link naar buiten (de website, GitHub) hoort in de gewone
+                // browser. Op Sterklicht OS is die er niet.
+                .on_new_window(|url, _| {
+                    let own = matches!(url.host_str(), Some("127.0.0.1" | "localhost"));
+                    if own || !matches!(url.scheme(), "http" | "https") {
+                        return NewWindowResponse::Allow;
+                    }
+                    if sterklicht::update::os_version().is_none() {
+                        if let Err(e) = webbrowser::open(url.as_str()) {
+                            log::error!("Browser openen lukt niet: {e}");
+                        }
+                    }
+                    NewWindowResponse::Deny
                 })
                 .build()?;
             // Hulp bij problemen: STERKLICHT_DEVTOOLS=1 opent de webinspecteur.
