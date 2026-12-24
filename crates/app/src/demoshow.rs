@@ -3,7 +3,7 @@
 //! op de maat, een lichtshow op tijdcode, macro's, rook en alle soorten faders.
 //!
 //! Anders dan de testshow (klein, om snel lampen te proberen) is deze bedoeld
-//! om te bekijken. Hij past in de standaard 2 universes. De beelden komen uit
+//! om te bekijken. Hij gebruikt 3 universes. De beelden komen uit
 //! `tools/demobeelden.py`.
 
 use serde_json::{json, Value as Json};
@@ -26,6 +26,12 @@ const STRIPS: [u32; 8] = [51, 52, 53, 54, 55, 56, 57, 58];
 
 /// Shutter van de washes open: 0–3 is open, vanaf 4 knippert hij.
 const OPEN: u16 = 2 * 257;
+
+/// Spots op de vloer achter de band, met de kop omhoog.
+const FLOOR: [u32; 8] = [61, 62, 63, 64, 65, 66, 67, 68];
+/// Een ring van ledpars boven de band.
+const RING: [u32; 12] = [71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
+const BLINDERS: [u32; 4] = [91, 92, 93, 94];
 
 /// Kleurpresets.
 const WHITE: u32 = 1;
@@ -59,23 +65,24 @@ fn slot(v8: u16) -> u16 {
     (v8 + 4) * 257
 }
 
-/// Pan en tilt (16 bits) waarmee een hangende moving head op `from` naar `to`
-/// schijnt. Zelfde rekenwerk als `aimAt` in `static/js/view3d.js`.
-fn aim(from: [f64; 3], to: [f64; 3], pan_range: f64, tilt_range: f64) -> (u16, u16) {
+/// Pan en tilt (16 bits) waarmee een moving head op `from` naar `to` schijnt;
+/// `standing` als hij op de vloer staat in plaats van hangt. Zelfde rekenwerk als `aimAt` in `static/js/view3d.js`.
+fn aim(from: [f64; 3], to: [f64; 3], standing: bool, range: (f64, f64)) -> (u16, u16) {
     let [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     let length = (dx * dx + dy * dy + dz * dz).sqrt();
-    let tilt = (-dz / length).clamp(-1.0, 1.0).acos().to_degrees();
-    let pan = dx.atan2(-dy).to_degrees();
+    let up = if standing { -1.0 } else { 1.0 };
+    let tilt = (-dz * up / length).clamp(-1.0, 1.0).acos().to_degrees();
+    let pan = up * dx.atan2(-dy).to_degrees();
     // Naar achteren wijzen kan ook met een omgekeerde tilt: dan hoeft pan minder ver.
     let (pan, tilt) =
         if pan.abs() > 90.0 { (pan - 180.0 * pan.signum(), -tilt) } else { (pan, tilt) };
     let raw = |v: f64, range: f64| pct(((v / range + 0.5) * 100.0).clamp(0.0, 100.0));
-    (raw(pan, pan_range), raw(tilt, tilt_range))
+    (raw(pan, range.0), raw(tilt, range.1))
 }
 
 /// Bouwt de demoshow. `fixture` haalt een profiel uit de bibliotheek.
 pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Show, String> {
-    let c = ShowControl::new(Show::default(), None, 2);
+    let c = ShowControl::new(Show::default(), None, 3);
     let run = |v: Json| -> Result<(), String> {
         let text = v.to_string();
         let cmd: ShowCmd =
@@ -111,6 +118,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     patch(51, 3, tr("Ledwand", "LED wall"), "strip/32-grb-600", "96-kanaals", (1, 201))?;
     patch(54, 5, tr("Ledwand", "LED wall"), "strip/32-grb-600", "96-kanaals", (2, 1))?;
 
+    patch(61, 8, tr("Vloerspot", "Floor spot"), SPOT, "11-channel", (3, 1))?;
+    patch(71, 12, "Ring", "sterklicht/rgbw", "4-kanaals", (3, 89))?;
+    patch(91, 4, "Blinder", "sterklicht/dimmer", "1-kanaals", (3, 137))?;
+
     // Toneel van 14 x 9 m met een zaalbrug, twee trekken en twee torens.
     run(json!({"op": "stage_size", "width": 14, "depth": 9, "audience": 8, "wings": 3}))?;
     let rig = |name: &str, kind: &str, from: [f64; 2], to: [f64; 2], height: f64| {
@@ -135,8 +146,23 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
             let at = [1.5 + i as f64 * 2.2, y, 7.0];
             place(*n, at, 0.0, None, Some(on))?;
             // De kop hangt een eindje onder de trek.
-            heads.push((*n, i, [at[0], at[1], at[2] - 0.45], range));
+            heads.push((*n, i, [at[0], at[1], at[2] - 0.45], false, range));
         }
+    }
+    for (i, n) in FLOOR.iter().enumerate() {
+        let at = [0.9 + i as f64 * 12.2 / 7.0, 5.35, 0.1];
+        place(*n, at, 0.0, None, None)?;
+        heads.push((*n, i, [at[0], at[1], at[2] + 0.45], true, ranges[0]));
+    }
+    // De ring schijnt schuin naar buiten, als een kroonluchter.
+    for (i, n) in RING.iter().enumerate() {
+        let turn = i as f64 * 30.0;
+        let (sin, cos) = turn.to_radians().sin_cos();
+        let at = [7.0 + 1.4 * sin, 3.1 - 1.4 * cos, 5.8];
+        place(*n, at, turn, Some(25.0), None)?;
+    }
+    for (i, n) in BLINDERS.iter().enumerate() {
+        place(*n, [[2.6, 4.8, 9.2, 11.4][i], 1.5, 7.0], 0.0, Some(60.0), Some(2))?;
     }
     // Vier pars per toren, naar het midden.
     for (i, n) in PARS.iter().enumerate() {
@@ -187,9 +213,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
 
     // Groepen.
     let join = |lists: &[&[u32]]| -> Vec<u32> { lists.concat() };
-    let movers = join(&[&SPOTS, &WASHES]);
-    let color = join(&[&SPOTS, &WASHES, &PARS, &STRIPS]);
-    let mix = join(&[&WASHES, &PARS, &STRIPS]);
+    let movers = join(&[&SPOTS, &WASHES, &FLOOR]);
+    let color = join(&[&SPOTS, &WASHES, &PARS, &STRIPS, &FLOOR, &RING]);
+    let mix = join(&[&WASHES, &PARS, &STRIPS, &RING]);
     let group = |id: u32, name: &str, list: &[u32]| -> Result<(), String> {
         sel(list)?;
         run(json!({"op": "store_group", "id": id, "name": name}))
@@ -201,6 +227,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     group(5, tr("Ledwand", "LED wall"), &STRIPS)?;
     group(6, "Moving heads", &movers)?;
     group(7, tr("Alle kleur", "All colour"), &color)?;
+    group(8, tr("Vloerspots", "Floor spots"), &FLOOR)?;
+    group(9, "Ring", &RING)?;
+    group(10, "Blinders", &BLINDERS)?;
     clear()?;
 
     // Kleurpresets: de spots pakken het vak van het wiel, de rest mengt.
@@ -221,19 +250,22 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         set("red", pct(r))?;
         set("green", pct(g))?;
         set("blue", pct(b))?;
-        sel(&join(&[&WASHES, &PARS]))?;
+        sel(&join(&[&WASHES, &PARS, &RING]))?;
         set("white", if id == WHITE { pct(100.0) } else { 0 })?;
-        sel(&SPOTS)?;
+        sel(&join(&[&SPOTS, &FLOOR]))?;
         set("color_wheel", slot(wheel))?;
         sel(&color)?;
         preset(id, name, "color")?;
     }
-    // Positiepresets: elke moving head gericht op een punt, zoals met Richten in 3D.
-    let point = |id: u32, name: &str, to: &dyn Fn(usize) -> [f64; 3]| -> Result<(), String> {
+    // Positiepresets: elke moving head gericht op een punt, zoals met Richten in
+    // 3D. `up` is voor de spots op de vloer.
+    type Points<'a> = &'a dyn Fn(usize) -> [f64; 3];
+    let point = |id: u32, name: &str, to: Points, up: Points| -> Result<(), String> {
         let aims: Vec<Json> = heads
             .iter()
-            .map(|(n, i, from, range)| {
-                let (pan, tilt) = aim(*from, to(*i), range.0, range.1);
+            .map(|(n, i, from, standing, range)| {
+                let target = if *standing { up(*i) } else { to(*i) };
+                let (pan, tilt) = aim(*from, target, *standing, *range);
                 json!({"fixture": n, "pan": pan, "tilt": tilt})
             })
             .collect();
@@ -241,14 +273,20 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
         run(json!({"op": "aim", "aims": aims}))?;
         preset(id, name, "position")
     };
-    point(SINGER, tr("Zanger", "Singer"), &|_| [7.0, 1.4, 1.2])?;
-    point(DRUMMER, "Drummer", &|_| [7.0, 4.4, 1.4])?;
-    point(BAND, "Band", &|i| [[4.2, 2.2, 1.0], [7.0, 1.4, 1.0], [9.8, 2.2, 1.0]][i / 2])?;
-    point(AUDIENCE, tr("Publiek", "Audience"), &|i| [1.0 + i as f64 * 2.4, -5.0, 1.0])?;
-    point(FANNED, tr("Waaier", "Fan-out"), &|i| [-2.0 + i as f64 * 3.6, 0.5, 0.0])?;
+    let singer = |_| [7.0, 1.4, 1.2];
+    let drummer = |_| [7.0, 4.4, 1.4];
+    let band = |i| [[4.2, 2.2, 1.0], [7.0, 1.4, 1.0], [9.8, 2.2, 1.0]][i / 2];
+    let audience = |i| [1.0 + i as f64 * 2.4, -5.0, 1.0];
+    let fanned = |i| [-2.0 + i as f64 * 3.6, 0.5, 0.0];
+    point(SINGER, tr("Zanger", "Singer"), &singer, &singer)?;
+    point(DRUMMER, "Drummer", &drummer, &drummer)?;
+    // Bij Band kruisen de vloerspots elkaar in de ring.
+    point(BAND, "Band", &band, &|_| [7.0, 3.1, 5.8])?;
+    point(AUDIENCE, tr("Publiek", "Audience"), &audience, &|i| [1.0 + i as f64 * 1.7, -5.0, 7.0])?;
+    point(FANNED, tr("Waaier", "Fan-out"), &fanned, &|i| [-6.0 + i as f64 * 26.0 / 7.0, 3.5, 9.0])?;
     // Beam: gobo in of uit, washes open en breed.
     for (id, name, gobo) in [(NO_GOBO, "Open", 0), (GOBO, "Gobo", slot(70))] {
-        sel(&SPOTS)?;
+        sel(&join(&[&SPOTS, &FLOOR]))?;
         set("gobo", gobo)?;
         sel(&WASHES)?;
         set("zoom", pct(10.0))?; // dit profiel loopt van breed (0) naar smal
@@ -296,7 +334,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     let beats = |n: f64| move |e: &mut Effect| e.beats = Some(n);
     // Elke cue begint met alles uit en stopt de effecten van de vorige, zodat
     // je ook midden in de lijst kunt beginnen.
-    let dark = || cmdline("g 7 + g 4 @ 0");
+    let dark = || cmdline("g 7 + g 4 + g 10 @ 0");
     let record = |number: u32, label: &str, fade: f64, more: Json| -> Result<(), String> {
         let number = number.to_string();
         run(json!({"op": "record", "number": number, "mode": "track"}))?;
@@ -317,6 +355,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(2, 25, &[AMBER])?;
     look(5, 60, &[WHITE])?;
     image(&STRIPS, SUNSET, Motion::Left, Some(1.0))?;
+    look(8, 20, &[BLUE, FANNED, NO_GOBO])?;
+    look(9, 35, &[AMBER])?;
     record(
         1,
         tr("Zaal open", "Doors open"),
@@ -332,6 +372,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 40, &[BLUE])?;
     look(5, 30, &[WHITE])?;
     image(&STRIPS, SUNSET, Motion::Still, None)?;
+    look(9, 50, &[AMBER])?;
     record(2, tr("Band komt op", "Band enters"), 4.0, json!({}))?;
 
     // --- Op de maat ---
@@ -341,6 +382,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&STRIPS, "chase", &|e| {
         (e.beats, e.order, e.groups) = (Some(4.0), Order::LeftRight, 16);
     })?;
+    look(8, 90, &[BLUE, FANNED, NO_GOBO])?;
+    look(9, 80, &[CYAN])?;
+    fx(&RING, "chase", &|e| (e.beats, e.groups) = (Some(4.0), 6))?;
     record(
         3,
         "Intro",
@@ -357,6 +401,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 80, &[PURPLE])?;
     fx(&WASHES, "pulse", &beats(4.0))?;
     fx(&STRIPS, "color_wave", &beats(8.0))?;
+    look(8, 60, &[CYAN, BAND, NO_GOBO])?;
+    look(9, 70, &[PURPLE])?;
+    fx(&RING, "pulse", &beats(4.0))?;
     record(4, tr("Couplet", "Verse"), 2.0, json!({}))?;
 
     dark()?;
@@ -369,6 +416,10 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&WASHES, "chase", &|e| (e.beats, e.groups) = (Some(2.0), 2))?;
     fx(&PARS, "hit", &beats(1.0))?;
     image(&STRIPS, FIRE, Motion::Still, None)?;
+    look(8, 100, &[AMBER, FANNED, NO_GOBO])?;
+    look(9, 100, &[AMBER])?;
+    fx(&FLOOR, "tilt_swing", &beats(4.0))?;
+    fx(&RING, "chase", &|e| (e.beats, e.groups) = (Some(2.0), 4))?;
     record(5, tr("Refrein", "Chorus"), 0.5, json!({}))?;
 
     dark()?;
@@ -377,6 +428,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(2, 100, &[WHITE, AUDIENCE])?;
     look(3, 100, &[WHITE])?;
     look(5, 100, &[WHITE])?;
+    look(8, 100, &[WHITE, AUDIENCE, NO_GOBO])?;
+    look(9, 100, &[WHITE])?;
+    look(10, 100, &[])?;
     record(
         6,
         tr("Slotklap", "Final hit"),
@@ -400,6 +454,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 30, &[BLUE])?;
     look(5, 35, &[AMBER])?;
     fx(&STRIPS, "flicker", &|e| e.bpm = 30.0)?;
+    look(9, 15, &[BLUE])?;
     record(
         8,
         tr("Alleen de zanger", "Singer only"),
@@ -414,6 +469,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 50, &[AMBER])?;
     look(5, 80, &[WHITE])?;
     image(&STRIPS, SUNSET, Motion::Still, None)?;
+    look(8, 40, &[AMBER, FANNED, NO_GOBO])?;
+    look(9, 60, &[AMBER])?;
     record(
         9,
         tr("Zon komt op", "Sunrise"),
@@ -428,6 +485,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(1, 0, &[FANNED, GOBO, BLUE])?;
     look(5, 100, &[WHITE])?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
+    look(8, 0, &[BLUE, FANNED, NO_GOBO])?;
     record(
         10,
         tr("Tekst", "Text"),
@@ -441,6 +499,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 60, &[BLUE])?;
     fx(&SPOTS, "tilt_swing", &|e| (e.beats, e.spread) = (Some(8.0), 100.0))?;
     fx(&STRIPS, "pulse", &|e| (e.beats, e.order) = (Some(4.0), Order::InsideOut))?;
+    look(8, 100, &[CYAN, FANNED, NO_GOBO])?;
+    look(9, 50, &[BLUE])?;
+    fx(&FLOOR, "tilt_swing", &|e| (e.beats, e.spread) = (Some(8.0), 100.0))?;
     record(11, tr("Waaier", "Fan-out"), 1.0, json!({"trigger": at(8)}))?;
 
     dark()?;
@@ -448,6 +509,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(2, 80, &[WHITE, BAND])?;
     look(3, 100, &[WHITE])?;
     look(5, 100, &[WHITE])?;
+    look(8, 80, &[WHITE, FANNED, NO_GOBO])?;
+    look(9, 100, &[WHITE])?;
     fx(&mix, "rainbow", &|e| (e.beats, e.order) = (Some(8.0), Order::LeftRight))?;
     record(12, tr("Regenboog", "Rainbow"), 1.0, json!({"trigger": at(16)}))?;
 
@@ -478,6 +541,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     steps(&PARS)?;
     look(5, 50, &[PURPLE])?;
     fx(&STRIPS, "color_switch", &beats(2.0))?;
+    look(8, 70, &[PURPLE, BAND, NO_GOBO])?;
+    look(9, 100, &[CYAN])?;
+    fx(&RING, "chase", &|e| (e.beats, e.groups) = (Some(2.0), 6))?;
     record(13, tr("Stappen", "Steps"), 0.5, json!({"trigger": at(24)}))?;
 
     dark()?;
@@ -487,6 +553,9 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(5, 100, &[WHITE])?;
     fx(&PARS, "flicker", &|_| ())?;
     image(&STRIPS, FIRE, Motion::Still, None)?;
+    look(8, 90, &[RED, BAND, NO_GOBO])?;
+    look(9, 80, &[RED])?;
+    fx(&RING, "flicker", &|_| ())?;
     record(14, tr("Vuur", "Fire"), 1.0, json!({"trigger": at(32)}))?;
 
     dark()?;
@@ -494,6 +563,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(2, 40, &[BLUE, BAND])?;
     look(5, 40, &[CYAN])?;
     fx(&STRIPS, "pulse", &|e| (e.beats, e.order) = (Some(8.0), Order::LeftRight))?;
+    look(8, 50, &[CYAN, BAND, NO_GOBO])?;
+    look(9, 40, &[BLUE])?;
     record(15, tr("Rust", "Calm"), 2.0, json!({"trigger": at(40)}))?;
 
     dark()?;
@@ -507,6 +578,12 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     fx(&PARS, "rainbow", &|e| (e.beats, e.fade) = (Some(4.0), 0.0))?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
     tune(&|e| e.fade = 0.0)?;
+    look(8, 100, &[WHITE, FANNED, NO_GOBO])?;
+    look(9, 100, &[WHITE])?;
+    look(10, 60, &[])?;
+    fx(&FLOOR, "tilt_swing", &|e| (e.beats, e.fade) = (Some(4.0), 0.0))?;
+    fx(&RING, "rainbow", &|e| (e.beats, e.fade) = (Some(4.0), 0.0))?;
+    fx(&BLINDERS, "hit", &|e| (e.beats, e.fade) = (Some(4.0), 0.0))?;
     record(16, tr("Alles tegelijk", "Everything at once"), 0.5, json!({"trigger": at(48)}))?;
 
     dark()?;
@@ -520,6 +597,8 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     look(3, 60, &[AMBER])?;
     look(5, 100, &[WHITE])?;
     image(&STRIPS, TEXT, Motion::Still, None)?;
+    look(8, 60, &[AMBER, FANNED, NO_GOBO])?;
+    look(9, 70, &[AMBER])?;
     record(18, tr("Applaus", "Applause"), 2.0, json!({"scene": tr("Slot", "Finish")}))?;
 
     dark()?;
@@ -546,6 +625,7 @@ pub fn build(fixture: &dyn Fn(&str) -> Result<FixtureType, String>) -> Result<Sh
     run(json!({"op": "sub_group", "id": 2, "group": 5, "name": tr("Ledwand", "LED wall")}))?;
     look(3, 100, &[WHITE])?;
     look(2, 100, &[WHITE, AUDIENCE, NO_GOBO])?;
+    look(10, 100, &[])?;
     sub(3, "Blinder")?;
     run(json!({"op": "sub_list", "id": 4, "name": tr("Sfeer", "Mood")}))?;
     for (label, preset) in
@@ -623,9 +703,9 @@ mod tests {
     fn demoshow_bouwt() {
         let show = demo();
         assert_eq!(show.name, "Demoshow");
-        assert_eq!(show.patch.fixtures.len(), 6 + 6 + 8 + 6 + 1 + 8);
+        assert_eq!(show.patch.fixtures.len(), 6 + 6 + 8 + 6 + 1 + 8 + 8 + 12 + 4);
         assert_eq!(show.stage.places.len(), show.patch.fixtures.len());
-        assert!(show.patch.fixtures.iter().all(|f| f.universe <= 2), "past in 2 universes");
+        assert!(show.patch.fixtures.iter().all(|f| f.universe <= 3), "past in 3 universes");
         assert_eq!((show.stage.positions.len(), show.stage.decor.len()), (5, 8));
         assert_eq!((show.cues.cues.len(), show.submasters.list.len()), (19, 7));
         assert_eq!((show.media.len(), show.macros.list.len()), (3, 4));
@@ -642,7 +722,7 @@ mod tests {
     /// Elke cue geeft licht (behalve de donkere), en de ledwand toont zijn beeld.
     #[test]
     fn demoshow_speelt() {
-        let c = ShowControl::new(demo(), None, 2);
+        let c = ShowControl::new(demo(), None, 3);
         let lit = |number: &str| {
             c.apply(ShowCmd::Goto { number: number.into() }).unwrap();
             let mut core = c.core.lock().unwrap();
@@ -667,10 +747,14 @@ mod tests {
     fn spots_wijzen_naar_het_doel() {
         // Recht vooruit en 45 graden omlaag.
         let mid = pct(50.0);
-        let (pan, tilt) = aim([5.0, 5.0, 4.0], [5.0, 1.0, 0.0], 540.0, 270.0);
+        let (pan, tilt) = aim([5.0, 5.0, 4.0], [5.0, 1.0, 0.0], false, (540.0, 270.0));
         assert_eq!((pan, tilt), (mid, pct(50.0 + 45.0 / 270.0 * 100.0)));
         // Schuin naar achteren: pan blijft klein, tilt klapt om.
-        let (pan, tilt) = aim([5.0, 5.0, 4.0], [6.0, 9.0, 0.0], 540.0, 270.0);
+        let (pan, tilt) = aim([5.0, 5.0, 4.0], [6.0, 9.0, 0.0], false, (540.0, 270.0));
         assert!(pan.abs_diff(mid) < pct(5.0) && tilt < mid);
+        // Op de vloer: recht omhoog is het midden, en pan draait andersom.
+        assert_eq!(aim([5.0, 5.0, 0.0], [5.0, 5.0, 4.0], true, (540.0, 270.0)).1, mid);
+        let (pan, tilt) = aim([5.0, 5.0, 0.0], [6.0, 1.0, 4.0], true, (540.0, 270.0));
+        assert!(pan < mid && tilt > mid);
     }
 }

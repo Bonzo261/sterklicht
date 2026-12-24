@@ -214,12 +214,12 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 
 ## Test voor de demoshow
 
-1. Kies op het welkomstscherm **Demoshow** (of Beheer › Showbestand › **Demoshow laden**): 35 lampen, 19 cues.
+1. Kies op het welkomstscherm **Demoshow** (of Beheer › Showbestand › **Demoshow laden**): 59 lampen, 19 cues, 3 universes.
 2. Open **Toneel** met **Live licht**. Druk GO: over de ledwand schuift een zonsondergang. Bij cue 5 zie je vuur.
-3. Kies **3D** en loop door cue 3 t/m 9. In cue 3 wijzen de spots naar de drummer, in cue 8 twee naar de zanger.
+3. Kies **3D** en loop door cue 3 t/m 9. In cue 3 wijzen de spots aan de trek naar de drummer en waaieren de spots op de vloer omhoog; in cue 5 loopt het licht door de ring; in cue 8 wijzen twee spots naar de zanger.
 4. Druk bij cue 6 op GO: na anderhalve seconde wordt het vanzelf donker (cue 7).
 5. Ga naar **Afspelen**, druk op **Tijdcode** en **Start**: cue 10 t/m 17 starten elke 8 seconden, en eindigen in het donker.
-6. Druk op de macro **Blinder**: washes en pars gaan kort vol aan.
+6. Druk op de macro **Blinder**: washes, pars en blinders gaan kort vol aan.
 7. Trek fader 2 (Ledwand) omlaag: de ledwand dimt in elke cue.
 
 ## Test voor Move in Black

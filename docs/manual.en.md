@@ -1057,9 +1057,10 @@ plan at once.
 
 The **showcase** shows everything Sterklicht can do. Choose **Showcase** on the welcome
 screen or **Settings** › **Show file** › **Load showcase**; the current show goes into a
-backup first. You get a concert stage of 14 x 9 m with a band, spots, washes, pars on two
-towers, a hazer and an LED wall of 8 strips with 32 pixels each. It all fits in 2
-universes.
+backup first. You get a concert stage of 14 x 9 m with a band and 59 fixtures: spots and
+washes on the bars, spots on the floor fanning upwards, a ring of LED pars above the band,
+pars on two towers, blinders, a hazer and an LED wall of 8 strips with 32 pixels each. It
+uses 3 universes; if Sterklicht has fewer, they are added automatically.
 
 Open **Stage**, turn on **Live light** or choose **3D**, and press GO:
 
@@ -1078,6 +1079,8 @@ Open **Stage**, turn on **Live light** or choose **3D**, and press GO:
 - **Faders:** an ordinary submaster, a group master (the LED wall), a cue list fader and
   faders with an image or effect on them.
 - **Macros:** four examples, including a blinder and smoke with moving spots.
+- **Lighting plan:** on Patch, use **Save lighting plan (MVR)** to see how the plan arrives
+  in your drawing program.
 - **Aiming:** in 3D, choose the spots, turn on **Aim** and tap someone in the band.
 
 On the plan you see the LED wall pixel by pixel. In 3D each strip has one colour, the
