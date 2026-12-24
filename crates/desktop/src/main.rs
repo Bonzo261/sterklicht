@@ -13,7 +13,7 @@ use sterklicht_lang::tr;
 
 use clap::Parser;
 use sterklicht::{start, sterklicht_running, Args, Running};
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{DownloadEvent, PageLoadEvent};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
@@ -166,6 +166,17 @@ fn main() {
                     if p.event() == PageLoadEvent::Finished {
                         loaded_cb.store(true, Ordering::SeqCst);
                     }
+                })
+                // Een bestand opslaan: het venster toont dat zelf nergens, dus melden
+                // we waar het staat (de map Downloads).
+                .on_download(|w, e| {
+                    if let DownloadEvent::Finished { path, success, .. } = e {
+                        let path = path.filter(|_| success).map(|p| p.display().to_string());
+                        log::info!("Venster: bestand opgeslagen: {path:?}");
+                        let path = serde_json::to_string(&path).unwrap_or_default();
+                        let _ = w.eval(format!("savedFile({path})"));
+                    }
+                    true
                 })
                 .build()?;
             // Hulp bij problemen: STERKLICHT_DEVTOOLS=1 opent de webinspecteur.

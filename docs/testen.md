@@ -500,6 +500,9 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 5. Klopt het aantal lampen, en staan nummers, adressen en plekken zoals in het plan? Hangen de lampen aan de goede trekken?
 6. Lees hetzelfde bestand nog een keer in en kies bijwerken: er komt niets dubbel, en je cues blijven werken.
 7. Druk op **Oops**: de show is weer zoals voor het inlezen.
+8. Druk bij **Patch › Profielen** achter een profiel op **GDTF**. Onderin (of in de browser) staat waar het bestand staat. Lees het in een nieuwe show weer in: dezelfde modi, en de lamp doet hetzelfde.
+9. Druk op **Lichtplan opslaan (MVR)** en lees dat bestand in een nieuwe show in: aantal, nummers, adressen en plekken zijn gelijk.
+10. Heb je grandMA3 onPC (gratis), Capture of Vectorworks: open het `.mvr`-bestand daarin. Staan de lampen goed, en herkent het programma de profielen?
 
 ## Test voor het aantal universes
 

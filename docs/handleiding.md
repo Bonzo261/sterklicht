@@ -411,9 +411,21 @@ Sterklicht ook aan een ophangpunt met die naam. Goed om te weten:
   het overzicht.
 - Gebruikt het plan meer universes dan Sterklicht nu heeft, dan komen die erbij,
   tot en met universe 16. Dat staat in het overzicht.
-- Truss, decor en andere 3D-voorwerpen komen niet mee. Opslaan als GDTF of MVR
-  kan niet.
+- Truss, decor en andere 3D-voorwerpen komen niet mee.
 - De draaiing van moving heads in 3D is nog niet met echte lampen gecontroleerd.
+
+**Opslaan** kan ook, bij **Profielen** op Patch:
+
+- **GDTF** achter een profiel in je show slaat dat profiel op als
+  `.gdtf`-bestand. Zo geef je een zelfgemaakt profiel door aan iemand anders,
+  ook als die geen Sterklicht gebruikt. Er zit geen 3D-model in.
+- **Lichtplan opslaan (MVR)** slaat alle lampen op met hun profiel, nummer,
+  naam, adres, plek en ophangpunt, bijvoorbeeld voor een tekenprogramma. Cues,
+  presets, groepen, decor, en omkeringen en grenzen van lampen gaan niet mee.
+  Bewaar je show daarom altijd ook gewoon als showbestand.
+
+In het programmavenster komt het bestand in de map Downloads; onderin staat waar.
+Het openen in grandMA3, Vectorworks en Capture zelf is nog niet getest.
 
 ### Toneel
 

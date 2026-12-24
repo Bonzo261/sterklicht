@@ -15,6 +15,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Capture of grandMA3 in één keer in je show: lampen met profiel, nummer en
   adres, op hun plek op het toneel en aan hun ophangpunt. Je ziet eerst wat er
   gaat gebeuren, en een nieuwe versie van het plan werkt de bestaande lampen bij.
+- **Opslaan als GDTF en MVR**: geef een eigen lampprofiel door aan anderen, of
+  je lichtplan aan een tekenprogramma. Op Patch, bij Profielen. In het
+  programmavenster zie je onderin waar een bestand is opgeslagen, ook bij het
+  downloaden van je show.
 - **Aantal universes** instellen in Beheer › Netwerk, tot 16. Een show of
   lichtplan met meer universes zet ze er zelf bij.
 - **Engels**: kies onder Beheer › Programma of op het welkomstscherm tussen

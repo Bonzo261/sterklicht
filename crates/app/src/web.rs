@@ -784,10 +784,10 @@ pub fn router(state: AppState) -> Router {
             axum::routing::post(umx2_firmware)
                 .layer(DefaultBodyLimit::max(sterklicht_output::umx2::MAX_FIRMWARE)),
         )
-        .route("/gdtf", axum::routing::post(gdtf_upload).layer(DefaultBodyLimit::max(MAX_PLAN)))
+        .route("/gdtf", get(gdtf_download).post(gdtf_upload).layer(DefaultBodyLimit::max(MAX_PLAN)))
         .route(
             "/lichtplan",
-            axum::routing::post(plan_upload).layer(DefaultBodyLimit::max(MAX_PLAN)),
+            get(plan_download).post(plan_upload).layer(DefaultBodyLimit::max(MAX_PLAN)),
         )
         .route(
             "/beeld",
@@ -1141,8 +1141,8 @@ fn may_edit(peer: &Peer) -> Result<(), (axum::http::StatusCode, String)> {
     Ok(())
 }
 
-/// Leest een bestand in een aparte thread, zodat de uitvoer doorloopt.
-async fn read_upload<T: Send + 'static>(
+/// Leest of schrijft een bestand in een aparte thread, zodat de uitvoer doorloopt.
+async fn in_background<T: Send + 'static>(
     read: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, (axum::http::StatusCode, String)> {
     tokio::task::spawn_blocking(read)
@@ -1159,7 +1159,7 @@ async fn gdtf_upload(
 ) -> Result<String, (axum::http::StatusCode, String)> {
     may_edit(&peer)?;
     let show = state.show.clone();
-    let (msgs, key) = read_upload(move || {
+    let (msgs, key) = in_background(move || {
         let fixture_type = sterklicht_show::gdtf::parse(&body)?.fixture_type;
         let key = fixture_type.key.clone();
         let changed = show.apply(ShowCmd::AddLibraryType { fixture_type })?;
@@ -1195,7 +1195,7 @@ async fn plan_upload(
     let show = state.show.clone();
     let options =
         sterklicht_show::mvr::Options { update: q.update, places: q.places, origin: q.origin };
-    let (report, msgs) = read_upload(move || {
+    let (report, msgs) = in_background(move || {
         let plan = Arc::new(sterklicht_show::mvr::parse(&body)?);
         if q.proef {
             return Ok((Some(show.preview_plan(&plan, options)?), Vec::new()));
@@ -1308,21 +1308,69 @@ async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
         let core = state.show.lock();
         (core.show.name.clone(), core.show.to_json())
     };
+    let file = format!("{}.sterklicht.json", file_stem(&name));
+    attachment("application/json; charset=utf-8", &file, text.into_bytes())
+}
+
+/// Naam van de show als bestandsnaam, zonder tekens die daar niet in mogen.
+fn file_stem(name: &str) -> String {
     let safe: String = name
         .chars()
         .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '_' })
         .collect();
-    let file = if safe.trim().is_empty() { "show".to_string() } else { safe.trim().to_string() };
-    (
-        [
-            (header::CONTENT_TYPE, "application/json; charset=utf-8".to_string()),
-            (
-                header::CONTENT_DISPOSITION,
-                format!("attachment; filename=\"{file}.sterklicht.json\""),
-            ),
-        ],
-        text,
-    )
+    if safe.trim().is_empty() {
+        "show".to_string()
+    } else {
+        safe.trim().to_string()
+    }
+}
+
+/// Een bestand om op te slaan. Letters met accenten gaan apart mee (RFC 5987),
+/// want in de gewone bestandsnaam mag alleen ASCII.
+fn attachment(kind: &str, file: &str, data: Vec<u8>) -> axum::response::Response {
+    let plain: String =
+        file.chars().map(|c| if c.is_ascii() && c != '"' { c } else { '_' }).collect();
+    let mut full = String::new();
+    for b in file.bytes() {
+        if b.is_ascii_alphanumeric() || b"-._".contains(&b) {
+            full.push(b as char);
+        } else {
+            full.push_str(&format!("%{b:02X}"));
+        }
+    }
+    let how = format!("attachment; filename=\"{plain}\"; filename*=UTF-8''{full}");
+    ([(header::CONTENT_TYPE, kind.to_string()), (header::CONTENT_DISPOSITION, how)], data)
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct TypeQuery {
+    key: String,
+}
+
+/// Een profiel uit de show als GDTF-bestand.
+async fn gdtf_download(
+    State(state): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<TypeQuery>,
+) -> Result<axum::response::Response, (axum::http::StatusCode, String)> {
+    let t = state.show.lock().show.patch.kind(&q.key).cloned();
+    let Some(t) = t else {
+        let e = tr("dit profiel staat niet in de show", "this profile is not in the show");
+        return Err((axum::http::StatusCode::NOT_FOUND, e.into()));
+    };
+    let file = sterklicht_show::gdtf_write::file_name(&t);
+    let data = in_background(move || sterklicht_show::gdtf_write::write(&t)).await?;
+    Ok(attachment("application/octet-stream", &file, data))
+}
+
+/// De lampen van de show als lichtplan (MVR).
+async fn plan_download(
+    State(state): State<AppState>,
+) -> Result<axum::response::Response, (axum::http::StatusCode, String)> {
+    let show = state.show.lock().show.clone();
+    let file = format!("{}.mvr", file_stem(&show.name));
+    let data = in_background(move || sterklicht_show::mvr_write::write(&show)).await?;
+    Ok(attachment("application/octet-stream", &file, data))
 }
 
 /// Berichten voor de schermen na een showcommando.
@@ -2407,6 +2455,41 @@ mod tests {
 
     fn state() -> AppState {
         state_with_path(None)
+    }
+
+    #[tokio::test]
+    async fn profiel_en_lichtplan_opslaan() {
+        let s = state();
+        let plan = || plan_download(State(s.clone()));
+        let kind = |key: &str| {
+            let q = TypeQuery { key: key.into() };
+            gdtf_download(State(s.clone()), axum::extract::Query(q))
+        };
+        // Zonder lampen valt er niets op te slaan.
+        assert_eq!(plan().await.unwrap_err().0, axum::http::StatusCode::BAD_REQUEST);
+        assert_eq!(kind("bestaat/niet").await.unwrap_err().0, axum::http::StatusCode::NOT_FOUND);
+        let key = {
+            let mut core = s.show.lock();
+            core.show = crate::demoshow::build(&|k| {
+                sterklicht_show::library::Library::bundled().fixture(k)
+            })
+            .unwrap();
+            core.show.name = "Première 1".into();
+            core.show.patch.fixtures[0].type_key.clone()
+        };
+        let read = |r: axum::response::Response| async {
+            let name = r.headers()[header::CONTENT_DISPOSITION].to_str().unwrap().to_string();
+            (name, axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap())
+        };
+        let (name, data) = read(plan().await.unwrap()).await;
+        assert_eq!(
+            name,
+            "attachment; filename=\"Premi_re 1.mvr\"; filename*=UTF-8''Premi%C3%A8re%201.mvr"
+        );
+        sterklicht_show::mvr::parse(&data).unwrap();
+        let (name, data) = read(kind(&key).await.unwrap()).await;
+        assert!(name.contains(".gdtf"), "{name}");
+        sterklicht_show::gdtf::parse(&data).unwrap();
     }
 
     #[test]

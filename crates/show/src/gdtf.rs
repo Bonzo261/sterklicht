@@ -119,7 +119,10 @@ pub fn parse_xml(xml: &str) -> Result<Gdtf, String> {
         ));
     }
     // Capture maakte vroeger ook profielen met voor elke modus alleen een dimmer.
-    let empty = modes.len() > 1 && modes.iter().all(|m| m.channels.len() == 1);
+    // In onze eigen bestanden klopt dat gewoon, bijvoorbeeld bij een theaterspot.
+    let empty = attr(ft, "Description") != OWN
+        && modes.len() > 1
+        && modes.iter().all(|m| m.channels.len() == 1);
     let categories = categories(&modes, ft);
     // Het nummer van de fabrikant hoort bij de sleutel: twee verschillende
     // bestanden voor dezelfde lamp zitten elkaar dan niet in de weg.
@@ -620,37 +623,8 @@ impl Import<'_> {
         out
     }
 
-    /// Onze functie voor een GDTF-attribuut. Wat we niet kennen, wordt "anders".
     fn attribute(&self, name: &str) -> Attribute {
-        use Attribute::*;
-        let (key, _) = split(name);
-        match key.as_str() {
-            "Dimmer" => Dimmer,
-            "Pan" => Pan,
-            "Tilt" => Tilt,
-            "ColorAdd_R" | "ColorRGB_Red" => Red,
-            "ColorAdd_G" | "ColorRGB_Green" => Green,
-            "ColorAdd_B" | "ColorRGB_Blue" => Blue,
-            "ColorAdd_W" | "ColorAdd_WW" | "ColorAdd_CW" => White,
-            "ColorAdd_RY" => Amber,
-            "ColorAdd_UV" => Uv,
-            // Alleen kleurfilters: een cyaan led erbij is geen CMY-menging.
-            "ColorSub_C" | "ColorRGB_Cyan" => Cyan,
-            "ColorSub_M" | "ColorRGB_Magenta" => Magenta,
-            "ColorSub_Y" | "ColorRGB_Yellow" => Yellow,
-            "Color" | "ColorWheelIndex" => ColorWheel,
-            "Gobo" | "GoboWheelIndex" => Gobo,
-            "GoboPos" | "GoboPosRotate" => GoboRotation,
-            k if k.starts_with("Shutter") && k != "ShutterReset" => Shutter,
-            "Iris" => Iris,
-            "Zoom" => Zoom,
-            "Focus" => Focus,
-            "Prism" => Prism,
-            "PositionMSpeed" => Speed,
-            "Fog" | "Haze" => Fog,
-            "Fan" | "Fans" | "Blower" if self.smoke => Fan,
-            _ => Other(spaced(name)),
-        }
+        attribute(name, self.smoke)
     }
 
     fn default_value(&self, channel: Node, a: &Attribute, functions: &[Function]) -> u16 {
@@ -819,6 +793,47 @@ impl Import<'_> {
         unique_names(&mut out);
         out
     }
+}
+
+/// Omschrijving in bestanden die Sterklicht zelf schreef.
+pub(crate) const OWN: &str = "Sterklicht";
+
+/// Onze functie voor een GDTF-attribuut. Wat we niet kennen, wordt "anders".
+fn attribute(name: &str, smoke: bool) -> Attribute {
+    use Attribute::*;
+    let (key, _) = split(name);
+    match key.as_str() {
+        "Dimmer" => Dimmer,
+        "Pan" => Pan,
+        "Tilt" => Tilt,
+        "ColorAdd_R" | "ColorRGB_Red" => Red,
+        "ColorAdd_G" | "ColorRGB_Green" => Green,
+        "ColorAdd_B" | "ColorRGB_Blue" => Blue,
+        "ColorAdd_W" | "ColorAdd_WW" | "ColorAdd_CW" => White,
+        "ColorAdd_RY" => Amber,
+        "ColorAdd_UV" => Uv,
+        // Alleen kleurfilters: een cyaan led erbij is geen CMY-menging.
+        "ColorSub_C" | "ColorRGB_Cyan" => Cyan,
+        "ColorSub_M" | "ColorRGB_Magenta" => Magenta,
+        "ColorSub_Y" | "ColorRGB_Yellow" => Yellow,
+        "Color" | "ColorWheelIndex" => ColorWheel,
+        "Gobo" | "GoboWheelIndex" => Gobo,
+        "GoboPos" | "GoboPosRotate" => GoboRotation,
+        k if k.starts_with("Shutter") && k != "ShutterReset" => Shutter,
+        "Iris" => Iris,
+        "Zoom" => Zoom,
+        "Focus" => Focus,
+        "Prism" => Prism,
+        "PositionMSpeed" => Speed,
+        "Fog" | "Haze" => Fog,
+        "Fan" | "Fans" | "Blower" if smoke => Fan,
+        _ => Other(spaced(name)),
+    }
+}
+
+/// Betekent deze naam in GDTF al iets?
+pub(crate) fn is_known(name: &str) -> bool {
+    split(name).0 == "NoFeature" || !matches!(attribute(name, true), Attribute::Other(_))
 }
 
 /// "color_wheel" → "Color wheel": namen van kanalen zijn Engels, net als in OFL.

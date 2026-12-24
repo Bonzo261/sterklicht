@@ -202,6 +202,7 @@ $("strip-new").onclick = async () => {
 let newStrip = null;
 
 function renderTypes() {
+  $("mvr-save").hidden = !fixtures().length;
   const ul = $("types"); ul.replaceChildren();
   const used = new Set(fixtures().map((f) => f.type_key));
   for (const t of types()) {
@@ -210,6 +211,7 @@ function renderTypes() {
       el("div", { class: "grow" }, el("div", null, t.name), el("div", { class: "muted small" }, tx`${t.manufacturer} · ${t.modes.length} modus/modi`)),
       el("button", { type: "button", onclick: () => editType(t.key) }, tx("Bewerken")),
       el("button", { type: "button", onclick: () => copyType(t.key) }, tx("Kopie")),
+      el("a", { class: "btn", href: "/gdtf?key=" + encodeURIComponent(t.key), download: "", title: tx("Opslaan als GDTF-bestand, om te delen of in andere lichtsoftware te openen") }, "GDTF"),
       used.has(t.key) ? el("span", { class: "muted small" }, tx("in gebruik"))
         : el("button", { type: "button", class: "danger", onclick: () => cmd("remove_type", { key: t.key }) }, tx("Weg"))));
   }

@@ -4156,6 +4156,7 @@ dependencies = [
  "dirs 6.0.0",
  "env_logger",
  "log",
+ "serde_json",
  "sterklicht",
  "sterklicht-lang",
  "tauri",

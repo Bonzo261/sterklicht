@@ -407,9 +407,22 @@ hanging position with that name in Sterklicht. Good to know:
   overview says so.
 - If the plan uses more universes than Sterklicht has now, they are added, up to
   universe 16. The overview tells you so.
-- Truss, scenery and other 3D objects do not come along. Saving as GDTF or MVR
-  is not possible.
+- Truss, scenery and other 3D objects do not come along.
 - The rotation of moving heads in 3D has not been checked with real fixtures yet.
+
+**Saving** works too, under **Profiles** on Patch:
+
+- **GDTF** next to a profile in your show saves that profile as a `.gdtf` file.
+  That is how you pass on a profile you made, also to someone who does not use
+  Sterklicht. It holds no 3D model.
+- **Save lighting plan (MVR)** saves all fixtures with their profile, number,
+  name, address, position and hanging position, for example for a drawing
+  program. Cues, presets, groups, scenery, and the inversions and limits of
+  fixtures do not go along. So always keep your show as a show file as well.
+
+In the program window the file goes to the Downloads folder; the bottom of the
+screen says where. Opening the files in grandMA3, Vectorworks and Capture
+themselves has not been tested yet.
 
 ### Stage
 
