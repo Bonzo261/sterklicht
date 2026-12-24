@@ -9,7 +9,7 @@ use std::io;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 /// Waar DMX naartoe gaat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,14 +21,46 @@ pub struct NetworkSettings {
     pub interface: Option<Ipv4Addr>,
     /// Art-Net aan of uit.
     pub artnet: bool,
-    /// Art-Net naar één node; `None` = broadcast op de gekozen kaart.
-    pub artnet_target: Option<Ipv4Addr>,
+    /// Art-Net rechtstreeks naar deze nodes; leeg = broadcast op de gekozen kaart.
+    /// Tot en met 0.8.0 was dit `artnet_target`, met één adres of niets.
+    #[serde(alias = "artnet_target", deserialize_with = "artnet_nodes")]
+    pub artnet_nodes: Vec<ArtNetNode>,
     /// sACN aan of uit.
     pub sacn: bool,
     /// sACN naar één node; `None` = multicast.
     pub sacn_target: Option<Ipv4Addr>,
     /// USB-DMX-adapters die rechtstreeks aan deze computer hangen.
     pub usb: Vec<UsbDmx>,
+}
+
+/// Eén Art-Net-node die zijn pakketten rechtstreeks krijgt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArtNetNode {
+    pub ip: Ipv4Addr,
+    /// Sterklicht-universes voor deze node; leeg = allemaal.
+    #[serde(default)]
+    pub universes: Vec<u16>,
+}
+
+impl From<Ipv4Addr> for ArtNetNode {
+    fn from(ip: Ipv4Addr) -> Self {
+        Self { ip, universes: Vec::new() }
+    }
+}
+
+/// Leest de lijst met nodes, en ook de oude vorm: één adres of `null`.
+fn artnet_nodes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ArtNetNode>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Nodes(Vec<ArtNetNode>),
+        One(Ipv4Addr),
+    }
+    Ok(match Option::<Stored>::deserialize(d)? {
+        Some(Stored::Nodes(list)) => list,
+        Some(Stored::One(ip)) => vec![ip.into()],
+        None => Vec::new(),
+    })
 }
 
 /// Eén USB-DMX-adapter en de universe die eruit komt.
@@ -49,7 +81,7 @@ impl Default for NetworkSettings {
             universes: 2,
             interface: None,
             artnet: true,
-            artnet_target: None,
+            artnet_nodes: Vec::new(),
             sacn: false,
             sacn_target: None,
             usb: Vec::new(),
@@ -173,7 +205,10 @@ mod tests {
                 universes: 4,
                 interface: Some(Ipv4Addr::new(2, 0, 0, 1)),
                 artnet: true,
-                artnet_target: Some(Ipv4Addr::new(2, 0, 0, 10)),
+                artnet_nodes: vec![
+                    Ipv4Addr::new(2, 0, 0, 10).into(),
+                    ArtNetNode { ip: Ipv4Addr::new(2, 0, 0, 11), universes: vec![2, 3] },
+                ],
                 sacn: true,
                 sacn_target: None,
                 usb: vec![UsbDmx {
@@ -197,6 +232,16 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "{ dit is geen json").unwrap();
         assert_eq!(load(&path), Settings::default());
+    }
+
+    #[test]
+    fn oude_instelling_met_een_node_blijft_werken() {
+        let read = |target: &str| {
+            let text = format!(r#"{{"network":{{"artnet":true,"artnet_target":{target}}}}}"#);
+            serde_json::from_str::<Settings>(&text).unwrap().network.artnet_nodes
+        };
+        assert_eq!(read(r#""2.0.0.10""#), [Ipv4Addr::new(2, 0, 0, 10).into()]);
+        assert_eq!(read("null"), [], "broadcast blijft broadcast");
     }
 
     #[test]

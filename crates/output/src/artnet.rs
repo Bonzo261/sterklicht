@@ -34,9 +34,15 @@ pub fn build_artdmx(port_address: u16, sequence: u8, data: &[u8; CHANNELS]) -> [
 }
 
 /// Stuurt Art-Net naar één adres: een node (unicast) of een broadcast-adres.
+///
+/// Meerdere nodes krijgen elk een eigen uitgang met een eigen socket. Pakketten
+/// voor een node die er niet is, blijven een paar seconden in de zendbuffer
+/// staan; met één gedeelde socket zouden de andere nodes dan haperen.
 pub struct ArtNetOutput {
     socket: UdpSocket,
     target: SocketAddr,
+    /// Alleen deze universes; leeg = allemaal.
+    universes: Vec<u16>,
     sequences: Vec<u8>,
 }
 
@@ -51,8 +57,15 @@ impl ArtNetOutput {
         Ok(Self {
             socket,
             target: SocketAddr::new(IpAddr::V4(target), ARTNET_PORT),
+            universes: Vec::new(),
             sequences: Vec::new(),
         })
+    }
+
+    /// Stuurt alleen deze universes; een lege lijst betekent allemaal.
+    pub fn with_universes(mut self, universes: Vec<u16>) -> Self {
+        self.universes = universes;
+        self
     }
 
     fn next_sequence(&mut self, universe: u16) -> u8 {
@@ -72,6 +85,9 @@ impl DmxOutput for ArtNetOutput {
     }
 
     fn send(&mut self, universe: u16, data: &[u8; CHANNELS]) -> io::Result<()> {
+        if !self.universes.is_empty() && !self.universes.contains(&universe) {
+            return Ok(());
+        }
         let seq = self.next_sequence(universe);
         let packet = build_artdmx(universe.saturating_sub(1), seq, data);
         match self.socket.send_to(&packet, self.target) {
@@ -131,5 +147,23 @@ mod tests {
         assert_eq!(n, PACKET_LEN);
         assert_eq!(buf[14], 2, "universe 3 wordt Port-Address 2");
         assert_eq!(buf[18 + 9], 128);
+    }
+
+    #[test]
+    fn stuurt_alleen_de_gekozen_universes() {
+        let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        rx.set_read_timeout(Some(std::time::Duration::from_millis(300))).unwrap();
+        let mut out =
+            ArtNetOutput::new(Ipv4Addr::LOCALHOST, None).unwrap().with_universes(vec![2, 4]);
+        out.target = rx.local_addr().unwrap();
+        for u in 1..=4 {
+            out.send(u, &[0; CHANNELS]).unwrap();
+        }
+        let mut buf = [0u8; 600];
+        let mut got = Vec::new();
+        while rx.recv_from(&mut buf).is_ok() {
+            got.push(buf[14] + 1);
+        }
+        assert_eq!(got, [2, 4]);
     }
 }
