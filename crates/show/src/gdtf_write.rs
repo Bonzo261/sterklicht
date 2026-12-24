@@ -585,3 +585,42 @@ pub fn file_name(t: &FixtureType) -> String {
 pub fn write(t: &FixtureType) -> Result<Vec<u8>, String> {
     pack(&[("description.xml".into(), description(t).into_bytes())])
 }
+
+/// Het `.gdtf`-bestand in een zip, om in te sturen voor de website: bij een
+/// melding op GitHub kun je wel een `.zip` zetten, maar geen `.gdtf`.
+pub fn write_zip(t: &FixtureType) -> Result<Vec<u8>, String> {
+    pack(&[(file_name(t), write(t)?)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::{builtin_types, custom_key};
+
+    #[test]
+    fn profiel_in_een_zip() {
+        let mut t = builtin_types().remove(1);
+        t.manufacturer = "Première".into();
+        t.name = "Par 7x10W".into();
+        t.key = custom_key(&t.manufacturer, &t.name);
+        let direct = crate::gdtf::parse(&write(&t).unwrap()).unwrap();
+        assert_eq!(crate::gdtf::parse(&write_zip(&t).unwrap()).unwrap(), direct);
+        // Bij twee profielen in een zip is niet duidelijk welk je bedoelt.
+        let one = write(&t).unwrap();
+        let two = pack(&[("a.gdtf".into(), one.clone()), ("b.gdtf".into(), one)]).unwrap();
+        assert!(crate::gdtf::parse(&two).is_err());
+    }
+
+    /// De ingestuurde profielen op de website moeten allemaal in te lezen zijn.
+    #[test]
+    fn profielen_op_de_website() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../site/profielen");
+        for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+            if f.extension().is_some_and(|e| e == "gdtf") {
+                let read = crate::gdtf::parse(&std::fs::read(&f).unwrap());
+                let read = read.unwrap_or_else(|e| panic!("{}: {e}", f.display()));
+                assert!(!read.placeholder, "{}: kanalen zonder functie", f.display());
+            }
+        }
+    }
+}

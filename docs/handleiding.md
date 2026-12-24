@@ -328,6 +328,15 @@ standaard op 255), en bij **Bereiken** kun je vaste standen opgeven, zoals
 armatuur kan meerdere modi hebben. Met **Bewerken** pas je later een profiel
 aan (ook een ingelezen OFL- of GDTF-profiel), met **Kopie** maak je er een variant van.
 
+**Profielen delen.** Op [de website](https://bonzo261.github.io/sterklicht/profielen.html)
+staan profielen die anderen hebben gemaakt. Je leest ze in met **Profiel
+inlezen (GDTF, OFL)…**. Heb je zelf een armatuur gemaakt, druk dan bij
+**Profielen** op **Delen…**. Sterklicht slaat het profiel op als zip-bestand en
+opent in je browser het formulier om het in te sturen. Daarvoor heb je een
+gratis account op GitHub nodig. Het profiel komt pas op de website als het is
+nagekeken. Wil je het maar aan één iemand geven, sla het dan op met **GDTF** en
+stuur dat bestand.
+
 Met **Patchlijst afdrukken** maak je een lijst om mee te nemen op de vloer:
 per lamp nummer, naam, type, modus, adres (van t/m) en de stand van de
 DIP-switches (schakelaar 1 = 1, 2 = 2, 3 = 4, … 9 = 256). Kies de volgorde op

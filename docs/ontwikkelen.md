@@ -66,6 +66,14 @@ De website staat in `site/` en komt op GitHub Pages
   met dezelfde naam als de Nederlandse; ontbreekt er een, dan komt de
   Nederlandse in beeld. Gebruik in de Engelse handleiding dezelfde knopnamen als in
   het programma.
+- **Ingestuurde profielen** komen binnen als melding op GitHub (formulieren in
+  `.github/ISSUE_TEMPLATE/`). Lees de zip in met Sterklicht en kijk de kanalen na
+  met de handleiding van de lamp. Zet daarna het `.gdtf`-bestand uit de zip in
+  `site/profielen/` en een regel in `site/profielen/lijst.json`:
+  `"Merk@Naam.gdtf": { "door": "Naam", "getest": true }` (`door` mag weg). Merk,
+  naam en modi leest `profielen.js` uit het bestand. Alleen profielen die met
+  Sterklicht zijn gemaakt, want die van fabrikanten mogen we niet verspreiden.
+  `cargo test` controleert of ze in te lezen zijn.
 - De versie en de downloadknoppen komen van GitHub en worden na elke release
   bijgewerkt.
 
