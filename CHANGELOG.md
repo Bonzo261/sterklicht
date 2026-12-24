@@ -6,6 +6,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+## [0.9.0] - 2026-12-24
+
 ### Nieuw
 
 - **GDTF**: lees de lampprofielen in die fabrikanten zelf uitgeven (Robe, Clay
@@ -53,8 +55,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Reservecomputer. Met een knop geef je het licht zonder sprong over.
 - **Demoshow**: een concertpodium dat laat zien wat Sterklicht kan, met een
   ledwand, spots op de vloer, een ring van ledpars, decor in 3D, effecten op de
-  maat, een lichtshow op tijdcode en macro's. Naast de testshow, op het welkomstscherm en in Beheer ›
-  Showbestand.
+  maat, een lichtshow op tijdcode en macro's. Naast de testshow, op het
+  welkomstscherm en in Beheer › Showbestand.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
@@ -62,6 +64,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Verbeterd
 
+- **Lichter voor je computer**: Sterklicht rekent ongeveer twee tot drie keer zo
+  zuinig aan effecten en ledstrips, en het scherm Programmeren kost met heel
+  veel lampen minder dan de helft. In 3D kosten stilstaande lampen veel
+  minder.
 - Alleen universes met lampen, of met een open los kanaal, gaan nog het netwerk
   op. USB-DMX-adapters krijgen hun universe altijd.
 - Bars en buizen met pixels uit de armatuurbibliotheek: tot nu toe kreeg
@@ -70,6 +76,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- Programmavenster: links naar een website, ook **Downloadpagina openen** bij
+  Updates, openen nu in je gewone browser.
 - De knop Beheer viel rechts buiten beeld als er iets in de programmer stond.
   De bovenbalk maakt zich nu smaller, en op een klein scherm twee regels hoog.
 - Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,
@@ -350,7 +358,8 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.9.0...main
+[0.9.0]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Bonzo261/sterklicht/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Bonzo261/sterklicht/compare/v0.7.0...v0.7.1
