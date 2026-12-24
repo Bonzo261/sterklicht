@@ -6,20 +6,51 @@ use sterklicht_core::CHANNELS;
 
 use crate::file::Show;
 use crate::fixture::{Attribute, Mode, FULL};
-use crate::values::{has_pixels, level_of, overlay, Levels};
+use crate::values::{has_pixels, overlay, Levels};
+
+/// De waarden van losse pixels, per pixel bij elkaar: bij een lange strip veel
+/// sneller dan elke keer zoeken in de hele map.
+struct PixelValues<'a> {
+    /// Per pixel (vanaf 0; pixel 0 bestaat niet) waar zijn waarden beginnen.
+    start: Vec<usize>,
+    values: Vec<(&'a Attribute, u16)>,
+}
+
+impl<'a> PixelValues<'a> {
+    fn new(attrs: &'a BTreeMap<Attribute, u16>) -> Self {
+        let mut out = PixelValues { start: Vec::new(), values: Vec::new() };
+        if let Some(n) = attrs.last_key_value().and_then(|(a, _)| a.pixel()) {
+            out.start.reserve(n as usize + 2);
+            // Pixels staan achteraan, op nummer.
+            let first = Attribute::Pixel(0, Box::new(Attribute::Dimmer));
+            for (a, v) in attrs.range(first..) {
+                let n = a.pixel().unwrap_or(0) as usize;
+                while out.start.len() <= n {
+                    out.start.push(out.values.len());
+                }
+                out.values.push((a.base(), *v));
+            }
+        }
+        out.start.push(out.values.len());
+        out
+    }
+
+    fn get(&self, pixel: u16, base: &Attribute) -> Option<u16> {
+        let n = pixel as usize;
+        let (from, to) = (*self.start.get(n)?, *self.start.get(n + 1)?);
+        self.values[from..to].iter().find(|(a, _)| *a == base).map(|(_, v)| *v)
+    }
+}
 
 /// De DMX-bytes van één armatuur, in de volgorde van de kanalen.
 pub fn fixture_dmx(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Vec<u8> {
     let virtual_dim = mode.virtual_dimmer();
     let dim = attrs.get(&Attribute::Dimmer).copied().unwrap_or(0) as u32;
-    // Intensiteit van losse pixels, binnen die van de lamp.
     let pixels = has_pixels(attrs);
+    let own = PixelValues::new(attrs);
+    // Intensiteit van losse pixels, binnen die van de lamp.
     let pixel_dim = |c: &Attribute| -> u32 {
-        c.pixel()
-            .filter(|_| pixels)
-            .and_then(|n| attrs.get(&Attribute::Dimmer.at_pixel(n)))
-            .copied()
-            .unwrap_or(FULL) as u32
+        c.pixel().and_then(|n| own.get(n, &Attribute::Dimmer)).unwrap_or(FULL) as u32
     };
     let scale = |v: u32, by: u32| (v * by + FULL as u32 / 2) / FULL as u32;
     let own_dimmers: Vec<u16> = mode
@@ -44,8 +75,8 @@ pub fn fixture_dmx(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Vec<u8> {
                     }
                 }
                 Attribute::Pixel(n, b) => {
-                    let own = if pixels { attrs.get(a) } else { None };
-                    let v = own.or_else(|| attrs.get(b)).copied().unwrap_or(c.default) as u32;
+                    let v = own.get(*n, b).or_else(|| attrs.get(b).copied());
+                    let v = v.unwrap_or(c.default) as u32;
                     // Een pixel met een eigen dimmerkanaal regelt het daar.
                     if pixels && !own_dimmers.contains(n) {
                         scale(v, pixel_dim(a))
@@ -78,6 +109,7 @@ pub fn pixel_colors(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Option<Vec
     if !has_pixels(attrs) {
         return None;
     }
+    let own = PixelValues::new(attrs);
     let controls = mode.controls();
     let cmy = controls.contains(&Attribute::Cyan) && !controls.contains(&Attribute::Red);
     let color = |n: u16| {
@@ -85,7 +117,7 @@ pub fn pixel_colors(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Option<Vec
             if !controls.contains(&a) {
                 return 0.0;
             }
-            level_of(attrs, &a.at_pixel(n)).unwrap_or(0) as f64 / FULL as f64
+            own.get(n, &a).or_else(|| attrs.get(&a).copied()).unwrap_or(0) as f64 / FULL as f64
         };
         let white = get(Attribute::White) * 0.6 + get(Attribute::Amber) * 0.3;
         let rgb = if cmy {
@@ -99,8 +131,7 @@ pub fn pixel_colors(mode: &Mode, attrs: &BTreeMap<Attribute, u16>) -> Option<Vec
         } else {
             [1.0, 0.95, 0.79]
         };
-        let dim =
-            level_of(attrs, &Attribute::Dimmer.at_pixel(n)).unwrap_or(FULL) as f64 / FULL as f64;
+        let dim = own.get(n, &Attribute::Dimmer).unwrap_or(FULL) as f64 / FULL as f64;
         let byte = |c: f64, w: f64| ((c + white * w).min(1.0) * dim * 255.0).round() as u8;
         format!("#{:02x}{:02x}{:02x}", byte(rgb[0], 1.0), byte(rgb[1], 0.9), byte(rgb[2], 0.7))
     };

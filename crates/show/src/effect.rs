@@ -11,6 +11,8 @@
 //! een andere snelheid niet tot een sprong leidt.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use sterklicht_lang::tr;
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::file::Show;
 use crate::fixture::{Attribute, FULL};
 use crate::media::Media;
-use crate::values::{align_pixels, level_of, put, Levels, Values};
+use crate::values::{align_pixels, has_pixels, level_of, put, set, Levels, Values};
 
 /// De vorm van de beweging.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -654,9 +656,97 @@ pub struct Running<'a> {
     pub amount: f64,
 }
 
+/// Een lamp in een effect, met wat bij elk frame gelijk blijft.
+#[derive(Debug)]
+struct Lamp {
+    fixture: u32,
+    controls: Arc<[Attribute]>,
+    /// De hele lamp (`None`) of zijn pixels, met hoeveel later ze zijn.
+    spots: Vec<(Option<u16>, f64)>,
+}
+
+/// Wat een effect elk frame nodig heeft en alleen verandert als de show of het
+/// effect verandert: welke lampen meedoen, en waar ze in de rij of het beeld
+/// staan.
+#[derive(Debug)]
+struct Plan {
+    effect: Effect,
+    used: bool,
+    layout: Layout,
+}
+
+#[derive(Debug)]
+enum Layout {
+    Row { lamps: Vec<Lamp>, slots: usize },
+    Picture(Picture),
+}
+
+/// Onthoudt de [`Plan`]nen van lopende effecten, zodat niet elk frame alles
+/// opnieuw wordt opgezocht en gesorteerd.
+#[derive(Debug, Default)]
+pub struct Cache {
+    rev: u64,
+    plans: Vec<Plan>,
+}
+
+impl Cache {
+    fn plan(&mut self, show: &Show, e: &Effect) -> &Layout {
+        let i = match self.plans.iter().position(|p| p.effect == *e) {
+            Some(i) => i,
+            None => {
+                let layout = match &e.kind {
+                    Kind::Media { area, view, .. } => {
+                        Layout::Picture(Picture::new(show, e, *area, *view))
+                    }
+                    _ => row(show, e),
+                };
+                self.plans.push(Plan { effect: e.clone(), used: true, layout });
+                self.plans.len() - 1
+            }
+        };
+        self.plans[i].used = true;
+        &self.plans[i].layout
+    }
+}
+
+/// De lampen die mee kunnen doen, met hun plek in de rij.
+fn row(show: &Show, e: &Effect) -> Layout {
+    let (offsets, slots) = e.offsets(show);
+    let mut lamps: Vec<Lamp> = Vec::new();
+    // Pixels van dezelfde lamp staan achter elkaar.
+    let mut last = None;
+    for ((f, pixel), off) in offsets {
+        if last != Some(f) {
+            last = Some(f);
+            let Some(patched) = show.patch.get(f) else { continue };
+            let controls = patched.mode.controls();
+            if e.fits(&controls) {
+                lamps.push(Lamp { fixture: f, controls: controls.into(), spots: Vec::new() });
+            }
+        }
+        if let Some(l) = lamps.last_mut().filter(|l| l.fixture == f) {
+            l.spots.push((pixel, off));
+        }
+    }
+    Layout::Row { lamps, slots }
+}
+
 /// Zet de effecten over de uitvoer. Lampen die niet mee kunnen doen (geen
-/// kleur, geen pan/tilt), slaat hij over.
-pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
+/// kleur, geen pan/tilt), slaat hij over. `rev` is het nummer van de show: bij
+/// een ander nummer wordt alles in `cache` opnieuw opgezocht.
+pub fn apply(show: &Show, rev: u64, cache: &mut Cache, out: &mut Levels, running: &[Running]) {
+    if cache.rev != rev {
+        cache.plans.clear();
+        cache.rev = rev;
+    }
+    for p in &mut cache.plans {
+        p.used = false;
+    }
+    apply_all(show, cache, out, running);
+    cache.plans.retain(|p| p.used);
+}
+
+fn apply_all(show: &Show, cache: &mut Cache, out: &mut Levels, running: &[Running]) {
     for r in running {
         let e = r.effect;
         if r.amount <= 0.0 || e.size <= 0.0 {
@@ -667,55 +757,55 @@ pub fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
             apply_steps(show, out, e, steps, *mode, *once, *crossfade, r.phase, depth);
             continue;
         }
-        if let Kind::Media { media, area, view, motion } = &e.kind {
-            if let Some(m) = show.media.iter().find(|m| m.id == *media) {
-                apply_media(show, out, e, m, (*area, *view, *motion), r.phase, depth);
-            }
-            continue;
-        }
-        let (offsets, slots) = e.offsets(show);
-        // Per lamp opzoeken: pixels van dezelfde lamp staan achter elkaar.
-        let mut lamp = None;
-        for ((f, pixel), off) in offsets {
-            if lamp.as_ref().is_none_or(|(n, _, _, _)| *n != f) {
-                let Some(patched) = show.patch.get(f) else { continue };
-                let controls = patched.mode.controls();
-                let dark =
-                    out.get(&f).and_then(|a| a.get(&Attribute::Dimmer)).is_none_or(|v| *v == 0);
-                lamp = Some((f, patched, controls, dark));
-            }
-            let Some((_, patched, controls, dark)) = &lamp else { continue };
-            if !e.fits(controls) {
+        let (lamps, slots) = match cache.plan(show, e) {
+            Layout::Row { lamps, slots } => (lamps, *slots),
+            Layout::Picture(picture) => {
+                if let Kind::Media { media, motion, .. } = &e.kind {
+                    if let Some(m) = show.media.iter().find(|m| m.id == *media) {
+                        picture.apply(out, m, *motion, r.phase, depth);
+                    }
+                }
                 continue;
+            }
+        };
+        let mut dark = false;
+        for (lamp, i) in lamps.iter().flat_map(|l| (0..l.spots.len()).map(move |i| (l, i))) {
+            let (f, controls, (pixel, off)) = (lamp.fixture, &lamp.controls, lamp.spots[i]);
+            // De kleur van alle pixels gaat er in één keer in.
+            if let (Some(_), Kind::Rainbow | Kind::Colors { .. }) = (pixel, &e.kind) {
+                if i == 0 {
+                    let colors = lamp.spots.iter().filter_map(|(n, off)| {
+                        let p = r.phase - off;
+                        let rgb = match &e.kind {
+                            Kind::Colors { colors, smooth } => color_at(colors, p, *smooth),
+                            _ => hue(p.rem_euclid(1.0)),
+                        };
+                        n.map(|n| (n, rgb))
+                    });
+                    blend_pixels(out.entry(f).or_default(), controls, colors, depth);
+                }
+                continue;
+            }
+            if i == 0 {
+                dark = out.get(&f).and_then(|a| a.get(&Attribute::Dimmer)).is_none_or(|v| *v == 0);
             }
             let p = r.phase - off;
             let cycle = p.floor() as i64;
             let attrs = out.entry(f).or_default();
             if let Some(n) = pixel {
                 let k = f as u64 * 7919 + n as u64 * 104_729 + e.id as u64;
-                match &e.kind {
-                    Kind::Level { wave, .. } => {
-                        let w = wave.value(
-                            p,
-                            slots,
-                            if wave.random() { k } else { e.id as u64 },
-                            cycle,
-                        );
-                        pixel_intensity(attrs, n, w, depth, *dark);
-                    }
-                    Kind::Rainbow => {
-                        blend_color(attrs, controls, hue(p.rem_euclid(1.0)), depth, Some(n))
-                    }
-                    Kind::Colors { colors, smooth } => {
-                        blend_color(attrs, controls, color_at(colors, p, *smooth), depth, Some(n))
-                    }
-                    _ => {}
+                // Kleur is hierboven al gedaan.
+                if let Kind::Level { wave, .. } = &e.kind {
+                    let w =
+                        wave.value(p, slots, if wave.random() { k } else { e.id as u64 }, cycle);
+                    pixel_intensity(attrs, n, w, depth, dark);
                 }
                 continue;
             }
             let base = |attrs: &BTreeMap<Attribute, u16>, a: &Attribute| -> Option<u16> {
                 attrs.get(a).copied().or_else(|| {
-                    patched
+                    show.patch
+                        .get(f)?
                         .mode
                         .channels
                         .iter()
@@ -787,78 +877,105 @@ fn axis(values: impl Iterator<Item = f32>, fixed: Option<f32>) -> (f64, f64, f64
     (start, size, part)
 }
 
-/// Een foto of GIF over de lampen. Staat geen enkele lamp van het effect op
-/// het toneel, dan hangen ze naast elkaar in de volgorde van kiezen.
-fn apply_media(
-    show: &Show,
-    out: &mut Levels,
-    e: &Effect,
-    media: &Media,
-    (area, view, motion): (Area, View, Motion),
-    phase: f64,
-    depth: f64,
-) {
-    let stage = &show.stage;
-    let unplaced = !e.fixtures.iter().any(|f| stage.places.contains_key(f));
-    // Per lamp: hoe de kleur erin gaat, en de plek van elke pixel.
-    let mut lamps = Vec::new();
-    let mut spots: Vec<(f32, f32)> = Vec::new();
-    for (i, &f) in e.fixtures.iter().enumerate() {
-        let Some(patched) = show.patch.get(f) else { continue };
-        let controls = patched.mode.controls();
-        if !e.fits(&controls) {
-            continue;
-        }
-        let place = match stage.places.get(&f) {
-            Some(p) => *p,
-            None if unplaced => {
-                let x = stage.width * (i as f32 + 0.5) / e.fixtures.len() as f32;
-                crate::stage::Place { x, y: 0.0, height: 5.0, rotation: 0.0, tilt: None, on: None }
-            }
-            None => continue,
-        };
-        let spot = |o: [f32; 2]| {
-            let (x, y) = place.at_offset(o);
-            (x, if view == View::Front { place.height } else { y })
-        };
-        let first = spots.len();
-        if e.on_pixels() && patched.mode.pixel_count() > 0 {
-            spots.extend(patched.mode.pixel_offsets().into_iter().map(spot));
-            lamps.push((f, controls, first, true));
-        } else {
-            spots.push(spot([0.0, 0.0]));
-            lamps.push((f, controls, first, false));
-        }
-    }
-    let whole = area == Area::Stage;
-    let top = match view {
-        View::Top => stage.depth,
-        View::Front => spots.iter().map(|s| s.1).fold(1.0, f32::max),
-    };
-    let (x0, width, du) = axis(spots.iter().map(|s| s.0), whole.then_some(stage.width));
-    let (y0, height, dv) = axis(spots.iter().map(|s| s.1), whole.then_some(top));
-    let p = phase.rem_euclid(1.0);
-    let (mu, mv) = match motion {
-        Motion::Still => (0.0, 0.0),
-        Motion::Left => (p, 0.0),
-        Motion::Right => (-p, 0.0),
-        Motion::Up => (0.0, p),
-        Motion::Down => (0.0, -p),
-    };
-    let frame = media.frames.at(p);
-    for (n, (f, controls, first, pixels)) in lamps.iter().enumerate() {
-        let end = lamps.get(n + 1).map_or(spots.len(), |l| l.2);
-        let attrs = out.entry(*f).or_default();
-        for (i, (x, y)) in spots[*first..end].iter().enumerate() {
-            let u = (*x as f64 - x0) / width;
-            let v = 1.0 - (*y as f64 - y0) / height;
-            // Buiten het toneel: niet meedoen.
-            if whole && (!(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v)) {
+/// Waar de lampen van een effect in een foto of GIF zitten.
+#[derive(Debug)]
+struct Picture {
+    /// Per lamp: waar zijn plekken in `spots` beginnen, en of dat pixels zijn.
+    lamps: Vec<(u32, Vec<Attribute>, usize, bool)>,
+    spots: Vec<(f32, f32)>,
+    /// Alleen wat op het toneel staat doet mee.
+    whole: bool,
+    /// Begin en lengte van het vak, en het stukje beeld per lamp (zie [`axis`]).
+    x: (f64, f64, f64),
+    y: (f64, f64, f64),
+}
+
+impl Picture {
+    /// Staat geen enkele lamp van het effect op het toneel, dan hangen ze naast
+    /// elkaar in de volgorde van kiezen.
+    fn new(show: &Show, e: &Effect, area: Area, view: View) -> Picture {
+        let stage = &show.stage;
+        let unplaced = !e.fixtures.iter().any(|f| stage.places.contains_key(f));
+        // Per lamp: hoe de kleur erin gaat, en de plek van elke pixel.
+        let mut lamps = Vec::new();
+        let mut spots: Vec<(f32, f32)> = Vec::new();
+        for (i, &f) in e.fixtures.iter().enumerate() {
+            let Some(patched) = show.patch.get(f) else { continue };
+            let controls = patched.mode.controls();
+            if !e.fits(&controls) {
                 continue;
             }
-            let at = (u + mu, v + mv);
-            let rgb = media.frames.color(frame, at, (du, dv), motion != Motion::Still);
-            blend_color(attrs, controls, rgb, depth, pixels.then_some(i as u16 + 1));
+            let place = match stage.places.get(&f) {
+                Some(p) => *p,
+                None if unplaced => {
+                    let x = stage.width * (i as f32 + 0.5) / e.fixtures.len() as f32;
+                    crate::stage::Place {
+                        x,
+                        y: 0.0,
+                        height: 5.0,
+                        rotation: 0.0,
+                        tilt: None,
+                        on: None,
+                    }
+                }
+                None => continue,
+            };
+            let spot = |o: [f32; 2]| {
+                let (x, y) = place.at_offset(o);
+                (x, if view == View::Front { place.height } else { y })
+            };
+            let first = spots.len();
+            if e.on_pixels() && patched.mode.pixel_count() > 0 {
+                spots.extend(patched.mode.pixel_offsets().into_iter().map(spot));
+                lamps.push((f, controls, first, true));
+            } else {
+                spots.push(spot([0.0, 0.0]));
+                lamps.push((f, controls, first, false));
+            }
+        }
+        let whole = area == Area::Stage;
+        let top = match view {
+            View::Top => stage.depth,
+            View::Front => spots.iter().map(|s| s.1).fold(1.0, f32::max),
+        };
+        let x = axis(spots.iter().map(|s| s.0), whole.then_some(stage.width));
+        let y = axis(spots.iter().map(|s| s.1), whole.then_some(top));
+        Picture { lamps, spots, whole, x, y }
+    }
+
+    /// Zet het beeld van dit moment over de lampen.
+    fn apply(&self, out: &mut Levels, media: &Media, motion: Motion, phase: f64, depth: f64) {
+        let Picture { lamps, spots, whole, x: (x0, width, du), y: (y0, height, dv) } = self;
+        let p = phase.rem_euclid(1.0);
+        let (mu, mv) = match motion {
+            Motion::Still => (0.0, 0.0),
+            Motion::Left => (p, 0.0),
+            Motion::Right => (-p, 0.0),
+            Motion::Up => (0.0, p),
+            Motion::Down => (0.0, -p),
+        };
+        let frame = media.frames.at(p);
+        for (n, (f, controls, first, pixels)) in lamps.iter().enumerate() {
+            let end = lamps.get(n + 1).map_or(spots.len(), |l| l.2);
+            let attrs = out.entry(*f).or_default();
+            let colors = spots[*first..end].iter().enumerate().filter_map(|(i, (x, y))| {
+                let u = (*x as f64 - x0) / width;
+                let v = 1.0 - (*y as f64 - y0) / height;
+                // Buiten het toneel: niet meedoen.
+                if *whole && (!(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v)) {
+                    return None;
+                }
+                let at = (u + mu, v + mv);
+                let rgb = media.frames.color(frame, at, (*du, *dv), motion != Motion::Still);
+                Some((i as u16 + 1, rgb))
+            });
+            if *pixels {
+                blend_pixels(attrs, controls, colors, depth);
+            } else {
+                for (_, rgb) in colors {
+                    blend_color(attrs, controls, rgb, depth, None);
+                }
+            }
         }
     }
 }
@@ -988,15 +1105,23 @@ fn blend_color(
     depth: f64,
     pixel: Option<u16>,
 ) {
-    let full = FULL as f64;
     let mut set = |a: Attribute, target: f64| {
         if !controls.contains(&a) {
             return;
         }
-        let a = pixel.map_or(a.clone(), |n| a.at_pixel(n));
-        let b = level_of(attrs, &a).unwrap_or(0) as f64;
-        let v = b + (target * full - b) * depth;
-        put(attrs, a, v.round().clamp(0.0, full) as u16);
+        let mix = |b: u16| blend(b, target, depth);
+        let Some(n) = pixel else {
+            let v = mix(attrs.get(&a).copied().unwrap_or(0));
+            return put(attrs, a, v);
+        };
+        // Een pixel zonder eigen kleur begint bij die van de lamp.
+        let a = a.at_pixel(n);
+        if let Some(x) = attrs.get_mut(&a) {
+            *x = mix(*x);
+        } else {
+            let v = mix(level_of(attrs, &a).unwrap_or(0));
+            attrs.insert(a, v);
+        }
     };
     if controls.contains(&Attribute::Red) {
         set(Attribute::Red, rgb[0]);
@@ -1012,6 +1137,57 @@ fn blend_color(
     }
 }
 
+/// Welk deel van rood/groen/blauw een kleurkanaal krijgt.
+type Part = fn([f64; 3]) -> f64;
+
+/// Als [`blend_color`], voor de pixels van een lamp samen. Hebben ze nog geen
+/// eigen waarden (bijna altijd), dan komt het hele rijtje er in één keer in;
+/// dat scheelt veel bij lange strips.
+fn blend_pixels(
+    attrs: &mut BTreeMap<Attribute, u16>,
+    controls: &[Attribute],
+    colors: impl Iterator<Item = (u16, [f64; 3])>,
+    depth: f64,
+) {
+    if has_pixels(attrs) {
+        for (n, rgb) in colors {
+            blend_color(attrs, controls, rgb, depth, Some(n));
+        }
+        return;
+    }
+    // Kleur, wat de lamp nu heeft, en welk deel van rood/groen/blauw erin gaat.
+    use Attribute::*;
+    let mixes: &[(Attribute, Part)] = if controls.contains(&Red) {
+        &[
+            (Red, |c| c[0]),
+            (Green, |c| c[1]),
+            (Blue, |c| c[2]),
+            (White, |_| 0.0),
+            (Amber, |_| 0.0),
+            (Uv, |_| 0.0),
+        ]
+    } else {
+        &[(Cyan, |c| 1.0 - c[0]), (Magenta, |c| 1.0 - c[1]), (Yellow, |c| 1.0 - c[2])]
+    };
+    let mixes: Vec<_> = mixes
+        .iter()
+        .filter(|(a, _)| controls.contains(a))
+        .map(|(a, part)| (a, attrs.get(a).copied().unwrap_or(0), part))
+        .collect();
+    let mut new: BTreeMap<Attribute, u16> = colors
+        .flat_map(|(n, rgb)| {
+            mixes.iter().map(move |(a, b, part)| (a.at_pixel(n), blend(*b, part(rgb), depth)))
+        })
+        .collect();
+    attrs.append(&mut new);
+}
+
+/// Een waarde `depth` (0..=1) op weg naar `target` (0..=1).
+fn blend(b: u16, target: f64, depth: f64) -> u16 {
+    let (b, full) = (b as f64, FULL as f64);
+    (b + (target * full - b) * depth).round().clamp(0.0, full) as u16
+}
+
 /// Intensiteit van één pixel, binnen die van de lamp. Staat de lamp uit, dan
 /// gaat hij aan tot de sterkte van het effect.
 fn pixel_intensity(attrs: &mut BTreeMap<Attribute, u16>, n: u16, w: f64, depth: f64, dark: bool) {
@@ -1024,7 +1200,7 @@ fn pixel_intensity(attrs: &mut BTreeMap<Attribute, u16>, n: u16, w: f64, depth: 
     } else {
         own * (1.0 - depth * (1.0 - w))
     };
-    attrs.insert(key, v.round().clamp(0.0, FULL as f64) as u16);
+    set(attrs, key, v.round().clamp(0.0, FULL as f64) as u16);
 }
 
 /// Intensiteit. Met een basiswaarde zakt de golf daar `depth` (0..=1) onder;
@@ -1042,6 +1218,10 @@ fn intensity(base: Option<u16>, w: f64, depth: f64) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn apply(show: &Show, out: &mut Levels, running: &[Running]) {
+        super::apply(show, 0, &mut Cache::default(), out, running);
+    }
     use crate::programmer::tests::test_show;
 
     fn run(e: &Effect, phase: f64) -> Levels {
@@ -1496,5 +1676,48 @@ mod tests {
         // Zit het beeld niet (meer) in de show, dan gebeurt er niets.
         show.media.clear();
         assert!(play(&show, &e, 0.0).is_empty());
+    }
+
+    #[test]
+    fn cache_volgt_de_show_en_het_effect() {
+        let mut show = test_show();
+        let mut cache = Cache::default();
+        let numbers: Vec<u32> = show.patch.fixtures.iter().map(|f| f.number).collect();
+        let mut e = Effect::new(1, numbers, Preset::Chase);
+        let mut same = |show: &Show, rev: u64, e: &Effect| {
+            let (mut kept, mut fresh) = (Levels::new(), Levels::new());
+            let r = [Running { effect: e, phase: 0.3, amount: 1.0 }];
+            super::apply(show, rev, &mut cache, &mut kept, &r);
+            apply(show, &mut fresh, &r);
+            assert_eq!(kept, fresh);
+            assert_eq!(cache.plans.len(), 1, "oude plannen gaan weg");
+            fresh
+        };
+        let first = same(&show, 1, &e);
+        assert_eq!(same(&show, 1, &e), first);
+        e.order = Order::Reverse;
+        assert_ne!(same(&show, 1, &e), first);
+        let gone = show.patch.fixtures.pop().unwrap().number;
+        assert!(!same(&show, 2, &e).contains_key(&gone));
+    }
+
+    #[test]
+    fn pixels_samen_gelijk_aan_een_voor_een() {
+        let white = BTreeMap::from([
+            (Attribute::Dimmer, FULL),
+            (Attribute::Red, 40_000),
+            (Attribute::White, 9_000),
+        ]);
+        let rgbw = [Attribute::Red, Attribute::Green, Attribute::Blue, Attribute::White];
+        let cmy = [Attribute::Cyan, Attribute::Magenta, Attribute::Yellow];
+        for controls in [&rgbw[..], &cmy[..]] {
+            let colors = (1..=20u16).map(|n| (n, hue(n as f64 / 20.0)));
+            let (mut together, mut single) = (white.clone(), white.clone());
+            blend_pixels(&mut together, controls, colors.clone(), 0.7);
+            for (n, rgb) in colors {
+                blend_color(&mut single, controls, rgb, 0.7, Some(n));
+            }
+            assert_eq!(together, single);
+        }
     }
 }

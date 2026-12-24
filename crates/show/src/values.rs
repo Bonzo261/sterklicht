@@ -41,7 +41,12 @@ pub fn overlay<T: Copy>(base: &mut BTreeMap<Attribute, T>, extra: &BTreeMap<Attr
         });
     }
     for (a, v) in extra {
-        base.insert(a.clone(), *v);
+        match base.get_mut(a) {
+            Some(x) => *x = *v,
+            None => {
+                base.insert(a.clone(), *v);
+            }
+        }
     }
 }
 
@@ -50,7 +55,17 @@ pub fn put<T: Copy>(base: &mut BTreeMap<Attribute, T>, a: Attribute, v: T) {
     if a.pixel().is_none() && a.is_color_mix() && has_pixels(base) {
         base.retain(|k, _| k.pixel().is_none() || *k.base() != a);
     }
-    base.insert(a, v);
+    set(base, a, v);
+}
+
+/// Als `insert`, maar zonder iets te verplaatsen als de waarde er al is.
+pub fn set<T>(base: &mut BTreeMap<Attribute, T>, a: Attribute, v: T) {
+    match base.get_mut(&a) {
+        Some(x) => *x = v,
+        None => {
+            base.insert(a, v);
+        }
+    }
 }
 
 /// Staan er waarden van losse pixels in? (Pixels staan altijd achteraan.)

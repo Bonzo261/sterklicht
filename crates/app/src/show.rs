@@ -24,6 +24,7 @@ use sterklicht_show::master::{
 };
 use sterklicht_show::render::{combine, render};
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
+use sterklicht_show::values::has_pixels;
 use sterklicht_show::{
     file::{Screen, TABS},
     media, mvr, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
@@ -71,6 +72,10 @@ pub struct Core {
     pub macros: Runner,
     /// Ongedaan maken en opnieuw doen.
     pub history: History,
+    /// Uitgezocht per effect: uit de cuelijst, van submasters en uit de programmer.
+    fx_cache: (effect::Cache, effect::Cache, effect::Cache),
+    /// Wat het laatst naar buiten ging, voor de schermen.
+    last: Option<(Instant, Arc<Levels>)>,
 }
 
 /// Hoeveel stappen terug er bewaard blijven.
@@ -506,6 +511,8 @@ impl Core {
             beat: BeatClock::new(Instant::now()),
             macros: Runner::default(),
             history: History::default(),
+            fx_cache: Default::default(),
+            last: None,
         };
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
@@ -585,6 +592,7 @@ impl Core {
             sub_speed,
             sub_play,
             beat,
+            fx_cache,
             ..
         } = self;
         let fx_speed = *fx_speed;
@@ -604,7 +612,7 @@ impl Core {
             *cue_fx_for = Some(at);
         }
         cue_fx.advance(now, beat, &|_| fx_speed);
-        effect::apply(show, &mut pb, &cue_fx.running());
+        effect::apply(show, *rev, &mut fx_cache.0, &mut pb, &cue_fx.running());
         apply_submasters(
             &mut pb,
             &show.submasters,
@@ -651,13 +659,13 @@ impl Core {
         sub_fx.advance(now, beat, &|id| {
             fx_speed * sub_speed.get(&(id >> 24)).copied().unwrap_or(1.0)
         });
-        effect::apply(show, &mut pb, &sub_fx.running());
+        effect::apply(show, *rev, &mut fx_cache.1, &mut pb, &sub_fx.running());
         let prog = show.palettes.resolve_all(&programmer.values);
         effects.advance(now, beat, &|_| fx_speed);
         // Blind: programmer, zijn effecten en highlight blijven van het toneel af.
         let mut out = if *blind { pb } else { combine(&pb, &prog) };
         if !*blind {
-            effect::apply(show, &mut out, &effects.running());
+            effect::apply(show, *rev, &mut fx_cache.2, &mut out, &effects.running());
         }
         // Groepsmasters dimmen hun groep, ook wat uit de programmer komt.
         apply_group_masters(
@@ -753,6 +761,10 @@ pub struct ShowRenderer {
     duty: Arc<Duty>,
 }
 
+/// Zo oud mag een frame zijn om op de schermen te tonen (de uitvoer rekent er
+/// een kleine 44 per seconde uit).
+const RECENT: Duration = Duration::from_millis(100);
+
 /// De laatste DMX-frames zoals ze echt naar buiten gingen (voor het uitvoerscherm).
 pub type SharedFrames = Arc<Mutex<Vec<(u16, [u8; CHANNELS])>>>;
 
@@ -763,6 +775,7 @@ impl Renderer for ShowRenderer {
             scale_direct(frames, core.grandmaster, core.blackout);
             let levels = core.levels(now);
             render(&core.show, &levels, frames);
+            core.last = Some((now, Arc::new(levels)));
         }
         if let Ok(mut last) = self.frames.lock() {
             last.clear();
@@ -773,9 +786,13 @@ impl Renderer for ShowRenderer {
 
     fn used(&self) -> Option<Vec<u16>> {
         let core = lock(&self.core);
-        let mut list: Vec<u16> = core.show.patch.fixtures.iter().map(|f| f.universe).collect();
+        let mut list: Vec<u16> = Vec::new();
+        for f in &core.show.patch.fixtures {
+            if !list.contains(&f.universe) {
+                list.push(f.universe);
+            }
+        }
         list.sort_unstable();
-        list.dedup();
         Some(list)
     }
 }
@@ -1758,6 +1775,8 @@ impl ShowControl {
             beat,
             macros,
             history: _,
+            fx_cache: _,
+            last: _,
         } = core;
         // Bij een showwijziging: huidige cue onthouden op nummer.
         show.active_cue = playback.status(show, now).current;
@@ -2890,22 +2909,45 @@ impl ShowControl {
 
     /// Huidige uitvoer per armatuur (voor de tegels op het scherm).
     pub fn output(&self) -> Levels {
-        self.lock().levels(Instant::now())
+        let mut core = self.lock();
+        // Iemand wil de stand van na een wijziging: het vorige frame telt niet meer.
+        core.last = None;
+        core.levels(Instant::now())
+    }
+
+    /// Als [`output`](Self::output), maar zo mogelijk zonder opnieuw te rekenen:
+    /// wat de uitvoer net heeft uitgerekend is recent genoeg voor de schermen.
+    pub fn recent_output(&self) -> Arc<Levels> {
+        let mut core = self.lock();
+        let now = Instant::now();
+        match &core.last {
+            Some((t, l)) if now.saturating_duration_since(*t) < RECENT => l.clone(),
+            _ => Arc::new(core.levels(now)),
+        }
     }
 
     /// De uitvoer voor de schermen: waarden per lamp, en apart de kleuren van
     /// losse pixels (dat scheelt veel tekst bij lange strips).
-    pub fn screen(&self, mut levels: Levels) -> (Levels, PixelColors) {
+    pub fn screen(&self, levels: &Levels) -> (Levels, PixelColors) {
         let core = self.lock();
         let mut pixels = PixelColors::new();
-        for r in core.show.patch.resolved().filter(|r| r.mode.pixel_count() > 0) {
-            let Some(attrs) = levels.get_mut(&r.fixture.number) else { continue };
-            if let Some(c) = sterklicht_show::render::pixel_colors(r.mode, attrs) {
-                pixels.insert(r.fixture.number, c);
-                attrs.retain(|a, _| a.pixel().is_none());
-            }
+        let mut out = Levels::new();
+        for (n, attrs) in levels {
+            let colors = has_pixels(attrs)
+                .then(|| core.show.patch.get(*n))
+                .flatten()
+                .and_then(|r| sterklicht_show::render::pixel_colors(r.mode, attrs));
+            let attrs = match colors {
+                Some(c) => {
+                    pixels.insert(*n, c);
+                    let whole = attrs.iter().take_while(|(a, _)| a.pixel().is_none());
+                    whole.map(|(a, v)| (a.clone(), *v)).collect()
+                }
+                None => attrs.clone(),
+            };
+            out.insert(*n, attrs);
         }
-        (levels, pixels)
+        (out, pixels)
     }
 
     /// Preview: hoe een cue eruitziet, zonder hem af te spelen. Staat Blind
@@ -3941,7 +3983,7 @@ mod tests {
         run(r#"{"op":"record","number":"1","mode":"track"}"#).unwrap();
         run(r#"{"op":"goto","number":"1","snap":true}"#).unwrap();
         // De schermen krijgen de pixels als kleuren, niet als losse waarden.
-        let (levels, pixels) = c.screen(c.output());
+        let (levels, pixels) = c.screen(&c.output());
         assert_eq!(pixels[&1], ["#ffffff", "#00ffff", "#ffffff", "#ffffff"]);
         assert!(!pixels.contains_key(&2));
         assert!(levels[&1].keys().all(|a| a.pixel().is_none()));
@@ -4420,5 +4462,19 @@ mod tests {
         assert!(c.lock().show.media.is_empty());
         c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
         assert_eq!(c.lock().show.media.len(), 1);
+    }
+
+    /// De schermen krijgen het frame dat net naar buiten ging, maar na een
+    /// wijziging nooit een ouder frame.
+    #[test]
+    fn schermen_gebruiken_het_laatste_frame() {
+        use sterklicht_core::Renderer;
+        let c = control();
+        c.renderer().render(Instant::now(), &mut [(1, [0; CHANNELS])]);
+        let first = c.recent_output();
+        assert!(Arc::ptr_eq(&first, &c.recent_output()), "niet opnieuw gerekend");
+        c.lock().blackout = true;
+        let now = c.output();
+        assert_eq!(*c.recent_output(), now);
     }
 }

@@ -42,7 +42,13 @@ let draggingAttr = null;
 let xyEl = null;
 
 function fixtures() { return S.show ? S.show.fixtures : []; }
-function fixture(n) { return fixtures().find((f) => f.number === n); }
+/** Lampen op nummer; opnieuw opgezocht als er een nieuwe show(stand) binnenkomt. */
+let fixIndex = { list: null, map: new Map() };
+function fixture(n) {
+  const list = fixtures();
+  if (fixIndex.list !== list) fixIndex = { list, map: new Map(list.map((f) => [f.number, f])) };
+  return fixIndex.map.get(n);
+}
 function selection() { return S.prog ? S.prog.selection : []; }
 /** De lampen waar je nu aan werkt: de selectie, of met volgende/vorige één lamp. */
 function active() { return S.prog && S.prog.single ? [S.prog.single] : selection(); }
@@ -113,35 +119,47 @@ function wheelColor(n, o) {
   return best && best.color ? best.color : null;
 }
 
+/** De tegels: per lamp de onderdelen die veranderen, en wat er nu op staat. */
+let tileEls = new Map(), tileList = null;
 function renderTiles() {
-  const box = $("tiles"); box.replaceChildren();
   const list = fixtures();
-  $("tilesempty").hidden = list.length > 0;
-  const sel = selection();
-  for (const f of list) {
-    const inProg = Object.keys(progValues(f.number)).length > 0;
-    box.append(el("div", {
-      class: "tile" + (sel.includes(f.number) ? " sel" : "") + (inProg ? " prog" : "") + (S.prog && S.prog.single === f.number ? " cur" : ""),
-      dataset: { n: f.number }, role: "button", tabindex: 0,
-      onclick: () => cmd("toggle", { fixture: f.number }),
-    },
-    el("span", { class: "n" }, String(f.number)),
-    el("span", { class: "t", title: f.type_name }, f.label || f.type_name),
-    el("span", { class: "lvl" }),
-    el("span", { class: "sw", hidden: true }),
-    f.moving_head ? el("span", { class: "mh" }, "MH") : null));
+  // Alleen opnieuw opbouwen als de lampen zelf veranderd (kunnen) zijn; anders
+  // zou elke stap van een fader alle tegels vervangen.
+  if (tileList !== list) {
+    tileList = list; tileEls = new Map();
+    $("tilesempty").hidden = list.length > 0;
+    $("tiles").replaceChildren(...list.map((f) => {
+      const lvl = el("span", { class: "lvl" }), sw = el("span", { class: "sw", hidden: true });
+      const box = el("div", {
+        class: "tile", dataset: { n: f.number }, role: "button", tabindex: 0,
+        onclick: () => cmd("toggle", { fixture: f.number }),
+      },
+      el("span", { class: "n" }, String(f.number)),
+      el("span", { class: "t", title: f.type_name }, f.label || f.type_name),
+      lvl, sw,
+      f.moving_head ? el("span", { class: "mh" }, "MH") : null);
+      tileEls.set(f.number, { box, lvl, sw, cls: "tile", text: "", color: null });
+      return box;
+    }));
+  }
+  const sel = new Set(selection());
+  for (const [n, t] of tileEls) {
+    const inProg = Object.keys(progValues(n)).length > 0;
+    const cls = "tile" + (sel.has(n) ? " sel" : "") + (inProg ? " prog" : "") + (S.prog && S.prog.single === n ? " cur" : "");
+    if (t.cls !== cls) { t.cls = cls; t.box.className = cls; }
   }
   updateTiles();
 }
 
 function updateTiles() {
-  for (const t of document.querySelectorAll("#tiles .tile")) {
-    const n = Number(t.dataset.n);
-    const o = S.output[n] || {};
-    t.querySelector(".lvl").textContent = pctLabel(o.dimmer);
-    const c = tileColor(n), sw = t.querySelector(".sw");
-    sw.hidden = !c;
-    if (c) sw.style.background = c;
+  for (const [n, t] of tileEls) {
+    const text = pctLabel((S.output[n] || {}).dimmer), c = tileColor(n);
+    if (t.text !== text) { t.text = text; t.lvl.textContent = text; }
+    if (t.color !== c) {
+      t.color = c;
+      t.sw.hidden = !c;
+      if (c) t.sw.style.background = c;
+    }
   }
 }
 
@@ -809,7 +827,6 @@ $("px-swap").onclick = () => {
 };
 on("showdata", () => { pxKey = ""; renderPixels(); });
 on("programmer", () => { if (!pxDrag) renderPixels(); });
-on("output", updatePixels);
 
 // --- Opnemen ---------------------------------------------------------------
 function recordMode() { return $("rec-cueonly").checked ? "cue_only" : "track"; }
@@ -845,7 +862,7 @@ $("sel-none").onclick = () => cmd("select", { fixtures: [] });
 
 let lastSelection = "";
 on("showdata", () => { renderGroups(); renderTiles(); renderAttrs(); renderFixList(); setFixView(fixView); });
-on("playback", () => updateFixList());
+on("playback", () => { if (progShown()) updateFixList(); });
 on("programmer", () => {
   renderTiles();
   renderGroups();
@@ -856,7 +873,10 @@ on("programmer", () => {
   const n = S.prog ? Object.keys(S.prog.values).length + (S.prog.effects || []).length : 0;
   $("rec-update").disabled = $("rec-record").disabled = $("rec-fader").disabled = n === 0;
 });
-on("output", () => { updateTiles(); updateAttrs(); updateFixList(); });
+// Alleen bijwerken wat in beeld is; op een ander tabblad scheelt dat veel werk.
+const progShown = () => currentTab === "prog";
+function updateProg() { updateTiles(); updateAttrs(); updateFixList(); updatePixels(); updateEnc(); }
+on("output", () => { if (progShown()) updateProg(); });
 
 // --- Encoderbalk -------------------------------------------------------------
 // Onderaan Programmeren: kies een soort (Intensiteit, Kleur, …) en de
@@ -1042,6 +1062,5 @@ $("enc-next").onclick = () => { encPage += 1; renderEnc(); };
 
 on("showdata", renderEnc);
 on("programmer", renderEnc);
-on("output", updateEnc);
 on("surface", () => { encKey = ""; renderEnc(); });
-on("tab", (t) => { if (t === "prog") { encSent = null; renderEnc(); } });
+on("tab", (t) => { if (t === "prog") { encSent = null; if (tileList === fixtures()) updateProg(); renderEnc(); } });

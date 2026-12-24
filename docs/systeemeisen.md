@@ -20,7 +20,9 @@ Ter vergelijking is ook de gewone testshow gemeten (23 lampen, 1 universe).
 ```sh
 cargo build --release -p sterklicht
 MEETSHOW_DIR=/tmp/meet cargo test --release -p sterklicht meetshows -- --ignored
-node tools/meten.js 8 prog 20   # universes, tabblad (play, prog, stage of -), seconden
+node tools/meten.js 8 prog 20   # show (1, 2, 4, 8, 16, demo, pixels), tabblad (play, prog, stage, 3d of -), seconden
+STERKLICHT=/pad/naar/oude/sterklicht node tools/meten.js 8 prog 20   # andere versie, om te vergelijken
+cargo test --release -p sterklicht rekentijd -- --ignored --nocapture   # alleen het rekenen, per frame
 KWALITEIT=laag node tools/meten.js 8 stage 20   # Live licht op Laag
 LIVELICHT_GL=1 node tools/meten.js 8 stage 20   # Live licht altijd via WebGL
 LIVE=0 node tools/meten.js 8 stage 20           # Toneel zonder Live licht
@@ -86,3 +88,28 @@ en kost Live licht de processor bijna niets.
 Wat overblijft is vooral het bijwerken van de lampen zelf op het toneel
 (1248 lampen bij 8 universes). Live licht kost er nu weinig bovenop; op
 Laag zelfs niets meetbaars.
+
+## Rekenwerk, na de verbetering van 24 december 2026
+
+`pixels` is 16 universes vol ledstrips (2720 pixels) met een regenboog over
+alle pixels. Oud en nieuw zijn na elkaar op dezelfde machine gemeten (Linux, 4
+kernen, zonder grafische chip); de getallen zijn niet te vergelijken met de
+tabellen hierboven, want dat was een andere machine en een oudere versie.
+
+| | Oud | Nieuw |
+| --- | ---: | ---: |
+| Sterklicht, 8 universes | 12% | 6% |
+| Sterklicht, 16 universes | 34% | 11% |
+| Sterklicht, 16 universes ledstrips | 24% | 11% |
+| Scherm Programmeren, 8 universes | 50% | 21% |
+| Scherm Toneel met Live licht, 8 universes | 72% | 66% |
+
+- Een effect onthoudt welke lampen meedoen en waar ze in de rij staan, tot de
+  show of het effect verandert. Eerder werd dat elk frame opnieuw opgezocht.
+- De schermen krijgen het frame dat net naar buiten ging in plaats van een
+  eigen berekening. Kijkt er niemand mee, dan wordt er niets voor uitgerekend.
+- Programmeren werkt alleen bij wat verandert en in beeld is.
+- 3D houdt lampen die stilstaan op een eigen lichtkaart. Bewegen er in de
+  demoshow 4 lampen, dan kost het licht op vloer, achterdoek en decor 16 ms in
+  plaats van 261 ms per beeld (zonder grafische chip). Bewegen alle lampen, dan
+  blijft het even zwaar.
