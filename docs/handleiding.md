@@ -66,7 +66,7 @@ als je op de computer het programma gebruikt.
 Ga naar **Beheer** › **Netwerk** en klik op **Uitgangen instellen…**. Daar kies je:
 
 - de **netwerkkaart** die naar de nodes gaat, bijvoorbeeld de kabel naar je node en niet de wifi;
-- **Art-Net**: aan of uit, en broadcast op die kaart of naar één node (IP-adres);
+- **Art-Net**: aan of uit, en broadcast op die kaart of rechtstreeks naar een of meer nodes (IP-adressen);
 - **sACN**: aan of uit, en multicast of naar één node.
 
 Je keuze werkt direct, zonder dat het licht uitvalt, en wordt bewaard voor de
@@ -75,6 +75,13 @@ volgende keer in `%APPDATA%\Sterklicht\instellingen.json` (Windows) of
 opstarten niet (kabel los), dan kiest Sterklicht er zelf een en meldt dat.
 
 Standaard staat Art-Net aan, als broadcast, met 2 universes.
+
+**Rechtstreeks naar nodes** (unicast) werkt via wifi meestal betrouwbaarder dan
+broadcast. Kies bij Art-Net **Rechtstreeks naar deze nodes** en vul van elke node
+het IP-adres in, of klik op **Nodes zoeken en toevoegen**. Achter het adres kies
+je welke universes die node krijgt, bijvoorbeeld `1, 3-5`; leeg is alles. Een
+node die uit staat, stoort de andere niet. Zitten er lampen op een universe die
+geen enkele node krijgt, dan staat dat op **Beheer** › **Netwerk**.
 
 **Aantal universes** (1 t/m 16) kies je in hetzelfde venster. Alleen universes
 met lampen erop gaan het netwerk op, en universes waarvan je op **Kanalen** een
@@ -205,7 +212,7 @@ alleen voor die keer en gaan voor de bewaarde keuze.
 
 | Optie | Wat het doet |
 | --- | --- |
-| `--artnet <IP>` | Art-Net naar dit adres: het IP van je node, of een broadcast-adres zoals `2.255.255.255` |
+| `--artnet <IP>` | Art-Net naar dit adres: het IP van je node, of een broadcast-adres zoals `2.255.255.255`. Meerdere nodes: `--artnet 2.0.0.10,2.0.0.11` |
 | `--no-artnet` | Geen Art-Net versturen |
 | `--sacn` | Ook sACN versturen, via multicast |
 | `--sacn-unicast <IP>` | sACN direct naar één node |

@@ -67,7 +67,7 @@ you use the program on the computer.
 Go to **Settings** › **Network** and click **Set up outputs…**. There you choose:
 
 - the **network card** that leads to the nodes, for example the cable to your node and not the Wi-Fi;
-- **Art-Net**: on or off, and broadcast on that card or to one node (IP address);
+- **Art-Net**: on or off, and broadcast on that card or straight to one or more nodes (IP addresses);
 - **sACN**: on or off, and multicast or to one node.
 
 Your choice takes effect at once, without the lights dropping out, and is saved
@@ -76,6 +76,13 @@ for next time in `%APPDATA%\Sterklicht\instellingen.json` (Windows) or
 at start-up (cable unplugged), Sterklicht picks one itself and tells you.
 
 By default Art-Net is on, as broadcast, with 2 universes.
+
+Sending **straight to nodes** (unicast) is usually more reliable over Wi-Fi than
+broadcast. Under Art-Net, choose **Straight to these nodes** and enter the IP
+address of each node, or click **Search and add nodes**. Next to the address you
+choose which universes that node gets, for example `1, 3-5`; empty means all of
+them. A node that is switched off does not disturb the others. If there are
+fixtures on a universe that no node gets, **Settings** › **Network** says so.
 
 Choose the **Number of universes** (1 to 16) in the same window. Only universes
 with fixtures go out on the network, plus universes where you raise a single
@@ -206,7 +213,7 @@ precedence over the saved choice.
 
 | Option | What it does |
 | --- | --- |
-| `--artnet <IP>` | Art-Net to this address: the IP of your node, or a broadcast address such as `2.255.255.255` |
+| `--artnet <IP>` | Art-Net to this address: the IP of your node, or a broadcast address such as `2.255.255.255`. Several nodes: `--artnet 2.0.0.10,2.0.0.11` |
 | `--no-artnet` | Don't send Art-Net |
 | `--sacn` | Also send sACN, by multicast |
 | `--sacn-unicast <IP>` | sACN directly to one node |
