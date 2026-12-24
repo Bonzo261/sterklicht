@@ -2,7 +2,7 @@
 //
 // Gebruik (Linux, met Playwright en de release-build van `sterklicht`):
 //   MEETSHOW_DIR=/tmp/meet cargo test --release -p sterklicht meetshows -- --ignored
-//   node tools/meten.js <universes 1|2|4|8> <tab: play|prog|stage|-> [seconden]
+//   node tools/meten.js <show: 1|2|4|8|16|demo|pixels> <tab: play|prog|stage|3d|-> [seconden]
 // Met tab "-" draait alleen Sterklicht, zonder scherm.
 //
 // Start Sterklicht met de meetshow, drukt GO (cue 1: alles aan met effecten)
@@ -13,8 +13,10 @@ const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const N = +process.argv[2];
-const tab = process.argv[3] || 'play';
+const N = process.argv[2];
+const universes = N === 'pixels' ? 16 : N === 'demo' ? 3 : +N;
+const view = process.argv[3] || 'play';
+const tab = view === '3d' ? 'stage' : view;
 const secs = +(process.argv[4] || 20);
 const ui = tab !== '-';
 const shows = process.env.MEETSHOW_DIR || '/tmp/meet';
@@ -37,7 +39,7 @@ const sum = (pids, f) => pids.reduce((a, p) => { try { return a + f(p); } catch 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  const srv = spawn(bin, ['--no-browser', '--no-bcf2000', '--universes', String(N), '--artnet', '127.0.0.1', '--port', String(port)],
+  const srv = spawn(bin, ['--no-browser', '--no-bcf2000', '--universes', String(universes), '--artnet', '127.0.0.1', '--port', String(port)],
     { env: { ...process.env, XDG_CONFIG_HOME: cfg, HOME: cfg, RUST_LOG: 'warn' }, stdio: 'ignore' });
   const browserPids = () => kids(process.pid).filter((p) => p !== srv.pid);
   let browser, page;
@@ -60,7 +62,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(500);
       if (tab === 'prog') await page.click('[data-mode="prog"]', { timeout: 5000 });
       if (tab !== 'play') await page.click(`[data-tab="${tab}"]`, { timeout: 5000 });
-      if (tab === 'stage' && process.env.LIVE !== '0') await page.click('#st-live', { timeout: 5000 });
+      if (view === '3d') await page.click('#st-3d', { timeout: 5000 });
+      if (view === 'stage' && process.env.LIVE !== '0') await page.click('#st-live', { timeout: 5000 });
       if (process.env.SCREENSHOT) { await wait(1500); await page.screenshot({ path: process.env.SCREENSHOT }); }
     } else {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
@@ -72,13 +75,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(secs * 1000);
     const dt = (Date.now() - t0) / 1000;
     const out = {
-      universes: N, tab,
+      show: N, tab: view,
       sterklicht_cpu: +((cpu(srv.pid) - s0) / dt * 100).toFixed(1),
       sterklicht_mb: Math.round(kb(srv.pid, 'VmHWM') / 1024),
       browser_cpu: ui ? +((sum(browserPids(), cpu) - b0) / dt * 100).toFixed(1) : 0,
       browser_mb: ui ? Math.round(sum(browserPids(), (p) => kb(p, 'VmRSS')) / 1024) : 0,
     };
-    if (tab === 'stage') {
+    if (view === '3d') {
+      out.beelden_per_s = +(await page.evaluate(async () => { const f = view3d.frames; await new Promise((r) => setTimeout(r, 3000)); return (view3d.frames - f) / 3; })).toFixed(1);
+    }
+    if (view === 'stage') {
       out.tekent = await page.evaluate(() => liveLight.engine());
       out.beelden_per_s = +(await page.evaluate(async () => { const f = liveLight.frames; await new Promise((r) => setTimeout(r, 3000)); return (liveLight.frames - f) / 3; })).toFixed(1);
     }

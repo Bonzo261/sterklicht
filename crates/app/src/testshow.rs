@@ -383,8 +383,9 @@ mod meetshow {
     use super::*;
     use sterklicht_show::library::Library;
 
-    /// Schrijft meetshow-2.json, -4 en -8 naar `MEETSHOW_DIR` (standaard target/),
-    /// en ter vergelijking de gewone testshow als meetshow-1.json.
+    /// Schrijft meetshow-2.json, -4, -8 en -16 naar `MEETSHOW_DIR` (standaard
+    /// target/), en ter vergelijking de gewone testshow als meetshow-1.json, de
+    /// demoshow (bij het refrein) en 16 universes met losse pixels.
     #[test]
     #[ignore]
     fn meetshows_schrijven() {
@@ -392,11 +393,77 @@ mod meetshow {
         let dir = std::env::var("MEETSHOW_DIR").unwrap_or_else(|_| "../../target".into());
         let small = build(&|k| lib.fixture(k)).unwrap();
         std::fs::write(format!("{dir}/meetshow-1.json"), small.to_json()).unwrap();
-        for n in [2u16, 4, 8] {
+        let mut demo = crate::demoshow::build(&|k| lib.fixture(k)).unwrap();
+        // Klaar om met GO de drukste cue te starten.
+        let busy = demo.cues.cues.iter().enumerate().max_by_key(|(_, c)| c.effects.len()).unwrap();
+        demo.active_cue = demo.cues.cues.get(busy.0.wrapping_sub(1)).map(|c| c.number);
+        std::fs::write(format!("{dir}/meetshow-demo.json"), demo.to_json()).unwrap();
+        std::fs::write(format!("{dir}/meetshow-pixels.json"), pixels().to_json()).unwrap();
+        for n in [2u16, 4, 8, 16] {
             let show = build_large(n, &|k| lib.fixture(k)).unwrap();
             assert_eq!(show.patch.fixtures.len(), 156 * n as usize);
             assert!(!show.cues.cues[0].effects.is_empty());
             std::fs::write(format!("{dir}/meetshow-{n}.json"), show.to_json()).unwrap();
+        }
+    }
+
+    /// 16 universes vol ledstrips (170 pixels), met een regenboog over alle pixels.
+    fn pixels() -> Show {
+        let c = ShowControl::new(Show::default(), None, 16);
+        let run = |v: Json| c.apply(serde_json::from_value(v).unwrap()).unwrap();
+        run(json!({"op": "add_strip", "pixels": 170, "order": "RGB", "length_cm": 500}));
+        let (key, mode) = {
+            let core = c.core.lock().unwrap();
+            let t = core.show.patch.types.iter().find(|t| t.modes[0].pixel_count() == 170).unwrap();
+            (t.key.clone(), t.modes[0].name.clone())
+        };
+        for u in 1..=16 {
+            run(json!({"op": "patch_add", "count": 1, "fixture": {"number": u, "label": "Strip",
+                "type_key": key, "mode": mode, "universe": u, "address": 1}}));
+            run(json!({"op": "place", "fixture": u, "place": {"x": 5.0, "y": u as f64 * 0.4,
+                "height": 5.0, "rotation": 0.0, "on": null}}));
+        }
+        run(json!({"op": "select", "fixtures": (1..=16).collect::<Vec<_>>()}));
+        run(json!({"op": "set", "attr": "dimmer", "value": 65535}));
+        run(json!({"op": "effect_start", "preset": "rainbow"}));
+        run(json!({"op": "record", "number": "1", "mode": "track"}));
+        run(json!({"op": "reset"}));
+        run(json!({"op": "clear"}));
+        let core = c.core.lock().unwrap();
+        core.show.clone()
+    }
+
+    /// Hoe lang één frame rekenen duurt, zonder netwerk en scherm:
+    /// `cargo test --release -p sterklicht rekentijd -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn rekentijd() {
+        use sterklicht_core::{Renderer, CHANNELS};
+        let lib = Library::bundled();
+        let get = |k: &str| lib.fixture(k);
+        let shows = [
+            ("demoshow", crate::demoshow::build(&get).unwrap()),
+            ("8 universes", build_large(8, &get).unwrap()),
+            ("16 universes", build_large(16, &get).unwrap()),
+            ("16 universes pixels", pixels()),
+        ];
+        for (name, show) in shows {
+            let last = show.cues.cues.iter().enumerate().max_by_key(|(_, c)| c.effects.len());
+            let number = last.unwrap().1.number.to_string();
+            let c = ShowControl::new(show, None, 16);
+            c.apply(serde_json::from_value(json!({"op": "goto", "number": number})).unwrap())
+                .unwrap();
+            let r = c.renderer();
+            let mut frames: Vec<(u16, [u8; CHANNELS])> =
+                (1..=16).map(|u| (u, [0; CHANNELS])).collect();
+            let start = std::time::Instant::now();
+            let n = 300;
+            for i in 0..n {
+                frames.iter_mut().for_each(|f| f.1 = [0; CHANNELS]);
+                r.render(start + std::time::Duration::from_millis(10_000 + i * 23), &mut frames);
+            }
+            let us = start.elapsed().as_micros() as f64 / n as f64;
+            println!("{name}: {us:.0} µs per frame ({:.1}% van een kern)", us * 44.0 / 1e4);
         }
     }
 }

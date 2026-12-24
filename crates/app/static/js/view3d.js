@@ -9,6 +9,8 @@
 // - De lichtvlekken komen eerst op twee "lichtkaarten" (vloer en achterdoek),
 //   die alleen veranderen als er een lamp verandert. Rondkijken is daardoor
 //   ook met veel lampen licht werk.
+// - Lampen die een poosje niets doen, staan op een eigen lichtkaart. Loopt er
+//   een effect op een paar lampen, dan worden alleen die opnieuw getekend.
 // - Er wordt alleen getekend als er iets veranderd is.
 // - Decor en poppetjes vangen licht en geven schaduw: per punt op een lichtkaart
 //   wordt gekeken of er iets tussen dat punt en de lamp staat.
@@ -237,6 +239,8 @@ const view3d = {
   onPick: null, onMove: null,
   /** Stand Richten: `onAim(punt, klaar)` bij tikken of slepen; `target` = laatste punt. */
   aim: false, onAim: null, target: null, decorSel: null, decor: [], prims: [], maxPrims: 24,
+  /** Vormen die blijven staan zolang er niets aan verandert. */
+  rigs: { stage: null, data: null }, bodies: new Map(),
   lightDirty: true, timer: null, raf: 0, last: 0, frames: 0, mvp: null, spots: [],
 
   // --- Opzetten -----------------------------------------------------------------
@@ -263,7 +267,7 @@ const view3d = {
     this.bindPointer(c);
   },
   initGl(gl) {
-    this.prog = {}; this.buf = {}; this.maps = null;
+    this.prog = {}; this.buf = {}; this.maps = null; this.still = null;
     // Zoveel dingen kunnen per lamp in de weg staan (3 vec4's per stuk).
     this.maxPrims = gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= 128 ? 24 : 8;
     this.gobos = gl.createTexture();
@@ -538,7 +542,8 @@ const view3d = {
     const [u, v] = v3basis(v3norm(h));
     this.box(out, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], h, u.map((x) => x * r), v.map((x) => x * r), col);
   },
-  buildSolid(lamps) {
+  /** Voorrand en ophangpunten; veranderen alleen met het toneel. */
+  buildRigs() {
     const s = this.stage, out = [], grey = [0.3, 0.32, 0.36], yellow = [1, 0.93, 0];
     // Voorrand van het toneel.
     this.box(out, [s.w / 2, 0, 0.01], [s.w / 2, 0, 0], [0, 0.04, 0], [0, 0, 0.012], yellow);
@@ -557,25 +562,45 @@ const view3d = {
         for (const p of [a, b]) this.bar(out, p, [p[0], p[1], s.h], 0.008, grey);
       }
     }
+    return new Float32Array(out);
+  },
+  /** De kast van een lamp en de vorm van zijn lens (nog zonder kleur). */
+  buildLamp(l) {
+    const out = [], disc = [], [u, v] = v3basis(l.dir), body = l.kind & V3.sel ? [1, 0.93, 0] : [0.24, 0.25, 0.29];
+    const k = (a, x) => [a[0] * x, a[1] * x, a[2] * x];
+    if (l.kind & V3.mover) {
+      const z = l.kind & V3.standing ? Math.max(0.08, l.at[2]) : l.at[2] - 0.12;
+      this.box(out, [l.c[0], l.c[1], z], [0.17, 0, 0], [0, 0.13, 0], [0, 0, 0.07], body);
+      for (const i of [-1, 1]) this.bar(out, [l.c[0] + i * 0.17, l.c[1], z], [l.c[0] + i * 0.17, l.c[1], l.c[2]], 0.025, body);
+    }
+    this.box(out, l.c, k(l.dir, 0.19), k(u, 0.125), k(v, 0.125), body);
+    const m = v3add(l.c, l.dir, 0.193);
+    for (let i = 0; i < 12; i++) {
+      const p = [i, i + 1].map((j) => { const a = j * Math.PI / 6; return v3add(v3add(m, u, Math.cos(a) * 0.105), v, Math.sin(a) * 0.105); });
+      disc.push(...m, 0, 0, 0, ...p[0], 0, 0, 0, ...p[1], 0, 0, 0);
+    }
+    return { body: new Float32Array(out), disc: new Float32Array(disc) };
+  },
+  buildSolid(lamps) {
+    if (this.rigs.stage !== this.stage) this.rigs = { stage: this.stage, data: this.buildRigs() };
+    const parts = [this.rigs.data];
     for (const l of lamps) {
-      const [u, v] = v3basis(l.dir), body = l.kind & V3.sel ? yellow : [0.24, 0.25, 0.29];
-      const k = (a, x) => [a[0] * x, a[1] * x, a[2] * x];
-      if (l.kind & V3.mover) {
-        const z = l.kind & V3.standing ? Math.max(0.08, l.at[2]) : l.at[2] - 0.12;
-        this.box(out, [l.c[0], l.c[1], z], [0.17, 0, 0], [0, 0.13, 0], [0, 0, 0.07], body);
-        for (const i of [-1, 1]) this.bar(out, [l.c[0] + i * 0.17, l.c[1], z], [l.c[0] + i * 0.17, l.c[1], l.c[2]], 0.025, body);
-      }
-      this.box(out, l.c, k(l.dir, 0.19), k(u, 0.125), k(v, 0.125), body);
+      // Alleen opnieuw opbouwen als hij verplaatst, draait of gekozen wordt.
+      const key = [...l.at, ...l.dir, l.kind];
+      let c = this.bodies.get(l.n);
+      if (!c || key.some((x, i) => x !== c.key[i])) this.bodies.set(l.n, c = { key, ...this.buildLamp(l) });
       // Lens: gekleurd als hij brandt.
       const g = l.dim > 0.01 ? l.col.map((x) => Math.min(1, 0.12 + 0.35 * l.dim + x * (0.3 + 0.7 * l.dim))) : [0.08, 0.09, 0.1];
-      const m = v3add(l.c, l.dir, 0.193);
-      for (let i = 0; i < 12; i++) {
-        const p = [i, i + 1].map((j) => { const a = j * Math.PI / 6; return v3add(v3add(m, u, Math.cos(a) * 0.105), v, Math.sin(a) * 0.105); });
-        out.push(...m, ...g, ...p[0], ...g, ...p[1], ...g);
-      }
+      for (let i = 3; i < c.disc.length; i += 6) { c.disc[i] = g[0]; c.disc[i + 1] = g[1]; c.disc[i + 2] = g[2]; }
+      parts.push(c.body, c.disc);
     }
-    for (const d of this.decor) if (d.kind === "person") this.buildPerson(out, lamps, d);
-    return new Float32Array(out);
+    const people = [];
+    for (const d of this.decor) if (d.kind === "person") this.buildPerson(people, lamps, d);
+    parts.push(people);
+    const out = new Float32Array(parts.reduce((a, p) => a + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
   },
   /** Licht van alle lampen op een punt met een richting (voor het poppetje). */
   lightAt(p, n, lamps, id) {
@@ -777,13 +802,54 @@ const view3d = {
     }
     return { show: new Float32Array(show), light: new Float32Array(light), draws };
   },
-  /** Licht op een lichtkaart zetten: per lamp en vlak één keer tekenen. */
-  drawSpots(map, data, draws) {
-    const gl = this.gl, pr = this.prog.spot;
+  /** Welke lampen staan stil? Die komen op een eigen lichtkaart (`l.still`), die
+   *  blijft staan tot een van die lampen toch iets doet. Geeft of die kaart
+   *  opnieuw getekend moet worden. */
+  findStill(lamps) {
+    const s = this.stage, key = JSON.stringify([s.x0, s.x1, s.y0, s.y1, s.h, this.decor, this.perMeter()]);
+    if (!this.still || this.still.key !== key) this.still = { key, seen: new Map(), set: new Set() };
+    const { seen, set } = this.still, left = new Set(set), ready = [];
+    let stale = false, lit = 0;
+    lamps.forEach((l, i) => {
+      const row = this.items.slice(i * V3_STRIDE, (i + 1) * V3_STRIDE);
+      row[12] &= ~V3.sel;  // kiezen verandert het licht niet
+      left.delete(l.n);
+      let o = seen.get(l.n);
+      if (!o) seen.set(l.n, o = { row, age: 0, need: 3 });
+      else if (row.every((x, j) => x === o.row[j])) o.age++;
+      else {
+        o.row = row; o.age = 0;
+        // Bewoog hij terwijl hij stil leek (een looplicht), dan de volgende keer langer wachten.
+        if (set.has(l.n)) { stale = true; o.need = Math.min(400, o.need * 2); }
+      }
+      if (l.dim <= 0.01) return;
+      lit++;
+      if (o.age >= o.need) ready.push(l.n);
+    });
+    const redo = stale || left.size > 0 || ready.length - set.size >= Math.max(3, lit * 0.15);
+    if (redo) this.still.set = new Set(ready);
+    for (const l of lamps) l.still = this.still.set.has(l.n);
+    return redo;
+  },
+  /** Licht op een lichtkaart zetten: per lamp en vlak één keer tekenen, met de
+   *  stilstaande lampen van hun eigen kaart. */
+  drawSpots(name, size, data, draws, redo) {
+    const gl = this.gl, map = this.lightMap(name, ...size);
     this.upload("spots", data, 5);
+    if (!this.still.set.size) { this.paintSpots(map, draws, true); return; }
+    const still = this.lightMap(name + " stil", ...size);
+    if (redo) this.paintSpots(still, draws.filter((d) => d.l.still), true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, still.fb);
+    gl.bindTexture(gl.TEXTURE_2D, map.tex);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, map.w, map.h);
+    this.paintSpots(map, draws.filter((d) => !d.l.still), false);
+  },
+  paintSpots(map, draws, clear) {
+    const gl = this.gl, pr = this.prog.spot;
     gl.bindFramebuffer(gl.FRAMEBUFFER, map.fb);
     gl.viewport(0, 0, map.w, map.h);
-    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    if (clear) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    if (!draws.length) return;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     gl.useProgram(pr.p);
     gl.bindTexture(gl.TEXTURE_2D, this.gobos);
@@ -871,16 +937,17 @@ const view3d = {
     this.upload("solid", this.buildSolid(lamps), 6);
     this.upload("beams", this.beamsOn() ? this.buildBeams(lamps) : new Float32Array(0), 10);
     gl.disable(gl.DEPTH_TEST);
+    const redo = this.findStill(lamps);
     for (const [name, h] of [["floor", s.y1 - s.y0], ["wall", s.h]]) {
       const { data, draws } = this.buildSpots(lamps, name === "wall");
-      this.drawSpots(this.lightMap(name, s.x1 - s.x0, h), data, draws);
+      this.drawSpots(name, [s.x1 - s.x0, h], data, draws, redo);
     }
     const faces = this.decorFaces();
     if (faces.length) {
       const size = this.packFaces(faces, this.perMeter());
       const { show, light, draws } = this.buildDecor(lamps, faces);
       this.upload("decor", show, 11);
-      this.drawSpots(this.lightMap("decor", size, size, 1), light, draws);
+      this.drawSpots("decor", [size, size, 1], light, draws, redo);
     } else this.upload("decor", new Float32Array(0), 11);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },

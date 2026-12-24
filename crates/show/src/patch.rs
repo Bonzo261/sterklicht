@@ -176,7 +176,13 @@ impl Patch {
     }
 
     pub fn get(&self, number: u32) -> Option<Resolved<'_>> {
-        self.fixtures.iter().find(|f| f.number == number).and_then(|f| self.resolve(f))
+        // De lijst staat op nummer. Een bewerkt bestand misschien niet: dan toch
+        // alles langs.
+        let f = match self.fixtures.binary_search_by_key(&number, |f| f.number) {
+            Ok(i) => &self.fixtures[i],
+            Err(_) => self.fixtures.iter().find(|f| f.number == number)?,
+        };
+        self.resolve(f)
     }
 
     /// Alle armaturen met type en modus, op nummer gesorteerd.

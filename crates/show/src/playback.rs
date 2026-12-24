@@ -11,7 +11,7 @@ use crate::cue::{CueList, CueNumber, GroupTimes, Part, Trigger};
 use crate::file::Show;
 use crate::fixture::Attribute;
 use crate::palette::Palettes;
-use crate::values::{align_pixels, overlay, Levels};
+use crate::values::{align_pixels, has_pixels, overlay, Levels};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Fade {
@@ -176,19 +176,15 @@ impl Playback {
     }
 
     /// Stand van de cue na `index` (voor Move in Black), met eigen cache.
-    fn next_state(&mut self, show: &Show, rev: u64, index: Option<usize>) -> Option<Levels> {
+    fn next_state(&mut self, show: &Show, rev: u64, index: Option<usize>) -> Option<&Levels> {
         let next = index.map_or(0, |i| i + 1);
         if next >= show.cues.cues.len() {
             return None;
         }
-        if let Some((r, i, l)) = &self.next_cache {
-            if *r == rev && *i == Some(next) {
-                return Some(l.clone());
-            }
+        if !matches!(&self.next_cache, Some((r, i, _)) if *r == rev && *i == Some(next)) {
+            self.next_cache = Some((rev, Some(next), Self::compute(show, Some(next))));
         }
-        let out = Self::compute(show, Some(next));
-        self.next_cache = Some((rev, Some(next), out.clone()));
-        Some(out)
+        self.next_cache.as_ref().map(|(_, _, l)| l)
     }
 
     fn compute(show: &Show, index: Option<usize>) -> Levels {
@@ -223,16 +219,23 @@ impl Playback {
         if f <= 0.0 {
             return;
         }
-        let Some(mut next) = self.next_state(show, rev, self.current) else { return };
+        let Some(next) = self.next_state(show, rev, self.current) else { return };
         for (n, attrs) in out.iter_mut() {
             if attrs.get(&Attribute::Dimmer) != Some(&0) {
                 continue;
             }
-            let Some(to) = next.get_mut(n) else { continue };
+            let Some(to) = next.get(n) else { continue };
             if to.get(&Attribute::Dimmer).is_none_or(|v| *v == 0) {
                 continue;
             }
-            align_pixels(attrs, to);
+            let mut filled;
+            let to = if has_pixels(attrs) || has_pixels(to) {
+                filled = to.clone();
+                align_pixels(attrs, &mut filled);
+                &filled
+            } else {
+                to
+            };
             for (a, v) in attrs.iter_mut() {
                 if matches!(a.base(), Attribute::Dimmer | Attribute::Fog | Attribute::Fan) {
                     continue;
@@ -249,12 +252,12 @@ impl Playback {
         if !show.mib.on || self.settled.is_none() {
             return Vec::new();
         }
-        let cur = self.state(show, rev, self.current);
-        let Some(next) = self.next_state(show, rev, self.current) else { return Vec::new() };
         let since = self.settled.map_or(0.0, |s| now.saturating_duration_since(s).as_secs_f64());
         if since < show.mib.delay {
             return Vec::new();
         }
+        let cur = self.state(show, rev, self.current);
+        let Some(next) = self.next_state(show, rev, self.current) else { return Vec::new() };
         cur.iter()
             .filter(|(n, a)| {
                 a.get(&Attribute::Dimmer) == Some(&0)

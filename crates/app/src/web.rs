@@ -964,7 +964,7 @@ fn pairing_msg(state: &AppState) -> ServerMsg {
 
 /// De uitvoer van dit moment, voor de schermen.
 fn output_msg(state: &AppState) -> ServerMsg {
-    let (levels, pixels) = state.show.screen(state.show.output());
+    let (levels, pixels) = state.show.screen(&state.show.output());
     ServerMsg::Output { levels, pixels }
 }
 
@@ -1047,12 +1047,18 @@ fn spawn_show_ticker(state: AppState) {
                 let _ = state.tx.send(to_json(&hello(&state)));
                 let _ = state.tx.send(to_json(&network_msg(&state)));
             }
+            // Kijkt er niemand mee, dan hoeft er niets uitgerekend. Wie erbij komt,
+            // krijgt eerst zelf de hele stand.
+            if state.tx.receiver_count() == 0 {
+                continue;
+            }
             let play = to_json(&ServerMsg::Playback(state.show.playback()));
             if play != last_play {
                 let _ = state.tx.send(play.clone());
                 last_play = play;
             }
-            let out = to_json(&output_msg(&state));
+            let (levels, pixels) = state.show.screen(&state.show.recent_output());
+            let out = to_json(&ServerMsg::Output { levels, pixels });
             if out != last_out {
                 let _ = state.tx.send(out.clone());
                 last_out = out;
@@ -1968,7 +1974,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::Preview { cue } => {
-            let (levels, pixels) = state.show.screen(state.show.preview(&cue)?);
+            let (levels, pixels) = state.show.screen(&state.show.preview(&cue)?);
             ServerMsg::Preview { cue, levels, pixels }
         }
         ClientMsg::Reserve { order } => {
