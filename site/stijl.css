@@ -59,6 +59,7 @@ pre { background: var(--zwart); color: #fff; padding: 16px 18px; border-radius: 
 .metbeeld { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; } .metbeeld figure { margin: 0; } .metbeeld .feiten th { width: 9.5em; }
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } .duo figure { margin-bottom: 14px; } .tekst h3 { margin: 1.3em 0 .35em; } .duo h3, .stappen h3 { margin-top: 0; }
 .slot p { max-width: 62ch; } .slot .knoppen { margin-bottom: 0; }
+.film { display: block; width: 100%; max-width: 1000px; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
 figure img { border-radius: 10px; border: 1px solid #2a2d33; background: #0e0f11; width: 100%; }
 
 /* Leesbladzijden */
