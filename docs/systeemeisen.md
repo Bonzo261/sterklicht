@@ -1,5 +1,7 @@
 # Systeemeisen: hoe ze gemeten zijn
 
+[English version](system-requirements.en.md)
+
 De eisen zelf staan in de [README](../README.md#systeemeisen). Hier staat hoe
 ze tot stand kwamen, zodat de meting na grote wijzigingen te herhalen is.
 

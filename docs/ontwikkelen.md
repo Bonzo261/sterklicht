@@ -66,6 +66,9 @@ De website staat in `site/` en komt op GitHub Pages
   met dezelfde naam als de Nederlandse; ontbreekt er een, dan komt de
   Nederlandse in beeld. Gebruik in de Engelse handleiding dezelfde knopnamen als in
   het programma.
+- **Engelse documenten:** `README.en.md`, `docs/system-requirements.en.md` en
+  `docs/sterklicht-os.en.md` horen bij `README.md`, `docs/systeemeisen.md` en
+  `docs/sterklicht-os.md`. Pas ook daar bij een wijziging allebei de talen aan.
 - **Ingestuurde profielen** komen binnen als melding op GitHub (formulieren in
   `.github/ISSUE_TEMPLATE/`). Lees de zip in met Sterklicht en kijk de kanalen na
   met de handleiding van de lamp. Zet daarna het `.gdtf`-bestand uit de zip in

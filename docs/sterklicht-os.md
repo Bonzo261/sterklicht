@@ -1,5 +1,7 @@
 # Sterklicht OS
 
+[English version](sterklicht-os.en.md)
+
 Sterklicht OS maakt van een x86 mini-pc een lichttafel. De computer start met
 het Sterklicht-logo en gaat dan meteen schermvullend Sterklicht in. Er is geen
 bureaublad, geen inlogscherm en er draaien geen andere programma's.

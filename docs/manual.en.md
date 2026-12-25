@@ -1,7 +1,7 @@
 # Manual
 
 How to install, start and use Sterklicht. This is the English version of the
-[Dutch manual](handleiding.md). Back to the [README](../README.md).
+[Dutch manual](handleiding.md). Back to the [README](../README.en.md).
 
 ## Installing
 
