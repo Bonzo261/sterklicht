@@ -10,14 +10,18 @@
   Voor Windows en Linux, met touchscreens, een tablet, een Behringer BCF2000, een Elation MIDIcon en een Elgato Stream Deck.
 </p>
 
+<p align="center">
+  <b>Nederlands</b> · <a href="README.en.md">English</a>
+</p>
+
 ![Sterklicht: het scherm Programmeren](docs/img/programmeren.png)
 
 Sterklicht is gemaakt voor een voorstelling met één operator en 1 tot 4
 universes. Het programma draait op een gewone pc of laptop en stuurt DMX via
 Art-Net of sACN naar je nodes, of rechtstreeks via een USB-DMX-adapter. Het werkt zoals een grote lichttafel
 (commandoregel, programmer, cuelijst met tracking), maar zonder dikke
-handleiding: alles is Nederlands en met de **?**-knop zie je op elk scherm
-wat een knop doet.
+handleiding: met de **?**-knop zie je op elk scherm wat een knop doet. Het
+programma is er in het Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 
 ## Wat het kan
 
