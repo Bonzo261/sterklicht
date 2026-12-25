@@ -1,0 +1,29 @@
+titel: Patch
+uitleg: Stage lighting explained: tell the desk which fixtures are up there.
+nl: uitleg-patch.html
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Patch</h1><p class="inleiding">Tell the desk which fixtures are up there.</p></section>
+
+<section class="band" id="wat"><div class="twee"><div><h2>The patch links number to address</h2>
+<p>You think in fixtures: "fixture 21 to blue". DMX only knows channels. In the patch you tell the desk which fixture listens to which address, and what each channel does.</p>
+<p>For every fixture you need four things:</p>
+<ul><li>the <strong>number</strong> from your lighting plan</li><li>the <strong>type</strong>, such as make and model</li><li>the <strong>mode</strong>: how many channels the fixture uses</li><li>the <strong>address</strong> and the universe</li></ul>
+<p>Is your fixture not in the Sterklicht library? Make it from the channel table in its manual, or look at the <a href="profiles.html">home-made profiles</a>.</p></div>
+<tekening naam="patch"></div></section>
+<section class="band vlakband" id="modus"><div class="twee"><div><h2>The mode must match in both places</h2>
+<p>Many LED fixtures can be set to different modes, with more or fewer channels. If the fixture is set differently from the patch, every value ends up on the wrong channel.</p>
+<p>Ask for red and change the mode on the fixture. Seeing this in your venue? Then do not look for a broken fixture, but for the mode.</p>
+<p><a href="manual/patch.html">Patching in Sterklicht</a></p></div>
+<div class="proef"><div class="moduslamp"><svg class="tek" viewBox="0 0 220 190" aria-hidden="true"><path d="M92 78L40 180H180L128 78Z" id="m-bundel" opacity=".55"/><ellipse cx="110" cy="178" rx="70" ry="11" id="m-vlek"/><path d="M0 16H220" stroke="#6b707c" stroke-width="6"/><path d="M104 8h12v20h-12z" fill="#a4a9b3"/><path d="M82 54V30h56v24" fill="none" stroke="#a4a9b3" stroke-width="4"/><path d="M94 38h32l6 40H88z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/></svg><div id="m-kanalen" class="kanalen"></div></div>
+<h3>You ask for</h3><div class="schakel"><label><input type="radio" name="m-kleur" value="r" checked><span>Red</span></label><label><input type="radio" name="m-kleur" value="g"><span>Green</span></label><label><input type="radio" name="m-kleur" value="b"><span>Blue</span></label><label><input type="radio" name="m-kleur" value="w"><span>White</span></label></div>
+<h3>Mode in the patch</h3><div class="schakel"><label><input type="radio" name="m-patch" value="4"><span>4 channels</span></label><label><input type="radio" name="m-patch" value="6" checked><span>6 channels</span></label></div>
+<h3>Mode on the fixture</h3><div class="schakel"><label><input type="radio" name="m-lamp" value="4" checked><span>4 channels</span></label><label><input type="radio" name="m-lamp" value="6"><span>6 channels</span></label></div><p id="modustekst" aria-live="polite"></p></div></div></section>
+<section class="band" id="controle"><h2>Check the patch fixture by fixture</h2>
+<ol class="stappen"><li><h3>Switch on one fixture at a time</h3><p>Go down the list from number 1 to the end. Does the right fixture come on?</p></li>
+<li><h3>Try every colour</h3><p>Red, green, blue and white, one by one. That shows at once whether the mode is right.</p></li>
+<li><h3>Move the moving heads</h3><p>Does it go left when you ask for left? If not, invert pan or tilt in the patch.</p></li></ol></section>
+
+{{lesbladeren}}

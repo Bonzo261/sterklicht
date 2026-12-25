@@ -1,0 +1,26 @@
+titel: Storing zoeken
+uitleg: Podiumverlichting uitgelegd: wat je ziet, en waar je dan kijkt.
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Storing zoeken</h1><p class="inleiding">Wat je ziet, en waar je dan kijkt.</p></section>
+
+<section class="band" id="storing"><h2>Wat zie je?</h2><p>Verander steeds maar één ding en kijk dan weer. Begin bij wat je ziet:</p>
+<table class="feiten"><tbody>
+<tr><th scope="row">Helemaal niets, geen lampje of ventilator</th><td>Stroom: stekker, zekering in de lamp, groep. Zit hij op een dimmerkanaal dat uit staat?</td></tr>
+<tr><th scope="row">Wel stroom, geen licht</th><td>Grandmaster en Blackout, dan het adres op de lamp. Op <a href="handleiding/uitvoer.html">Uitvoer</a> zie je of Sterklicht iets stuurt.</td></tr>
+<tr><th scope="row">Verkeerde kleur, of hij knippert als je dimt</th><td>Het aantal kanalen op de lamp is anders dan in <a href="handleiding/patch.html">Patch</a>. Zet beide op dezelfde modus.</td></tr>
+<tr><th scope="row">Reageert op de knoppen van een andere lamp</th><td>Hun adressen overlappen. <a href="uitleg-dmx.html#adres">Kijk bij adressen</a></td></tr>
+<tr><th scope="row">Alles na één bepaalde lamp doet het niet</th><td>De kabel achter de laatste lamp die het doet, of die lamp zelf. Sla hem over met een kabel en kijk of de rest terugkomt.</td></tr>
+<tr><th scope="row">Flikkert af en toe</th><td>Afsluitweerstand, een slechte kabel of een Y-kabel. <a href="uitleg-dmx.html">Kijk bij de DMX-kabel</a></td></tr>
+<tr><th scope="row">Niets reageert</th><td>Node of USB-adapter: staat hij aan en is de juiste universe gekozen? Met de <a href="sniffer.html">Art-Net Sniffer</a> zie je of het signaal op het netwerk staat.</td></tr>
+</tbody></table>
+</section>
+<section class="band vlakband" id="halveren"><h2>Niet gevonden? Halveer het probleem</h2>
+<ol class="stappen"><li><h3>Ruil één ding</h3><p>Zet een lamp die het wel doet op dezelfde kabel. Doet die het ook niet, dan ligt het niet aan de lamp.</p></li>
+<li><h3>Knip de lijn in tweeën</h3><p>Haal halverwege de DMX-lijn de kabel los en zet daar de afsluitweerstand. Doet het eerste stuk het nu wel, dan zit de fout erachter.</p></li>
+<li><h3>Plak er tape op</h3><p>Gevonden? Merk de kapotte kabel of lamp meteen, anders hangt hij er volgende week weer.</p></li></ol>
+<p class="let">Haal eerst de stekker eruit voordat je een lamp openmaakt of een lampje verwisselt, en laat hem afkoelen.</p></section>
+
+{{lesbladeren}}

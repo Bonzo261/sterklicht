@@ -1,0 +1,22 @@
+titel: Lampen
+uitleg: Podiumverlichting uitgelegd: vijf soorten, en hoe groot de lichtvlek wordt.
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Lampen</h1><p class="inleiding">Vijf soorten, en hoe groot de lichtvlek wordt.</p></section>
+
+<section class="band" id="lampen"><h2>Welke lamp waarvoor</h2><p>Kijk eerst naar de rand van de lichtvlek. Die vertelt je waar een lamp goed in is.</p>
+<div class="lampen"><article><tekening naam="lamp-profiel"><h3>Profielspot</h3><p>Scherpe rand. Met de messen snijd je licht van het doek of de zaalmuur af. Vaak gebruikt vanuit de zaal.</p></article>
+<article><tekening naam="lamp-pc"><h3>PC en fresnel</h3><p>Zachte rand, dus twee lampen lopen onzichtbaar in elkaar over. Met kleppen houd je strooilicht tegen.</p></article>
+<article><tekening naam="lamp-par"><h3>Ledpar</h3><p>Veel kleur voor weinig geld en stroom. Fijn als tegenlicht en om het toneel in één kleur te zetten.</p></article>
+<article><tekening naam="lamp-bar"><h3>Ledbar</h3><p>Kleurt een achterdoek of wand gelijkmatig. Zet hem niet te dicht op het doek, anders zie je losse vlekken.</p></article>
+<article><tekening naam="lamp-movinghead"><h3>Movinghead</h3><p>Draait en kantelt zelf, dus één lamp doet het werk van meerdere. Let op het geluid van de ventilator in een stille scène.</p></article></div></section>
+<section class="band vlakband" id="bundel"><div class="twee"><div><h2>Hoe groot wordt de lichtvlek?</h2>
+<p>Dat hangt af van de afstand en de bundelhoek. De hoek staat in de handleiding van de lamp. Vanuit de zaal heb je een smalle bundel nodig, vlak boven het toneel een brede.</p>
+<p>Zet je dezelfde lamp twee keer zo ver weg, dan wordt de vlek twee keer zo breed en het licht nog maar een kwart zo sterk.</p>
+<p>In Sterklicht zie je de bundels op je eigen plattegrond. <a href="handleiding/toneel.html">Toneel en Live licht</a></p></div>
+<div class="proef"><svg class="tek" viewBox="0 0 480 300" role="img" aria-label="Een lamp die op een speler schijnt; de bundel volgt de schuiven"><path id="b-bundel" fill="#fff3c8" opacity=".28"/><ellipse id="b-vlek" cy="150" fill="#fff3c8" opacity=".5"/><g id="b-mens"><path d="M0-50a6 6 0 0 1 3 11c6 2 7 8 7 18H6L5 0H-5L-6-21h-4c0-10 1-16 7-18a6 6 0 0 1 3-11z" fill="#fff" stroke="#0b0c0e" stroke-width="1.5"/></g><path d="M30 134h38l14 6v20l-14 6H30z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M50 134v-26" stroke="#a4a9b3" stroke-width="4"/><path id="b-afstand" stroke="#ffed00" stroke-width="2"/></svg>
+<label class="schuif"><span>Afstand</span><input id="afstand" type="range" min="2" max="10" step="0.5" value="6"><output id="w-afstand" for="afstand"></output></label><label class="schuif"><span>Bundelhoek</span><input id="hoek" type="range" min="10" max="50" step="1" value="26"><output id="w-hoek" for="hoek"></output></label><p id="bundeltekst" aria-live="polite"></p></div></div></section>
+
+{{lesbladeren}}

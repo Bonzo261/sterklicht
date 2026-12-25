@@ -1,0 +1,28 @@
+titel: Patch
+uitleg: Podiumverlichting uitgelegd: vertel de lichttafel welke lampen er hangen.
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Patch</h1><p class="inleiding">Vertel de lichttafel welke lampen er hangen.</p></section>
+
+<section class="band" id="wat"><div class="twee"><div><h2>De patch koppelt nummer aan adres</h2>
+<p>Jij denkt in lampen: "lamp 21 op blauw". DMX kent alleen kanalen. In de patch vertel je de lichttafel welke lamp op welk adres luistert, en wat elk kanaal doet.</p>
+<p>Voor elke lamp heb je vier dingen nodig:</p>
+<ul><li>het <strong>nummer</strong> uit je lichtplan</li><li>het <strong>type</strong>, zoals merk en model</li><li>de <strong>modus</strong>: hoeveel kanalen de lamp gebruikt</li><li>het <strong>adres</strong> en de universe</li></ul>
+<p>Staat je lamp niet in de bibliotheek van Sterklicht? Maak hem met de kanaaltabel uit de handleiding, of kijk bij de <a href="profielen.html">zelfgemaakte profielen</a>.</p></div>
+<tekening naam="patch"></div></section>
+<section class="band vlakband" id="modus"><div class="twee"><div><h2>De modus moet op beide plekken gelijk zijn</h2>
+<p>Veel ledlampen kun je op verschillende standen zetten, met meer of minder kanalen. Staat de lamp anders dan de patch, dan komt elke waarde op het verkeerde kanaal terecht.</p>
+<p>Vraag om rood en verander de modus op de lamp. Zie je dit bij jou? Zoek dan niet naar een kapotte lamp, maar naar de modus.</p>
+<p><a href="handleiding/patch.html">Patchen in Sterklicht</a></p></div>
+<div class="proef"><div class="moduslamp"><svg class="tek" viewBox="0 0 220 190" aria-hidden="true"><path d="M92 78L40 180H180L128 78Z" id="m-bundel" opacity=".55"/><ellipse cx="110" cy="178" rx="70" ry="11" id="m-vlek"/><path d="M0 16H220" stroke="#6b707c" stroke-width="6"/><path d="M104 8h12v20h-12z" fill="#a4a9b3"/><path d="M82 54V30h56v24" fill="none" stroke="#a4a9b3" stroke-width="4"/><path d="M94 38h32l6 40H88z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/></svg><div id="m-kanalen" class="kanalen"></div></div>
+<h3>Jij vraagt</h3><div class="schakel"><label><input type="radio" name="m-kleur" value="r" checked><span>Rood</span></label><label><input type="radio" name="m-kleur" value="g"><span>Groen</span></label><label><input type="radio" name="m-kleur" value="b"><span>Blauw</span></label><label><input type="radio" name="m-kleur" value="w"><span>Wit</span></label></div>
+<h3>Modus in de patch</h3><div class="schakel"><label><input type="radio" name="m-patch" value="4"><span>4 kanalen</span></label><label><input type="radio" name="m-patch" value="6" checked><span>6 kanalen</span></label></div>
+<h3>Modus op de lamp</h3><div class="schakel"><label><input type="radio" name="m-lamp" value="4" checked><span>4 kanalen</span></label><label><input type="radio" name="m-lamp" value="6"><span>6 kanalen</span></label></div><p id="modustekst" aria-live="polite"></p></div></div></section>
+<section class="band" id="controle"><h2>Controleer de patch lamp voor lamp</h2>
+<ol class="stappen"><li><h3>Zet steeds één lamp aan</h3><p>Ga de lijst af van nummer 1 tot het eind. Gaat de goede lamp aan?</p></li>
+<li><h3>Probeer elke kleur</h3><p>Rood, groen, blauw en wit, los van elkaar. Zo zie je meteen of de modus klopt.</p></li>
+<li><h3>Laat movingheads bewegen</h3><p>Gaat hij naar links als jij links vraagt? Zo niet, keer dan pan of tilt om in de patch.</p></li></ol></section>
+
+{{lesbladeren}}

@@ -1,0 +1,29 @@
+titel: DMX
+uitleg: Stage lighting explained: cable, addresses and DIP switches.
+nl: uitleg-dmx.html
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>DMX</h1><p class="inleiding">Cable, addresses and DIP switches.</p></section>
+
+<section class="band" id="dmx"><div class="twee"><div><h2>One cable past every fixture</h2>
+<p>DMX is a line, not a star. The cable runs from the desk to the first fixture, and from DMX OUT on that fixture to DMX IN on the next.</p>
+<ul><li>Plug a 120 ohm terminator into the last fixture. A short line often seems fine without one, until it starts to flicker.</li>
+<li>Plan for at most 32 fixtures per line, and at most 300 metres of cable.</li>
+<li>If you have to split, use a DMX splitter and not a Y-cable.</li>
+<li>Use DMX cable. A microphone cable fits, but is not made for it.</li></ul>
+<p>A USB adapter or a node gets you from your computer to DMX. <a href="hardware.html">Which hardware works</a></p></div>
+<tekening naam="dmx-lijn"></div></section>
+<section class="band vlakband" id="adres"><div class="twee"><div><h2>An address for every fixture</h2>
+<p>One DMX line has 512 channels: a universe. A fixture uses several in a row, for example for dimmer, red, green and blue. The address is the first channel it listens to.</p>
+<p>Fixtures 2 and 3 are in each other’s way here. Move fixture 3 until it is right.</p>
+<p>Two fixtures with exactly the same address is allowed: they will always do the same thing.</p>
+<p>When you add a fixture, Sterklicht fills in the first free address itself. <a href="manual/patch.html">How Patch works</a></p></div>
+<div class="proef"><div class="vakken" id="vakken" aria-hidden="true"></div><div class="stappers"><div class="lamp0"><small>Fixture 1, address</small><span><button type="button" data-stap="0,-1" aria-label="Address of fixture 1 down">−</button><b id="a-0"></b><button type="button" data-stap="0,1" aria-label="Address of fixture 1 up">+</button></span></div><div class="lamp1"><small>Fixture 2, address</small><span><button type="button" data-stap="1,-1" aria-label="Address of fixture 2 down">−</button><b id="a-1"></b><button type="button" data-stap="1,1" aria-label="Address of fixture 2 up">+</button></span></div><div class="lamp2"><small>Fixture 3, address</small><span><button type="button" data-stap="2,-1" aria-label="Address of fixture 3 down">−</button><b id="a-2"></b><button type="button" data-stap="2,1" aria-label="Address of fixture 3 up">+</button></span></div></div><label class="schuif"><span>Channels each</span><input id="kanalen" type="range" min="3" max="10" step="1" value="7"><output id="w-kanalen" for="kanalen"></output></label><div class="schakel"><button type="button" id="netjes">Put them in a row</button></div><p id="adrestekst" aria-live="polite"></p></div>
+<div><h3 style="margin-top:0">Older fixtures with little switches</h3>
+<p>If a fixture has no display, you set the address with DIP switches. Every switch has a value. Add up the ones that are on.</p>
+<p>There is often a tenth switch for a different mode. Check the manual of the fixture, as some brands differ.</p></div>
+<div class="proef"><label class="dipkop" for="dipadres">Address <input id="dipadres" type="number" min="1" max="511" value="13" inputmode="numeric"></label><div class="dips" id="dips"></div><p id="diptekst" aria-live="polite" style="min-height:0"></p></div></div><p class="bronnen">Sources for the cable rules: ENTTEC, <a href="https://support.enttec.com/dmx/dmx-basics/dmx-termination-when-the-120-ohm-resistor-matters">termination</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-many-fixtures-on-one-dmx-line">number of fixtures</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-far-can-you-run-dmx-cable">cable length</a>.</p></section>
+
+{{lesbladeren}}

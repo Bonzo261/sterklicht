@@ -1,0 +1,9 @@
+<svg class="tek" viewBox="0 0 480 330" role="img" aria-label="[[Een tijdlijn met drie cues. Cue 1 zet het front op 70 en blauw op 30 procent. Cue 2 verandert alleen blauw, naar 90 procent; het front blijft staan. Cue 3 dooft het front en zet blauw op 20 procent.|A timeline with three cues. Cue 1 sets the front to 70 and blue to 30 percent. Cue 2 changes only blue, to 90 percent; the front stays as it was. Cue 3 fades out the front and sets blue to 20 percent.]]">
+<g stroke="#4a4e59" stroke-width="2" stroke-dasharray="4 5"><path d="M60 62V308M210 62V308M350 62V308"/></g>
+<path d="M20 170L60 170L92 107H350L400 170H470V170Z" fill="#ffd9a0"/><path d="M20 308H60L92 278H210L262 218H350L400 288H470V308Z" fill="#4d7dff"/>
+<path d="M20 170H470M20 308H470" stroke="#a4a9b3" stroke-width="2"/>
+<g text-anchor="middle"><g fill="#ffed00"><rect x="32" y="18" width="56" height="34" rx="8"/><rect x="182" y="18" width="56" height="34" rx="8"/><rect x="322" y="18" width="56" height="34" rx="8"/></g><g class="donker"><text x="60" y="41">GO 1</text><text x="210" y="41">GO 2</text><text x="350" y="41">GO 3</text></g></g>
+<g class="donker"><text x="104" y="130">Front 70%</text><text x="222" y="156">[[loopt door|tracks through]]</text></g>
+<path d="M200 125H334m-10-7l11 7-11 7" fill="none" stroke="#111" stroke-width="2.5"/>
+<text x="104" y="300">[[Blauw|Blue]] 30%</text><text x="272" y="256">90%</text><text x="418" y="280">20%</text><text x="412" y="160">[[uit|out]]</text>
+</svg>
