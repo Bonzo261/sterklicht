@@ -169,6 +169,19 @@
     kelvin();
   }
 
+  // ---- Filters per scène ----------------------------------------------------
+  if ($("filterscenes")) {
+    const knoppen = alle("#filterscenes button"), lagen = alle("#filterkop i");
+    const kies = (knop) => {
+      knoppen.forEach((k) => k.setAttribute("aria-pressed", k === knop));
+      knop.dataset.kleur.split(",").forEach((k, i) => (lagen[i].style.background = k));
+      const [a, b, c] = knop.dataset.naam.split(",");
+      $("filtertekst").textContent = (a === b ? L(`Front: ${a} van beide kanten.`, `Front: ${a} from both sides.`) : L(`Front: ${a} van links, ${b} van rechts.`, `Front: ${a} from the left, ${b} from the right.`)) + " " + L("Tegenlicht", "Back light") + `: ${c}.`;
+    };
+    knoppen.forEach((k) => (k.onclick = () => kies(k)));
+    kies(knoppen[0]);
+  }
+
   // ---- Lichtplan -----------------------------------------------------------
   if ($("plan")) {
     const X = [110, 240, 370], RIJ = [{ y: 262, lampY: 352, eerste: 1 }, { y: 190, lampY: 228, eerste: 11 }];
