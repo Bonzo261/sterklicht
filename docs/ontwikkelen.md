@@ -69,6 +69,10 @@ De website staat in `site/` en komt op GitHub Pages
 - **Engelse documenten:** `README.en.md`, `docs/system-requirements.en.md` en
   `docs/sterklicht-os.en.md` horen bij `README.md`, `docs/systeemeisen.md` en
   `docs/sterklicht-os.md`. Pas ook daar bij een wijziging allebei de talen aan.
+- **Filmpjes** staan in `site/video/` en de Engelse in `site/video/en/`, met een
+  stilstaand beeld (`.webp`) van dezelfde naam. In een pagina zet je
+  `<film naam="promo" alt="Wat er te zien is">`. Houd ze klein (720p, een paar
+  MB): alles in deze map blijft voorgoed in de geschiedenis van de repo.
 - **Ingestuurde profielen** komen binnen als melding op GitHub (formulieren in
   `.github/ISSUE_TEMPLATE/`). Lees de zip in met Sterklicht en kijk de kanalen na
   met de handleiding van de lamp. Zet daarna het `.gdtf`-bestand uit de zip in
