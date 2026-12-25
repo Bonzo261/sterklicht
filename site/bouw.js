@@ -12,6 +12,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { marked } = require("marked");
 const TALEN = require("./talen.js");
+const KAARTEN = require("./kaarten.js");
 const PROFIELEN = require("./profielen.js")();
 
 const HIER = __dirname;
@@ -268,7 +269,7 @@ ${T.hulp}
 fs.rmSync(UIT, { recursive: true, force: true });
 fs.mkdirSync(UIT);
 for (const m of ["img", "lettertypen"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
-for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
+for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js", "naslagkaarten.pdf", "reference-cards.pdf"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
 
 // De ingestuurde profielen, onder een naam die in elke link werkt.
 fs.mkdirSync(path.join(UIT, "profielen"));
@@ -314,7 +315,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);
