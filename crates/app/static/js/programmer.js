@@ -27,10 +27,13 @@ const GEL_COLORS = [
   ["L079", "Just Blue", "#2448ff"], ["L085", "Deeper Blue", "#1a2ec4"], ["L101", "Yellow", "#ffe800"],
   ["L103", "Straw", "#fff0c8"], ["L106", "Primary Red", "#f2002a"], ["L115", "Peacock Blue", "#00c4bc"],
   ["L117", "Steel Blue", "#aee2ea"], ["L119", "Dark Blue", "#1424a4"], ["L124", "Dark Green", "#00a050"],
-  ["L126", "Mauve", "#b03090"], ["L132", "Medium Blue", "#2272ff"], ["L135", "Deep Golden Amber", "#ff6a00"],
+  ["L126", "Mauve", "#b03090"], ["L132", "Medium Blue", "#2272ff"], ["L134", "Golden Amber", "#ff9048"],
+  ["L135", "Deep Golden Amber", "#ff6a00"],
   ["L139", "Primary Green", "#00a432"], ["L147", "Apricot", "#ffb07e"], ["L151", "Gold Tint", "#ffd8c8"],
-  ["L152", "Pale Gold", "#ffdab0"], ["L161", "Slate Blue", "#70a8ff"], ["L164", "Flame Red", "#ff3412"],
-  ["L181", "Congo Blue", "#3000a0"], ["L201", "Full CT Blue", "#a8c8ff"], ["L202", "Half CT Blue", "#d2e2ff"],
+  ["L152", "Pale Gold", "#ffdab0"], ["L154", "Pale Rose", "#ffd0c8"], ["L161", "Slate Blue", "#70a8ff"],
+  ["L164", "Flame Red", "#ff3412"],
+  ["L180", "Dark Lavender", "#7a4cff"], ["L181", "Congo Blue", "#3000a0"], ["L195", "Zenith Blue", "#0048c0"],
+  ["L201", "Full CT Blue", "#a8c8ff"], ["L202", "Half CT Blue", "#d2e2ff"],
   ["L203", "Quarter CT Blue", "#e8efff"], ["L204", "Full CT Orange", "#ffc084"], ["L205", "Half CT Orange", "#ffd9aa"],
 ];
 const COLOR_MIX = ["red", "green", "blue", "white", "amber", "uv", "cyan", "magenta", "yellow"];
