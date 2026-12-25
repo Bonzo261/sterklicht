@@ -58,7 +58,7 @@ For each network port you choose **Automatic** or **Fixed address**.
 - **Automatic:** the address comes from the router (DHCP). Without a router, the
   port gets an address in 169.254.x.x.
 - **Fixed address:** enter the IP address and the subnet mask (`255.0.0.0`, or the
-  number of bits: `8`). Router and DNS can stay empty; they are only needed for
+  number of bits: `8`). The mask is already filled in; change it if needed. Router and DNS can stay empty; they are only needed for
   internet. On a touchscreen, use the number keys below the fields.
 
 A change takes effect immediately. If the DMX output was on the old address of
