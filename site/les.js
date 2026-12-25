@@ -169,6 +169,28 @@
     kelvin();
   }
 
+  // ---- De lichttafel --------------------------------------------------------
+  if ($("tafel")) {
+    const DEEL = {
+      faders: L("Faders: één lamp, een groep of een heel beeld per schuif. De knop eronder flitst hem aan zolang je drukt.", "Faders: one fixture, a group or a whole look on each. The key below flashes it on while you hold it."),
+      master: L("Grandmaster: de baas over alles. Staat hij dicht, dan blijft het donker, wat je ook doet.", "Grandmaster: it rules everything. If it is down the stage stays dark, whatever you do."),
+      blackout: L("Blackout: alles meteen donker. Knippert deze knop, dan staat hij waarschijnlijk nog aan.", "Blackout: everything dark at once. If this button is flashing, it is probably still on."),
+      go: L("GO speelt de volgende cue, Back gaat er een terug. Tijdens de voorstelling heb je bijna alleen deze nodig.", "GO plays the next cue, Back goes one back. During the show you need almost nothing else."),
+      scherm: L("Scherm: hier zie je welke lampen aan staan, welke je hebt gekozen en welke cue loopt. Onderin staat vaak wat je hebt getypt.", "Screen: shows which fixtures are on, which you have selected and which cue is running. What you typed is often at the bottom."),
+      toetsen: L("Cijfertoetsen: typ de lampnummers, dan @ of At, dan de sterkte. 1 thru 3 @ 70 zet lamp 1 tot en met 3 op 70%.", "Number keys: type the fixture numbers, then @ or At, then the level. 1 thru 3 @ 70 sets fixtures 1 to 3 to 70%."),
+    };
+    const delen = alle("#tafel .deel");
+    const wijs = (deel) => {
+      delen.forEach((d) => d.setAttribute("aria-pressed", d === deel));
+      $("tafeltekst").textContent = DEEL[deel.dataset.deel];
+    };
+    for (const d of delen) {
+      d.onclick = () => wijs(d);
+      d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wijs(d); } };
+    }
+    wijs(delen.find((d) => d.dataset.deel === "master"));
+  }
+
   // ---- Filters per scène ----------------------------------------------------
   if ($("filterscenes")) {
     const knoppen = alle("#filterscenes button"), lagen = alle("#filterkop i");
