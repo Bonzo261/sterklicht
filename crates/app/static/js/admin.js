@@ -575,6 +575,8 @@ function renderUpdate() {
   // Op Sterklicht OS is er geen "programma afsluiten", wel de computer uitzetten.
   $("quitcard").hidden = !!u.os;
   $("powercard").hidden = !u.os;
+  // Daar is het venster altijd al schermvullend; in een browser is de knop wel handig.
+  if (u.os && window.__TAURI__) $("fullbtn").hidden = true;
   $("os-info").textContent = u.os ? "Sterklicht OS " + u.os : "";
 }
 on("update", (m) => {
@@ -629,8 +631,9 @@ function osnetRow(p, single) {
   };
   const mode = el("select", {}, el("option", { value: "auto" }, tx("Automatisch")), el("option", { value: "fixed" }, tx("Vast adres")));
   mode.value = f ? "fixed" : "auto";
-  const [lip, ip] = field(tx("IP-adres"), f && f.ip, "2.0.0.1");
-  const [lmask, mask] = field(tx("Subnetmasker"), f && f.mask, "255.0.0.0");
+  const [lip, ip] = field(tx("IP-adres"), f && f.ip, tx("bijv. 2.0.0.1"));
+  // Alvast ingevuld: een voorbeeld in grijs lijkt net een echte waarde.
+  const [lmask, mask] = field(tx("Subnetmasker"), f ? f.mask : p.mask || "255.0.0.0", "");
   const [lgw, gw] = field(tx("Router (mag leeg)"), f && f.gateway, "");
   const [ldns, dns] = field(tx("DNS (mag leeg)"), f && f.dns, "");
   const fields = el("div", { class: "osnetfields" }, lip, lmask, lgw, ldns);
@@ -648,13 +651,22 @@ function osnetRow(p, single) {
       onpointerdown: (e) => e.preventDefault(), onclick: () => press(k) }, k)));
   const show = () => { fields.hidden = keys.hidden = mode.value !== "fixed"; };
   mode.onchange = show; show();
+  // Fouten hier in de kaart: de meldingsregel onderaan zie je bij deze knop niet.
+  const wrong = el("p", { class: "small bad", role: "alert", hidden: true });
   const save = el("button", { type: "button", class: "primary", onclick: async () => {
     let fixed = null;
+    wrong.hidden = true;
     if (mode.value === "fixed") {
-      fixed = { ip: ip.value.trim(), mask: readMask(mask.value), gateway: gw.value.trim() || null, dns: dns.value.trim() || null };
+      // Een komma in plaats van een punt mag ook (cijferblok van een Nederlands toetsenbord).
+      const read = (i) => i.value.trim().replace(/,/g, ".");
+      fixed = { ip: read(ip), mask: readMask(read(mask)), gateway: read(gw) || null, dns: read(dns) || null };
       const ok = (a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a) && a.split(".").every((n) => Number(n) <= 255 && String(Number(n)) === n);
-      for (const [name, a] of [[tx("IP-adres"), fixed.ip], [tx("subnetmasker"), fixed.mask], [tx("adres van de router"), fixed.gateway], [tx("DNS-adres"), fixed.dns]]) {
-        if (a !== null && !ok(a)) { message(tx`Het ${name} klopt niet. Schrijf het als vier getallen, bijv. 192.168.1.20.`, true); return; }
+      for (const [name, a, input] of [[tx("IP-adres"), fixed.ip, ip], [tx("subnetmasker"), fixed.mask, mask], [tx("adres van de router"), fixed.gateway, gw], [tx("DNS-adres"), fixed.dns, dns]]) {
+        if (a === null || ok(a)) continue;
+        wrong.textContent = a ? tx`Het ${name} klopt niet. Schrijf het als vier getallen, bijv. 192.168.1.20.` : tx`Vul het ${name} nog in.`;
+        wrong.hidden = false;
+        input.focus();
+        return;
       }
     }
     const text = tx`${fixed ? tx`De lichttafel krijgt het adres ${fixed.ip}.` : tx("De lichttafel vraagt een adres aan de router.")} Het licht kan heel even haperen en tablets moeten misschien opnieuw verbinden. Doe dit niet tijdens een voorstelling.`;
@@ -663,7 +675,7 @@ function osnetRow(p, single) {
   const now = !p.link ? tx("geen kabel of de andere kant staat uit") : p.addresses.length ? tx`nu ${p.addresses.join(tx(" en "))}` : tx("nog geen adres");
   return el("div", { class: "osnetport" },
     el("div", { class: "osnethead" }, el("b", {}, single ? tx("Netwerkpoort") : tx`Poort ${p.name}`), el("span", { class: "muted small" }, now + " · " + p.mac)),
-    el("label", {}, tx("Adres "), mode), fields, keys, el("div", { class: "actions" }, save));
+    el("label", {}, tx("Adres "), mode), fields, keys, wrong, el("div", { class: "actions" }, save));
 }
 on("osnet", (m) => {
   $("osnetcard").hidden = !m.ports.length;

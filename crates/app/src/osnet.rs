@@ -37,6 +37,8 @@ pub struct Port {
     pub link: bool,
     /// Adressen die de poort nu heeft.
     pub addresses: Vec<Ipv4Addr>,
+    /// Subnetmasker van het adres van de router: een goed begin voor een vast adres.
+    pub mask: Option<Ipv4Addr>,
     /// Vast adres; `None` = automatisch.
     pub fixed: Option<Fixed>,
 }
@@ -147,6 +149,17 @@ fn load() -> Config {
     std::fs::read_to_string(FILE).map(|t| parse(&t)).unwrap_or_default()
 }
 
+/// Het subnetmasker dat een poort nu heeft; niet dat van 169.254.x.x, want dat
+/// zegt niets over het netwerk waar de lichttafel in hoort.
+fn current_mask(name: &str) -> Option<Ipv4Addr> {
+    if_addrs::get_if_addrs().ok()?.into_iter().filter(|i| i.name == name).find_map(|i| {
+        match i.addr {
+            if_addrs::IfAddr::V4(v4) if !v4.ip.is_link_local() => Some(v4.netmask),
+            _ => None,
+        }
+    })
+}
+
 /// De bedrade netwerkpoorten van deze computer (alleen op Sterklicht OS).
 pub fn ports() -> Vec<Port> {
     if crate::update::os_version().is_none() {
@@ -171,6 +184,7 @@ pub fn ports() -> Vec<Port> {
             let mac = read(&p, "address");
             Some(Port {
                 link: read(&p, "carrier") == "1",
+                mask: current_mask(&name),
                 addresses: all.iter().filter(|i| i.name == name).map(|i| i.ip).collect(),
                 fixed: config.get(&mac).cloned(),
                 name,
