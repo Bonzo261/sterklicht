@@ -65,6 +65,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
   gebruikt hem ook.
+- Het **logo als SVG**, voor drukwerk en stickers, in de map
+  [huisstijl](huisstijl/README.md).
 
 ### Verbeterd
 
