@@ -13,6 +13,7 @@ const { execFileSync } = require("child_process");
 const { marked } = require("marked");
 const TALEN = require("./talen.js");
 const KAARTEN = require("./kaarten.js");
+const FILTERS = require("./filters.js");
 const PROFIELEN = require("./profielen.js")();
 
 const HIER = __dirname;
@@ -288,6 +289,15 @@ function profielen(T, diep) {
 <p>${P.let}</p>`;
 }
 
+/** De lijst met Lee-filters en de knoppen met kleuren per scène, bij "Kleur en sfeer". */
+function filters(taal) {
+  const f = FILTERS(taal);
+  return {
+    filterlijst: `<div class="filters">${f.groepen.map(([kop, l]) => `<div><h3>${kop}</h3><dl>${l.map(([nr, naam, wat]) => `<div><dt>${f.staal(nr)}${nr} ${naam}</dt><dd>${wat}<br>${taal === "nl" ? `laat ${f.DOOR[nr]}% licht door` : `lets ${f.DOOR[nr]}% of the light through`}</dd></div>`).join("")}</dl></div>`).join("")}</div>`,
+    filterscenes: `<div class="schakel" id="filterscenes">${f.scenes.map(([naam, ...nrs], i) => `<button type="button" aria-pressed="${!i}" data-kleur="${nrs.map((n) => f.KLEUR[n]).join()}" data-naam="${nrs.map((n) => `${n} ${f.naam[n]}`).join()}">${naam}</button>`).join("")}</div>`,
+  };
+}
+
 /** Menu, kaarten en bladerknoppen van de lichtuitleg. */
 const les = (taal, bestand) => {
   const { les: l } = TALEN[taal], T = TALEN[taal], i = l.lijst.findIndex(([h]) => h === bestand);
@@ -316,7 +326,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(filter\w+)\}\}/g, (_, k) => filters(taal)[k]).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);
