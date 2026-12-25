@@ -1,0 +1,15 @@
+<svg class="tek" viewBox="0 0 480 400" role="img" aria-label="[[Een lamp aan een buis. De haak zit vast om de buis. Een staalkabel, de safety, loopt om de buis en door het oog van de lamp.|A fixture on a bar. The clamp is tight around the bar. A steel cable, the safety, runs around the bar and through the eye on the fixture.]]">
+<rect x="0" y="66" width="480" height="26" rx="3" fill="#6b707c"/><path d="M0 72H480" stroke="#a4a9b3" stroke-width="3"/>
+<path d="M150 190V146H290V190" fill="none" stroke="#a4a9b3" stroke-width="9" stroke-linejoin="round"/>
+<path d="M200 92V74a20 20 0 0 1 40 0v36h-14v36h-12v-36h-14z" fill="#3a3e47" stroke="#d5d7dd" stroke-width="2.5"/><path d="M240 100h20m0-9v18" stroke="#d5d7dd" stroke-width="6" stroke-linecap="round"/>
+<path d="M172 150H268V262H172Z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M172 262L152 300H288L268 262Z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M182 168h76M182 180h76M182 192h76" stroke="#6b707c" stroke-width="3"/><path d="M156 304L120 400H320L284 304Z" fill="#fff3c8" opacity=".4"/>
+<circle cx="150" cy="200" r="13" fill="#d5d7dd"/><circle cx="290" cy="200" r="13" fill="#d5d7dd"/><path d="M150 192v16M142 200h16M290 192v16M282 200h16" stroke="#22252a" stroke-width="3"/>
+<path d="M172 200h-9M268 200h9" stroke="#a4a9b3" stroke-width="6"/>
+<circle cx="256" cy="156" r="8" fill="none" stroke="#d5d7dd" stroke-width="4"/>
+<path d="M322 92C322 130 276 124 258 156C300 128 340 134 340 92M322 66C322 54 340 54 340 66" fill="none" stroke="#ffed00" stroke-width="5" stroke-linecap="round"/><path d="M322 66V92M340 66V92" stroke="#ffed00" stroke-width="5"/>
+<path d="M172 240C120 240 110 130 96 92" fill="none" stroke="#7fb2ff" stroke-width="4"/><path d="M90 62v32M100 62v32" stroke="#7fb2ff" stroke-width="3"/>
+<g stroke="#fff" stroke-width="1.5"><path d="M220 48V32M331 48V32M306 200H346M116 178L96 214"/></g>
+<text x="212" y="24" text-anchor="end">[[Haak vast op de buis|Clamp tight on the bar]]</text><text x="318" y="24">[[Safety om de buis|Safety over bar]]</text>
+<text x="352" y="196">[[Beugel|Yoke]]</text><text x="352" y="217">[[vastgezet|locked]]</text><text x="352" y="146">[[en door het|and through]]</text><text x="352" y="167">[[oog|the eye]]</text>
+<text x="14" y="234">[[Kabel met|Cable with]]</text><text x="14" y="255">[[wat ruimte|some slack]]</text>
+</svg>

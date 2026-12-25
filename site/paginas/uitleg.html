@@ -1,0 +1,96 @@
+titel: Podiumverlichting uitgelegd
+uitleg: Podiumverlichting in tekeningen en proefjes, voor kleine theaters: lichtrichting, kleur, lampen, DMX, cues, stroom en veilig ophangen.
+klas: les
+script: les.js
+
+<section class="held"><div class="heldtekst"><h1>Podiumverlichting uitgelegd</h1>
+<p>Voor wie in een klein theater het licht doet, of dat net gaat doen. Je leest weinig en probeert veel: schuif, tik en kijk wat er gebeurt.</p>
+<p>Begin hier. Waar een lamp hangt, bepaalt hoe een speler eruitziet. Zet lampen aan en uit en let op de schaduwen.</p></div>
+<div class="proef"><div class="vankop"><div class="kop3d" role="img" aria-label="Een paspop, belicht door de lampen die aan staan"><img src="img/licht/recht.webp" alt="" width="640" height="704"><img id="l-recht" src="img/licht/recht.webp" alt="" width="640" height="704"><img id="l-links" src="img/licht/links.webp" alt="" width="640" height="704"><img id="l-rechts" src="img/licht/rechts.webp" alt="" width="640" height="704"><img id="l-zij" src="img/licht/zij.webp" alt="" width="640" height="704"><img id="l-tegen" src="img/licht/tegen.webp" alt="" width="640" height="704"><img id="l-boven" src="img/licht/boven.webp" alt="" width="640" height="704"><img id="l-onder" src="img/licht/onder.webp" alt="" width="640" height="704"></div>
+<svg class="plan" viewBox="0 0 170 200" role="img" aria-label="Bovenaanzicht: waar de lampen hangen die aan staan"><g class="p" id="p-recht"><path d="M85 165L102 95L68 95Z"/><circle cx="85" cy="165" r="7"/></g><g class="p" id="p-links"><path d="M30 150L97 107L73 83Z"/><circle cx="30" cy="150" r="7"/></g><g class="p" id="p-rechts"><path d="M140 150L97 83L73 107Z"/><circle cx="140" cy="150" r="7"/></g><g class="p" id="p-zij"><path d="M15 95L85 112L85 78Z"/><circle cx="15" cy="95" r="7"/></g><g class="p" id="p-tegen"><path d="M97 25L68 92L102 98Z"/><circle cx="97" cy="25" r="7"/></g><g class="p" id="p-boven"><path d="M85 95m-30 0a30 30 0 1 0 60 0a30 30 0 1 0-60 0"/><circle cx="85" cy="95" r="5"/></g><g class="p" id="p-onder"><path d="M85 128L102 95L68 95Z"/><circle cx="85" cy="128" r="5"/></g><circle cx="85" cy="95" r="9" fill="#fff"/><text x="85" y="194" text-anchor="middle">publiek</text></svg></div>
+<div class="schakel" role="group" aria-label="Lampen"><button type="button" data-lamp="recht" aria-pressed="false">Recht van voren</button><button type="button" data-lamp="links" aria-pressed="true">Schuin links</button><button type="button" data-lamp="rechts" aria-pressed="false">Schuin rechts</button><button type="button" data-lamp="zij" aria-pressed="false">Zijlicht</button><button type="button" data-lamp="tegen" aria-pressed="false">Tegenlicht</button><button type="button" data-lamp="boven" aria-pressed="false">Toplicht</button><button type="button" data-lamp="onder" aria-pressed="false">Van onderen</button></div><p id="richtingtekst" aria-live="polite"></p></div></section>
+<nav class="leslinks" aria-label="Op deze pagina"><a href="#kleur">Kleur</a><a href="#lampen">Lampen</a><a href="#bundel">Bundel</a><a href="#dmx">DMX-kabel</a><a href="#adres">Adressen</a><a href="#cues">Cues</a><a href="#stroom">Stroom</a><a href="#ophangen">Ophangen</a><a href="#storing">Storing zoeken</a></nav>
+
+<section class="band" id="kleur"><div class="twee"><div><h2>Kleur mengen met licht</h2>
+<p>Een ledlamp mengt rood, groen en blauw. Licht telt op: alles samen wordt wit, rood en groen wordt geel. Dat gaat anders dan bij verf, die juist steeds donkerder wordt.</p>
+<p>Een kostuum kan alleen de kleur terugkaatsen die in het licht zit. Kies <strong>Blauw</strong> en kijk naar het rode shirt. Bekijk kostuums en decor daarom altijd in het licht van de voorstelling.</p>
+<p>Veel ledlampen hebben ook een witte of amberkleurige led (RGBW, RGBA). Daarmee ziet huid er natuurlijker uit dan met rood, groen en blauw alleen.</p>
+<p>In Sterklicht kies je kleuren in een wiel, of uit een palet met Lee-filterkleuren. <a href="handleiding/programmeren.html">Zo werkt programmeren</a></p></div>
+<div class="proef"><svg class="tek" viewBox="0 0 470 330" role="img" aria-label="Drie lichtvlekken die elkaar overlappen, met daaronder vier shirts in het gemengde licht"><g style="isolation:isolate"><g style="mix-blend-mode:screen"><circle id="c-r" cx="190" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-g" cx="280" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-b" cx="235" cy="134" r="70"/></g></g><g transform="translate(10 212)"><g transform="translate(0 0)"><path id="s-wit" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Wit</text></g><g transform="translate(118 0)"><path id="s-rood" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Rood</text></g><g transform="translate(236 0)"><path id="s-groen" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Groen</text></g><g transform="translate(354 0)"><path id="s-blauw" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Blauw</text></g></g></svg>
+<label class="schuif"><span>Rood</span><input id="k-r" type="range" min="0" max="255" step="1" value="255"><output id="w-r" for="k-r"></output></label><label class="schuif"><span>Groen</span><input id="k-g" type="range" min="0" max="255" step="1" value="255"><output id="w-g" for="k-g"></output></label><label class="schuif"><span>Blauw</span><input id="k-b" type="range" min="0" max="255" step="1" value="255"><output id="w-b" for="k-b"></output></label>
+<div class="schakel"><button type="button" data-rgb="255,255,255">Wit</button><button type="button" data-rgb="255,140,20">Amber</button><button type="button" data-rgb="255,255,0">Geel</button><button type="button" data-rgb="255,0,255">Magenta</button><button type="button" data-rgb="0,255,255">Cyaan</button><button type="button" data-rgb="0,0,255">Blauw</button></div><p id="kleurtekst" aria-live="polite"></p></div></div></section>
+
+<section class="band vlakband" id="lampen"><h2>Welke lamp waarvoor</h2><p>Kijk eerst naar de rand van de lichtvlek. Die vertelt je waar een lamp goed in is.</p>
+<div class="lampen"><article><tekening naam="lamp-profiel"><h3>Profielspot</h3><p>Scherpe rand. Met de messen snijd je licht van het doek of de zaalmuur af. Vaak gebruikt vanuit de zaal.</p></article>
+<article><tekening naam="lamp-pc"><h3>PC en fresnel</h3><p>Zachte rand, dus twee lampen lopen onzichtbaar in elkaar over. Met kleppen houd je strooilicht tegen.</p></article>
+<article><tekening naam="lamp-par"><h3>Ledpar</h3><p>Veel kleur voor weinig geld en stroom. Fijn als tegenlicht en om het toneel in één kleur te zetten.</p></article>
+<article><tekening naam="lamp-bar"><h3>Ledbar</h3><p>Kleurt een achterdoek of wand gelijkmatig. Zet hem niet te dicht op het doek, anders zie je losse vlekken.</p></article>
+<article><tekening naam="lamp-movinghead"><h3>Movinghead</h3><p>Draait en kantelt zelf, dus één lamp doet het werk van meerdere. Let op het geluid van de ventilator in een stille scène.</p></article></div></section>
+
+<section class="band" id="bundel"><div class="twee"><div><h2>Hoe groot wordt de lichtvlek?</h2>
+<p>Dat hangt af van de afstand en de bundelhoek. De hoek staat in de handleiding van de lamp. Vanuit de zaal heb je een smalle bundel nodig, vlak boven het toneel een brede.</p>
+<p>Zet je dezelfde lamp twee keer zo ver weg, dan wordt de vlek twee keer zo breed en het licht nog maar een kwart zo sterk.</p>
+<p>In Sterklicht zie je de bundels op je eigen plattegrond. <a href="handleiding/toneel.html">Toneel en Live licht</a></p></div>
+<div class="proef"><svg class="tek" viewBox="0 0 480 300" role="img" aria-label="Een lamp die op een speler schijnt; de bundel volgt de schuiven"><path id="b-bundel" fill="#fff3c8" opacity=".28"/><ellipse id="b-vlek" cy="150" fill="#fff3c8" opacity=".5"/><g id="b-mens"><path d="M0-50a6 6 0 0 1 3 11c6 2 7 8 7 18H6L5 0H-5L-6-21h-4c0-10 1-16 7-18a6 6 0 0 1 3-11z" fill="#fff" stroke="#0b0c0e" stroke-width="1.5"/></g><path d="M30 134h38l14 6v20l-14 6H30z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M50 134v-26" stroke="#a4a9b3" stroke-width="4"/><path id="b-afstand" stroke="#ffed00" stroke-width="2"/></svg>
+<label class="schuif"><span>Afstand</span><input id="afstand" type="range" min="2" max="10" step="0.5" value="6"><output id="w-afstand" for="afstand"></output></label><label class="schuif"><span>Bundelhoek</span><input id="hoek" type="range" min="10" max="50" step="1" value="26"><output id="w-hoek" for="hoek"></output></label><p id="bundeltekst" aria-live="polite"></p></div></div></section>
+
+<section class="band vlakband" id="dmx"><div class="twee"><div><h2>Eén kabel langs alle lampen</h2>
+<p>DMX is een lijn, geen ster. De kabel gaat van de lichttafel naar de eerste lamp, en van DMX OUT op die lamp naar DMX IN op de volgende.</p>
+<ul><li>Steek in de laatste lamp een afsluitweerstand van 120 ohm. Op een korte lijn lijkt het vaak zonder te kunnen, tot het gaat flikkeren.</li>
+<li>Reken op hooguit 32 lampen per lijn, en hooguit 300 meter kabel.</li>
+<li>Moet je splitsen, gebruik dan een DMX-splitter en geen Y-kabel.</li>
+<li>Gebruik DMX-kabel. Een microfoonkabel past wel, maar is er niet voor gemaakt.</li></ul>
+<p>Van je computer naar DMX kom je met een USB-adapter of een node. <a href="apparatuur.html">Welke apparatuur werkt</a></p></div>
+<tekening naam="dmx-lijn"></div></section>
+
+<section class="band" id="adres"><div class="twee"><div><h2>Elke lamp een eigen adres</h2>
+<p>Eén DMX-lijn heeft 512 kanalen: een universe. Een lamp gebruikt er een paar achter elkaar, bijvoorbeeld voor dimmer, rood, groen en blauw. Het adres is het eerste kanaal waar hij naar luistert.</p>
+<p>Lamp 2 en 3 zitten elkaar hier in de weg. Verschuif lamp 3 tot het klopt.</p>
+<p>Twee lampen met precies hetzelfde adres mag wel: ze doen dan altijd hetzelfde.</p>
+<p>Sterklicht vult bij het toevoegen zelf het eerste vrije adres in. <a href="handleiding/patch.html">Zo werkt Patch</a></p></div>
+<div class="proef"><div class="vakken" id="vakken" aria-hidden="true"></div><div class="stappers"><div class="lamp0"><small>Lamp 1, adres</small><span><button type="button" data-stap="0,-1" aria-label="Adres van lamp 1 omlaag">−</button><b id="a-0"></b><button type="button" data-stap="0,1" aria-label="Adres van lamp 1 omhoog">+</button></span></div><div class="lamp1"><small>Lamp 2, adres</small><span><button type="button" data-stap="1,-1" aria-label="Adres van lamp 2 omlaag">−</button><b id="a-1"></b><button type="button" data-stap="1,1" aria-label="Adres van lamp 2 omhoog">+</button></span></div><div class="lamp2"><small>Lamp 3, adres</small><span><button type="button" data-stap="2,-1" aria-label="Adres van lamp 3 omlaag">−</button><b id="a-2"></b><button type="button" data-stap="2,1" aria-label="Adres van lamp 3 omhoog">+</button></span></div></div><label class="schuif"><span>Kanalen per lamp</span><input id="kanalen" type="range" min="3" max="10" step="1" value="7"><output id="w-kanalen" for="kanalen"></output></label><div class="schakel"><button type="button" id="netjes">Zet ze achter elkaar</button></div><p id="adrestekst" aria-live="polite"></p></div>
+<div><h3 style="margin-top:0">Oudere lampen met schakelaartjes</h3>
+<p>Heeft een lamp geen schermpje, dan stel je het adres in met dipswitches. Elke schakelaar heeft een waarde. Alles wat aan staat, tel je op.</p>
+<p>Vaak is er een tiende schakelaar voor een andere stand. Kijk in de handleiding van de lamp, want sommige merken wijken af.</p></div>
+<div class="proef"><label class="dipkop" for="dipadres">Adres <input id="dipadres" type="number" min="1" max="511" value="13" inputmode="numeric"></label><div class="dips" id="dips"></div><p id="diptekst" aria-live="polite" style="min-height:0"></p></div></div></section>
+
+<section class="band vlakband" id="cues"><div class="twee"><div><h2>Van losse lampen naar een voorstelling</h2>
+<p>Een cue is een lichtbeeld met een fadetijd. Tijdens de voorstelling druk je alleen nog op GO, op het woord of de beweging die je hebt afgesproken.</p>
+<p>Een cue bewaart wat er verandert. In cue 2 gaat alleen het blauw omhoog; het front blijft vanzelf staan. Dat heet tracking.</p>
+<p>Schrijf bij elke cue waar hij valt, zoals "deur gaat dicht". Dan kan een ander de show ook draaien.</p>
+<p>Zelf doen? Maak <a href="eerste-show.html">je eerste show</a> in Sterklicht, ook zonder lampen.</p></div>
+<tekening naam="cues"></div></section>
+
+<section class="band" id="stroom"><div class="twee"><div><h2>Hoeveel lampen op één groep?</h2>
+<p>Een gewone groep van 16 ampère levert bij 230 volt hooguit 3680 watt. Het vermogen van een lamp staat op het typeplaatje. Alles op dezelfde groep telt mee, ook het koffieapparaat.</p>
+<ul><li>Blijf ruim onder het maximum.</li>
+<li>Rol een haspel helemaal af. Opgerold wordt hij heet en kan hij brand veroorzaken. Kijk op het label hoeveel watt hij aankan.</li>
+<li>Sluit ledlampen en movingheads niet aan op een dimmer. Ze hebben vaste stroom nodig.</li>
+<li>Veel ledlampen tegelijk inschakelen geeft een korte stroompiek. Zet ze liever in groepjes aan.</li></ul>
+<p class="let">Slaat een groep steeds uit, is een stekker warm of heb je krachtstroom nodig? Laat er een elektricien naar kijken.</p></div>
+<div class="proef"><div class="meter" id="meter"></div><div class="meterschaal"><span>0 W</span><span>16 A, 3680 W</span></div>
+<div class="schakel" role="group" aria-label="Soort lamp"><label><input type="radio" name="watt" value="100"><span>Ledpar, 100 W</span></label><label><input type="radio" name="watt" value="500"><span>Halogeen, 500 W</span></label><label><input type="radio" name="watt" value="1000" checked><span>Halogeen, 1000 W</span></label></div>
+<label class="schuif"><span>Aantal</span><input id="aantal" type="range" min="1" max="20" step="1" value="3"><output id="w-aantal" for="aantal"></output></label><p id="stroomtekst" aria-live="polite"></p></div></div></section>
+
+<section class="band vlakband" id="ophangen"><div class="twee"><div><h2>Hang elke lamp aan twee dingen</h2>
+<p>De haak draagt de lamp. De safety, een staalkabel, vangt hem op als de haak het begeeft.</p>
+<ul><li>Haal de safety om de buis en door het punt dat de fabrikant ervoor heeft gemaakt. Niet door een handvat.</li>
+<li>Houd hem kort: de lamp mag hooguit 20 centimeter vallen.</li>
+<li>Het gewicht op de safety moet passen bij de lamp. Schroefsluiting helemaal dicht.</li>
+<li>Heeft een safety ooit een lamp opgevangen of is hij beschadigd? Gooi hem weg.</li>
+<li>Zet kleppen, filterramen en andere losse delen ook vast.</li>
+<li>Niemand staat onder de trek of ladder terwijl je hangt en stelt.</li></ul>
+<p class="let">Hoeveel gewicht een trek of buis mag dragen, weet het theater. Vraag het voordat je hangt. Weet niemand het, of wil je zelf iets aan het plafond maken? Laat dat door een vakman doen.</p></div>
+<tekening naam="ophangen"></div></section>
+
+<section class="band" id="storing"><h2>Een lamp doet niet wat je wilt</h2><p>Verander steeds maar één ding en kijk dan weer. Begin bij wat je ziet:</p>
+<table class="feiten"><tbody>
+<tr><th scope="row">Helemaal niets, geen lampje of ventilator</th><td>Stroom: stekker, zekering in de lamp, groep. Zit hij op een dimmerkanaal dat uit staat?</td></tr>
+<tr><th scope="row">Wel stroom, geen licht</th><td>Grandmaster en Blackout, dan het adres op de lamp. Op <a href="handleiding/uitvoer.html">Uitvoer</a> zie je of Sterklicht iets stuurt.</td></tr>
+<tr><th scope="row">Verkeerde kleur, of hij knippert als je dimt</th><td>Het aantal kanalen op de lamp is anders dan in <a href="handleiding/patch.html">Patch</a>. Zet beide op dezelfde modus.</td></tr>
+<tr><th scope="row">Reageert op de knoppen van een andere lamp</th><td>Hun adressen overlappen. <a href="#adres">Kijk bij adressen</a></td></tr>
+<tr><th scope="row">Alles na één bepaalde lamp doet het niet</th><td>De kabel achter de laatste lamp die het doet, of die lamp zelf. Sla hem over met een kabel en kijk of de rest terugkomt.</td></tr>
+<tr><th scope="row">Flikkert af en toe</th><td>Afsluitweerstand, een slechte kabel of een Y-kabel. <a href="#dmx">Kijk bij de DMX-kabel</a></td></tr>
+<tr><th scope="row">Niets reageert</th><td>Node of USB-adapter: staat hij aan en is de juiste universe gekozen? Met de <a href="sniffer.html">Art-Net Sniffer</a> zie je of het signaal op het netwerk staat.</td></tr>
+</tbody></table>
+<p class="bronnen">Bronnen: de DMX-regels komen van ENTTEC (<a href="https://support.enttec.com/dmx/dmx-basics/dmx-termination-when-the-120-ohm-resistor-matters">afsluiten</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-many-fixtures-on-one-dmx-line">aantal lampen</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-far-can-you-run-dmx-cable">kabellengte</a>). De regels voor de safety komen uit de Duitse richtlijn <a href="https://www.vbg.de/cms/_Resources/Persistent/3/3/2/4/33246c2e51120b07a3f99ccf893ef482e718eae8/Safety_for_Productions_and_Events_Overhead_Loads_DGUV_Information_Guide_215_313.pdf">DGUV 215-313</a>. Deze pagina is een inleiding; de regels van je theater en de handleiding van je apparatuur gaan altijd voor.</p></section>

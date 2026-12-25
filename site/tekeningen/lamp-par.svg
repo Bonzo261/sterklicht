@@ -1,0 +1,6 @@
+<svg class="tek" viewBox="0 0 220 250" role="img" aria-label="[[Ledpar: een korte ronde lamp met een gekleurde bundel|LED par: a short round fixture with a coloured beam]]">
+<defs><linearGradient id="b-par" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c8" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c8" stop-opacity=".12"/></linearGradient><linearGradient id="k-par" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa8" stop-opacity=".8"/><stop offset="1" stop-color="#ff5fa8" stop-opacity=".12"/></linearGradient><radialGradient id="p-par"><stop offset="0" stop-color="#ff8fc2"/><stop offset=".55" stop-color="#ff5fa8" stop-opacity=".65"/><stop offset="1" stop-color="#ff5fa8" stop-opacity="0"/></radialGradient></defs>
+<path d="M0 26H220" stroke="#6b707c" stroke-width="6"/><path d="M0 200H220V250H0Z" fill="#17191f"/>
+<path d="M92 88L46 226H174L128 88Z" fill="url(#k-par)"/><ellipse cx="110" cy="226" rx="70" ry="16" fill="url(#p-par)"/>
+<path d="M104 18h12v20h-12z" fill="#a4a9b3"/><path d="M82 64V40h56v24" fill="none" stroke="#a4a9b3" stroke-width="4"/><path d="M94 48h32l6 40H88z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><g><circle cx="96" cy="85" r="4" fill="#ff4a3d"/><circle cx="105" cy="85" r="4" fill="#35d05f"/><circle cx="115" cy="85" r="4" fill="#4d7dff"/><circle cx="124" cy="85" r="4" fill="#fff"/></g>
+</svg>
