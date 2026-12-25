@@ -17,7 +17,8 @@ It is a stripped-down Ubuntu 24.04 LTS, built with
   [system requirements](../README.en.md#system-requirements)).
 - A screen, preferably a touchscreen, otherwise a mouse as well.
 - A USB stick of at least 8 GB to put the image on.
-- A wired network for Art-Net/sACN and tablets. Wi-Fi is not included.
+- A wired network for Art-Net/sACN. You can add Wi-Fi for internet (see
+  [Internet via Wi-Fi](#internet-via-wi-fi)).
 
 ## Installing
 
@@ -49,6 +50,7 @@ screen.
 - **Power cut:** shows and settings are written to the disk as soon as they are
   saved. A power cut therefore costs you the last change at most.
 - **IP address:** Settings › Network › **IP address of this desk**. See below.
+- **Wi-Fi:** Settings › Network › **Internet via Wi-Fi**. See below.
 - **Updating:** Settings › Program. See below.
 
 ### Setting the IP address
@@ -68,6 +70,49 @@ update. If the desk has two ports, give each port its own network, e.g.
 `2.0.0.1` / `255.0.0.0` for the nodes and automatic for internet.
 
 You can only set this on the desk itself, not from a tablet.
+
+### Internet via Wi-Fi
+
+With Wi-Fi the desk has internet for updates and the fixture library, while the
+network of your nodes stays closed:
+
+1. Give the network port a fixed address, e.g. `2.0.0.1` / `255.0.0.0`, and leave
+   Router and DNS empty.
+2. Under **Internet via Wi-Fi**, press **Search**, choose your network and enter
+   the password. Without a keyboard, use the keys below the field. If your network
+   is not listed because its name is hidden, choose **Other network…**.
+
+The desk remembers the network and connects by itself from then on, also after a
+reboot or an update. **Forget** removes a network again.
+
+- **The light never uses Wi-Fi by itself.** Art-Net broadcast and sACN always go
+  through a network port, even if its cable is unplugged. Only if you choose the
+  Wi-Fi as the network card under **Set up outputs…** does the light use it. We
+  don't recommend that.
+- **Internet always uses the Wi-Fi** while it is connected, even if there is a
+  router on the network port.
+- The Wi-Fi and the network port each need their own network. If they are on the
+  same network, a warning appears.
+- It works with WPA2, WPA3 and open networks. A network with a user name (as in
+  many schools) or a login page in the browser does not work.
+
+#### Which Wi-Fi stick?
+
+If the mini PC has built-in Wi-Fi from Intel, MediaTek or Realtek, it will
+probably work straight away. Otherwise, plug in a Wi-Fi stick. If there are both,
+Settings uses the stick.
+
+Look at the chip inside the stick; the brand says little. The Linux system in
+Sterklicht OS supports these chips. We have not tested them ourselves yet.
+
+| Chip | For example | |
+| --- | --- | --- |
+| MediaTek MT7921AU | Netgear A8000, TP-Link TXE50UH, Alfa AWUS036AXML | Wi-Fi 6E, the best choice |
+| MediaTek MT7612U | Alfa AWUS036ACM | Wi-Fi 5, well supported for years |
+| MediaTek MT7610U | Alfa AWUS036ACHM | Wi-Fi 5, slower |
+
+Avoid sticks with a Realtek chip: many of them don't work or stutter. Watch out
+for the TP-Link **TX50UH**: it looks like the TXE50UH but has a Realtek chip.
 
 ### Updating
 
@@ -101,7 +146,7 @@ show saved in a newer version may contain things an older version does not know.
 - The boot loader (systemd-boot) is not updated along with the rest, precisely
   because both copies of the system share it.
 - Several screens at once. For now, the kiosk shows Sterklicht on the first screen.
-- Wi-Fi and Bluetooth.
+- Bluetooth.
 
 ## How it works
 
@@ -113,8 +158,9 @@ show saved in a newer version may contain things an older version does not know.
 | Kiosk (cage + Sterklicht) | `mkosi.extra/usr/lib/systemd/system/sterklicht.service`, `…/sterklicht-os/kiosk` |
 | Updating and going back | `…/sterklicht-os/systeem`, `sterklicht-bijwerken*.service`, `sterklicht-terug.service` |
 | Check after an update | `…/sterklicht-os/gezond`, `sterklicht-gezond.service`, `initrd-pakket/` |
-| Permissions (switching off, updating, IP address) | `mkosi.extra/etc/polkit-1/rules.d/50-sterklicht.rules` |
+| Permissions (switching off, updating, IP address, Wi-Fi) | `mkosi.extra/etc/polkit-1/rules.d/50-sterklicht.rules` |
 | Network | `mkosi.extra/etc/systemd/network/80-bedraad.network`, `…/sterklicht-os/netwerk`, `sterklicht-netwerk.service` |
+| Wi-Fi (wpa_supplicant) | `…/sterklicht-os/wifi`, `sterklicht-wifi*.service`, `mkosi.extra/etc/systemd/network/82-wifi.network` |
 | User and version | `mkosi.postinst.chroot`, `VERSIE` |
 
 Sterklicht runs as the user `sterklicht`, without a password and without a shell.

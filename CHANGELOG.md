@@ -6,6 +6,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
+  in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
+  van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
+  wifi in de mini-pc, dan werkt een wifi-stick.
+
 ## [0.9.0] - 2026-12-25
 
 ### Nieuw

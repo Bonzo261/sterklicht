@@ -592,6 +592,21 @@
         <div id="osnet"></div>
         <p class="small" id="osnet-info" role="status" hidden></p>
       </div>
+      <div class="card form" id="wificard" hidden>
+        <div class="cardhead">
+          <h2>Internet via wifi</h2>
+          <span class="spacer"></span>
+          <button type="button" id="wifi-scan">Zoeken</button>
+        </div>
+        <p class="muted small">Voor updates en de armatuurbibliotheek. Het licht (Art-Net en sACN) blijft via de netwerkkabel gaan, dus je kunt het netwerk van je nodes gesloten houden.</p>
+        <p id="wifi-now" role="status"></p>
+        <p class="warn" id="wifi-clash" hidden></p>
+        <p class="small" id="wifi-info" role="status" hidden></p>
+        <div id="wifi-found"></div>
+        <div class="actions"><button type="button" id="wifi-other">Ander netwerk…</button></div>
+        <div id="wifi-form" hidden></div>
+        <div id="wifi-known"></div>
+      </div>
       <div class="card form grow nodescard">
         <div class="cardhead">
           <h2>Art-Net-nodes</h2>

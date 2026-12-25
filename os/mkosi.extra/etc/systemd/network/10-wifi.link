@@ -1,0 +1,7 @@
+# Korte namen (wlan0) voor wifi, ook voor een stick.
+[Match]
+Type=wlan
+
+[Link]
+NamePolicy=keep
+MACAddressPolicy=persistent

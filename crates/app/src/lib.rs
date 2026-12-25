@@ -31,6 +31,7 @@ mod timecode;
 mod translations;
 pub mod update;
 mod web;
+mod wifi;
 
 #[cfg(test)]
 mod soak;

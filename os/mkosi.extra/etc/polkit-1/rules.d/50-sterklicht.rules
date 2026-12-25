@@ -1,5 +1,5 @@
 // Sterklicht OS: de gebruiker "sterklicht" mag de computer uitzetten en
-// herstarten, en de diensten starten voor updates en het IP-adres.
+// herstarten, en de diensten starten voor updates, het IP-adres en de wifi.
 polkit.addRule(function (action, subject) {
     if (subject.user != "sterklicht") {
         return polkit.Result.NOT_HANDLED;
@@ -13,7 +13,9 @@ polkit.addRule(function (action, subject) {
             "sterklicht-bijwerken.service",
             "sterklicht-bijwerken-usb.service",
             "sterklicht-terug.service",
-            "sterklicht-netwerk.service"
+            "sterklicht-netwerk.service",
+            "sterklicht-wifi-instellen.service",
+            "sterklicht-wifi-zoeken.service"
         ].indexOf(action.lookup("unit")) >= 0 &&
         action.lookup("verb") == "start") {
         return polkit.Result.YES;

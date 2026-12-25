@@ -15,10 +15,30 @@ done
 systemctl set-default graphical.target
 # (Welke diensten aan staan: usr/lib/systemd/system-preset/10-sterklicht-os.preset.)
 systemctl mask getty@tty1.service systemd-networkd-wait-online.service
+# Wifi loopt via sterklicht-wifi@.service.
+systemctl mask wpa_supplicant.service
 # Updates gaan alleen via Beheer. Ook de bootloader blijft zoals hij is: die is
 # het enige onderdeel dat beide systeemkopieën delen.
 systemctl mask systemd-sysupdate.timer systemd-sysupdate-reboot.timer systemd-boot-update.service
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+# Intel-wifi: van elke kaart staan er tientallen firmwareversies (samen 100 MB).
+# Het stuurprogramma neemt de hoogste die het kent; alleen die blijft.
+KERN=$(basename /usr/lib/modules/*)
+modinfo -k "$KERN" -F firmware iwlwifi | sed -nE 's/^(iwlwifi-.*)-([0-9]+)\.ucode$/\1 \2/p' >/tmp/hoogste
+cd /usr/lib/firmware
+ls iwlwifi-*.ucode* | sed -E 's/-[0-9]+\.ucode.*//' | sort -u | while read -r kaart; do
+    hoogste=$(awk -v k="$kaart" '$1 == k { print $2; exit }' /tmp/hoogste)
+    versies=$(ls "$kaart"-*.ucode* | sed -nE "s/^$kaart-([0-9]+)\.ucode.*/\1/p" | sort -n)
+    # Kent het stuurprogramma geen enkele aanwezige versie, dan blijft alles staan.
+    beste=$(for v in $versies; do [ "$v" -gt "${hoogste:-9999}" ] || echo "$v"; done | tail -n1)
+    [ -n "$beste" ] || continue
+    for v in $versies; do
+        [ "$v" = "$beste" ] || rm "$kaart-$v".ucode*
+    done
+done
+cd /
+rm /tmp/hoogste
 
 # Opstartlogo.
 if command -v plymouth-set-default-theme >/dev/null; then

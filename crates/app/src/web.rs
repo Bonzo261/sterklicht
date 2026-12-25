@@ -118,6 +118,7 @@ pub struct AppState {
     update: crate::update::UpdateCtl,
     /// Sterklicht OS: er wordt een IP-adres ingesteld.
     osnet_busy: Arc<std::sync::atomic::AtomicBool>,
+    wifi_busy: Arc<std::sync::atomic::AtomicBool>,
     rdm: crate::rdm::RdmCtl,
     reserve: crate::reserve::ReserveCtl,
     pairing: Pairing,
@@ -169,6 +170,7 @@ impl AppState {
             library,
             update: Default::default(),
             osnet_busy: Default::default(),
+            wifi_busy: Default::default(),
             rdm: Default::default(),
             reserve: crate::reserve::ReserveCtl::new(&Default::default()).0,
             pairing: Pairing::default(),
@@ -558,6 +560,25 @@ pub enum ClientMsg {
         mac: String,
         fixed: Option<crate::osnet::Fixed>,
     },
+    /// Sterklicht OS: wifi-netwerken in de buurt zoeken.
+    #[serde(rename = "wifi_scan")]
+    WifiScan,
+    /// Sterklicht OS: verbinden met een wifi-netwerk. `id`: de naam in hex.
+    /// Zonder wachtwoord geldt het bewaarde.
+    #[serde(rename = "wifi_join")]
+    WifiJoin {
+        id: String,
+        #[serde(default)]
+        password: Option<String>,
+        /// Zelf ingetypte naam: het netwerk kan verborgen zijn.
+        #[serde(default)]
+        hidden: bool,
+    },
+    /// Sterklicht OS: een bewaard wifi-netwerk vergeten.
+    #[serde(rename = "wifi_forget")]
+    WifiForget {
+        id: String,
+    },
     /// Na het vervangen van het AppImage: opnieuw starten.
     #[serde(rename = "update_restart")]
     UpdateRestart,
@@ -716,6 +737,14 @@ pub enum ServerMsg {
         ports: Vec<crate::osnet::Port>,
         busy: bool,
         done: bool,
+        error: Option<String>,
+    },
+    /// Sterklicht OS: wifi. `busy`: `scan`, `join` of `forget`; `done`: wat
+    /// er net klaar is.
+    Wifi {
+        info: crate::wifi::Info,
+        busy: Option<&'static str>,
+        done: Option<&'static str>,
         error: Option<String>,
     },
     /// Volledig armatuurtype (antwoord op get_type).
@@ -1596,6 +1625,34 @@ fn osnet_msg(busy: bool, done: bool, error: Option<String>) -> ServerMsg {
     ServerMsg::Osnet { ports: crate::osnet::ports(), busy, done, error }
 }
 
+fn wifi_msg() -> ServerMsg {
+    ServerMsg::Wifi { info: crate::wifi::info(), busy: None, done: None, error: None }
+}
+
+/// Doet iets met de wifi in een eigen thread (het duurt secondes) en meldt de
+/// uitslag aan alle schermen.
+fn wifi_job(
+    state: &AppState,
+    what: &'static str,
+    job: impl FnOnce() -> Result<(), String> + Send + 'static,
+) -> Result<ServerMsg, String> {
+    use std::sync::atomic::Ordering::SeqCst;
+    if state.wifi_busy.swap(true, SeqCst) {
+        return Err(tr("de wifi is al bezig", "the Wi-Fi is already busy").into());
+    }
+    let state = state.clone();
+    std::thread::spawn(move || {
+        let error = job().err();
+        state.wifi_busy.store(false, SeqCst);
+        let info = crate::wifi::info();
+        let done = ServerMsg::Wifi { info, busy: None, done: Some(what), error };
+        for m in [network_msg(&state), admin_msg(&state), done] {
+            let _ = state.tx.send(to_json(&m));
+        }
+    });
+    Ok(ServerMsg::Wifi { info: crate::wifi::info(), busy: Some(what), done: None, error: None })
+}
+
 /// Geeft een netwerkpoort een ander adres. Ging de DMX via het oude adres,
 /// dan gaat hij daarna via het nieuwe.
 fn osnet_set(
@@ -2182,7 +2239,21 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             result?;
             ServerMsg::Update(state.update.info())
         }
-        ClientMsg::OsnetGet => osnet_msg(false, false, None),
+        ClientMsg::OsnetGet => {
+            let mut out = vec![osnet_msg(false, false, None)];
+            // Tijdens zoeken of verbinden komt de stand vanzelf.
+            if !state.wifi_busy.load(std::sync::atomic::Ordering::SeqCst) {
+                out.push(wifi_msg());
+            }
+            return Ok(out);
+        }
+        ClientMsg::WifiScan => wifi_job(state, "scan", crate::wifi::scan)?,
+        ClientMsg::WifiJoin { id, password, hidden } => {
+            wifi_job(state, "join", move || crate::wifi::join(&id, password, hidden))?
+        }
+        ClientMsg::WifiForget { id } => {
+            wifi_job(state, "forget", move || crate::wifi::forget(&id))?
+        }
         ClientMsg::OsnetSet { mac, fixed } => {
             let state = state.clone();
             if state.osnet_busy.swap(true, std::sync::atomic::Ordering::SeqCst) {
@@ -2245,6 +2316,9 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::UpdateBack
             | ClientMsg::OsnetGet
             | ClientMsg::OsnetSet { .. }
+            | ClientMsg::WifiScan
+            | ClientMsg::WifiJoin { .. }
+            | ClientMsg::WifiForget { .. }
             | ClientMsg::UpdateRestart
             | ClientMsg::Power { .. }
             | ClientMsg::TimeSettings { .. }
@@ -2339,6 +2413,7 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
             to_json(&ServerMsg::Library(state.library.info())),
             to_json(&ServerMsg::Update(state.update.info())),
             to_json(&osnet_msg(false, false, None)),
+            to_json(&wifi_msg()),
             to_json(&ServerMsg::Rdm(state.rdm.info())),
             to_json(&ServerMsg::Reserve(state.reserve.info())),
             to_json(&pairing_msg(&state)),
