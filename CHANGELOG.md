@@ -86,6 +86,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 - Programmavenster: links naar een website, ook **Downloadpagina openen** bij
   Updates, openen nu in je gewone browser.
+- Sterklicht OS: bij een vast IP-adres leek **Bewaren** niets te doen. Het grijze
+  voorbeeld in het vak Subnetmasker leek al ingevuld, en de foutmelding stond
+  helemaal onderin. Het masker staat er nu echt, en een melding komt boven de knop.
 - De knop Beheer viel rechts buiten beeld als er iets in de programmer stond.
   De bovenbalk maakt zich nu smaller, en op een klein scherm twee regels hoog.
 - Testshow: de positiepresets Publiek en Achterdoek waren omgewisseld,

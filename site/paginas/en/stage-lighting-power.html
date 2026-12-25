@@ -7,7 +7,12 @@ script: les.js
 {{lesmenu}}
 <section class="leskop"><h1>Electricity</h1><p class="inleiding">Load, plugs, cable reels and dimmers.</p></section>
 
-<section class="band" id="stroom"><div class="twee"><div><h2>How many lamps on one circuit?</h2>
+<section class="band" id="routes"><div class="twee"><div><h2>Power and signal: two routes</h2>
+<p>Two routes lead to every fixture. Power gives it energy, signal tells it what to do. If a fixture does not work, follow one route first and then the other.</p>
+<ul><li><strong>Halogen fixture</strong>: the signal goes to the dimmer. The dimmer sends more or less power to the fixture.</li><li><strong>LED fixture or moving head</strong>: constant power from the socket, and the signal straight into the fixture.</li></ul>
+<p>The DMX cable runs from one device on to the next. <a href="stage-lighting-dmx.html">How a DMX line runs</a></p></div>
+<tekening naam="routes"></div></section>
+<section class="band vlakband" id="stroom"><div class="twee"><div><h2>How many lamps on one circuit?</h2>
 <p>An ordinary 16 amp circuit at 230 volts supplies at most 3680 watts. The power of a fixture is on its rating plate. Everything on the same circuit counts, the coffee machine too. Outside the Netherlands, check the voltage and fuse rating of your venue.</p>
 <ul><li>Stay well below the maximum.</li>
 <li>Unwind a cable reel completely. Wound up it gets hot and can cause a fire. Check the label for how many watts it can take.</li>
@@ -17,12 +22,12 @@ script: les.js
 <div class="proef"><div class="meter" id="meter"></div><div class="meterschaal"><span>0 W</span><span>16 A, 3680 W</span></div>
 <div class="schakel" role="group" aria-label="Type of lamp"><label><input type="radio" name="watt" value="100"><span>LED par, 100 W</span></label><label><input type="radio" name="watt" value="500"><span>Halogen, 500 W</span></label><label><input type="radio" name="watt" value="1000" checked><span>Halogen, 1000 W</span></label></div>
 <label class="schuif"><span>Quantity</span><input id="aantal" type="range" min="1" max="20" step="1" value="3"><output id="w-aantal" for="aantal"></output></label><p id="stroomtekst" aria-live="polite"></p></div></div></section>
-<section class="band vlakband" id="stekkers"><div class="twee"><div><h2>Which plug is this?</h2>
+<section class="band" id="stekkers"><div class="twee"><div><h2>Which plug is this?</h2>
 <p>The plug tells you the most a socket can supply. The circuit behind it may have a lower fuse, so check the distribution board too. British 13 amp plugs give at most 2990 W.</p>
 <ul><li><strong>Red</strong> is three-phase: three circuits in one plug. A distribution box turns it into ordinary circuits.</li><li>Spread the fixtures evenly over those three phases.</li><li>Use a distribution box with residual current devices and circuit breakers.</li></ul>
 <p class="let">Do not open plugs or distribution boxes yourself. Connecting three-phase power is a job for someone trained to do it.</p></div>
 <tekening naam="stekkers"></div></section>
-<section class="band" id="dimmer"><h2>Dimmer or constant power?</h2><div class="twee gelijk"><div><h3>On a dimmer</h3><p>Ordinary halogen fixtures: profile spots, PCs, fresnels and old par cans. The dimmer controls the brightness, so you set the DMX address on the dimmer and not on the fixture. Check how many watts each dimmer channel can take.</p></div>
+<section class="band vlakband" id="dimmer"><h2>Dimmer or constant power?</h2><div class="twee gelijk"><div><h3>On a dimmer</h3><p>Ordinary halogen fixtures: profile spots, PCs, fresnels and old par cans. The dimmer controls the brightness, so you set the DMX address on the dimmer and not on the fixture. Check how many watts each dimmer channel can take.</p></div>
 <div><h3>On constant power</h3><p>Everything with its own DMX connector: LED fixtures, moving heads, smoke machines. These dim themselves. A dimmer can damage them, even with the channel at 100%.</p></div></div></section>
 
 {{lesbladeren}}
