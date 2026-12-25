@@ -6,7 +6,7 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
-## [0.9.0] - 2026-12-24
+## [0.9.0] - 2026-12-25
 
 ### Nieuw
 
