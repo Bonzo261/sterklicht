@@ -80,6 +80,8 @@ const TAALKEUZE = (doel) => `<script>(() => { try {
 } catch { /* zonder opslag blijft de taal van de link */ } })();</script>`;
 
 // ---- Sjabloon ---------------------------------------------------------------
+/** Zet een kenmerk van de inhoud achter een bestand, zodat een browser na een wijziging niet zijn oude, bewaarde versie gebruikt bij een nieuwe pagina. */
+const versie = (f) => `${f}?v=${require("crypto").createHash("sha256").update(fs.readFileSync(path.join(HIER, f))).digest("hex").slice(0, 8)}`;
 function pagina({ taal, bestand, titel, uitleg, inhoud, klas = "", script = "" }) {
   const T = TALEN[taal], vol = T.map + bestand;
   const thuis = "../".repeat(bestand.split("/").length - 1), diep = "../".repeat(vol.split("/").length - 1);
@@ -106,7 +108,7 @@ ${zelfde ? (taal === "nl" ? TAALKEUZE(doel) + "\n" : "") + `<link rel="alternate
 <meta property="og:locale" content="${T.locale}">
 <link rel="icon" type="image/png" href="${diep}img/icoon.png">
 <link rel="preload" href="${diep}lettertypen/cabin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${diep}stijl.css">
+<link rel="stylesheet" href="${diep}${versie("stijl.css")}">
 </head>
 <body class="${klas}">
 <a class="sla-over" href="#inhoud">${T.overslaan}</a>
@@ -123,7 +125,7 @@ ${inhoud}
   <div>
     ${T.voet}
   </div>
-</footer>${script ? `\n<script src="${diep}${script}"></script>` : ""}
+</footer>${script ? `\n<script src="${diep}${versie(script)}"></script>` : ""}
 </body>
 </html>
 `;
@@ -183,6 +185,8 @@ const beeld = (T, naam, alt, smal, diep) => {
   const [b, h] = webpMaat(path.join(HIER, "img", naam + ".webp"));
   return `<figure${smal ? ' class="smal"' : ""}><a href="${diep}img/${naam}.webp"><img src="${diep}img/${naam}.webp" alt="${esc(alt)}" width="${b}" height="${h}" loading="lazy"></a></figure>`;
 };
+/** Een filmpje uit video/ (Engels: video/en/), met een stilstaand beeld van dezelfde naam. Laadt pas als je op afspelen drukt. */
+const film = (T, naam, alt, diep) => `<video class="film" controls playsinline preload="none" width="1280" height="720" poster="${diep}video/${T.map}${naam}.webp" src="${diep}video/${T.map}${naam}.mp4" aria-label="${esc(alt)}"></video>`;
 /** Een tekening uit tekeningen/, met de teksten erin als [[Nederlands|Engels]]. */
 const tekening = (taal, naam) => lees(`tekeningen/${naam}.svg`).trim().replace(/\[\[(.+?)\|(.+?)\]\]/g, (_, nl, en) => (taal === "nl" ? nl : en));
 /** Breedte en hoogte uit een (lossy) webp-bestand. */
@@ -269,7 +273,7 @@ ${T.hulp}
 // ---- Bouwen -----------------------------------------------------------------
 fs.rmSync(UIT, { recursive: true, force: true });
 fs.mkdirSync(UIT);
-for (const m of ["img", "lettertypen"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
+for (const m of ["img", "lettertypen", "video"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
 fs.copyFileSync(path.join(HIER, "..", "huisstijl", "woordmerk-origineel.svg"), path.join(UIT, "img", "woordmerk.svg")); // naslagkaarten
 for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js", "naslagkaarten.pdf", "reference-cards.pdf"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
 
@@ -326,7 +330,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(filter\w+)\}\}/g, (_, k) => filters(taal)[k]).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(filter\w+)\}\}/g, (_, k) => filters(taal)[k]).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<film naam="([^"]+)" alt="([^"]+)">/g, (_, n, a) => film(T, n, a, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);
@@ -336,9 +340,9 @@ const alleHtml = fs.readdirSync(UIT, { recursive: true }).map(String).filter((f)
 const ids = new Map(alleHtml.map((f) => [f, new Set([...fs.readFileSync(path.join(UIT, f), "utf8").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
 let fout = 0;
 for (const f of alleHtml) {
-  for (const [, l] of fs.readFileSync(path.join(UIT, f), "utf8").matchAll(/(?:href|src)="([^"]+)"/g)) {
+  for (const [, l] of fs.readFileSync(path.join(UIT, f), "utf8").matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
     if (/^(https?:|mailto:)/.test(l)) continue;
-    const [bestand, anker] = l.split("#");
+    const [heel, anker] = l.split("#"), bestand = heel.split("?")[0];
     const doel = bestand ? path.normalize(path.join(path.dirname(f), bestand)) : f;
     if (!fs.existsSync(path.join(UIT, doel)) || (anker && !(ids.get(doel) || new Set()).has(anker))) { console.error(`Kapotte link in ${f}: ${l}`); fout++; }
   }
