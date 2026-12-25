@@ -38,5 +38,5 @@ module.exports = (taal, diep) => {
     ["patchlijst", t("Patchlijst", "Patch list"), tabel([t("Nr", "No"), t("Lamp en modus", "Fixture and mode"), t("Hangt aan", "Hangs on"), "Univ.", t("Adres", "Address")], leeg(17, 5), "form patchform")],
     ["cuelijst", t("Cuelijst", "Cue list"), tabel(["Cue", t("Wanneer", "When"), t("Wat je ziet", "What you see"), "Fade"], leeg(17, 4), "form cueform")],
   ];
-  return `<div class="kaarten">${KAARTEN.map(([id, titel, html]) => `<article class="kaart" id="kaart-${id}"><h2>${titel}</h2>${html}<footer>Sterklicht<span>bonzo261.github.io/sterklicht</span></footer></article>`).join("\n")}</div>`;
+  return `<div class="kaarten">${KAARTEN.map(([id, titel, html]) => `<article class="kaart" id="kaart-${id}"><h2>${titel}</h2>${html}<footer><img src="${diep}img/woordmerk.svg" alt="Sterklicht" width="567" height="153"><span>sterklicht.nl</span></footer></article>`).join("\n")}</div>`;
 };
