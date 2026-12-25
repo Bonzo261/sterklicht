@@ -1,0 +1,8 @@
+[Unit]
+Description=Wifi-netwerken in de buurt zoeken
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sterklicht-os/wifi zoeken
+TimeoutStartSec=60

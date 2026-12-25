@@ -60,6 +60,11 @@ fn same_net(a: Ipv4Addr, b: Ipv4Addr, mask: Ipv4Addr) -> bool {
 }
 
 impl Fixed {
+    /// Ligt dit adres in het netwerk van deze poort?
+    pub fn covers(&self, ip: Ipv4Addr) -> bool {
+        same_net(self.ip, ip, self.mask)
+    }
+
     /// Klopt dit adres? Anders een melding voor op het scherm.
     pub fn check(&self) -> Result<(), String> {
         let Some(b) = bits(self.mask).filter(|b| (1..=30).contains(b)) else {

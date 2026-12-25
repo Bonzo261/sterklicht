@@ -692,6 +692,111 @@ on("osnet", (m) => {
   for (const b of $("osnet").querySelectorAll("button")) b.disabled = m.busy;
 });
 
+// --- Sterklicht OS: internet via wifi ------------------------------------------------
+let wifiJoining = "";
+const utf8Hex = (text) => [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const wifiSignal = (dbm) => dbm >= -60 ? tx("goed signaal") : dbm >= -72 ? tx("redelijk signaal") : tx("zwak signaal");
+
+/** Lettertoetsen voor een tekstveld: een lichttafel met alleen een aanraakscherm
+ *  heeft geen toetsenbord. `target()` geeft het veld waarin je typt. */
+function textKeys(target) {
+  const pages = { abc: ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"], "#+=": ["1234567890", "!@#$%^&*()", "-_=+[]{};:", "'\"\\|,.<>/?`~"] };
+  const box = el("div", { class: "textkeys", role: "group", "aria-label": tx("Lettertoetsen") });
+  let page = "abc", shift = false;
+  const put = (text) => {
+    const i = target(), a = i.selectionStart, b = i.selectionEnd;
+    i.focus();
+    if (text === null) i.setRangeText("", a === b ? Math.max(0, a - 1) : a, b, "end");
+    else i.setRangeText(text, a, b, "end");
+  };
+  const key = (label, click, cls, aria) => el("button", { type: "button", class: cls, "aria-label": aria || label, onpointerdown: (e) => e.preventDefault(), onclick: click }, label);
+  const draw = () => {
+    const rows = pages[page].map((r) => [...r].map((k) => shift ? k.toUpperCase() : k).map((k) => key(k, () => { put(k); if (shift) { shift = false; draw(); } })));
+    if (page === "abc") rows[3].unshift(key("⇧", () => { shift = !shift; draw(); }, "wide" + (shift ? " primary" : ""), tx("Hoofdletter")));
+    rows[3].push(key("⌫", () => put(null), "wide", tx("Wissen")));
+    const other = page === "abc" ? "#+=" : "abc";
+    rows.push([key(other, () => { page = other; shift = false; draw(); }, "wide"), key(tx("spatie"), () => put(" "), "space")]);
+    box.replaceChildren(...rows.map((r) => el("div", {}, r)));
+  };
+  draw();
+  return box;
+}
+
+/** Wachtwoord vragen; zonder netwerk ook de naam (voor een verborgen netwerk). */
+function wifiForm(net) {
+  const form = $("wifi-form");
+  const input = (type) => el("input", { type, autocomplete: "off", spellcheck: "false", autocapitalize: "off" });
+  const name = input("text"), pw = input("password");
+  let target = net ? pw : name;
+  for (const i of [name, pw]) i.onfocus = () => { target = i; };
+  const wrong = el("p", { class: "small bad", role: "alert", hidden: true });
+  const show = el("input", { type: "checkbox", onchange: () => { pw.type = show.checked ? "text" : "password"; } });
+  const close = () => { form.hidden = true; form.replaceChildren(); };
+  const join = () => {
+    const id = net ? net.id : utf8Hex(name.value);
+    const text = !id ? tx("Vul de naam van het netwerk in.")
+      : id.length > 64 ? tx("Deze naam is te lang.")
+      : (net || pw.value) && !/^[ -~]{8,63}$/.test(pw.value) ? tx("Een wifi-wachtwoord heeft 8 tot 63 gewone letters, cijfers en leestekens.") : "";
+    wrong.textContent = text;
+    wrong.hidden = !text;
+    if (text) return;
+    wifiJoining = net ? net.name : name.value;
+    send({ type: "wifi_join", id, password: pw.value || null, hidden: !net });
+  };
+  for (const i of [name, pw]) i.onkeydown = (e) => { if (e.key === "Enter") join(); };
+  form.replaceChildren(
+    el("b", {}, net ? tx`Verbinden met ${net.name}` : tx("Ander netwerk")),
+    ...(net ? [] : [el("label", {}, tx("Naam van het netwerk") + " ", name)]),
+    el("label", {}, (net ? tx("Wachtwoord") : tx("Wachtwoord (leeg bij een open netwerk)")) + " ", pw),
+    el("label", { class: "row" }, show, " " + tx("Wachtwoord tonen")),
+    textKeys(() => target), wrong, el("p", { class: "small", id: "wifi-forminfo", role: "status", hidden: true }),
+    el("div", { class: "actions" }, el("button", { type: "button", onclick: close }, tx("Annuleren")), el("button", { type: "button", class: "primary", onclick: join }, tx("Verbinden"))));
+  form.hidden = false;
+  target.focus();
+  form.scrollIntoView({ block: "nearest" });
+}
+$("wifi-scan").onclick = () => send({ type: "wifi_scan" });
+$("wifi-other").onclick = () => wifiForm(null);
+
+function wifiRow(n, w) {
+  const now = w.connected && w.connected.id === n.id;
+  const saved = w.known.some((k) => k.id === n.id);
+  const join = () => {
+    if (n.security === "password" && !saved) { wifiForm(n); return; }
+    wifiJoining = n.name;
+    send({ type: "wifi_join", id: n.id });
+  };
+  const kind = n.security === "open" ? tx("open, zonder wachtwoord") : n.security === "unsupported" ? tx("beveiliging wordt niet ondersteund") : saved ? tx("bewaard") : "";
+  return el("div", { class: "wifirow" }, el("div", {}, el("b", {}, n.name), el("span", { class: "muted small" }, [wifiSignal(n.signal), kind].filter(Boolean).join(" · "))),
+    now ? el("span", { class: "small" }, tx("verbonden")) : n.security === "unsupported" ? null : el("button", { type: "button", onclick: join }, tx("Verbinden")));
+}
+on("wifi", (m) => {
+  const w = m.info;
+  $("wificard").hidden = !w.os;
+  if (!w.os) return;
+  $("wifi-now").textContent = !w.adapter ? tx("Geen wifi gevonden in deze computer. Steek een wifi-stick in een USB-poort en druk op Zoeken.")
+    : !w.connected ? tx("Niet verbonden.")
+    : tx`Verbonden met ${w.connected.name}` + " · " + (w.address || tx("nog geen adres")) + (w.signal === null ? "" : " · " + wifiSignal(w.signal));
+  $("wifi-clash").hidden = !w.clash;
+  $("wifi-clash").textContent = w.clash ? tx`Let op: de wifi zit in hetzelfde netwerk als het vaste adres ${w.clash}. Internet werkt dan misschien niet. Geef de netwerkpoort een ander netwerk, bijv. 2.0.0.1 met subnetmasker 255.0.0.0.` : "";
+  if (m.done === "join" && !m.error) { $("wifi-form").hidden = true; $("wifi-form").replaceChildren(); }
+  // Staat het wachtwoordveld open, dan daar vlak onder: bovenin zie je het dan niet.
+  $("wifi-info").hidden = true;
+  const info = $("wifi-forminfo") || $("wifi-info");
+  info.textContent = m.busy === "scan" ? tx("Zoeken naar netwerken…") : m.busy === "join" ? tx`Bezig: verbinden met ${wifiJoining}` : m.busy ? tx("Bezig met instellen…")
+    : m.error && m.done === "scan" && !w.adapter ? "" : m.error ? tx`Niet gelukt: ${m.error}.`
+    : m.done === "scan" && !w.found.length ? tx("Geen netwerken gevonden.") : "";
+  info.hidden = !info.textContent;
+  info.classList.toggle("bad", !!m.error);
+  $("wifi-found").replaceChildren(...(w.adapter ? w.found.map((n) => wifiRow(n, w)) : []));
+  $("wifi-known").replaceChildren(...(w.known.length ? [el("h3", {}, tx("Bewaarde netwerken"))] : []), ...w.known.map((k) => el("div", { class: "wifirow" }, el("div", {}, el("b", {}, k.name)),
+    el("button", { type: "button", "aria-label": tx`${k.name} vergeten`, onclick: async () => {
+      if (await ask(tx`${k.name} vergeten?`, [{ text: tx("De lichttafel verbindt niet meer met dit netwerk. Wil je het later weer gebruiken, dan vul je het wachtwoord opnieuw in.") }], tx("Vergeten"))) send({ type: "wifi_forget", id: k.id });
+    } }, tx("Vergeten")))));
+  $("wifi-other").hidden = !w.adapter;
+  for (const b of $("wificard").querySelectorAll("button")) b.disabled = !!m.busy;
+});
+
 // --- Kaarten van panelen inklappen ("In gebruik") ---------------------------------
 // Onthouden per scherm (localStorage): een paneel dat je niet gebruikt, neemt
 // dan geen ruimte meer in. Het paneel zelf blijft gewoon werken als het
