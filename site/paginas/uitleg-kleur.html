@@ -1,0 +1,35 @@
+titel: Kleur en sfeer
+uitleg: Podiumverlichting uitgelegd: hoe kleuren mengen, en wat ze met een kostuum doen.
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Kleur en sfeer</h1><p class="inleiding">Hoe kleuren mengen, en wat ze met een kostuum doen.</p></section>
+
+<section class="band" id="kleur"><div class="twee"><div><h2>Kleur mengen met licht</h2>
+<p>Een ledlamp mengt rood, groen en blauw. Licht telt op: alles samen wordt wit, rood en groen wordt geel. Dat gaat anders dan bij verf, die juist steeds donkerder wordt.</p>
+<p>Een kostuum kan alleen de kleur terugkaatsen die in het licht zit. Kies <strong>Blauw</strong> en kijk naar het rode shirt. Bekijk kostuums en decor daarom altijd in het licht van de voorstelling.</p>
+<p>Veel ledlampen hebben ook een witte of amberkleurige led (RGBW, RGBA). Daarmee ziet huid er natuurlijker uit dan met rood, groen en blauw alleen.</p>
+<p>In Sterklicht kies je kleuren in een wiel, of uit een palet met Lee-filterkleuren. <a href="handleiding/programmeren.html">Zo werkt programmeren</a></p></div>
+<div class="proef"><svg class="tek" viewBox="0 0 470 330" role="img" aria-label="Drie lichtvlekken die elkaar overlappen, met daaronder vier shirts in het gemengde licht"><g style="isolation:isolate"><g style="mix-blend-mode:screen"><circle id="c-r" cx="190" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-g" cx="280" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-b" cx="235" cy="134" r="70"/></g></g><g transform="translate(10 212)"><g transform="translate(0 0)"><path id="s-wit" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Wit</text></g><g transform="translate(118 0)"><path id="s-rood" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Rood</text></g><g transform="translate(236 0)"><path id="s-groen" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Groen</text></g><g transform="translate(354 0)"><path id="s-blauw" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Blauw</text></g></g></svg>
+<label class="schuif"><span>Rood</span><input id="k-r" type="range" min="0" max="255" step="1" value="255"><output id="w-r" for="k-r"></output></label><label class="schuif"><span>Groen</span><input id="k-g" type="range" min="0" max="255" step="1" value="255"><output id="w-g" for="k-g"></output></label><label class="schuif"><span>Blauw</span><input id="k-b" type="range" min="0" max="255" step="1" value="255"><output id="w-b" for="k-b"></output></label>
+<div class="schakel"><button type="button" data-rgb="255,255,255">Wit</button><button type="button" data-rgb="255,140,20">Amber</button><button type="button" data-rgb="255,255,0">Geel</button><button type="button" data-rgb="255,0,255">Magenta</button><button type="button" data-rgb="0,255,255">Cyaan</button><button type="button" data-rgb="0,0,255">Blauw</button></div><p id="kleurtekst" aria-live="polite"></p></div></div></section>
+<section class="band vlakband" id="wit"><div class="twee"><div><h2>Warm wit of koud wit</h2>
+<p>Wit is niet altijd hetzelfde wit. De kleurtemperatuur staat in kelvin op de lamp: hoe lager het getal, hoe warmer het licht.</p>
+<ul><li>Halogeen is ongeveer 3200 K, en wordt nog warmer als je dimt.</li><li>Daglicht is ongeveer 5600 K. Veel ledlampen kunnen dat ook.</li></ul>
+<p>Kijk uit met verschillende soorten lampen naast elkaar in het front: loopt een speler van de ene naar de andere, dan verandert het gezicht van kleur.</p></div>
+<div class="proef"><div class="kop3d getint" role="img" aria-label="Een paspop in wit licht van "><img src="img/licht/recht.webp" alt="" width="640" height="704"><img src="img/licht/links.webp" alt="" width="640" height="704"><img src="img/licht/tegen.webp" alt="" width="640" height="704"><i id="tint"></i></div><label class="schuif"><span>Kleur</span><input id="kelvin" type="range" min="2000" max="7500" step="100" value="3200"><output id="w-kelvin" for="kelvin"></output></label><p id="kelvintekst" aria-live="polite"></p></div></div></section>
+<section class="band" id="keuze"><h2>Zo kies je kleur voor een scène</h2>
+<ol class="stappen"><li><h3>Begin bij het verhaal</h3><p>Waar zijn we, hoe laat is het en hoe voelt het? Een keuken in de ochtend vraagt iets anders dan een bos in de nacht.</p></li>
+<li><h3>Houd het gezicht natuurlijk</h3><p>Geef het front een zachte, lichte kleur. Zet de sterke kleuren in het tegenlicht, het zijlicht en op het achterdoek.</p></li>
+<li><h3>Maak verschil</h3><p>Warm van links en koel van rechts geeft een gezicht diepte. En blauw lijkt pas echt nacht als de scène ervoor warm was.</p></li></ol></section>
+
+<section class="band vlakband" id="filters"><div class="twee"><div><h2>Welke filters neem je?</h2>
+<p>Voor een halogeenlamp zet je een filter: een gekleurd vel met een nummer. In veel theaters zijn dat filters van Lee. Met een handvol nummers kom je al ver.</p>
+<p>Een goed begin is <strong>L152 van de ene kant en L201 van de andere</strong>. Met de schuiven maak je het front dan warm, koel of iets ertussenin, zonder van filter te wisselen. Zet in het tegenlicht een sterkere kleur, zoals L180 of L195.</p>
+<ul><li>Een donker filter houdt veel licht tegen: L152 laat 71% door, L195 maar 3%. Gebruik er een sterkere lamp voor, of meer lampen.</li><li>Gedimd halogeen wordt geler. Een koel filter ziet er dan minder koel uit.</li><li>Filters verbleken door de hitte. Houd ze af en toe tegen wit licht en vervang ze op tijd.</li><li>Een gekleurde ledlamp heeft geen filter nodig. Meng de kleur na en vergelijk op het toneel.</li></ul></div>
+<div class="proef"><div class="kop3d" id="filterkop" role="img" aria-label="Een paspop met gekleurd front en tegenlicht"><span><img src="img/licht/links.webp" alt="" width="640" height="704"><i></i></span><span><img src="img/licht/rechts.webp" alt="" width="640" height="704"><i></i></span><span><img src="img/licht/tegen.webp" alt="" width="640" height="704"><i></i></span></div>{{filterscenes}}<p id="filtertekst" aria-live="polite"></p></div></div>
+{{filterlijst}}
+<p class="bronnen">De kleuren op je scherm zijn een benadering. Kijk voor het echte werk in een stalenboekje. Nummers, namen en percentages komen uit de <a href="https://images.static-thomann.de/pics/atg/atgdata/document/brochure/227870_leefilters_folder.pdf">folder van Lee</a>. De combinaties zijn een beginpunt: probeer ze uit met de kostuums en de spelers.</p></section>
+
+{{lesbladeren}}

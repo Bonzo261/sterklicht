@@ -12,6 +12,8 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { marked } = require("marked");
 const TALEN = require("./talen.js");
+const KAARTEN = require("./kaarten.js");
+const FILTERS = require("./filters.js");
 const PROFIELEN = require("./profielen.js")();
 
 const HIER = __dirname;
@@ -181,6 +183,8 @@ const beeld = (T, naam, alt, smal, diep) => {
   const [b, h] = webpMaat(path.join(HIER, "img", naam + ".webp"));
   return `<figure${smal ? ' class="smal"' : ""}><a href="${diep}img/${naam}.webp"><img src="${diep}img/${naam}.webp" alt="${esc(alt)}" width="${b}" height="${h}" loading="lazy"></a></figure>`;
 };
+/** Een tekening uit tekeningen/, met de teksten erin als [[Nederlands|Engels]]. */
+const tekening = (taal, naam) => lees(`tekeningen/${naam}.svg`).trim().replace(/\[\[(.+?)\|(.+?)\]\]/g, (_, nl, en) => (taal === "nl" ? nl : en));
 /** Breedte en hoogte uit een (lossy) webp-bestand. */
 function webpMaat(f) {
   const d = fs.readFileSync(f), i = d.indexOf(Buffer.from([0x9d, 0x01, 0x2a]));
@@ -266,7 +270,8 @@ ${T.hulp}
 fs.rmSync(UIT, { recursive: true, force: true });
 fs.mkdirSync(UIT);
 for (const m of ["img", "lettertypen"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
-for (const f of ["stijl.css", "toneel.js", "zoek.js"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
+fs.copyFileSync(path.join(HIER, "..", "huisstijl", "woordmerk-origineel.svg"), path.join(UIT, "img", "woordmerk.svg")); // naslagkaarten
+for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js", "naslagkaarten.pdf", "reference-cards.pdf"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
 
 // De ingestuurde profielen, onder een naam die in elke link werkt.
 fs.mkdirSync(path.join(UIT, "profielen"));
@@ -284,6 +289,27 @@ function profielen(T, diep) {
 <p>${P.let}</p>`;
 }
 
+/** De lijst met Lee-filters en de knoppen met kleuren per scène, bij "Kleur en sfeer". */
+function filters(taal) {
+  const f = FILTERS(taal);
+  return {
+    filterlijst: `<div class="filters">${f.groepen.map(([kop, l]) => `<div><h3>${kop}</h3><dl>${l.map(([nr, naam, wat]) => `<div><dt>${f.staal(nr)}${nr} ${naam}</dt><dd>${wat}<br>${taal === "nl" ? `laat ${f.DOOR[nr]}% licht door` : `lets ${f.DOOR[nr]}% of the light through`}</dd></div>`).join("")}</dl></div>`).join("")}</div>`,
+    filterscenes: `<div class="schakel" id="filterscenes">${f.scenes.map(([naam, ...nrs], i) => `<button type="button" aria-pressed="${!i}" data-kleur="${nrs.map((n) => f.KLEUR[n]).join()}" data-naam="${nrs.map((n) => `${n} ${f.naam[n]}`).join()}">${naam}</button>`).join("")}</div>`,
+  };
+}
+
+/** Menu, kaarten en bladerknoppen van de lichtuitleg. */
+const les = (taal, bestand) => {
+  const { les: l } = TALEN[taal], T = TALEN[taal], i = l.lijst.findIndex(([h]) => h === bestand);
+  const link = ([h, t]) => `<a href="${h}"${h === bestand ? ' aria-current="page"' : ""}>${t}</a>`;
+  const stap = (p, woord) => (p ? `<a href="${p[0]}"><small>${woord}</small>${p[1]}</a>` : "<span></span>");
+  return {
+    lesmenu: `<nav class="leslinks" aria-label="${l.naam}">${[[l.start, l.begin], ...l.lijst].map(link).join("")}</nav>`,
+    leskaarten: `<div class="leskaarten">${l.lijst.map(([h, t, u, p]) => `<a href="${h}">${tekening(taal, "les-" + p)}<strong>${t}</strong><span>${u}</span></a>`).join("")}</div>`,
+    lesbladeren: `<div class="lesvoet"><nav class="bladeren" aria-label="${T.bladeren}">${stap(l.lijst[i - 1] || [l.start, l.begin], T.vorige)}${stap(l.lijst[i + 1], T.volgende)}</nav></div>`,
+  };
+};
+
 /** De losse pagina's van een taal. Eerste regels: "titel: …", "uitleg: …" en eventueel "klas:" en "script:", dan een lege regel. */
 const losse = (taal) => fs.readdirSync(path.join(HIER, TALEN[taal].paginas)).filter((f) => f.endsWith(".html")).map((f) => {
   const [kop, ...rest] = lees(`${TALEN[taal].paginas}/${f}`).split("\n\n");
@@ -300,7 +326,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace("{{kaarten}}", () => KAARTEN(taal, diep)).replace(/\{\{(filter\w+)\}\}/g, (_, k) => filters(taal)[k]).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);

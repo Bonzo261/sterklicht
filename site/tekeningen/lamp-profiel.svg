@@ -1,0 +1,6 @@
+<svg class="tek" viewBox="0 0 220 250" role="img" aria-label="[[Profielspot: een lange lamp met een scherpe lichtvlek, aan één kant recht afgesneden|Profile spot: a long fixture with a sharp pool of light, cut off straight on one side]]">
+<defs><linearGradient id="b-profiel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c8" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c8" stop-opacity=".12"/></linearGradient></defs>
+<path d="M0 26H220" stroke="#6b707c" stroke-width="6"/><path d="M0 200H220V250H0Z" fill="#17191f"/>
+<path d="M100 112L56 226H142L120 112Z" fill="url(#b-profiel)"/><path d="M56 226a54 13 0 0 0 86 9V217a54 13 0 0 0-86 9Z" fill="#fff3c8"/>
+<path d="M104 18h12v20h-12z" fill="#a4a9b3"/><path d="M88 60V40h44v20" fill="none" stroke="#a4a9b3" stroke-width="4"/><path d="M92 44h36v30l-4 8v30H96V82l-4-8z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M84 78h52" stroke="#ffed00" stroke-width="4"/><path d="M96 104h28" stroke="#a4a9b3" stroke-width="2"/>
+</svg>

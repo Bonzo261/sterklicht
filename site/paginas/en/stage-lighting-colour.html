@@ -1,0 +1,36 @@
+titel: Colour and mood
+uitleg: Stage lighting explained: how colours mix, and what they do to a costume.
+nl: uitleg-kleur.html
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Colour and mood</h1><p class="inleiding">How colours mix, and what they do to a costume.</p></section>
+
+<section class="band" id="kleur"><div class="twee"><div><h2>Mixing colour with light</h2>
+<p>An LED fixture mixes red, green and blue. Light adds up: everything together makes white, red and green make yellow. Paint works the other way and only gets darker.</p>
+<p>A costume can only reflect colours that are in the light. Choose <strong>Blue</strong> and look at the red shirt. So always check costumes and scenery under the light of the show.</p>
+<p>Many LED fixtures also have a white or amber LED (RGBW, RGBA). Skin looks more natural with it than with red, green and blue alone.</p>
+<p>In Sterklicht you pick colours in a wheel, or from a palette of Lee filter colours. <a href="manual/programming.html">How programming works</a></p></div>
+<div class="proef"><svg class="tek" viewBox="0 0 470 330" role="img" aria-label="Three overlapping pools of light, with four shirts below in the mixed light"><g style="isolation:isolate"><g style="mix-blend-mode:screen"><circle id="c-r" cx="190" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-g" cx="280" cy="74" r="70"/></g><g style="mix-blend-mode:screen"><circle id="c-b" cx="235" cy="134" r="70"/></g></g><g transform="translate(10 212)"><g transform="translate(0 0)"><path id="s-wit" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">White</text></g><g transform="translate(118 0)"><path id="s-rood" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Red</text></g><g transform="translate(236 0)"><path id="s-groen" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Green</text></g><g transform="translate(354 0)"><path id="s-blauw" d="M34 4c5 9 23 9 28 0l22 9 10 26-17 7-5-10v52H24V36l-5 10-17-7L12 13z" stroke="#6b707c"/><text x="48" y="112" text-anchor="middle">Blue</text></g></g></svg>
+<label class="schuif"><span>Red</span><input id="k-r" type="range" min="0" max="255" step="1" value="255"><output id="w-r" for="k-r"></output></label><label class="schuif"><span>Green</span><input id="k-g" type="range" min="0" max="255" step="1" value="255"><output id="w-g" for="k-g"></output></label><label class="schuif"><span>Blue</span><input id="k-b" type="range" min="0" max="255" step="1" value="255"><output id="w-b" for="k-b"></output></label>
+<div class="schakel"><button type="button" data-rgb="255,255,255">White</button><button type="button" data-rgb="255,140,20">Amber</button><button type="button" data-rgb="255,255,0">Yellow</button><button type="button" data-rgb="255,0,255">Magenta</button><button type="button" data-rgb="0,255,255">Cyan</button><button type="button" data-rgb="0,0,255">Blue</button></div><p id="kleurtekst" aria-live="polite"></p></div></div></section>
+<section class="band vlakband" id="wit"><div class="twee"><div><h2>Warm white or cold white</h2>
+<p>White is not always the same white. The colour temperature is given in kelvin on the fixture: the lower the number, the warmer the light.</p>
+<ul><li>Halogen is about 3200 K, and gets warmer still when you dim it.</li><li>Daylight is about 5600 K. Many LED fixtures can do that too.</li></ul>
+<p>Be careful with different types of fixture side by side in the front light: when a performer walks from one to the other, the face changes colour.</p></div>
+<div class="proef"><div class="kop3d getint" role="img" aria-label="A mannequin in white light of "><img src="../img/licht/recht.webp" alt="" width="640" height="704"><img src="../img/licht/links.webp" alt="" width="640" height="704"><img src="../img/licht/tegen.webp" alt="" width="640" height="704"><i id="tint"></i></div><label class="schuif"><span>Colour</span><input id="kelvin" type="range" min="2000" max="7500" step="100" value="3200"><output id="w-kelvin" for="kelvin"></output></label><p id="kelvintekst" aria-live="polite"></p></div></div></section>
+<section class="band" id="keuze"><h2>Choosing colour for a scene</h2>
+<ol class="stappen"><li><h3>Start with the story</h3><p>Where are we, what time is it and how does it feel? A kitchen in the morning asks for something different from a forest at night.</p></li>
+<li><h3>Keep the face natural</h3><p>Give the front light a soft, pale colour. Put the strong colours in the back light, the side light and on the backcloth.</p></li>
+<li><h3>Make a difference</h3><p>Warm from the left and cool from the right gives a face depth. And blue only really looks like night when the scene before it was warm.</p></li></ol></section>
+
+<section class="band vlakband" id="filters"><div class="twee"><div><h2>Which gels do you use?</h2>
+<p>A halogen fixture gets its colour from a gel: a coloured sheet with a number. Many theatres use gels from Lee. A handful of numbers already goes a long way.</p>
+<p>A good start is <strong>L152 from one side and L201 from the other</strong>. The faders then make the front light warm, cool or anything in between, without changing gels. Put a stronger colour in the back light, such as L180 or L195.</p>
+<ul><li>A dark gel stops a lot of light: L152 lets 71% through, L195 only 3%. Use a more powerful fixture for it, or more of them.</li><li>Dimmed halogen turns yellower. A cool gel then looks less cool.</li><li>Gels fade in the heat. Hold them up to white light now and then, and replace them in time.</li><li>A colour LED fixture needs no gel. Mix the colour instead and compare on stage.</li></ul></div>
+<div class="proef"><div class="kop3d" id="filterkop" role="img" aria-label="A mannequin with coloured front and back light"><span><img src="../img/licht/links.webp" alt="" width="640" height="704"><i></i></span><span><img src="../img/licht/rechts.webp" alt="" width="640" height="704"><i></i></span><span><img src="../img/licht/tegen.webp" alt="" width="640" height="704"><i></i></span></div>{{filterscenes}}<p id="filtertekst" aria-live="polite"></p></div></div>
+{{filterlijst}}
+<p class="bronnen">The colours on your screen are approximate. For real work, look in a swatch book. Numbers, names and percentages come from the <a href="https://images.static-thomann.de/pics/atg/atgdata/document/brochure/227870_leefilters_folder.pdf">Lee brochure</a>. The combinations are a starting point: try them with the costumes and the performers.</p></section>
+
+{{lesbladeren}}

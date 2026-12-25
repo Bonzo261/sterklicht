@@ -1,0 +1,7 @@
+<svg class="tek" viewBox="0 0 220 250" role="img" aria-label="[[Movinghead: een lamp die zelf draait en kantelt, met een smalle bundel|Moving head: a fixture that pans and tilts by itself, with a narrow beam]]">
+<defs><linearGradient id="b-movinghead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c8" stop-opacity=".75"/><stop offset="1" stop-color="#fff3c8" stop-opacity=".12"/></linearGradient></defs>
+<path d="M0 26H220" stroke="#6b707c" stroke-width="6"/><path d="M0 200H220V250H0Z" fill="#17191f"/>
+<path d="M98 116L8 222H56L118 128Z" fill="url(#b-movinghead)"/><ellipse cx="32" cy="224" rx="27" ry="8" fill="#fff3c8"/><path d="M116 130L166 226H200L128 122Z" fill="#fff3c8" opacity=".1"/>
+<path d="M88 28h44v18H88z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M88 46h44v8H88zM80 54h12v52H80zM128 54h12v52h-12z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><g transform="rotate(38 110 92)"><path d="M92 66h36l4 40-6 20H94l-6-20z" fill="#2a2d33" stroke="#a4a9b3" stroke-width="2"/><path d="M96 126h28" stroke="#fff3c8" stroke-width="4"/></g>
+<path d="M76 206Q112 184 150 204" fill="none" stroke="#ffed00" stroke-width="3" stroke-dasharray="6 5"/><path d="M142 193l10 12-15 1" fill="none" stroke="#ffed00" stroke-width="3"/>
+</svg>

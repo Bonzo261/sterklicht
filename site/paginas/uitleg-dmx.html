@@ -1,0 +1,28 @@
+titel: DMX
+uitleg: Podiumverlichting uitgelegd: kabel, adressen en dipswitches.
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>DMX</h1><p class="inleiding">Kabel, adressen en dipswitches.</p></section>
+
+<section class="band" id="dmx"><div class="twee"><div><h2>Eén kabel langs alle lampen</h2>
+<p>DMX is een lijn, geen ster. De kabel gaat van de lichttafel naar de eerste lamp, en van DMX OUT op die lamp naar DMX IN op de volgende.</p>
+<ul><li>Steek in de laatste lamp een afsluitweerstand van 120 ohm. Op een korte lijn lijkt het vaak zonder te kunnen, tot het gaat flikkeren.</li>
+<li>Reken op hooguit 32 lampen per lijn, en hooguit 300 meter kabel.</li>
+<li>Moet je splitsen, gebruik dan een DMX-splitter en geen Y-kabel.</li>
+<li>Gebruik DMX-kabel. Een microfoonkabel past wel, maar is er niet voor gemaakt.</li></ul>
+<p>Van je computer naar DMX kom je met een USB-adapter of een node. <a href="apparatuur.html">Welke apparatuur werkt</a></p></div>
+<tekening naam="dmx-lijn"></div></section>
+<section class="band vlakband" id="adres"><div class="twee"><div><h2>Elke lamp een eigen adres</h2>
+<p>Eén DMX-lijn heeft 512 kanalen: een universe. Een lamp gebruikt er een paar achter elkaar, bijvoorbeeld voor dimmer, rood, groen en blauw. Het adres is het eerste kanaal waar hij naar luistert.</p>
+<p>Lamp 2 en 3 zitten elkaar hier in de weg. Verschuif lamp 3 tot het klopt.</p>
+<p>Twee lampen met precies hetzelfde adres mag wel: ze doen dan altijd hetzelfde.</p>
+<p>Sterklicht vult bij het toevoegen zelf het eerste vrije adres in. <a href="handleiding/patch.html">Zo werkt Patch</a></p></div>
+<div class="proef"><div class="vakken" id="vakken" aria-hidden="true"></div><div class="stappers"><div class="lamp0"><small>Lamp 1, adres</small><span><button type="button" data-stap="0,-1" aria-label="Adres van lamp 1 omlaag">−</button><b id="a-0"></b><button type="button" data-stap="0,1" aria-label="Adres van lamp 1 omhoog">+</button></span></div><div class="lamp1"><small>Lamp 2, adres</small><span><button type="button" data-stap="1,-1" aria-label="Adres van lamp 2 omlaag">−</button><b id="a-1"></b><button type="button" data-stap="1,1" aria-label="Adres van lamp 2 omhoog">+</button></span></div><div class="lamp2"><small>Lamp 3, adres</small><span><button type="button" data-stap="2,-1" aria-label="Adres van lamp 3 omlaag">−</button><b id="a-2"></b><button type="button" data-stap="2,1" aria-label="Adres van lamp 3 omhoog">+</button></span></div></div><label class="schuif"><span>Kanalen per lamp</span><input id="kanalen" type="range" min="3" max="10" step="1" value="7"><output id="w-kanalen" for="kanalen"></output></label><div class="schakel"><button type="button" id="netjes">Zet ze achter elkaar</button></div><p id="adrestekst" aria-live="polite"></p></div>
+<div><h3 style="margin-top:0">Oudere lampen met schakelaartjes</h3>
+<p>Heeft een lamp geen schermpje, dan stel je het adres in met dipswitches. Elke schakelaar heeft een waarde. Alles wat aan staat, tel je op.</p>
+<p>Vaak is er een tiende schakelaar voor een andere stand. Kijk in de handleiding van de lamp, want sommige merken wijken af.</p></div>
+<div class="proef"><label class="dipkop" for="dipadres">Adres <input id="dipadres" type="number" min="1" max="511" value="13" inputmode="numeric"></label><div class="dips" id="dips"></div><p id="diptekst" aria-live="polite" style="min-height:0"></p></div></div><p class="bronnen">Bronnen voor de regels over de kabel: ENTTEC, <a href="https://support.enttec.com/dmx/dmx-basics/dmx-termination-when-the-120-ohm-resistor-matters">afsluiten</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-many-fixtures-on-one-dmx-line">aantal lampen</a>, <a href="https://support.enttec.com/dmx/dmx-basics/how-far-can-you-run-dmx-cable">kabellengte</a>.</p></section>
+
+{{lesbladeren}}

@@ -1,0 +1,31 @@
+titel: Art-Net and networks
+uitleg: Stage lighting explained: DMX over a network cable, with IP addresses and nodes.
+nl: uitleg-netwerk.html
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Art-Net and networks</h1><p class="inleiding">DMX over a network cable, with IP addresses and nodes.</p></section>
+
+<section class="band" id="universes"><div class="twee"><div><h2>More than 512 channels</h2>
+<p>When one universe is full, you start a second. Every universe is its own DMX line with another 512 channels. So address 1 exists twice: in universe 1 and in universe 2.</p>
+<p>A network cable carries many universes at once, with Art-Net or sACN. A node near the stage turns them back into ordinary DMX.</p>
+<p>You can build a node yourself with a Raspberry Pi. <a href="node.html">The Sterklicht node</a></p>
+</div>
+<tekening naam="universes"></div></section>
+<section class="band vlakband" id="ip"><div class="twee"><div><h2>An IP address for every device</h2>
+<p>Computers and nodes find each other by IP address. Two things have to be right: they are in the same network, and no address appears twice.</p>
+<p>The subnet mask decides which part of the address must be the same. With 255.0.0.0 that is only the first number, with 255.255.255.0 the first three.</p>
+<p>Many nodes come from the factory with an address starting with 2 or 10. In that case give your computer a fixed address in the same range.</p></div>
+<div class="proef"><div class="ipveld"><label for="ip-pc">Computer<input id="ip-pc" type="text" inputmode="decimal" autocomplete="off" value="192.168.1.20"></label><label for="ip-node">Node<input id="ip-node" type="text" inputmode="decimal" autocomplete="off" value="2.0.0.50"></label></div>
+<div class="schakel" role="group" aria-label="Subnet mask"><label><input type="radio" name="masker" value="8" checked><span>255.0.0.0</span></label><label><input type="radio" name="masker" value="16"><span>255.255.0.0</span></label><label><input type="radio" name="masker" value="24"><span>255.255.255.0</span></label></div><p id="iptekst" aria-live="polite"></p><div class="schakel"><button type="button" id="ip-goed">Fix the computer</button></div></div></div></section>
+<section class="band" id="soorten"><h2>Art-Net or sACN?</h2><p>Both send DMX over the network. Choose what your node understands; many nodes can do both.</p>
+<div class="scroll"><table class="lijst"><thead><tr><th></th><th>Art-Net</th><th>sACN (E1.31)</th></tr></thead><tbody><tr><td>Counts universes from</td><td>0</td><td>1</td></tr><tr><td>To all nodes at once</td><td>Broadcast</td><td>Multicast</td></tr><tr><td>To one node</td><td>Unicast</td><td>Unicast</td></tr></tbody></table></div><p>Is your light off by one universe? It is almost always the counting: universe 1 in Sterklicht is often called universe 0 on an Art-Net node.</p></section>
+<section class="band vlakband" id="aansluiten"><h2>Setting up a lighting network</h2>
+<ol class="stappen"><li><h3>Keep it separate</h3><p>Use a switch just for lighting, separate from the office and guest wifi. With a single node the cable can also run straight from computer to node.</p></li>
+<li><h3>Use cable, not wifi</h3><p>A network cable may be 100 metres long. Wifi is fine for your phone as a remote, but too unreliable for the light itself.</p></li>
+<li><h3>Use fixed addresses</h3><p>Write the IP address and universe on every node. Then you do not have to search when something fails.</p></li>
+<li><h3>Pick the right network card</h3><p>If your computer has both cable and wifi, choose the cable in Sterklicht. <strong>Search</strong> shows which nodes respond. <a href="manual/network.html">Setting up the network</a></p></li></ol>
+<p>Nothing arriving? Use the <a href="sniffer.html">Art-Net Sniffer</a> on your phone to see whether the signal is on the network.</p></section>
+
+{{lesbladeren}}
