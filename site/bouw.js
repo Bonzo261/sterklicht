@@ -80,6 +80,8 @@ const TAALKEUZE = (doel) => `<script>(() => { try {
 } catch { /* zonder opslag blijft de taal van de link */ } })();</script>`;
 
 // ---- Sjabloon ---------------------------------------------------------------
+/** Zet een kenmerk van de inhoud achter een bestand, zodat een browser na een wijziging niet zijn oude, bewaarde versie gebruikt bij een nieuwe pagina. */
+const versie = (f) => `${f}?v=${require("crypto").createHash("sha256").update(fs.readFileSync(path.join(HIER, f))).digest("hex").slice(0, 8)}`;
 function pagina({ taal, bestand, titel, uitleg, inhoud, klas = "", script = "" }) {
   const T = TALEN[taal], vol = T.map + bestand;
   const thuis = "../".repeat(bestand.split("/").length - 1), diep = "../".repeat(vol.split("/").length - 1);
@@ -106,7 +108,7 @@ ${zelfde ? (taal === "nl" ? TAALKEUZE(doel) + "\n" : "") + `<link rel="alternate
 <meta property="og:locale" content="${T.locale}">
 <link rel="icon" type="image/png" href="${diep}img/icoon.png">
 <link rel="preload" href="${diep}lettertypen/cabin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${diep}stijl.css">
+<link rel="stylesheet" href="${diep}${versie("stijl.css")}">
 </head>
 <body class="${klas}">
 <a class="sla-over" href="#inhoud">${T.overslaan}</a>
@@ -123,7 +125,7 @@ ${inhoud}
   <div>
     ${T.voet}
   </div>
-</footer>${script ? `\n<script src="${diep}${script}"></script>` : ""}
+</footer>${script ? `\n<script src="${diep}${versie(script)}"></script>` : ""}
 </body>
 </html>
 `;
@@ -340,7 +342,7 @@ let fout = 0;
 for (const f of alleHtml) {
   for (const [, l] of fs.readFileSync(path.join(UIT, f), "utf8").matchAll(/(?:href|src|poster)="([^"]+)"/g)) {
     if (/^(https?:|mailto:)/.test(l)) continue;
-    const [bestand, anker] = l.split("#");
+    const [heel, anker] = l.split("#"), bestand = heel.split("?")[0];
     const doel = bestand ? path.normalize(path.join(path.dirname(f), bestand)) : f;
     if (!fs.existsSync(path.join(UIT, doel)) || (anker && !(ids.get(doel) || new Set()).has(anker))) { console.error(`Kapotte link in ${f}: ${l}`); fout++; }
   }
