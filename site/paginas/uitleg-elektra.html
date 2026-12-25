@@ -6,7 +6,12 @@ script: les.js
 {{lesmenu}}
 <section class="leskop"><h1>Elektra</h1><p class="inleiding">Vermogen, stekkers, haspels en dimmers.</p></section>
 
-<section class="band" id="stroom"><div class="twee"><div><h2>Hoeveel lampen op één groep?</h2>
+<section class="band" id="routes"><div class="twee"><div><h2>Stroom en signaal: twee routes</h2>
+<p>Naar elke lamp lopen twee routes. De stroom geeft de lamp kracht, het signaal vertelt wat hij moet doen. Doet een lamp het niet, volg dan eerst de ene route en daarna de andere.</p>
+<ul><li><strong>Halogeenlamp</strong>: het signaal gaat naar de dimmer. De dimmer stuurt meer of minder stroom naar de lamp.</li><li><strong>Ledlamp of movinghead</strong>: vaste stroom uit het stopcontact, en het signaal rechtstreeks in de lamp.</li></ul>
+<p>De DMX-kabel gaat van het ene apparaat door naar het volgende. <a href="uitleg-dmx.html">Zo loopt een DMX-lijn</a></p></div>
+<tekening naam="routes"></div></section>
+<section class="band vlakband" id="stroom"><div class="twee"><div><h2>Hoeveel lampen op één groep?</h2>
 <p>Een gewone groep van 16 ampère levert bij 230 volt hooguit 3680 watt. Het vermogen van een lamp staat op het typeplaatje. Alles op dezelfde groep telt mee, ook het koffieapparaat.</p>
 <ul><li>Blijf ruim onder het maximum.</li>
 <li>Rol een haspel helemaal af. Opgerold wordt hij heet en kan hij brand veroorzaken. Kijk op het label hoeveel watt hij aankan.</li>
@@ -16,12 +21,12 @@ script: les.js
 <div class="proef"><div class="meter" id="meter"></div><div class="meterschaal"><span>0 W</span><span>16 A, 3680 W</span></div>
 <div class="schakel" role="group" aria-label="Soort lamp"><label><input type="radio" name="watt" value="100"><span>Ledpar, 100 W</span></label><label><input type="radio" name="watt" value="500"><span>Halogeen, 500 W</span></label><label><input type="radio" name="watt" value="1000" checked><span>Halogeen, 1000 W</span></label></div>
 <label class="schuif"><span>Aantal</span><input id="aantal" type="range" min="1" max="20" step="1" value="3"><output id="w-aantal" for="aantal"></output></label><p id="stroomtekst" aria-live="polite"></p></div></div></section>
-<section class="band vlakband" id="stekkers"><div class="twee"><div><h2>Welke stekker is dit?</h2>
+<section class="band" id="stekkers"><div class="twee"><div><h2>Welke stekker is dit?</h2>
 <p>Aan de stekker zie je hoeveel er hooguit uit het stopcontact komt. De groep erachter kan lager gezekerd zijn, dus kijk ook in de meterkast.</p>
 <ul><li><strong>Rood</strong> is krachtstroom: drie fasen in één stekker. Een verdeelkast maakt er gewone groepen van.</li><li>Verdeel de lampen eerlijk over die drie fasen.</li><li>Gebruik een verdeelkast met aardlekschakelaars en automaten.</li></ul>
 <p class="let">Maak zelf geen stekkers of verdeelkasten open. Krachtstroom aansluiten is werk voor iemand die daarvoor is opgeleid.</p></div>
 <tekening naam="stekkers"></div></section>
-<section class="band" id="dimmer"><h2>Dimmer of vaste stroom?</h2><div class="twee gelijk"><div><h3>Op een dimmer</h3><p>Gewone halogeenlampen: profielspots, PC’s, fresnels en oude parren. De dimmer regelt de sterkte, dus het DMX-adres stel je in op de dimmer en niet op de lamp. Kijk hoeveel watt elk dimmerkanaal aankan.</p></div>
+<section class="band vlakband" id="dimmer"><h2>Dimmer of vaste stroom?</h2><div class="twee gelijk"><div><h3>Op een dimmer</h3><p>Gewone halogeenlampen: profielspots, PC’s, fresnels en oude parren. De dimmer regelt de sterkte, dus het DMX-adres stel je in op de dimmer en niet op de lamp. Kijk hoeveel watt elk dimmerkanaal aankan.</p></div>
 <div><h3>Op vaste stroom</h3><p>Alles met een eigen DMX-aansluiting: ledlampen, movingheads, rookmachines. Deze apparaten dimmen zichzelf. Op een dimmer kunnen ze kapotgaan, ook als het kanaal op 100% staat.</p></div></div></section>
 
 {{lesbladeren}}
