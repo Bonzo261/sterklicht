@@ -65,6 +65,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
   gebruikt hem ook.
+- Vier **Lee-filterkleuren** erbij op Programmeren: L134 Golden Amber, L154 Pale
+  Rose, L180 Dark Lavender en L195 Zenith Blue.
 - Het **logo als SVG**, voor drukwerk en stickers, in de map
   [huisstijl](huisstijl/README.md).
 
