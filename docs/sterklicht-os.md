@@ -55,7 +55,7 @@ Per netwerkpoort kies je **Automatisch** of **Vast adres**.
 - **Automatisch:** het adres komt van de router (DHCP). Zonder router krijgt de
   poort een adres in 169.254.x.x.
 - **Vast adres:** vul het IP-adres en het subnetmasker in (`255.0.0.0`, of het
-  aantal bits: `8`). Router en DNS mogen leeg blijven; die zijn alleen nodig
+  aantal bits: `8`). Het masker staat er alvast; pas het aan als dat nodig is. Router en DNS mogen leeg blijven; die zijn alleen nodig
   voor internet. Op een aanraakscherm typ je met de cijfertoetsen eronder.
 
 Een wijziging werkt meteen. Stond de DMX-uitgang op het oude adres van die

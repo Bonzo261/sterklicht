@@ -239,6 +239,7 @@ dialog .artrow input[type=text] { width: 100%; min-width: 0; }
 .osnetport + .osnetport { border-top: 1px solid var(--line); }
 .osnethead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .osnetfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.osnetport p.bad { color: #ff8a8d; margin: 0; }
 .osnetkeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .osnetkeys button { min-height: 44px; padding: 0; }
 .osnetfields[hidden], .osnetkeys[hidden] { display: none; }

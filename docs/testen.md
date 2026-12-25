@@ -357,7 +357,7 @@ Met de eigen hardware:
 Voor een mini-pc met Sterklicht OS (zie [sterklicht-os.md](sterklicht-os.md)):
 
 1. Zet het image op de SSD, haal de stick eruit en start de mini-pc. Na het logo verschijnt Sterklicht.
-2. Kies bij **Beheer › Netwerk** een vast adres in het netwerk van je node. Het adres staat er binnen een paar seconden en de node krijgt DMX.
+2. Kies bij **Beheer › Netwerk** een vast adres in het netwerk van je node. Druk eerst eens op **Bewaren** zonder IP-adres: boven de knop staat wat er ontbreekt. Vul het dan in. Het adres staat er binnen een paar seconden en de node krijgt DMX.
 3. Trek de netwerkkabel los, start opnieuw op en steek de kabel er pas daarna in: het adres klopt nog en de node krijgt weer DMX.
 4. Zet een nieuwer `.update`-bestand op een USB-stick en kies **Beheer › Programma › Bijwerken vanaf USB-stick…**. Het licht blijft aan zonder haperen.
 5. Kies **Opnieuw opstarten…**. De nieuwe versie draait; show, instellingen en IP-adres staan er nog.

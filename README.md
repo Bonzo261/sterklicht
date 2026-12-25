@@ -17,11 +17,12 @@
 ![Sterklicht: het scherm Programmeren](docs/img/programmeren.png)
 
 Sterklicht is gemaakt voor een voorstelling met één operator en 1 tot 4
-universes. Het programma draait op een gewone pc of laptop en stuurt DMX via
-Art-Net of sACN naar je nodes, of rechtstreeks via een USB-DMX-adapter. Het werkt zoals een grote lichttafel
-(commandoregel, programmer, cuelijst met tracking), maar zonder dikke
-handleiding: met de **?**-knop zie je op elk scherm wat een knop doet. Het
-programma is er in het Nederlands en, vanaf versie 0.9.0, ook in het Engels.
+universes (het kan er 16 aan). Het programma draait op een gewone pc of laptop
+en stuurt DMX via Art-Net of sACN naar je nodes, of rechtstreeks via een
+USB-DMX-adapter. Het werkt zoals een grote lichttafel (commandoregel,
+programmer, cuelijst met tracking), maar zonder dikke handleiding: met de
+**?**-knop zie je op elk scherm wat een knop doet. Het programma is er in het
+Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 
 ## Wat het kan
 
@@ -29,7 +30,7 @@ programma is er in het Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 - Patch met de ingebouwde [Open Fixture Library](https://open-fixture-library.org): honderden armaturen, ook moving heads, doorzoekbaar op merk, naam, soort en aantal kanalen. Eigen armaturen maak je zelf.
 - Profielen van fabrikanten (GDTF) en complete lichtplannen (MVR, uit bijvoorbeeld Vectorworks of grandMA3) inlezen en opslaan.
 - Toneel in bovenaanzicht met trekken, bruggen en torens, en **Live licht**: zie waar het licht valt, in kleur.
-- **3D-weergave** van het toneel met bundels en lichtvlekken, live mee met cues en effecten.
+- **3D-weergave** van het toneel met bundels, gobo's, decor en schaduw, live mee met cues en effecten. Moving heads richt je door een plek aan te tikken.
 - Patchlijst afdrukken met adressen, DIP-switches en plattegrond.
 - **RDM**: lampen op afstand vinden, laten knipperen (identify) en hun adres, modus en naam instellen, via een Art-Net-node of Enttec DMX USB Pro met RDM.
 
@@ -38,11 +39,13 @@ programma is er in het Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 - Groepen en presets als tegels; presets by reference: pas je een preset aan, dan veranderen alle cues mee.
 - Kleurenwiel, Lee-filterkleuren, pan/tilt-vlak.
 - Ledstrips en ledbars met een eigen kleur per pixel, en effecten die eroverheen lopen.
-- Effecten: golven (sinus, zaagtand, …) en stappen-chases, in cues en op submasters.
+- Effecten: golven (sinus, zaagtand, …) en stappen-chases, in cues en op submasters, ook op de maat van de muziek.
+- Foto's en GIF's over je lampen en ledstrips.
 - **Oops**: tot 50 stappen ongedaan maken.
 
 **Spelen**
 - Cuelijst met tracking, fade in/uit en delay, GO / Back / Pause, cues bewerken in de lijst.
+- Cues op tijdcode (MTC, LTC, Art-Net) of op een tijdstip, en starten via OSC of MIDI Show Control.
 - Submasters, grandmaster en blackout, ook op de speelbalk onderaan elk scherm.
 - Reservecomputer: een tweede computer loopt mee en neemt het licht over als de eerste uitvalt.
 - Macro's: meerdere handelingen met wachttijden onder één knop, ook op de Stream Deck, MIDIcon, BCF2000 en tablet.
@@ -71,7 +74,7 @@ programma is er in het Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 
 1. Download de nieuwste versie bij [Releases](https://github.com/Bonzo261/sterklicht/releases/latest):
    `…_x64-setup.exe` voor Windows, `.AppImage` of `.deb` voor Linux.
-2. Start **Sterklicht** en kies **Nieuwe show**.
+2. Start **Sterklicht** en kies **Nieuwe show**, of kijk eerst rond in de **Demoshow**.
 3. Kies rechtsboven bij **Beheer** › **Netwerk** › **Uitgangen instellen…** de netwerkkaart naar je node en Art-Net of sACN, of voeg je USB-DMX-adapter toe.
 4. **Patch** je lampen (zoek ze op in de bibliotheek).
 5. Ga naar **Programmeren**, tik lampen aan, zet ze klaar en druk op **Opnemen**.
