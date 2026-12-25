@@ -6,6 +6,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+## [0.9.0] - 2026-12-25
+
 ### Nieuw
 
 - **GDTF**: lees de lampprofielen in die fabrikanten zelf uitgeven (Robe, Clay
@@ -57,15 +59,23 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   Reservecomputer. Met een knop geef je het licht zonder sprong over.
 - **Demoshow**: een concertpodium dat laat zien wat Sterklicht kan, met een
   ledwand, spots op de vloer, een ring van ledpars, decor in 3D, effecten op de
-  maat, een lichtshow op tijdcode en macro's. Naast de testshow, op het welkomstscherm en in Beheer ›
-  Showbestand.
+  maat, een lichtshow op tijdcode en macro's. Naast de testshow, op het
+  welkomstscherm en in Beheer › Showbestand.
 - 3D en Live licht gebruiken de pan-, tilt- en bundelhoek uit het profiel als
   die erin staat.
 - **Kanteling** per gewone lamp op Toneel: ook horizontaal of omhoog. Live licht
   gebruikt hem ook.
+- Vier **Lee-filterkleuren** erbij op Programmeren: L134 Golden Amber, L154 Pale
+  Rose, L180 Dark Lavender en L195 Zenith Blue.
+- Het **logo als SVG**, voor drukwerk en stickers, in de map
+  [huisstijl](huisstijl/README.md).
 
 ### Verbeterd
 
+- **Lichter voor je computer**: Sterklicht rekent ongeveer twee tot drie keer zo
+  zuinig aan effecten en ledstrips, en het scherm Programmeren kost met heel
+  veel lampen minder dan de helft. In 3D kosten stilstaande lampen veel
+  minder.
 - Alleen universes met lampen, of met een open los kanaal, gaan nog het netwerk
   op. USB-DMX-adapters krijgen hun universe altijd.
 - Bars en buizen met pixels uit de armatuurbibliotheek: tot nu toe kreeg
@@ -74,6 +84,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- Programmavenster: links naar een website, ook **Downloadpagina openen** bij
+  Updates, openen nu in je gewone browser.
 - Sterklicht OS: bij een vast IP-adres leek **Bewaren** niets te doen. Het grijze
   voorbeeld in het vak Subnetmasker leek al ingevuld, en de foutmelding stond
   helemaal onderin. Het masker staat er nu echt, en een melding komt boven de knop.
@@ -357,7 +369,8 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.9.0...main
+[0.9.0]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Bonzo261/sterklicht/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/Bonzo261/sterklicht/compare/v0.7.0...v0.7.1

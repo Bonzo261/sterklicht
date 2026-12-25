@@ -16,7 +16,8 @@
 
 ![Sterklicht: the Programming screen](site/img/en/programmeren.webp)
 
-Sterklicht is made for a performance with one operator and 1 to 4 universes.
+Sterklicht is made for a performance with one operator and 1 to 4 universes
+(it can handle 16).
 The program runs on an ordinary PC or laptop and sends DMX to your nodes over
 Art-Net or sACN, or directly through a USB-DMX adapter. It works like a large
 lighting desk (command line, programmer, cue list with tracking), but without
@@ -32,7 +33,7 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 - Patch with the built-in [Open Fixture Library](https://open-fixture-library.org): hundreds of fixtures, including moving heads, searchable by make, name, type and number of channels. You can make your own fixtures.
 - Import and save manufacturers' profiles (GDTF) and complete lighting plans (MVR, from Vectorworks or grandMA3, for example).
 - Plan view of the stage with bars, bridges and towers, and **Live light**: see where the light falls, in colour.
-- **3D view** of the stage with beams and pools of light, live with cues and effects.
+- **3D view** of the stage with beams, gobos, scenery and shadows, live with cues and effects. Aim moving heads by tapping a spot.
 - Print a patch list with addresses, DIP switches and a stage plan.
 - **RDM**: find fixtures remotely, make them flash (identify) and set their address, mode and name, through an Art-Net node or an Enttec DMX USB Pro with RDM.
 
@@ -41,11 +42,13 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 - Groups and presets as tiles; presets by reference: change a preset and all cues that use it change too.
 - Colour wheel, Lee gel colours, pan/tilt pad.
 - LED strips and LED bars with a separate colour for each pixel, and effects that run across them.
-- Effects: waves (sine, sawtooth, …) and step chases, in cues and on submasters.
+- Effects: waves (sine, sawtooth, …) and step chases, in cues and on submasters, also in time with the music.
+- Photos and GIFs across your fixtures and LED strips.
 - **Oops**: undo up to 50 steps.
 
 **Run**
 - Cue list with tracking, fade in/out and delay, GO / Back / Pause, and editing cues in the list.
+- Cues on timecode (MTC, LTC, Art-Net) or at a time of day, and starting them over OSC or MIDI Show Control.
 - Submasters, grandmaster and blackout, also on the playback bar at the bottom of every screen.
 - Backup computer: a second computer follows along and takes over the light if the first one fails.
 - Macros: several actions with waiting times under one button, also on the Stream Deck, MIDIcon, BCF2000 and tablet.
@@ -76,7 +79,7 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 
 1. Download the latest version from [Releases](https://github.com/Bonzo261/sterklicht/releases/latest):
    `…_x64-setup.exe` for Windows, `.AppImage` or `.deb` for Linux.
-2. Start **Sterklicht** and choose **New show**.
+2. Start **Sterklicht** and choose **New show**, or look around in the **Showcase** first.
 3. At the top right, under **Settings** › **Network** › **Set up outputs…**, choose the network card that goes to your node and Art-Net or sACN, or add your USB-DMX adapter.
 4. **Patch** your fixtures (look them up in the library).
 5. Go to **Programming**, tap fixtures, set them the way you want and press **Record**.
