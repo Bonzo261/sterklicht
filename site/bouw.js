@@ -286,6 +286,18 @@ function profielen(T, diep) {
 <p>${P.let}</p>`;
 }
 
+/** Menu, kaarten en bladerknoppen van de lichtuitleg. */
+const les = (taal, bestand) => {
+  const { les: l } = TALEN[taal], T = TALEN[taal], i = l.lijst.findIndex(([h]) => h === bestand);
+  const link = ([h, t]) => `<a href="${h}"${h === bestand ? ' aria-current="page"' : ""}>${t}</a>`;
+  const stap = (p, woord) => (p ? `<a href="${p[0]}"><small>${woord}</small>${p[1]}</a>` : "<span></span>");
+  return {
+    lesmenu: `<nav class="leslinks" aria-label="${l.naam}">${[[l.start, l.begin], ...l.lijst].map(link).join("")}</nav>`,
+    leskaarten: `<div class="leskaarten">${l.lijst.map(([h, t, u, p]) => `<a href="${h}">${tekening(taal, "les-" + p)}<strong>${t}</strong><span>${u}</span></a>`).join("")}</div>`,
+    lesbladeren: `<div class="lesvoet"><nav class="bladeren" aria-label="${T.bladeren}">${stap(l.lijst[i - 1] || [l.start, l.begin], T.vorige)}${stap(l.lijst[i + 1], T.volgende)}</nav></div>`,
+  };
+};
+
 /** De losse pagina's van een taal. Eerste regels: "titel: …", "uitleg: …" en eventueel "klas:" en "script:", dan een lege regel. */
 const losse = (taal) => fs.readdirSync(path.join(HIER, TALEN[taal].paginas)).filter((f) => f.endsWith(".html")).map((f) => {
   const [kop, ...rest] = lees(`${TALEN[taal].paginas}/${f}`).split("\n\n");
@@ -302,7 +314,7 @@ for (const [f] of [...paginas.map((p) => [TALEN[p.taal].map + p.bestand]), ...bo
 }
 for (const { taal, bestand, meta, inhoud } of paginas) {
   const { nl, ...rest } = meta, T = TALEN[taal], diep = T.map ? "../" : "";
-  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep))).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
+  pagina({ taal, bestand, ...rest, inhoud: vul(T, inhoud.replace("{{taalnoot}}", () => taalnoot(T, true)).replace("{{profielen}}", () => profielen(T, diep)).replace(/\{\{(les\w+)\}\}/g, (_, k) => les(taal, bestand)[k])).replace(/<beeld naam="([^"]+)" alt="([^"]+)"( smal)?>/g, (_, n, a, s) => beeld(T, n, a, !!s, diep)).replace(/<tekening naam="([^"]+)">/g, (_, n) => tekening(taal, n)) });
 }
 bouwHandleiding(boeken.nl);
 bouwHandleiding(boeken.en);

@@ -1,0 +1,27 @@
+titel: Fault finding
+uitleg: Stage lighting explained: what you see, and where to look.
+nl: uitleg-storing.html
+klas: les
+script: les.js
+
+{{lesmenu}}
+<section class="leskop"><h1>Fault finding</h1><p class="inleiding">What you see, and where to look.</p></section>
+
+<section class="band" id="storing"><h2>What do you see?</h2><p>Change one thing at a time and look again. Start with what you see:</p>
+<table class="feiten"><tbody>
+<tr><th scope="row">Nothing at all, no light or fan</th><td>Power: plug, fuse in the fixture, breaker. Is it on a dimmer channel that is off?</td></tr>
+<tr><th scope="row">Power, but no light</th><td>Grandmaster and Blackout, then the address on the fixture. The <a href="manual/output.html">Output</a> tab shows whether Sterklicht is sending anything.</td></tr>
+<tr><th scope="row">Wrong colour, or it strobes when you dim it</th><td>The number of channels on the fixture differs from <a href="manual/patch.html">Patch</a>. Set both to the same mode.</td></tr>
+<tr><th scope="row">Responds to the controls of another fixture</th><td>Their addresses overlap. <a href="stage-lighting-dmx.html#adres">See addresses</a></td></tr>
+<tr><th scope="row">Everything after one fixture is dead</th><td>The cable after the last fixture that works, or that fixture itself. Bypass it with a cable and see if the rest comes back.</td></tr>
+<tr><th scope="row">Flickers now and then</th><td>Terminator, a bad cable or a Y-cable. <a href="stage-lighting-dmx.html">See the DMX cable</a></td></tr>
+<tr><th scope="row">Nothing responds</th><td>Node or USB adapter: is it on, and is the right universe selected? The <a href="sniffer.html">Art-Net Sniffer</a> shows whether the signal is on the network.</td></tr>
+</tbody></table>
+</section>
+<section class="band vlakband" id="halveren"><h2>Not found? Cut the problem in half</h2>
+<ol class="stappen"><li><h3>Swap one thing</h3><p>Put a fixture that works on the same cable. If that one fails too, the fixture is not the problem.</p></li>
+<li><h3>Split the line in two</h3><p>Unplug the cable halfway down the DMX line and put the terminator there. If the first half now works, the fault is behind it.</p></li>
+<li><h3>Put tape on it</h3><p>Found it? Mark the bad cable or fixture at once, or it will be up there again next week.</p></li></ol>
+<p class="let">Always unplug a fixture before you open it or change the bulb, and let it cool down.</p></section>
+
+{{lesbladeren}}

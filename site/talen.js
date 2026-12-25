@@ -5,6 +5,23 @@ const REPO = "https://github.com/Bonzo261/sterklicht";
 module.exports = {
   nl: {
     map: "", paginas: "paginas", boek: "handleiding", bron: "handleiding.md", hoofdstukken: "./hoofdstukken.js",
+    // De hoofdstukken van "Podiumverlichting uitgelegd": pagina, titel, uitleg, plaatje (tekeningen/les-*.svg).
+    les: { start: "uitleg.html", begin: "Begin", naam: "Hoofdstukken", lijst: [
+      ["uitleg-kleur.html", "Kleur en sfeer", "Hoe kleuren mengen, en wat ze met een kostuum doen", "kleur"],
+      ["uitleg-lampen.html", "Lampen", "Vijf soorten, en hoe groot de lichtvlek wordt", "lampen"],
+      ["uitleg-lichtplan.html", "Lichtplan", "Bedenk en teken welke lamp waar hangt", "lichtplan"],
+      ["uitleg-elektra.html", "Elektra", "Vermogen, stekkers, haspels en dimmers", "elektra"],
+      ["uitleg-ophangen.html", "Ophangen", "Haak, safety en het gewicht op de trek", "ophangen"],
+      ["uitleg-dmx.html", "DMX", "Kabel, adressen en dipswitches", "dmx"],
+      ["uitleg-netwerk.html", "Art-Net en netwerk", "DMX over een netwerkkabel, met IP-adressen en nodes", "netwerk"],
+      ["uitleg-patch.html", "Patch", "Vertel de lichttafel welke lampen er hangen", "patch"],
+      ["uitleg-stellen.html", "Licht stellen", "Richten, scherpstellen en afsnijden", "stellen"],
+      ["uitleg-rook.html", "Rook en effecten", "Haze, gobo’s, bewegend licht en stroboscoop", "rook"],
+      ["uitleg-cues.html", "De voorstelling", "Cues maken, repeteren en draaien", "cues"],
+      ["uitleg-storing.html", "Storing zoeken", "Wat je ziet, en waar je dan kijkt", "storing"],
+      ["uitleg-gereedschap.html", "Gereedschap en onderhoud", "Wat je bij je hebt, veilig klimmen en schoonmaken", "gereedschap"],
+      ["uitleg-woordenlijst.html", "Woordenlijst", "Wat bedoelen ze met trek, front en standby?", "woorden"],
+    ] },
     locale: "nl_NL", datum: "nl-NL",
     thuis: "Sterklicht: lichttafel-software voor kleine theaters",
     menu: [["functies.html", "Wat het kan"], ["apparatuur.html", "Apparatuur"], ["node.html", "Node"], ["eerste-show.html", "Eerste show"], ["handleiding/index.html", "Handleiding"]],
@@ -33,6 +50,23 @@ module.exports = {
   },
   en: {
     map: "en/", paginas: "paginas/en", boek: "manual", bron: "manual.en.md", hoofdstukken: "./hoofdstukken.en.js",
+    // De hoofdstukken van "Podiumverlichting uitgelegd": pagina, titel, uitleg, plaatje (tekeningen/les-*.svg).
+    les: { start: "stage-lighting.html", begin: "Start", naam: "Chapters", lijst: [
+      ["stage-lighting-colour.html", "Colour and mood", "How colours mix, and what they do to a costume", "kleur"],
+      ["stage-lighting-fixtures.html", "Fixtures", "Five types, and how big the pool of light gets", "lampen"],
+      ["stage-lighting-plan.html", "Lighting plan", "Work out and draw which fixture hangs where", "lichtplan"],
+      ["stage-lighting-power.html", "Electricity", "Load, plugs, cable reels and dimmers", "elektra"],
+      ["stage-lighting-hanging.html", "Hanging", "Clamp, safety and the weight on the bar", "ophangen"],
+      ["stage-lighting-dmx.html", "DMX", "Cable, addresses and DIP switches", "dmx"],
+      ["stage-lighting-network.html", "Art-Net and networks", "DMX over a network cable, with IP addresses and nodes", "netwerk"],
+      ["stage-lighting-patch.html", "Patch", "Tell the desk which fixtures are up there", "patch"],
+      ["stage-lighting-focusing.html", "Focusing", "Aiming, focusing and cutting off", "stellen"],
+      ["stage-lighting-effects.html", "Smoke and effects", "Haze, gobos, moving light and strobes", "rook"],
+      ["stage-lighting-show.html", "The show", "Building cues, rehearsing and running", "cues"],
+      ["stage-lighting-faults.html", "Fault finding", "What you see, and where to look", "storing"],
+      ["stage-lighting-tools.html", "Tools and maintenance", "What to carry, climbing safely and cleaning", "gereedschap"],
+      ["stage-lighting-glossary.html", "Glossary", "What do they mean by bar, front light and standby?", "woorden"],
+    ] },
     locale: "en_GB", datum: "en-GB",
     thuis: "Sterklicht: lighting control software for small theatres",
     menu: [["features.html", "Features"], ["hardware.html", "Hardware"], ["node.html", "Node"], ["first-show.html", "First show"], ["manual/index.html", "Manual"]],
