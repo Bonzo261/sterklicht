@@ -61,6 +61,7 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 - Elgato Stream Deck without the Elgato software: pages with GO, masters, groups and presets; the buttons show live what is happening.
 - Other MIDI devices: learn buttons and faders for GO, masters, effects and smoke.
 - Tablet or phone as a remote control (paired with a code), at `http://sterklicht.local:8080`.
+- Android app (trial version) that plays a show from your phone, without a PC.
 
 **Safe**
 - The show is saved after every change, with automatic backups.

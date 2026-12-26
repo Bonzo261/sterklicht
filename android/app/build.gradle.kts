@@ -16,10 +16,24 @@ android {
         versionCode = ((project.findProperty("nummer") as String?) ?: "1").toInt()
     }
 
+    // De vaste sleutel staat als geheim op GitHub (zie docs/ontwikkelen.md).
+    // Zonder die sleutel krijgt de APK de testsleutel van deze computer.
+    val sleutel = System.getenv("STERKLICHT_SLEUTEL").orEmpty()
+    signingConfigs {
+        if (sleutel.isNotEmpty()) {
+            create("vast") {
+                val wachtwoord = System.getenv("STERKLICHT_SLEUTEL_WACHTWOORD")
+                storeFile = file(sleutel)
+                storePassword = wachtwoord
+                keyAlias = "sterklicht"
+                keyPassword = wachtwoord
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Nog geen vaste sleutel: een release krijgt voorlopig de testsleutel.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (sleutel.isNotEmpty()) "vast" else "debug")
             isMinifyEnabled = false
         }
     }

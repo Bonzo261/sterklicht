@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#0E0F11</color>
+    <!-- Geel, zodat hij opvalt naast de blauwe Art-Net Sniffer. -->
+    <color name="icon_background">#FFED00</color>
     <style name="Sterklicht" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorAccent">#FFED00</item>

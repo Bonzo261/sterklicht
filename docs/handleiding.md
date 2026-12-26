@@ -23,6 +23,7 @@ Daarin zit:
 | `Sterklicht_…_x64-setup.exe` | Windows: installeert Sterklicht als programma (met snelkoppeling in het Startmenu) |
 | `Sterklicht_…_amd64.deb` | Linux (Ubuntu, Debian, Mint): installeren met `sudo apt install ./Sterklicht_…_amd64.deb` |
 | `Sterklicht_…_amd64.AppImage` | Linux, zonder installeren: `chmod +x` en dubbelklikken |
+| `Sterklicht_…_android.apk` | Android 8 of nieuwer: shows afspelen zonder pc (zie [Android-app](#android-app)); als testversie een eigen download, `sterklicht-android` |
 | `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
 
 Blijft het venster op Linux leeg (wit of grijs)? Na 10 seconden biedt Sterklicht aan om in de browser verder te werken. Op Zorin OS 18.1 ligt het vaak aan de lettertype-cache: `find ~/.cache/fontconfig -type l -delete && fc-cache -f` en daarna opnieuw opstarten. Ook handig: `STERKLICHT_DEVTOOLS=1 Sterklicht` opent de webinspecteur; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
@@ -1326,6 +1327,60 @@ Een beperkte tablet krijgt ook de volledige bediening niet (het adres van de
 lichttafel stuurt hem naar de tabletschermen), en de lichttafel controleert
 zelf wat er binnenkomt. Verander je de rechten, dan krijgt de tablet ze
 meteen; hij hoeft niet opnieuw te koppelen.
+
+### Android-app
+
+Met de Android-app speel je een show af vanaf je telefoon of tablet, zonder pc.
+De telefoon stuurt dan zelf Art-Net naar je nodes. Maken en aanpassen doe je op
+de pc. Wil je de pc alleen op afstand bedienen, dan heb je deze app niet nodig:
+zie [Tablet of telefoon](#tablet-of-telefoon).
+
+De app is een proefversie. Oefen eerst met je eigen lampen voordat je er een
+voorstelling mee doet.
+
+**Installeren.** Je hebt Android 8 of nieuwer nodig. Download op je telefoon het
+bestand `Sterklicht_…_android.apk` en open het. De app staat niet in de Play
+Store, dus Android vraagt of je apps uit deze bron wilt toestaan. Een nieuwe
+versie installeer je over de oude heen; je show blijft staan. Had je een
+testversie van vóór de eerste release met de app, verwijder die dan eerst.
+
+**Een show op je telefoon zetten** kan op twee manieren:
+
+- **Bestand openen**: kies een showbestand dat op je telefoon staat.
+- **Van de pc halen**: zet op de pc in **Beheer** › **Tablet** het vinkje aan,
+  zoals voor een tablet, en verbind de telefoon met hetzelfde netwerk. De app
+  zoekt de pc; vindt hij niets, vul dan het adres in dat op de pc staat. Keur
+  de telefoon op de pc goed als daar dezelfde code staat. De app haalt de show
+  meteen op. Pas je hem later op de pc aan, druk dan opnieuw op **Van de pc
+  halen** en op **Show ophalen**.
+
+De telefoon heeft een eigen kopie. Wat je daarna op de pc verandert, komt niet
+vanzelf mee.
+
+**Nodes kiezen.** Druk op **Nodes zoeken** en tik de nodes aan waar je lampen aan
+hangen. Vindt de app er een niet, vul dan het IP-adres in. **Het hele netwerk**
+(broadcast) werkt ook, maar hapert op wifi sneller.
+
+**Afspelen.**
+
+1. Sluit Sterklicht op de pc af. Sturen ze allebei, dan gaan de lampen flikkeren.
+2. Druk op **Lampen aansturen**. Pas dan stuurt de telefoon iets naar je nodes.
+3. Druk op **Afspelen**. Je krijgt het scherm Cues, met **GO**, **Back** en
+   **Pause**.
+
+Het licht loopt door als je naar een andere app gaat of het scherm uitzet. In de
+meldingen van Android staat zolang **Sterklicht draait**; met **Stoppen** sluit
+je de app helemaal af. Na het stoppen houden veel nodes de laatste stand vast.
+Wil je donker eindigen, speel dan eerst een cue met alles uit.
+
+**Hapert het licht?** Dat ligt meestal aan de wifi. Geef de nodes een
+netwerkkabel naar de router, zodat alleen de telefoon draadloos is. Hangen de
+nodes zelf ook aan wifi, dan krijgt elke node het signaal op een iets ander
+moment. Je ziet dat vooral bij snelle, harde wissels: lampen aan verschillende
+nodes gaan dan niet precies tegelijk om. Lampen aan dezelfde node wel.
+
+**Wat de app niet doet:** programmeren, sACN, USB-DMX-adapters, MIDI-panelen,
+Stream Deck en effecten op live muziek.
 
 ## Behringer BCF2000
 

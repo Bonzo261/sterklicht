@@ -45,6 +45,7 @@ module.exports = [
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
     { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers"], na: "0.7.2" },
     { slug: "tablet", titel: "Tablet of telefoon", koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
+    { slug: "android", titel: "Android-app", koppen: ["Android-app"], beeld: "android", smal: true, alt: "Het beginscherm van de Android-app: show kiezen, lampen aansturen en nodes kiezen", na: "0.9.0" },
   ] },
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", koppen: ["De show bewaren"] },

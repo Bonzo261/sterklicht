@@ -45,6 +45,7 @@ module.exports = [
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
     h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers"]),
     h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button"),
+    h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes"),
   ] },
   { groep: "Settings", lijst: [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"]),
