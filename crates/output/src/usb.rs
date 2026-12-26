@@ -172,7 +172,7 @@ fn is_udmx(vid: u16, pid: u16, product: Option<&str>) -> bool {
 }
 
 fn list_udmx() -> Vec<UsbPort> {
-    let Ok(devices) = nusb::list_devices().wait() else { return Vec::new() };
+    let Ok(devices) = crate::usb_list::devices() else { return Vec::new() };
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_udmx(d.vendor_id(), d.product_id(), d.product_string())).collect();
     let many = found.len() > 1;
@@ -210,7 +210,7 @@ fn is_mdmx(vid: u16, pid: u16) -> bool {
 
 /// Elk NX-DMX-kastje geeft twee regels: aansluiting 1 en 2.
 fn list_mdmx() -> Vec<UsbPort> {
-    let Ok(devices) = nusb::list_devices().wait() else { return Vec::new() };
+    let Ok(devices) = crate::usb_list::devices() else { return Vec::new() };
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_mdmx(d.vendor_id(), d.product_id())).collect();
     let mut list = Vec::new();
@@ -616,8 +616,7 @@ fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
     let (index, connector) = parse_box_port(MDMX_PREFIX, port).ok_or_else(
         || tr!("onbekende NX-DMX-aansluiting \"{port}\"" => "unknown NX-DMX connector \"{port}\""),
     )?;
-    let devices = nusb::list_devices()
-        .wait()
+    let devices = crate::usb_list::devices()
         .map_err(|e| tr!("USB-apparaten niet te lezen ({e})" => "cannot read USB devices ({e})"))?;
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_mdmx(d.vendor_id(), d.product_id())).collect();
@@ -631,7 +630,7 @@ fn open_mdmx(port: &str) -> Result<Box<dyn Link>, String> {
     if driver_problem(info).is_some() {
         return Err(tr("Windows heeft nog geen bruikbare driver. Installeer Onyx (met de NX-DMX-driver) of zet er met Zadig de WinUSB-driver op.", "Windows has no usable driver yet. Install Onyx (with the NX-DMX driver) or use Zadig to install the WinUSB driver.").into());
     }
-    let key = format!("{}-{:?}", info.bus_id(), info.port_chain());
+    let key = crate::usb_list::place(info);
     let iface = {
         let mut open =
             MDMX_OPEN.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;
@@ -715,8 +714,7 @@ fn open_serial(port: &str, kind: UsbKind) -> Result<Box<dyn Link>, String> {
 }
 
 fn open_udmx(port: &str) -> Result<Box<dyn Link>, String> {
-    let devices = nusb::list_devices()
-        .wait()
+    let devices = crate::usb_list::devices()
         .map_err(|e| tr!("USB-apparaten niet te lezen ({e})" => "cannot read USB devices ({e})"))?;
     let found: Vec<nusb::DeviceInfo> =
         devices.filter(|d| is_udmx(d.vendor_id(), d.product_id(), d.product_string())).collect();

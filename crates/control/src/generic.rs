@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
-use midir::{MidiInput, MidiInputConnection};
+use crate::midi_ports::{MidiInput, MidiInputConnection};
 
 /// Wat de MIDI-thread meldt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +57,7 @@ pub fn start_midi_inputs(skip: SharedSkip, events: Sender<MidiInMsg>) {
                 };
                 let skip = skip.read().map(|s| s.clone()).unwrap_or_default();
                 let ports = lister.ports();
-                let names: Vec<(String, midir::MidiInputPort)> = ports
+                let names: Vec<(String, crate::midi_ports::MidiInputPort)> = ports
                     .into_iter()
                     .filter_map(|p| Some((lister.port_name(&p).ok()?, p)))
                     .filter(|(n, _)| !skip_port(n, &skip))

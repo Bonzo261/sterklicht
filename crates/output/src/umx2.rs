@@ -140,8 +140,7 @@ pub fn build_frame(connector: u8, data: &[u8; CHANNELS]) -> Vec<Vec<u8>> {
 // --- Zoeken en openen ------------------------------------------------------------
 
 fn find() -> Result<Vec<nusb::DeviceInfo>, nusb::Error> {
-    Ok(nusb::list_devices()
-        .wait()?
+    Ok(crate::usb_list::devices()?
         .filter(|d| d.vendor_id() == UMX2_VID && d.product_id() == UMX2_PID)
         .collect())
 }
@@ -289,7 +288,7 @@ pub(crate) fn open(port: &str) -> Result<Box<dyn Link>, String> {
     if let Some(problem) = driver_problem(info) {
         return Err(problem);
     }
-    let key = format!("{}-{:?}", info.bus_id(), info.port_chain());
+    let key = crate::usb_list::place(info);
     let device = {
         let mut open =
             OPEN.lock().map_err(|_| tr("intern probleem", "internal problem").to_string())?;

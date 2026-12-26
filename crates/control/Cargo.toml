@@ -9,13 +9,16 @@ publish.workspace = true
 
 [dependencies]
 sterklicht-lang.workspace = true
-midir = "0.10"
-elgato-streamdeck = "0.14"
 image = { version = "0.25", default-features = false }
 ab_glyph = "0.2"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 cpal = "0.17"
+
+# Op Android (de telefoon) is er geen MIDI, Stream Deck of geluidsingang.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+midir = "0.10"
+elgato-streamdeck = "0.14"
 
 [dev-dependencies]
 serde_json = "1"

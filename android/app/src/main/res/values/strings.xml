@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sterklicht</string>
+    <string name="channel">Afspelen</string>
+    <string name="running">Sterklicht draait</string>
+    <string name="tap_to_open">Tik om te openen</string>
+    <string name="stop">Stoppen</string>
+    <string name="failed">Sterklicht kon niet starten</string>
+    <string name="retry">Opnieuw</string>
+    <string name="close">Sluiten</string>
+    <string name="no_files">Er is geen app om bestanden mee te kiezen.</string>
+</resources>

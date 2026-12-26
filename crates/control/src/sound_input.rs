@@ -23,6 +23,10 @@ pub struct AudioInput {
 
 /// Alle geluidsingangen, zonder de standaardingang.
 pub fn inputs() -> Vec<AudioInput> {
+    // De telefoon luistert (nog) niet mee.
+    if cfg!(target_os = "android") {
+        return Vec::new();
+    }
     let Ok(devices) = cpal::default_host().input_devices() else { return Vec::new() };
     let mut out: Vec<AudioInput> = devices
         .filter_map(|d| {
@@ -171,6 +175,13 @@ impl Listener {
 impl SoundInput {
     /// Opent een ingang uit [`inputs`]; leeg is de standaardingang.
     pub fn open(id: &str, want: Want) -> Result<Self, String> {
+        if cfg!(target_os = "android") {
+            return Err(tr(
+                "de telefoon kan niet meeluisteren",
+                "the phone cannot listen to sound",
+            )
+            .into());
+        }
         let host = cpal::default_host();
         let device = if id.is_empty() {
             host.default_input_device().ok_or(tr(

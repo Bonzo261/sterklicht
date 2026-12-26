@@ -7,6 +7,7 @@ const EN: &str = include_str!("../static/js/en.js");
 const PAGES: &[(&str, &str)] = &[
     ("index.html", include_str!("../static/index.html")),
     ("tablet.html", include_str!("../static/tablet.html")),
+    ("telefoon.html", include_str!("../static/telefoon.html")),
     ("koppelen.html", include_str!("../static/koppelen.html")),
 ];
 
@@ -56,6 +57,7 @@ const SAME: &[&str] = &[
     "Masters",
     "Move in Black",
     "Multicast",
+    "Nodes",
     "Nederlands",
     "OK",
     "Oops",

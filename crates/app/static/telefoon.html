@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0E0F11">
+<title>Sterklicht</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/tablet.css">
+<style>
+  .home { height: 100%; overflow: auto; }
+  .home > .col { max-width: 640px; margin: 0 auto; padding: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+  .home h2 { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
+  .home p { margin: 0; line-height: 1.4; }
+  .home .bad { color: #ffb3ae; }
+  .home .row { align-items: center; }
+  .home input[type=text] { font: inherit; font-size: 18px; color: var(--text); background: #000; border: 1px solid var(--btn-line); border-radius: 12px; min-height: 52px; padding: 0 14px; min-width: 0; flex: 2 !important; user-select: text; -webkit-user-select: text; }
+  .home .code { font-size: 64px; font-weight: 800; letter-spacing: 10px; color: var(--yellow); text-align: center; }
+  .home .list { display: flex; flex-direction: column; gap: 8px; }
+  .home .list button { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+  .home .list button span:last-child { color: var(--muted); font-size: 14px; }
+  .home .list button.on span:last-child { color: #fff; }
+  #light { min-height: 72px; font-size: 20px; font-weight: 700; }
+  #light.on { background: var(--yellow); color: #141414; border: 0; }
+  .bottom { grid-area: nav; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
+  .bottom button { width: 100%; min-height: 64px; font-size: 22px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="/logo.png" alt="Sterklicht" class="logo">
+  <span class="dot" id="dot" title="Verbinding"></span>
+</header>
+
+<main class="home"><div class="col">
+  <div class="block">
+    <div class="label">Show</div>
+    <h2 id="s-name">–</h2>
+    <p class="hint" id="s-info"></p>
+    <div class="row">
+      <button type="button" id="s-file">Bestand openen</button>
+      <button type="button" id="s-pc">Van de pc halen</button>
+    </div>
+    <input type="file" id="file" hidden>
+  </div>
+
+  <div class="block" id="pc" hidden>
+    <div class="label">Van de pc halen</div>
+    <div id="pc-ask" class="list">
+      <p class="hint">Zet op de pc in Sterklicht Beheer › Tablet aan. De telefoon moet op hetzelfde netwerk zitten.</p>
+      <div class="list" id="pc-found"></div>
+      <p class="hint" id="pc-search"></p>
+      <div class="row">
+        <input type="text" id="pc-address" placeholder="Adres, bijv. 10.0.0.5" autocapitalize="off" autocomplete="off" spellcheck="false">
+        <button type="button" id="pc-go">Koppelen</button>
+      </div>
+    </div>
+    <div id="pc-wait" class="list" hidden>
+      <p>Keur deze telefoon goed op de pc. Controleer dat daar dezelfde code staat:</p>
+      <div class="code" id="pc-code"></div>
+    </div>
+    <div id="pc-linked" class="list" hidden>
+      <p id="pc-name"></p>
+      <div class="row">
+        <button type="button" id="pc-fetch" class="primary">Show ophalen</button>
+        <button type="button" id="pc-other">Andere pc</button>
+      </div>
+    </div>
+    <p class="bad" id="pc-error" hidden></p>
+  </div>
+
+  <div class="block">
+    <div class="label">Licht</div>
+    <button type="button" id="light">Lampen aansturen</button>
+    <p class="hint" id="light-info"></p>
+    <p class="bad" id="light-error" hidden></p>
+  </div>
+
+  <div class="block">
+    <div class="label">Nodes</div>
+    <p class="hint">Rechtstreeks naar je nodes sturen loopt op wifi veel beter dan naar het hele netwerk.</p>
+    <div class="list" id="nodes"></div>
+    <div class="row">
+      <button type="button" id="n-find">Nodes zoeken</button>
+    </div>
+    <p class="hint" id="n-info"></p>
+    <div class="row">
+      <input type="text" id="n-address" placeholder="IP-adres van een node" inputmode="decimal" autocomplete="off">
+      <button type="button" id="n-add">Toevoegen</button>
+    </div>
+  </div>
+</div></main>
+
+<div class="bottom"><button type="button" class="primary" id="play">Afspelen</button></div>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/js/taal.js"></script>
+<script src="/js/en.js"></script>
+<script src="/js/lang.js"></script>
+<script src="/js/phone.js"></script>
+</body>
+</html>
