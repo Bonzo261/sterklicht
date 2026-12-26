@@ -137,6 +137,8 @@ pub struct Settings {
     pub remote: bool,
     /// Reservecomputer: rol en koppeling (Beheer > Reservecomputer).
     pub reserve: crate::reserve::ReserveSettings,
+    /// Telefoon-app: de pc waar de shows vandaan komen.
+    pub phone: crate::phone::PhoneSettings,
     /// Goedgekeurde tablets.
     pub devices: Vec<crate::pairing::Device>,
 }
@@ -169,6 +171,19 @@ pub fn load(path: &Path) -> Settings {
 pub fn load_language() {
     if let Some(p) = default_path() {
         load(&p).language.activate();
+    }
+}
+
+/// Kiest de taal voor de volgende start (de telefoon volgt de taal van Android).
+pub fn choose_language(english: bool) {
+    let Some(p) = default_path() else { return };
+    let mut s = load(&p);
+    let language = if english { Language::En } else { Language::Nl };
+    if s.language != language {
+        s.language = language;
+        if let Err(e) = save(&p, &s) {
+            log::warn!("Taal niet bewaard: {e}");
+        }
     }
 }
 

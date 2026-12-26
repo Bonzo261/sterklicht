@@ -1,0 +1,21 @@
+[package]
+name = "sterklicht-android"
+description = "Sterklicht voor de telefoon: de kern als bibliotheek voor de Android-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+name = "sterklicht_android"
+crate-type = ["cdylib"]
+
+# Op andere systemen is dit een lege bibliotheek, zodat `cargo test` gewoon werkt.
+[target.'cfg(target_os = "android")'.dependencies]
+sterklicht = { path = "../app" }
+jni = "0.21"
+android_logger = "0.15"
+clap = "4"
+log = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread"] }

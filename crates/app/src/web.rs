@@ -36,6 +36,7 @@ pub const ALIVE: &str = "Sterklicht draait";
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const PAIR_HTML: &str = include_str!("../static/koppelen.html");
 const TABLET_HTML: &str = include_str!("../static/tablet.html");
+pub(crate) const PHONE_HTML: &str = include_str!("../static/telefoon.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
@@ -43,6 +44,7 @@ const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 const FILES: &[(&str, &str, &str)] = &[
     ("/js/en.js", "text/javascript; charset=utf-8", include_str!("../static/js/en.js")),
     ("/js/lang.js", "text/javascript; charset=utf-8", include_str!("../static/js/lang.js")),
+    ("/js/phone.js", "text/javascript; charset=utf-8", include_str!("../static/js/phone.js")),
     ("/app.css", "text/css; charset=utf-8", include_str!("../static/app.css")),
     (
         "/js/livelight.js",
@@ -128,6 +130,8 @@ pub struct AppState {
     /// Welkomstscherm nog tonen (tot iemand een keuze maakt).
     welcome: Arc<std::sync::atomic::AtomicBool>,
     quit: Arc<tokio::sync::Notify>,
+    /// Dit is de telefoon-app (zie [`crate::phone`]).
+    phone: bool,
     tx: broadcast::Sender<String>,
 }
 
@@ -177,6 +181,7 @@ impl AppState {
             remote: false,
             welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             quit: Arc::new(tokio::sync::Notify::new()),
+            phone: false,
             tx,
         }
     }
@@ -293,6 +298,20 @@ impl AppState {
     pub fn with_welcome(self) -> Self {
         self.welcome.store(true, std::sync::atomic::Ordering::SeqCst);
         self
+    }
+
+    /// Dit is de telefoon-app.
+    pub fn with_phone(mut self) -> Self {
+        self.phone = true;
+        self
+    }
+
+    pub fn is_phone(&self) -> bool {
+        self.phone
+    }
+
+    pub(crate) fn settings(&self) -> Settings {
+        self.net.settings.lock().map(|s| s.clone()).unwrap_or_default()
     }
 
     /// Wordt gesignaleerd als iemand op "Sterklicht afsluiten" drukt.
@@ -592,6 +611,11 @@ pub enum ClientMsg {
     },
     /// Sterklicht afsluiten (knop in Beheer).
     Quit,
+    /// Telefoon-app: licht sturen of niet.
+    #[serde(rename = "phone_light")]
+    PhoneLight {
+        on: bool,
+    },
     /// Volledig armatuurtype opvragen (voor de fixture builder).
     #[serde(rename = "get_type")]
     GetType {
@@ -692,6 +716,8 @@ pub enum ServerMsg {
     Music(crate::music::MusicInfo),
     /// Beheer: tablet, mappen.
     Admin(AdminInfo),
+    /// Alleen in de telefoon-app.
+    Phone(crate::phone::PhoneInfo),
     /// Sterklicht stopt.
     Bye,
     /// Tablets: wachtende verzoeken en gekoppelde apparaten.
@@ -765,7 +791,9 @@ pub fn router(state: AppState) -> Router {
     spawn_status_ticker(state.clone());
     spawn_show_ticker(state.clone());
     crate::macros::spawn(state.show.clone(), state.tx.clone());
+    let phone = if state.is_phone() { crate::phone::routes() } else { Router::new() };
     Router::new()
+        .merge(phone)
         .route("/koppelen", get(|| async { Html(PAIR_HTML) }).post(pair_request))
         .route("/koppelen/status", get(pair_status))
         .route("/", get(|| async { Html(INDEX_HTML) }))
@@ -1592,6 +1620,13 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
     Ok(network_msg(state))
 }
 
+/// De uitgangen opnieuw openen met dezelfde instellingen.
+pub(crate) fn reopen_network(state: &AppState) {
+    if let Ok(m) = apply_network(state, state.settings().network) {
+        let _ = state.tx.send(to_json(&m));
+    }
+}
+
 fn osnet_msg(busy: bool, done: bool, error: Option<String>) -> ServerMsg {
     ServerMsg::Osnet { ports: crate::osnet::ports(), busy, done, error }
 }
@@ -1655,6 +1690,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             ServerMsg::Clear
         }
         ClientMsg::GetNetwork => network_msg(state),
+        ClientMsg::PhoneLight { on } => crate::phone::set_light(state, on)?,
         ClientMsg::Network { settings } => {
             check_universes(state, settings.universes)?;
             apply_network(state, settings)?
@@ -2252,6 +2288,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::MusicSettings { .. }
             | ClientMsg::MusicInputs
             | ClientMsg::Reserve { .. }
+            | ClientMsg::PhoneLight { .. }
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
@@ -2314,8 +2351,8 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
     let my_id = device.as_ref().map(|d| d.id.clone());
     let (direct_tx, mut direct_rx) = tokio::sync::mpsc::channel::<String>(16);
 
-    let first =
-        [
+    let mut first =
+        vec![
             to_json(&hello(&state)),
             to_json(&status_msg(&state)),
             to_json(&network_msg(&state)),
@@ -2347,6 +2384,9 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
                 access: device.as_ref().map(|d| d.access),
             }),
         ];
+    if state.is_phone() {
+        first.push(to_json(&ServerMsg::Phone(crate::phone::info(&state))));
+    }
     for m in first {
         if sender.send(Message::Text(m.into())).await.is_err() {
             return;
@@ -2613,6 +2653,20 @@ mod tests {
         // Een scherm kan geen kant-en-klaar profiel als showcommando sturen.
         let sneaky = r#"{"type":"show","cmd":{"op":"add_library_type","fixture_type":{}}}"#;
         assert!(serde_json::from_str::<ClientMsg>(sneaky).is_err());
+    }
+
+    #[test]
+    fn telefoon_stuurt_pas_als_je_dat_aanzet() {
+        use sterklicht_core::Sending;
+        let msg = |on| ClientMsg::PhoneLight { on };
+        assert!(apply(&state(), msg(true)).is_err(), "een gewone lichttafel heeft dit niet");
+        let s = state().with_phone();
+        let ServerMsg::Phone(i) = apply(&s, msg(false)).unwrap().remove(0) else { panic!() };
+        assert!(!i.sending && i.pc.is_none());
+        assert_eq!(s.reserve().gate().get(), Sending::Nothing);
+        apply(&s, msg(true)).unwrap();
+        assert_eq!(s.reserve().gate().get(), Sending::All);
+        assert!(console_only(&msg(true)), "een tablet mag dit niet");
     }
 
     #[test]

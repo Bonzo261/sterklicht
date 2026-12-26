@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Duration;
 use sterklicht_lang::tr;
 
-use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
+use crate::midi_ports::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 
 use crate::bcf2000::{bcl_reply, Bcf2000Map, LAYOUT};
 use crate::surface::{ControlEvent, Feedback, Layout, Surface};

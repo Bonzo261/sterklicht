@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel">Playback</string>
+    <string name="running">Sterklicht is running</string>
+    <string name="tap_to_open">Tap to open</string>
+    <string name="stop">Stop</string>
+    <string name="failed">Sterklicht could not start</string>
+    <string name="retry">Try again</string>
+    <string name="close">Close</string>
+    <string name="no_files">There is no app to choose files with.</string>
+</resources>

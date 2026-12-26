@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread;
 use std::time::Duration;
 
-use midir::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
+use crate::midi_ports::{MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use serde::{Deserialize, Serialize};
 
 use crate::midi::pick_port;

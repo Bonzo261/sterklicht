@@ -1,0 +1,710 @@
+{
+  "format": "sterklicht-show",
+  "version": 1,
+  "name": "Test 2 ledbarren",
+  "patch": {
+    "types": [
+      {
+        "key": "sterklicht/dimmer",
+        "manufacturer": "Algemeen",
+        "name": "Dimmer",
+        "categories": [
+          "Dimmer"
+        ],
+        "modes": [
+          {
+            "name": "1-kanaals",
+            "channels": [
+              {
+                "name": "Dimmer",
+                "attribute": "dimmer",
+                "fine": false,
+                "default": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/rgb",
+        "manufacturer": "Algemeen",
+        "name": "LED RGB",
+        "categories": [
+          "Color Changer"
+        ],
+        "modes": [
+          {
+            "name": "3-kanaals",
+            "channels": [
+              {
+                "name": "Rood",
+                "attribute": "red",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Groen",
+                "attribute": "green",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Blauw",
+                "attribute": "blue",
+                "fine": false,
+                "default": 65535
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/rgbw",
+        "manufacturer": "Algemeen",
+        "name": "LED RGBW",
+        "categories": [
+          "Color Changer"
+        ],
+        "modes": [
+          {
+            "name": "4-kanaals",
+            "channels": [
+              {
+                "name": "Rood",
+                "attribute": "red",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Groen",
+                "attribute": "green",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Blauw",
+                "attribute": "blue",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Wit",
+                "attribute": "white",
+                "fine": false,
+                "default": 65535
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/drgb",
+        "manufacturer": "Algemeen",
+        "name": "LED dimmer + RGB",
+        "categories": [
+          "Color Changer"
+        ],
+        "modes": [
+          {
+            "name": "4-kanaals",
+            "channels": [
+              {
+                "name": "Dimmer",
+                "attribute": "dimmer",
+                "fine": false,
+                "default": 0
+              },
+              {
+                "name": "Rood",
+                "attribute": "red",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Groen",
+                "attribute": "green",
+                "fine": false,
+                "default": 65535
+              },
+              {
+                "name": "Blauw",
+                "attribute": "blue",
+                "fine": false,
+                "default": 65535
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/rook-1",
+        "manufacturer": "Algemeen",
+        "name": "Rookmachine",
+        "categories": [
+          "Smoke"
+        ],
+        "modes": [
+          {
+            "name": "1-kanaals",
+            "channels": [
+              {
+                "name": "Rook",
+                "attribute": "fog",
+                "fine": false,
+                "default": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/rook-2",
+        "manufacturer": "Algemeen",
+        "name": "Rookmachine met ventilator",
+        "categories": [
+          "Smoke"
+        ],
+        "modes": [
+          {
+            "name": "2-kanaals",
+            "channels": [
+              {
+                "name": "Rook",
+                "attribute": "fog",
+                "fine": false,
+                "default": 0
+              },
+              {
+                "name": "Ventilator",
+                "attribute": "fan",
+                "fine": false,
+                "default": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "sterklicht/hazer-2",
+        "manufacturer": "Algemeen",
+        "name": "Hazer",
+        "categories": [
+          "Hazer"
+        ],
+        "modes": [
+          {
+            "name": "2-kanaals",
+            "channels": [
+              {
+                "name": "Haze",
+                "attribute": "fog",
+                "fine": false,
+                "default": 0
+              },
+              {
+                "name": "Ventilator",
+                "attribute": "fan",
+                "fine": false,
+                "default": 0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "fixtures": [
+      {
+        "number": 1,
+        "label": "Bar 1",
+        "type_key": "sterklicht/rgbw",
+        "mode": "4-kanaals",
+        "universe": 1,
+        "address": 1
+      },
+      {
+        "number": 2,
+        "label": "Bar 2",
+        "type_key": "sterklicht/rgbw",
+        "mode": "4-kanaals",
+        "universe": 1,
+        "address": 9
+      }
+    ]
+  },
+  "palettes": {
+    "groups": [
+      {
+        "id": 1,
+        "name": "Barren",
+        "fixtures": [
+          1,
+          2
+        ]
+      }
+    ],
+    "presets": []
+  },
+  "cues": {
+    "cues": [
+      {
+        "number": "1",
+        "label": "Rood",
+        "fade_in": 0.0,
+        "fade_out": 0.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 0,
+            "blue": 0,
+            "white": 0
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 0,
+            "blue": 0,
+            "white": 0
+          }
+        }
+      },
+      {
+        "number": "2",
+        "label": "Groen",
+        "fade_in": 0.0,
+        "fade_out": 0.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "red": 0,
+            "green": 65535,
+            "blue": 0,
+            "white": 0
+          },
+          "2": {
+            "red": 0,
+            "green": 65535,
+            "blue": 0,
+            "white": 0
+          }
+        }
+      },
+      {
+        "number": "3",
+        "label": "Blauw",
+        "fade_in": 0.0,
+        "fade_out": 0.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "red": 0,
+            "green": 0,
+            "blue": 65535,
+            "white": 0
+          },
+          "2": {
+            "red": 0,
+            "green": 0,
+            "blue": 65535,
+            "white": 0
+          }
+        }
+      },
+      {
+        "number": "4",
+        "label": "Wit",
+        "fade_in": 0.0,
+        "fade_out": 0.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "white": 65535
+          },
+          "2": {
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "white": 65535
+          }
+        }
+      },
+      {
+        "number": "5",
+        "label": "Alleen bar 1, amber",
+        "fade_in": 2.0,
+        "fade_out": 2.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "red": 65535,
+            "green": 29491,
+            "blue": 0,
+            "white": 13107
+          },
+          "2": {
+            "dimmer": 0
+          }
+        }
+      },
+      {
+        "number": "6",
+        "label": "Alleen bar 2, paars",
+        "fade_in": 2.0,
+        "fade_out": 2.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 0
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 39321,
+            "green": 0,
+            "blue": 65535,
+            "white": 0
+          }
+        }
+      },
+      {
+        "number": "7",
+        "label": "Bar 1 rood, bar 2 blauw",
+        "fade_in": 1.0,
+        "fade_out": 1.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 0,
+            "blue": 0,
+            "white": 0
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 0,
+            "green": 0,
+            "blue": 65535,
+            "white": 0
+          }
+        }
+      },
+      {
+        "number": "8",
+        "label": "Langzaam wisselen (15 s)",
+        "fade_in": 15.0,
+        "fade_out": 15.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "red": 0,
+            "green": 0,
+            "blue": 65535,
+            "white": 0
+          },
+          "2": {
+            "red": 65535,
+            "green": 0,
+            "blue": 0,
+            "white": 0
+          }
+        },
+        "note": "Kijk of de kleuren vloeiend in elkaar overgaan."
+      },
+      {
+        "number": "9",
+        "label": "Regenboog",
+        "fade_in": 1.0,
+        "fade_out": 1.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535
+          },
+          "2": {
+            "dimmer": 65535
+          }
+        },
+        "effects": [
+          {
+            "id": 1,
+            "name": "Regenboog",
+            "fixtures": [
+              1,
+              2
+            ],
+            "kind": {
+              "type": "rainbow"
+            },
+            "bpm": 6.0,
+            "size": 100.0,
+            "spread": 100.0,
+            "order": "selection",
+            "groups": 0,
+            "fade": 1.0
+          }
+        ]
+      },
+      {
+        "number": "10",
+        "label": "Ademen",
+        "fade_in": 1.0,
+        "fade_out": 1.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535,
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "white": 65535
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 0,
+            "green": 0,
+            "blue": 0,
+            "white": 65535
+          }
+        },
+        "effects": [
+          {
+            "id": 2,
+            "name": "Puls",
+            "fixtures": [
+              1,
+              2
+            ],
+            "kind": {
+              "type": "level",
+              "attribute": "dimmer",
+              "wave": "sine"
+            },
+            "bpm": 20.0,
+            "size": 60.0,
+            "spread": 100.0,
+            "order": "selection",
+            "groups": 0,
+            "fade": 1.0
+          }
+        ],
+        "effects_off": true,
+        "note": "Hieraan zie je haperingen het best."
+      },
+      {
+        "number": "11",
+        "label": "Om en om",
+        "fade_in": 0.0,
+        "fade_out": 0.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 0,
+            "blue": 0,
+            "white": 0
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 0,
+            "green": 65535,
+            "blue": 0,
+            "white": 0
+          }
+        },
+        "effects": [
+          {
+            "id": 3,
+            "name": "Looplicht",
+            "fixtures": [
+              1,
+              2
+            ],
+            "kind": {
+              "type": "level",
+              "attribute": "dimmer",
+              "wave": "chase"
+            },
+            "bpm": 60.0,
+            "size": 100.0,
+            "spread": 100.0,
+            "order": "selection",
+            "groups": 0,
+            "fade": 1.0
+          }
+        ],
+        "effects_off": true
+      },
+      {
+        "number": "12",
+        "label": "Warm, dan vanzelf uit",
+        "fade_in": 2.0,
+        "fade_out": 2.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 29491,
+            "blue": 0,
+            "white": 13107
+          },
+          "2": {
+            "dimmer": 65535,
+            "red": 65535,
+            "green": 29491,
+            "blue": 0,
+            "white": 13107
+          }
+        },
+        "effects_off": true
+      },
+      {
+        "number": "13",
+        "label": "Alles uit",
+        "fade_in": 5.0,
+        "fade_out": 5.0,
+        "delay": 0.0,
+        "values": {
+          "1": {
+            "dimmer": 0
+          },
+          "2": {
+            "dimmer": 0
+          }
+        },
+        "trigger": {
+          "kind": "wait",
+          "seconds": 4.0
+        }
+      }
+    ]
+  },
+  "submasters": {
+    "list": []
+  },
+  "screens": [
+    {
+      "id": 1,
+      "name": "Afspelen",
+      "tabs": [
+        "play",
+        "prog",
+        "stage",
+        "faders",
+        "patch",
+        "chan",
+        "out"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Programmeren",
+      "tabs": [
+        "prog",
+        "stage",
+        "patch",
+        "chan",
+        "out"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Faders",
+      "tabs": [
+        "faders",
+        "chan",
+        "out"
+      ]
+    }
+  ],
+  "known_tabs": [
+    "play",
+    "prog",
+    "faders",
+    "patch",
+    "chan",
+    "out",
+    "stage"
+  ],
+  "stage": {
+    "width": 10.0,
+    "depth": 8.0,
+    "audience": 8.0,
+    "wings": 3.0,
+    "positions": [],
+    "places": {
+      "1": {
+        "x": 3.0,
+        "y": 4.0,
+        "height": 0.3,
+        "rotation": 180.0
+      },
+      "2": {
+        "x": 7.0,
+        "y": 4.0,
+        "height": 0.3,
+        "rotation": 180.0
+      }
+    }
+  },
+  "smoke": {
+    "max_on": 30.0,
+    "burst": {
+      "level": 80.0,
+      "seconds": 4.0
+    },
+    "timer": {
+      "level": 40.0,
+      "on": 5.0,
+      "every": 60.0
+    },
+    "hold_level": 100.0
+  },
+  "mib": {
+    "on": false,
+    "delay": 1.0,
+    "fade": 2.0
+  },
+  "macros": [
+    {
+      "id": 1,
+      "name": "Kleurentest",
+      "steps": [
+        {
+          "do": "goto",
+          "cue": "1"
+        },
+        {
+          "wait": 2.0,
+          "do": "goto",
+          "cue": "2"
+        },
+        {
+          "wait": 2.0,
+          "do": "goto",
+          "cue": "3"
+        },
+        {
+          "wait": 2.0,
+          "do": "goto",
+          "cue": "4"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Alles uit",
+      "steps": [
+        {
+          "do": "goto",
+          "cue": "13"
+        }
+      ]
+    }
+  ]
+}

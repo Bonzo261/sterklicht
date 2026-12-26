@@ -14,6 +14,8 @@ Terug naar de [README](../README.md).
 | `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), GDTF en MVR inlezen (`gdtf.rs`, `mvr.rs`) en opslaan (`gdtf_write.rs`, `mvr_write.rs`), patch, groepen, presets, programmer, cuelijst, afspelen en cues op tijdcode |
 | `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
 | `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
+| `crates/android` | De kern als bibliotheek voor de Android-app; op andere systemen leeg |
+| `android` | De Android-app (Kotlin): start de kern in een service en toont de schermen in een WebView |
 
 ## Bouwen
 
@@ -24,6 +26,24 @@ Op Linux zijn `libasound2-dev`, `libudev-dev` (Stream Deck) en `libwebkit2gtk-4.
 - De installer bouw je in `crates/desktop` met `npx @tauri-apps/cli build`.
 - De duurtest (staat standaard uit): `SOAK_SECS=14400 cargo test --release -p sterklicht soak -- --ignored --nocapture`.
 - De meting voor de systeemeisen (meetshows van 2, 4 en 8 universes en `tools/meten.js`): zie [Systeemeisen](systeemeisen.md).
+
+### De Android-app
+
+De app draait dezelfde kern met de optie `--phone`: alleen afspelen, en pas DMX
+sturen als je dat aanzet (`crates/app/src/phone.rs`, pagina `/telefoon`). Zonder
+telefoon proberen kan dus gewoon: `cargo run -p sterklicht -- --phone --port 8497`
+en dan `http://127.0.0.1:8497/telefoon` openen.
+
+`android/bouwen.sh` bouwt de APK. Nodig: JDK 17, Gradle 8.13, de Android-SDK
+(platform 36) in `ANDROID_HOME` en de NDK in `ANDROID_NDK_HOME`. MIDI, Stream
+Deck, USB-DMX en meeluisteren met muziek doen op Android niet mee.
+`android/proef/proef.sh` start de app op een nagebootst toestel en kijkt of de
+Art-Net aankomt; de CI doet dat bij elke pull request.
+
+De APK is nu met een testsleutel ondertekend, en elke computer heeft een eigen.
+Een APK van een andere computer installeren kan pas na het verwijderen van de
+vorige; de shows op de telefoon gaan dan ook weg. Voor de app bij de releases kan,
+is er eerst een vaste sleutel nodig, als geheim op GitHub.
 
 ## Teksten in twee talen
 

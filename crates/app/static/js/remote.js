@@ -59,6 +59,7 @@ const HANDLERS = {
     renderSelection(); renderFixtures(); renderCheck(); renderFx();
   },
   playback: (m) => { R.play = m; renderPlay(); },
+  phone: (m) => applyPhone(m),
   smoke: (m) => renderSmoke(m),
   error: (m) => toast(m.message, true),
   hello: (m) => langCheck(m.lang),
@@ -157,9 +158,22 @@ function applyAccess(a) {
   if (!full) showPage("cues");
 }
 
+// ---------------- Telefoon-app ----------------
+// Zonder pc: alleen Cues, en de show en het licht regel je op /telefoon.
+function applyPhone(m) {
+  R.phone = true;
+  document.body.classList.add("phone");
+  $("fulllink").href = "/telefoon";
+  $("fulllink").textContent = "‹ " + tx("Show en licht");
+  $("fulllink").removeAttribute("title");
+  $("q-light").hidden = m.sending;
+  showPage("cues");
+}
+$("q-light").onclick = () => { buzz(); send({ type: "phone_light", on: true }); };
+
 // ---------------- Tabbladen ----------------
 function showPage(p) {
-  if (R.access && R.access !== "full") p = "cues";
+  if (R.phone || (R.access && R.access !== "full")) p = "cues";
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.p === p);
   for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== "p-" + p;
   localStorage.setItem("sterklicht-tabletpagina", p);

@@ -19,6 +19,7 @@ mod music;
 mod network;
 mod osnet;
 mod pairing;
+mod phone;
 mod rdm;
 mod reserve;
 mod settings;
@@ -35,7 +36,7 @@ mod web;
 #[cfg(test)]
 mod soak;
 
-pub use settings::load_language;
+pub use settings::{choose_language, load_language};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::{Arc, RwLock};
@@ -109,6 +110,11 @@ pub struct Args {
     /// Niet zoeken naar een Elation MIDIcon
     #[arg(long)]
     pub no_midicon: bool,
+
+    /// Als telefoon-app: alleen afspelen, en pas licht sturen als je dat
+    /// aanzet. De Android-app gebruikt dit; hier om te kunnen proberen.
+    #[arg(long, hide = true)]
+    pub phone: bool,
 }
 
 impl Args {
@@ -189,6 +195,7 @@ pub struct Running {
     engine: OutputEngine,
     reserve: reserve::ReserveCtl,
     server: tokio::task::JoinHandle<()>,
+    state: web::AppState,
     mdns: Option<mdns::Announcer>,
 }
 
@@ -196,6 +203,11 @@ impl Running {
     /// Wordt gewekt bij de knop "Sterklicht afsluiten" (Beheer).
     pub fn quit_handle(&self) -> Arc<tokio::sync::Notify> {
         self.quit.clone()
+    }
+
+    /// De telefoon zit op een ander netwerk: de uitgangen opnieuw openen.
+    pub fn network_changed(&self) {
+        web::reopen_network(&self.state);
     }
 
     /// Netjes stoppen: schermen laten weten dat Sterklicht stopt, show
@@ -221,7 +233,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let settings_path0 = settings::default_path();
     let early = settings_path0.as_deref().map(settings::load).unwrap_or_default();
     early.language.activate();
-    let remote = args.network || early.remote;
+    let remote = !args.phone && (args.network || early.remote);
     let host = if remote { Ipv4Addr::UNSPECIFIED } else { Ipv4Addr::LOCALHOST };
     // Eerst de poort, pas daarna DMX: zo stuurt een mislukte start nooit licht.
     let listener = tokio::net::TcpListener::bind(SocketAddr::from((host, args.port)))
@@ -248,6 +260,10 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let outputs = network::build_outputs(&mut plan, saved.reserve.sacn_priority());
     // Met een reservecomputer pas sturen als duidelijk is wie het licht heeft.
     let (reserve, reserve_events) = reserve::ReserveCtl::new(&saved.reserve);
+    if args.phone {
+        // De pc stuurt misschien ook nog: wachten tot iemand het licht aanzet.
+        reserve.gate().set(sterklicht_core::Sending::Nothing);
+    }
     for o in &outputs {
         log::info!("Uitgang: {}", o.name());
     }
@@ -323,11 +339,13 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     .with_server(args.port, remote)
     .with_deck(deck_info.clone())
     .with_midicon(mc_state.clone(), mc_port.clone())
-    .with_reserve(reserve.clone())
-    .with_welcome();
+    .with_reserve(reserve.clone());
+    app_state = if args.phone { app_state.with_phone() } else { app_state.with_welcome() };
     // Vóór de panelen en triggers: loopt deze computer mee, dan doen die niets.
-    reserve::spawn(app_state.clone(), reserve_events, args.reserve_port);
-    if args.no_bcf2000 {
+    if !args.phone {
+        reserve::spawn(app_state.clone(), reserve_events, args.reserve_port);
+    }
+    if args.no_bcf2000 || args.phone {
         log::info!("BCF2000 uitgeschakeld (--no-bcf2000)");
     } else {
         let (events_tx, events_rx) = std::sync::mpsc::channel();
@@ -342,7 +360,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         surface::spawn(link, events_rx, device, app_state.sender());
         log::info!("Zoeken naar een BCF2000 (USB-MIDI)...");
     }
-    if args.no_streamdeck {
+    if args.no_streamdeck || args.phone {
         log::info!("Stream Deck uitgeschakeld (--no-streamdeck)");
     } else {
         let (deck_tx, deck_rx) = std::sync::mpsc::channel();
@@ -350,7 +368,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         deck::spawn(show_control.clone(), deck_info, deck_rx, cmds, app_state.sender());
         log::info!("Zoeken naar een Stream Deck (USB)...");
     }
-    if args.no_midicon {
+    if args.no_midicon || args.phone {
         log::info!("MIDIcon uitgeschakeld (--no-midicon)");
     } else {
         let (mc_tx, mc_rx) = std::sync::mpsc::channel();
@@ -372,7 +390,9 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             ));
         }
     }
-    sterklicht_control::start_midi_inputs(skip, midi_tx);
+    if !args.phone {
+        sterklicht_control::start_midi_inputs(skip, midi_tx);
+    }
     midi::spawn(app_state.midi(), app_state.time(), midi_rx, app_state.sender());
     timecode::spawn(app_state.time(), app_state.sender());
     music::spawn(app_state.music(), app_state.time(), app_state.sender());
@@ -396,7 +416,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     let present = saved_interface.is_none() || plan_bind.is_some();
     web::watch_interface(app_state.clone(), present);
     let bye = app_state.sender();
-    let app = web::router(app_state);
+    let app = web::router(app_state.clone());
     let server = tokio::spawn(async move {
         if let Err(e) =
             axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
@@ -404,5 +424,5 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             log::error!("Webserver gestopt: {e}");
         }
     });
-    Ok(Running { url, quit, bye, show_control, engine, reserve, server, mdns })
+    Ok(Running { url, quit, bye, show_control, engine, reserve, server, state: app_state, mdns })
 }
