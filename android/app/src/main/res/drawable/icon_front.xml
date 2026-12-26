@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="26%">
-    <bitmap android:gravity="center" android:src="@drawable/lamp" />
+<!-- De hele lamp in huisstijlblauw, binnen het deel dat elke telefoon laat zien. Alles in procenten
+     en met "fill", want elk startscherm tekent het icoon op een eigen formaat. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="32.4%" android:insetRight="32.4%"
+    android:insetTop="23.1%" android:insetBottom="23.1%">
+    <bitmap android:gravity="fill" android:mipMap="true" android:src="@drawable/lamp"
+        android:tint="#1A2C67" />
 </inset>
