@@ -8,6 +8,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
+  in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
+  van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
+  wifi in de mini-pc, dan werkt een wifi-stick.
 - **Android-app** (proefversie): een show afspelen vanaf je telefoon, zonder pc.
   Open een showbestand of haal de show van de pc met dezelfde koppeling als een
   tablet, kies je Art-Net-nodes en speel af met het scherm Cues. Afspelen loopt

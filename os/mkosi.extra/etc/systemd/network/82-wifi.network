@@ -1,0 +1,54 @@
+# Wifi is er voor internet, niet voor DMX. De routes van de wifi staan daarom
+# in een eigen tabel (200):
+#   110  wat in het netwerk van een netwerkpoort ligt, gaat via die poort;
+#   115  Art-Net-broadcast en sACN gaan alleen via een netwerkpoort; is daar
+#   116  geen kabel in, dan nergens heen (en dus niet stiekem via de wifi);
+#   120  al het andere (internet) gaat via de wifi.
+# Zonder wifi-verbinding gelden gewoon de routes van de netwerkpoorten.
+# Kiest iemand de wifi zelf als netwerkkaart, dan gaat DMX er wel via: dan ligt
+# de kaart al vast voordat de routes meedoen.
+[Match]
+Type=wlan
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=ipv6
+IPv6AcceptRA=yes
+# Namen opzoeken via de wifi, ook als er een router zonder internet aan de
+# netwerkpoort hangt.
+Domains=~.
+
+[DHCPv4]
+RouteTable=200
+RouteMetric=600
+
+[RoutingPolicyRule]
+Family=ipv4
+Priority=110
+Table=main
+SuppressPrefixLength=0
+
+[RoutingPolicyRule]
+To=255.255.255.255/32
+Priority=115
+Table=main
+
+[RoutingPolicyRule]
+To=239.0.0.0/8
+Priority=115
+Table=main
+
+[RoutingPolicyRule]
+To=255.255.255.255/32
+Priority=116
+Type=unreachable
+
+[RoutingPolicyRule]
+To=239.0.0.0/8
+Priority=116
+Type=unreachable
+
+[RoutingPolicyRule]
+Family=ipv4
+Priority=120
+Table=200

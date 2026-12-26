@@ -1,0 +1,138 @@
+#!/bin/bash
+# Sterklicht OS: wifi (Beheer > Netwerk). Invoer is een bestand dat Sterklicht
+# als gewone gebruiker schrijft, het liefste netwerk bovenaan:
+#   <naam in hex> open - <verborgen 0|1>
+#   <naam in hex> wpa <wachtwoord in hex> <verborgen 0|1>
+# Staat er "wacht" boven, dan wacht "instellen" tot het bovenste netwerk
+# verbonden is. Regels die niet precies kloppen, worden overgeslagen.
+#
+#   wifi klaarzetten <kaart>  vóór wpa_supplicant (sterklicht-wifi@.service)
+#   wifi instellen            na een wijziging
+#   wifi zoeken               netwerken in de buurt
+set -eu
+umask 077
+INVOER=/var/lib/sterklicht-os/netwerk/wifi
+RUN=/run/sterklicht-os
+CONF=$RUN/wifi.conf
+CTRL=/run/sterklicht-wifi
+
+wpa() { wpa_cli -p "$CTRL" -i "$KAART" "$@"; }
+tekst() { printf '%b' "$(sed 's/../\\x&/g' <<<"$1")"; }
+
+# De wifi-kaart; een stick gaat voor een ingebouwde kaart (zelfde keuze als in
+# crates/app/src/wifi.rs).
+kaart() {
+    local w n vast=
+    for w in /sys/class/net/*/wireless; do
+        [ -e "$w" ] || continue
+        n=$(basename "${w%/wireless}")
+        case $(readlink -f "/sys/class/net/$n/device") in
+        */usb*) echo "$n"; return ;;
+        esac
+        [ -n "$vast" ] || vast=$n
+    done
+    echo "$vast"
+}
+
+maak_conf() {
+    local naam soort wachtwoord verborgen prio=100
+    {
+        echo "ctrl_interface=$CTRL"
+        # Kanalen en vermogen volgens de regels die in heel de EU gelden.
+        echo "country=NL"
+        # WPA3 op alle routers, ook op 6 GHz.
+        echo "sae_pwe=2"
+        { grep -sEx '([0-9a-f]{2}){1,32} (open -|wpa ([2-6][0-9a-f]|7[0-9a-e]){8,63}) [01]' "$INVOER" || true; } |
+            while read -r naam soort wachtwoord verborgen; do
+                echo "network={"
+                echo "ssid=$naam"
+                echo "scan_ssid=$verborgen"
+                echo "priority=$prio"
+                if [ "$soort" = open ]; then
+                    echo "key_mgmt=NONE"
+                else
+                    echo "key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE"
+                    echo "ieee80211w=1"
+                    # Als sleutel en hex, nooit als tekst: een wachtwoord met
+                    # " en # leest wpa_supplicant verkeerd (en dan logt hij het).
+                    wpa_passphrase "$(tekst "$naam")" <<<"$(tekst "$wachtwoord")" |
+                        sed -nE 's/^\s*(psk=[0-9a-f]{64})$/\1/p'
+                    echo "sae_password=$wachtwoord"
+                fi
+                echo "}"
+                prio=$((prio - 1))
+            done
+    } >"$CONF.nieuw"
+    mv "$CONF.nieuw" "$CONF"
+}
+
+uitslag() {
+    (umask 022 && echo "$1" >"$RUN/wifi-uitslag")
+}
+
+case ${1:-} in
+klaarzetten)
+    # Een ingebouwde kaart kan softwarematig uit staan.
+    for r in /sys/class/net/"$2"/phy80211/rfkill*/soft; do
+        [ ! -e "$r" ] || echo 0 >"$r" || true
+    done
+    maak_conf
+    ;;
+instellen)
+    uitslag bezig
+    maak_conf
+    HOOFD=$(kaart)
+    for s in "$CTRL"/*; do
+        [ -S "$s" ] || continue
+        KAART=${s##*/}
+        wpa reconfigure >/dev/null
+        # Ook overstappen als de oude verbinding nog goed is.
+        wpa reassociate >/dev/null
+    done
+    if [ "$(head -n1 "$INVOER" 2>/dev/null)" != wacht ]; then
+        uitslag klaar
+        exit 0
+    fi
+    [ -n "$HOOFD" ] || { uitslag geen-kaart; exit 1; }
+    KAART=$HOOFD
+    # Netwerk 0 is het bovenste.
+    for _ in $(seq 50); do
+        sleep 0.5
+        stand=$(wpa status 2>/dev/null) || continue
+        if grep -qx 'wpa_state=COMPLETED' <<<"$stand" && grep -qx 'id=0' <<<"$stand"; then
+            uitslag klaar
+            exit 0
+        fi
+        if wpa list_networks | grep -qP '^0\t.*TEMP-DISABLED'; then
+            uitslag wachtwoord
+            exit 1
+        fi
+    done
+    uitslag niet-gevonden
+    exit 1
+    ;;
+zoeken)
+    KAART=$(kaart)
+    [ -n "$KAART" ] || exit 1
+    # "iw scan" wacht tot het zoeken klaar is; bezet = wpa_supplicant zoekt zelf.
+    gelukt=
+    for _ in $(seq 10); do
+        if iw dev "$KAART" scan >/dev/null 2>&1; then
+            gelukt=1
+            break
+        fi
+        sleep 1
+    done
+    [ -n "$gelukt" ] || exit 1
+    sleep 0.5
+    (
+        umask 022
+        wpa scan_results | tail -n +2 >"$RUN/wifi-netwerken.nieuw"
+    )
+    mv "$RUN/wifi-netwerken.nieuw" "$RUN/wifi-netwerken"
+    ;;
+*)
+    echo "Gebruik: wifi klaarzetten <kaart> | instellen | zoeken" >&2
+    exit 2
+    ;;
+esac

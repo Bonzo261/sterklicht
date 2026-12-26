@@ -73,7 +73,7 @@ table.cues td.num { width: 80px; color: var(--muted); }
 .fxspeed b { color: var(--text); }
 .vfader .vfx button.vspeed { margin-top: 2px; }
 .vfader .vfx button { min-height: 0; padding: 0 6px; font-size: 12px; }
-input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
+input[type=text], input[type=password], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
   border: 1px solid var(--btn-line); border-radius: 8px; min-height: 44px; padding: 0 10px; }
 input[type=number] { width: 110px; }
 /* Keuzelijsten zelf tekenen: WebKitGTK (Linux) negeert anders de donkere kleuren. */
@@ -188,7 +188,7 @@ button.paused { background: var(--navy); border-color: var(--yellow); }
 .patchside > .card { flex: none; }
 .form label.filebtn { flex-direction: row; font-size: 15px; color: var(--text); }
 .form .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.form select, .form input[type=text], .form input[type=number] { width: 100%; }
+.form select, .form input[type=text], .form input[type=password], .form input[type=number] { width: 100%; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 .actions.wrap { flex-wrap: wrap; justify-content: flex-start; }
 table.patch td:first-child { width: 44px; }
@@ -243,6 +243,18 @@ dialog .artrow input[type=text] { width: 100%; min-width: 0; }
 .osnetkeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .osnetkeys button { min-height: 44px; padding: 0; }
 .osnetfields[hidden], .osnetkeys[hidden] { display: none; }
+.wifirow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.wifirow > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wifirow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wificard p.bad { color: #ff8a8d; }
+#wifi-form p { margin: 0; }
+#wifi-form { display: flex; flex-direction: column; gap: 10px; }
+#wifi-form[hidden] { display: none; }
+.textkeys { display: flex; flex-direction: column; gap: 6px; }
+.textkeys > div { display: flex; gap: 6px; justify-content: center; }
+.textkeys button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; }
+.textkeys button.wide { flex-grow: 1.6; }
+.textkeys button.space { flex-grow: 6; }
 .usbrow input[type=number] { width: 100%; }
 .usbrow .warn { grid-column: 1 / -1; margin: -2px 0 4px; font-size: 13px; }
 .usbhelp { margin-top: 10px; font-size: 13px; color: var(--muted); }

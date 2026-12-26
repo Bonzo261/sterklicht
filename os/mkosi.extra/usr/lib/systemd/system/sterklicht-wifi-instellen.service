@@ -1,0 +1,9 @@
+[Unit]
+Description=Wifi-netwerken uit Beheer doorvoeren
+RequiresMountsFor=/var/lib/sterklicht-os
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sterklicht-os/wifi instellen
+TimeoutStartSec=60

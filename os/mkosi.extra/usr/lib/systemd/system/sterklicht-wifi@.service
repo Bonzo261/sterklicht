@@ -1,0 +1,14 @@
+# Eén per wifi-kaart; udev start hem zodra de kaart of stick er is
+# (90-sterklicht-wifi.rules).
+[Unit]
+Description=Wifi op %I
+RequiresMountsFor=/var/lib/sterklicht-os
+After=systemd-tmpfiles-setup.service sys-subsystem-net-devices-%i.device
+BindsTo=sys-subsystem-net-devices-%i.device
+StartLimitIntervalSec=0
+
+[Service]
+ExecStartPre=/usr/lib/sterklicht-os/wifi klaarzetten %I
+ExecStart=/usr/sbin/wpa_supplicant -c /run/sterklicht-os/wifi.conf -i %I -D nl80211
+Restart=always
+RestartSec=2

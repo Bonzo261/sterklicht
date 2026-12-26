@@ -1,0 +1,2 @@
+# Een wifi-kaart of wifi-stick: verbinding maken met de netwerken uit Beheer.
+SUBSYSTEM=="net", ACTION!="remove", ENV{DEVTYPE}=="wlan", TAG+="systemd", ENV{SYSTEMD_WANTS}+="sterklicht-wifi@$name.service"

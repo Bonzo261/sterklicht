@@ -16,7 +16,8 @@ Het is een uitgeklede Ubuntu 24.04 LTS, gebouwd met
   de [systeemeisen](systeemeisen.md)).
 - Een scherm, bij voorkeur met aanraakbediening, en anders een muis.
 - Een USB-stick van minstens 8 GB om het image op te zetten.
-- Bedraad netwerk voor Art-Net/sACN en tablets. Wifi zit er niet in.
+- Bedraad netwerk voor Art-Net/sACN. Wifi kan erbij, voor internet (zie
+  [Internet via wifi](#internet-via-wifi)).
 
 ## Installeren
 
@@ -46,6 +47,7 @@ halen.
   schijf geschreven. Stroom eraf kost daardoor hooguit de laatste wijziging.
 - **IP-adres:** Beheer › Netwerk › **IP-adres van deze lichttafel**. Zie
   hieronder.
+- **Wifi:** Beheer › Netwerk › **Internet via wifi**. Zie hieronder.
 - **Bijwerken:** Beheer › Programma. Zie hieronder.
 
 ### IP-adres instellen
@@ -65,6 +67,49 @@ de lichttafel twee poorten, geef dan elke poort een eigen netwerk, bijv.
 `2.0.0.1` / `255.0.0.0` voor de nodes en automatisch voor internet.
 
 Instellen kan alleen op de lichttafel zelf, niet vanaf een tablet.
+
+### Internet via wifi
+
+Met wifi heeft de lichttafel internet voor updates en de armatuurbibliotheek,
+terwijl het netwerk van je nodes gesloten blijft:
+
+1. Geef de netwerkpoort een vast adres, bijv. `2.0.0.1` / `255.0.0.0`, en laat
+   Router en DNS leeg.
+2. Druk bij **Internet via wifi** op **Zoeken**, kies je netwerk en vul het
+   wachtwoord in. Zonder toetsenbord typ je met de toetsen eronder. Staat je
+   netwerk er niet bij omdat de naam verborgen is, kies dan **Ander netwerk…**.
+
+De lichttafel onthoudt het netwerk en verbindt voortaan vanzelf, ook na een
+herstart of een update. **Vergeten** haalt een netwerk weer weg.
+
+- **Het licht gaat nooit vanzelf via de wifi.** Art-Net-broadcast en sACN gaan
+  altijd via een netwerkpoort, ook als daar de kabel uit is. Alleen als je bij
+  **Uitgangen instellen…** zelf de wifi als netwerkkaart kiest, gaat het licht via
+  de wifi. Dat raden we niet aan.
+- **Internet gaat altijd via de wifi** zolang die verbonden is, ook als er aan de
+  netwerkpoort een router hangt.
+- De wifi en de netwerkpoort moeten elk een eigen netwerk hebben. Zitten ze in
+  hetzelfde netwerk, dan staat er een waarschuwing.
+- Het werkt met WPA2, WPA3 en open netwerken. Een netwerk met een gebruikersnaam
+  (zoals op veel scholen) of met een inlogpagina in de browser werkt niet.
+
+#### Welke wifi-stick?
+
+Heeft de mini-pc zelf wifi van Intel, MediaTek of Realtek, dan werkt die
+waarschijnlijk meteen. Anders steek je er een wifi-stick in. Zitten ze er allebei
+in, dan gebruikt Beheer de stick.
+
+Let op de chip in de stick; het merk zegt weinig. Deze chips zitten in het
+Linux-systeem van Sterklicht OS. We hebben ze nog niet zelf getest.
+
+| Chip | Bijvoorbeeld | |
+| --- | --- | --- |
+| MediaTek MT7921AU | Netgear A8000, TP-Link TXE50UH, Alfa AWUS036AXML | Wifi 6E, de beste keuze |
+| MediaTek MT7612U | Alfa AWUS036ACM | Wifi 5, al jaren goed ondersteund |
+| MediaTek MT7610U | Alfa AWUS036ACHM | Wifi 5, langzamer |
+
+Koop liever geen stick met een Realtek-chip: veel daarvan werken niet of haperen.
+Let op de TP-Link **TX50UH**: die lijkt op de TXE50UH, maar heeft een Realtek-chip.
 
 ### Bijwerken
 
@@ -100,7 +145,7 @@ onderdelen bevatten die een oudere versie niet kent.
 - De bootloader (systemd-boot) gaat niet mee met een update, juist omdat beide
   systeemkopieën die delen.
 - Meer schermen tegelijk. Nu toont de kiosk Sterklicht op het eerste scherm.
-- Wifi en Bluetooth.
+- Bluetooth.
 
 ## Hoe het werkt
 
@@ -112,8 +157,9 @@ onderdelen bevatten die een oudere versie niet kent.
 | Kiosk (cage + Sterklicht) | `mkosi.extra/usr/lib/systemd/system/sterklicht.service`, `…/sterklicht-os/kiosk` |
 | Bijwerken en teruggaan | `…/sterklicht-os/systeem`, `sterklicht-bijwerken*.service`, `sterklicht-terug.service` |
 | Controle na een update | `…/sterklicht-os/gezond`, `sterklicht-gezond.service`, `initrd-pakket/` |
-| Rechten (uitzetten, bijwerken, IP-adres) | `mkosi.extra/etc/polkit-1/rules.d/50-sterklicht.rules` |
+| Rechten (uitzetten, bijwerken, IP-adres, wifi) | `mkosi.extra/etc/polkit-1/rules.d/50-sterklicht.rules` |
 | Netwerk | `mkosi.extra/etc/systemd/network/80-bedraad.network`, `…/sterklicht-os/netwerk`, `sterklicht-netwerk.service` |
+| Wifi (wpa_supplicant) | `…/sterklicht-os/wifi`, `sterklicht-wifi*.service`, `mkosi.extra/etc/systemd/network/82-wifi.network` |
 | Gebruiker en versie | `mkosi.postinst.chroot`, `VERSIE` |
 
 Sterklicht draait als gebruiker `sterklicht`, zonder wachtwoord en zonder

@@ -364,6 +364,15 @@ Voor een mini-pc met Sterklicht OS (zie [sterklicht-os.md](sterklicht-os.md)):
 6. Kies **Terug naar vorige versie…**. De oude versie draait weer, met dezelfde show.
 7. Trek tijdens een update de stekker eruit. De lichttafel start gewoon met de huidige versie.
 
+## Test voor Sterklicht OS: wifi
+
+1. Geef de netwerkpoort een vast adres zonder router (bijv. 2.0.0.1 / 255.0.0.0). De node krijgt DMX.
+2. Ga naar **Beheer › Netwerk › Internet via wifi**. Staat er "Geen wifi gevonden", steek dan een wifi-stick in en druk op **Zoeken**.
+3. Kies je netwerk en vul eerst een verkeerd wachtwoord in: na een paar tellen staat er dat het wachtwoord waarschijnlijk niet klopt. Met het goede staat er "Verbonden met …" en een adres.
+4. Kies **Beheer › Programma › Zoeken naar updates**: dat werkt nu, en het licht blijft gewoon staan.
+5. Trek de stick eruit en steek hem er weer in: hij verbindt vanzelf. Het licht hapert niet.
+6. Start opnieuw op: de wifi verbindt vanzelf en de node krijgt DMX.
+
 ## Test voor tijdcode en triggers
 
 1. Laad de testshow, ga naar **Spelen › Afspelen** en druk op **Tijdcode** boven de lijst. Er verschijnt een vak met de tijd.
