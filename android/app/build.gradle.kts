@@ -24,6 +24,11 @@ android {
         }
     }
 
+    // De kern ingepakt in de APK: een veel kleinere download.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
