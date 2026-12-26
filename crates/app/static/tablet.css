@@ -173,6 +173,11 @@ button.go:disabled { background: #4a4620; color: #222; opacity: 1; }
 .accessbadge { border: 1px solid var(--muted); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
 body.access-view .cues-ctl button, body.access-view .cues-ctl .toggle { opacity: .35; pointer-events: none; }
 
+/* Telefoon-app: alleen Cues, met een weg terug naar het beginscherm. */
+body.phone .tabs { display: none; }
+body.phone .top .full { display: block; font-size: 15px; padding: 8px 12px; }
+#q-light { min-height: 60px; }
+
 /* Macro's op Cues */
 .macros { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-height: 136px; overflow: auto; flex: none; }
 .macros button { min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; }

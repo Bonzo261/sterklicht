@@ -13,6 +13,7 @@ pub mod sacn;
 pub mod timecode;
 pub mod umx2;
 pub mod usb;
+mod usb_list;
 
 pub use artnet::ArtNetOutput;
 pub use sacn::SacnOutput;

@@ -12,6 +12,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
   in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
   van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
   wifi in de mini-pc, dan werkt een wifi-stick.
+- **Android-app** (proefversie): een show afspelen vanaf je telefoon, zonder pc.
+  Open een showbestand of haal de show van de pc met dezelfde koppeling als een
+  tablet, kies je Art-Net-nodes en speel af met het scherm Cues. Afspelen loopt
+  door als je naar een andere app gaat. De app zit nog niet bij de releases.
 
 ## [0.9.0] - 2026-12-25
 

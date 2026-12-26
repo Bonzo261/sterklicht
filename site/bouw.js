@@ -59,8 +59,9 @@ const waarden = (T) => ({
   win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb),
   winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb),
 });
-/** Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt. */
-const vul = (T, s) => s.replace(/\{\{straks ([\d.]+)\}\}/g, (_, v) => (komtNog(v) ? `<span class="straks">${T.straks}</span>` : ""))
+/** Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt.
+ * Daarna valt ook de spatie ervoor weg, anders staat er "twee .". */
+const vul = (T, s) => s.replace(/( ?)\{\{straks ([\d.]+)\}\}/g, (_, spatie, v) => (komtNog(v) ? `${spatie}<span class="straks">${T.straks}</span>` : ""))
   .replace(/\{\{(\w+)\}\}/g, (_, k) => { const w = waarden(T); if (!(k in w)) throw new Error("Onbekend veld: " + k); return esc(w[k]); });
 
 // ---- Taal -------------------------------------------------------------------

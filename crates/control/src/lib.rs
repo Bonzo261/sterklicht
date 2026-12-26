@@ -24,7 +24,15 @@ pub mod mtc;
 pub mod osc;
 pub mod sound_input;
 pub mod streamdeck;
+#[cfg(not(target_os = "android"))]
+mod streamdeck_usb;
 pub mod surface;
+
+#[cfg(not(target_os = "android"))]
+use midir as midi_ports;
+#[cfg(target_os = "android")]
+#[path = "no_midi.rs"]
+mod midi_ports;
 
 pub use bcf2000::{bcl_messages, bcl_reply, Bcf2000Map};
 pub use deckface::KeyFace;

@@ -527,3 +527,15 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 3. Patch ook een lamp op universe 3 en zet hem op vol. Nu komen 1 en 3 binnen, 2 en 4 niet.
 4. Verwijder de lamp op universe 3 terwijl hij aan is: het licht gaat uit, en na twee seconden komt universe 3 niet meer binnen.
 5. Zet op **Kanalen** een kanaal van universe 4 open: die komt binnen zolang het kanaal open staat.
+
+## Test voor de Android-app
+
+1. Installeer de APK en open de app. Er staat nog geen show, en er gaat nog niets naar de lampen.
+2. Zet op de pc **Beheer › Tablet** aan en open je show. Druk op de telefoon op **Van de pc halen**: de pc verschijnt in de lijst. Koppel, vergelijk de code en druk op de pc op **Toestaan**: de show staat op de telefoon.
+3. Sluit Sterklicht op de pc. Druk op de telefoon op **Nodes zoeken** en kies je node, en daarna op **Lampen aansturen**.
+4. Druk op **Afspelen** en loop de cues langs met **GO**. Kloppen de kleuren?
+5. Start een lange fade of een langzaam effect en kijk een paar minuten: hapert het licht?
+6. Ga naar een andere app, en zet daarna het scherm uit: het licht loopt door. Hapert het nu meer dan met het scherm aan?
+7. Zet wifi uit en weer aan: de node krijgt vanzelf weer DMX.
+8. Druk in de melding op **Stoppen**: de app sluit en er gaat geen DMX meer uit. Open hem weer: de show staat er nog.
+9. Haal op de pc de koppeling weg met **Intrekken** en druk op de telefoon op **Show ophalen**: hij vraagt om opnieuw te koppelen.
