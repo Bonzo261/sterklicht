@@ -24,6 +24,7 @@ It contains:
 | `Sterklicht_…_x64-setup.exe` | Windows: installs Sterklicht as a program (with a shortcut in the Start menu) |
 | `Sterklicht_…_amd64.deb` | Linux (Ubuntu, Debian, Mint): install with `sudo apt install ./Sterklicht_…_amd64.deb` |
 | `Sterklicht_…_amd64.AppImage` | Linux, without installing: `chmod +x` and double-click |
+| `Sterklicht_…_android.apk` | Android 8 or later: play shows without a PC (see [Android app](#android-app)); as a test version it is a separate download, `sterklicht-android` |
 | `sterklicht.exe` / `sterklicht` | The **browser version**: no window of its own, the control page opens in your browser (handy without a screen, or for testing) |
 
 Does the window stay empty (white or grey) on Linux? After 10 seconds Sterklicht offers to carry on in the browser. On Zorin OS 18.1 the font cache is often the cause: run `find ~/.cache/fontconfig -type l -delete && fc-cache -f` and start again. Also useful: `STERKLICHT_DEVTOOLS=1 Sterklicht` opens the web inspector; the log is in `~/.local/share/Sterklicht/logboek.txt`.
@@ -1287,6 +1288,58 @@ approve tablets, quit Sterklicht and turn tablet access on or off.
 A restricted tablet doesn't get the full controls either (the desk's address sends it to the
 tablet screens), and the desk itself checks what comes in. If you change the permissions, the
 tablet gets them at once; it doesn't have to pair again.
+
+### Android app
+
+With the Android app you play a show from your phone or tablet, without a PC. The phone then
+sends Art-Net to your nodes itself. You create and edit the show on the PC. If you only want
+to control the PC remotely, you don't need this app: see
+[Tablet or phone](#tablet-or-phone).
+
+The app is a trial version. Practise with your own fixtures before you use it for a
+performance.
+
+**Installing.** You need Android 8 or later. On your phone, download the file
+`Sterklicht_…_android.apk` and open it. The app is not in the Play Store, so Android asks
+whether you want to allow apps from this source. Install a new version over the old one; your
+show is kept. If you had a test version from before the first release with the app, uninstall
+that first.
+
+**There are two ways to put a show on your phone:**
+
+- **Open a file**: choose a show file that is on your phone.
+- **Get from the PC**: on the PC, tick the box in **Settings** › **Tablet**, as for a tablet,
+  and connect the phone to the same network. The app looks for the PC; if it finds nothing,
+  enter the address shown on the PC. Allow the phone on the PC if the same code is shown
+  there. The app gets the show straight away. If you change it on the PC later, press **Get
+  from the PC** again and then **Get the show**.
+
+The phone has its own copy. Changes you make on the PC afterwards don't come across by
+themselves.
+
+**Choosing nodes.** Press **Search for nodes** and tap the nodes your fixtures are connected
+to. If the app doesn't find one, enter its IP address. **The whole network** (broadcast) works
+too, but stutters sooner on Wi-Fi.
+
+**Playing the show.**
+
+1. Quit Sterklicht on the PC. If both are sending, the fixtures flicker.
+2. Press **Control the fixtures**. Only then does the phone send anything to your nodes.
+3. Press **Playback**. You get the Cues screen, with **GO**, **Back** and **Pause**.
+
+The light keeps running if you go to another app or turn the screen off. Meanwhile the Android
+notifications show **Sterklicht is running**; **Stop** closes the app completely. After
+stopping, many nodes hold the last look. If you want to end in the dark, first play a cue with
+everything off.
+
+**Does the light stutter?** That is usually the Wi-Fi. Connect the nodes to the router with a
+network cable, so that only the phone is wireless. If the nodes are on Wi-Fi as well, each node
+gets the signal at a slightly different moment. You notice this mostly with fast, hard changes:
+fixtures on different nodes then don't switch at exactly the same time. Fixtures on the same
+node do.
+
+**What the app doesn't do:** programming, sACN, USB-DMX adapters, MIDI control surfaces, Stream
+Deck and effects to live music.
 
 ## Behringer BCF2000
 

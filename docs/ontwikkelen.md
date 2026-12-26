@@ -40,10 +40,20 @@ Deck, USB-DMX en meeluisteren met muziek doen op Android niet mee.
 `android/proef/proef.sh` start de app op een nagebootst toestel en kijkt of de
 Art-Net aankomt; de CI doet dat bij elke pull request.
 
-De APK is nu met een testsleutel ondertekend, en elke computer heeft een eigen.
-Een APK van een andere computer installeren kan pas na het verwijderen van de
-vorige; de shows op de telefoon gaan dan ook weg. Voor de app bij de releases kan,
-is er eerst een vaste sleutel nodig, als geheim op GitHub.
+Android neemt een update alleen aan als die met dezelfde sleutel is ondertekend.
+De vaste sleutel staat als geheim op GitHub (Settings › Secrets and variables ›
+Actions), in twee delen:
+
+- `ANDROID_SLEUTEL`: het sleutelbestand (PKCS12, alias `sterklicht`) als base64;
+- `ANDROID_SLEUTEL_WACHTWOORD`: het wachtwoord daarvan.
+
+Bewaar zelf ook een kopie: GitHub laat een geheim nooit meer zien, en zonder deze
+sleutel kan niemand de app nog bijwerken zonder hem eerst te verwijderen. Zet de
+sleutel nooit in de repository. Ontbreken de geheimen, dan krijgt de APK een
+testsleutel en gaat hij niet mee in een release. Zelf met de vaste sleutel bouwen
+kan met `STERKLICHT_SLEUTEL` (pad naar het bestand) en
+`STERKLICHT_SLEUTEL_WACHTWOORD`; anders krijgt je APK de testsleutel van je
+eigen computer.
 
 ## Teksten in twee talen
 

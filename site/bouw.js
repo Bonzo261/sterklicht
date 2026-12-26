@@ -32,9 +32,9 @@ function release() {
     for (const r of lijst) {
       if (r.draft || r.prerelease) continue;
       const f = (re) => (r.assets.find((a) => re.test(a.name)) || {});
-      const win = f(/-setup\.exe$/), app = f(/\.AppImage$/), deb = f(/\.deb$/), os = f(/\.img\.xz$/);
+      const win = f(/-setup\.exe$/), app = f(/\.AppImage$/), deb = f(/\.deb$/), os = f(/\.img\.xz$/), apk = f(/_android\.apk$/);
       if (win.name && app.name && deb.name) {
-        return { versie: r.tag_name.replace(/^v/, ""), datum: r.published_at, win, app, deb, os };
+        return { versie: r.tag_name.replace(/^v/, ""), datum: r.published_at, win, app, deb, os, apk };
       }
     }
   } catch { /* zonder GitHub: zie hieronder */ }
@@ -56,12 +56,14 @@ const waarden = (T) => ({
   repo: REPO,
   versie: REL ? REL.versie : "",
   versieregel: REL ? T.versieregel(REL.versie, new Date(REL.datum).toLocaleDateString(T.datum, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })) : T.geenversie,
-  win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb),
-  winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb),
+  win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb), apk: url(REL && REL.apk),
+  winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb), apkmb: mb(REL && REL.apk),
 });
-/** Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt.
+/** Laat een alinea met data-als="apk" weg zolang dat bestand niet bij de release zit.
+ * Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt.
  * Daarna valt ook de spatie ervoor weg, anders staat er "twee .". */
-const vul = (T, s) => s.replace(/( ?)\{\{straks ([\d.]+)\}\}/g, (_, spatie, v) => (komtNog(v) ? `${spatie}<span class="straks">${T.straks}</span>` : ""))
+const vul = (T, s) => s.replace(/<p data-als="(\w+)">(.*?)<\/p>\n?/g, (_, k, p) => (REL && REL[k] && REL[k].name ? `<p>${p}</p>\n` : ""))
+  .replace(/( ?)\{\{straks ([\d.]+)\}\}/g, (_, spatie, v) => (komtNog(v) ? `${spatie}<span class="straks">${T.straks}</span>` : ""))
   .replace(/\{\{(\w+)\}\}/g, (_, k) => { const w = waarden(T); if (!(k in w)) throw new Error("Onbekend veld: " + k); return esc(w[k]); });
 
 // ---- Taal -------------------------------------------------------------------

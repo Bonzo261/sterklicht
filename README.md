@@ -58,6 +58,7 @@ Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 - Elgato Stream Deck zonder de Elgato-software: pagina's met GO, masters, groepen en presets; de knoppen tonen live wat er gebeurt.
 - Andere MIDI-apparaten: knoppen en faders leren voor GO, masters, effecten en rook.
 - Tablet of telefoon als afstandsbediening (koppelen met een code), via `http://sterklicht.local:8080`.
+- Android-app (proefversie) die een show afspeelt vanaf je telefoon, zonder pc.
 
 **Veilig**
 - De show wordt na elke wijziging bewaard, met automatische back-ups.

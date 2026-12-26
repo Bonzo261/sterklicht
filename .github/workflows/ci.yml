@@ -111,8 +111,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
+      # Pull requests van buitenaf krijgen de geheimen niet: dan de testsleutel.
+      - name: Vaste sleutel klaarzetten
+        shell: bash
+        env:
+          SLEUTEL: ${{ secrets.ANDROID_SLEUTEL }}
+        run: |
+          if [ -n "$SLEUTEL" ]; then
+            base64 -di <<< "$SLEUTEL" > "$RUNNER_TEMP/sterklicht.p12"
+            echo "STERKLICHT_SLEUTEL=$RUNNER_TEMP/sterklicht.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Geen vaste sleutel (ANDROID_SLEUTEL): deze APK heeft een testsleutel en gaat niet mee in een release."
+          fi
       - name: APK bouwen
         shell: bash
+        env:
+          STERKLICHT_SLEUTEL_WACHTWOORD: ${{ secrets.ANDROID_SLEUTEL_WACHTWOORD }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
@@ -124,12 +138,15 @@ jobs:
           sed -i "0,/^version = \".*\"/s//version = \"$V\"/" Cargo.toml
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           android/bouwen.sh "$V" "$GITHUB_RUN_NUMBER"
-      # Nog niet bij de releases: daar is eerst een vaste sleutel voor nodig.
+          mkdir -p uit
+          if [ -n "${STERKLICHT_SLEUTEL:-}" ]; then NAAM="Sterklicht_${V}_android.apk"; else NAAM="testsleutel.apk"; fi
+          cp android/app/build/outputs/apk/release/app-release.apk "uit/$NAAM"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)/apksigner" verify --print-certs "uit/$NAAM"
       - name: Uploaden
         uses: actions/upload-artifact@v4
         with:
           name: sterklicht-android
-          path: android/app/build/outputs/apk/release/*.apk
+          path: uit/*.apk
           retention-days: 30
 
   android-proef:
@@ -220,7 +237,7 @@ jobs:
 
   release:
     name: Release op GitHub
-    needs: [build, os]
+    needs: [build, os, android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -234,7 +251,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          files=$(find dist -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.img.xz' -o -name '*.update' \))
+          files=$(find dist -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.img.xz' -o -name '*.update' -o -name '*_android.apk' \))
           echo "$files"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Sterklicht ${TAG#v}" --generate-notes

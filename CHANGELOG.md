@@ -11,7 +11,7 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **Android-app** (proefversie): een show afspelen vanaf je telefoon, zonder pc.
   Open een showbestand of haal de show van de pc met dezelfde koppeling als een
   tablet, kies je Art-Net-nodes en speel af met het scherm Cues. Afspelen loopt
-  door als je naar een andere app gaat. De app zit nog niet bij de releases.
+  door als je naar een andere app gaat. Je vindt de app bij de downloads.
 
 ## [0.9.0] - 2026-12-25
 
