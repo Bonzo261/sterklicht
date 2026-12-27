@@ -56,8 +56,8 @@ const waarden = (T) => ({
   repo: REPO,
   versie: REL ? REL.versie : "",
   versieregel: REL ? T.versieregel(REL.versie, new Date(REL.datum).toLocaleDateString(T.datum, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Amsterdam" })) : T.geenversie,
-  win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb), apk: url(REL && REL.apk),
-  winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb), apkmb: mb(REL && REL.apk),
+  win: url(REL && REL.win), app: url(REL && REL.app), deb: url(REL && REL.deb), apk: url(REL && REL.apk), os: url(REL && REL.os),
+  winmb: mb(REL && REL.win), appmb: mb(REL && REL.app), debmb: mb(REL && REL.deb), apkmb: mb(REL && REL.apk), osmb: mb(REL && REL.os),
 });
 /** Laat een alinea met data-als="apk" weg zolang dat bestand niet bij de release zit.
  * Vult {{naam}} in, en {{straks 0.7.2}} met het label zolang dat klopt.
