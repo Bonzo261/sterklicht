@@ -43,8 +43,8 @@ script: test.js
 </ul>
 
 <h2 id="melden">Vertel wat je opviel</h2>
-<p>Vul het formulier per onderwerp één keer in. Je kunt het zonder account versturen, bijvoorbeeld in een appje. Je computer en apparatuur blijven in deze browser bewaard voor je volgende melding.</p>
-<form class="melding" id="melding" data-kop="Sterklicht-test" data-github="{{repo}}/issues/new?template=testmelding.yml" data-gekopieerd="Gekopieerd. Plak de melding in een appje of mail aan degene die je heeft gevraagd om te testen." data-zelf="Kopiëren lukte niet. Selecteer de tekst hieronder en kopieer hem zelf." data-gedeeld="Gedeeld. Bedankt!">
+<p>Vul het formulier per onderwerp één keer in. Je hebt er geen account voor nodig. Je naam, computer en apparatuur blijven in deze browser bewaard voor je volgende melding.</p>
+<form class="melding" id="melding" data-kop="Sterklicht-test" data-sleutel="e6690eec-0a46-4d7b-84e1-d1c25c296b61" data-bezig="Bezig met versturen…" data-verstuurd="Verstuurd. Bedankt! Voor een volgend onderwerp kun je het formulier opnieuw invullen." data-mislukt="Versturen lukte niet. Probeer het nog eens, of gebruik Delen of kopiëren." data-github="{{repo}}/issues/new?template=testmelding.yml" data-gekopieerd="Gekopieerd. Plak de melding in een appje of mail aan degene die je heeft gevraagd om te testen." data-zelf="Kopiëren lukte niet. Selecteer de tekst hieronder en kopieer hem zelf." data-gedeeld="Gedeeld. Bedankt!">
 <div><label for="t-soort">Wat wil je melden?</label><select id="t-soort"><option>Er gaat iets mis</option><option>Iets is onduidelijk</option><option>Dit werkt goed</option><option>Ik heb een idee</option></select></div>
 <div><label for="t-onderdeel">Waar ging het over?</label><select id="t-onderdeel"><option>Opdracht 1: installeren</option><option>Opdracht 2: demoshow</option><option>Opdracht 3: patchen</option><option>Opdracht 4: cues maken</option><option>Opdracht 5: afspelen</option><option>Een apparaat</option><option>Iets anders</option></select></div>
 <div class="breed"><label for="t-kort">In één zin</label><input id="t-kort" type="text" maxlength="120" required placeholder="bijv. Ik kon de knop Opnemen niet vinden"></div>
@@ -53,9 +53,12 @@ script: test.js
 <div><label for="t-versie">Versie van Sterklicht</label><input id="t-versie" type="text" maxlength="40" value="{{versie}}"><small>Staat bij Beheer › Updates</small></div>
 <div><label for="t-computer">Computer</label><input id="t-computer" type="text" maxlength="120" placeholder="bijv. laptop met Windows 11"></div>
 <div class="breed"><label for="t-apparatuur">Aangesloten apparatuur</label><input id="t-apparatuur" type="text" maxlength="200" placeholder="bijv. Enttec Open DMX en 4 ledparren, of geen"></div>
-<div class="breed knoppen"><button type="submit" class="knop geel" value="delen">Delen of kopiëren</button><button type="submit" class="knop" value="github">Versturen via GitHub</button></div>
+<div class="breed"><label for="t-naam">Je naam, en je mailadres als je antwoord wilt</label><input id="t-naam" type="text" maxlength="120" autocomplete="name" placeholder="mag leeg blijven"></div>
+<input type="checkbox" id="t-botcheck" hidden tabindex="-1" aria-hidden="true">
+<div class="breed knoppen"><button type="submit" class="knop geel" value="mail">Versturen</button><button type="submit" class="knop" value="delen">Delen of kopiëren</button><button type="submit" class="knop" value="github">Versturen via GitHub</button></div>
 <div class="breed"><p id="t-status" role="status"></p><textarea id="t-tekst" rows="9" readonly hidden aria-label="Je melding"></textarea></div>
 </form>
-<p><strong>Delen of kopiëren</strong> maakt er een bericht van. Dat stuur je zelf naar degene die je heeft gevraagd om te testen. Een foto of schermafbeelding erbij helpt altijd.</p>
-<p><strong>Versturen via GitHub</strong> opent de melding op GitHub, waar je hem nakijkt en verstuurt. Daar heb je een gratis account nodig, en iedereen kan je melding lezen.</p>
+<p><strong>Versturen</strong> mailt je melding naar de maker van Sterklicht. Dat gaat via <a href="https://web3forms.com/">Web3Forms</a>, dat de melding ook een tijd bewaart.</p>
+<p><strong>Delen of kopiëren</strong> maakt er een bericht van, dat je zelf stuurt naar degene die je heeft gevraagd om te testen. Handig als je er een foto of schermafbeelding bij wilt doen.</p>
+<p><strong>Versturen via GitHub</strong> opent de melding op GitHub, waar je hem nakijkt en verstuurt. Daar heb je een gratis account nodig, en iedereen kan je melding lezen. Je naam gaat niet mee.</p>
 </div>
