@@ -1,0 +1,36 @@
+titel: Sterklicht OS
+uitleg: Turn a mini PC into a lighting desk that starts straight into Sterklicht. With what you need, how to install it and how to update.
+nl: os.html
+
+<div class="tekst breedtekst">
+<h1>Sterklicht OS</h1>
+<p class="inleiding">Turn a mini PC into a dedicated lighting desk. You switch it on, see the logo and go straight into Sterklicht, without a desktop or login screen.</p>
+{{taalnoot}}
+<p class="knoppen"><a class="knop geel" href="{{os}}">Download Sterklicht OS</a> <small>{{osmb}}</small> <a class="knop" href="#installing">Installing</a></p>
+
+<h2 id="needed">What you need</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Mini PC</th><td>64-bit, with an Intel or AMD chip and UEFI, at least 4 GB of memory and 16 GB of storage. A Raspberry Pi won't work.</td></tr>
+<tr><th scope="row">Screen</th><td>Preferably a touchscreen, otherwise with a mouse. Sterklicht OS uses one screen.</td></tr>
+<tr><th scope="row">USB stick</th><td>At least 8 GB. Everything on it will be erased.</td></tr>
+<tr><th scope="row">Network cable</th><td>For your nodes. There is no Bluetooth.</td></tr>
+<tr><th scope="row">Wi-Fi {{straks 0.9.0}}</th><td>Optional, but handy for updates over the internet. Built in or with a Wi-Fi stick.</td></tr>
+</tbody></table></div>
+
+<h2 id="installing">Installing</h2>
+<ol class="stappen">
+<li><h3>Write the file to a USB stick</h3><p>Use <a href="https://etcher.balena.io">balenaEtcher</a> or <a href="https://rufus.ie">Rufus</a> (choose "DD image" there). You don't need to unpack it.</p></li>
+<li><h3>Turn off Secure Boot</h3><p>You do this in the BIOS of the mini PC.</p></li>
+<li><h3>Start from the stick</h3><p>Choose the stick in the boot menu. You open that while switching on, often with F7, F11 or F12. The first time, the system prepares the disk, and then Sterklicht appears.</p></li>
+<li><h3>Put it on the internal disk</h3><p>You can try it from the stick. For permanent use the internal SSD is better: write the file to that disk in the same way, for example in a USB enclosure. This erases everything on the disk. Then remove the stick from the mini PC, because with two copies of Sterklicht OS it can mix them up.</p></li>
+</ol>
+
+<h2 id="using">Using it</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Switching off</th><td><strong>Settings</strong> › <strong>Program</strong> › <strong>Switch off…</strong>, or the power button of the mini PC. Your show is saved.</td></tr>
+<tr><th scope="row">IP address</th><td>Under <strong>Settings</strong> › <strong>Network</strong> you choose Automatic or a fixed address for each network port. You can only do this on the desk itself, not from a tablet.</td></tr>
+<tr><th scope="row">Updating</th><td>Under <strong>Settings</strong> › <strong>Program</strong>, over the internet or from a USB stick. The lights stay on and you decide when to restart. Don't do this just before a performance.</td></tr>
+<tr><th scope="row">Update failed</th><td>If the new version doesn't start properly, the desk goes back to the previous one by itself. That can take about five minutes. You can also go back yourself with <strong>Back to previous version…</strong>. Your shows are kept.</td></tr>
+</tbody></table></div>
+<p>All the details are in the <a href="{{repo}}/blob/main/docs/sterklicht-os.en.md">documentation on GitHub</a>.</p>
+</div>
