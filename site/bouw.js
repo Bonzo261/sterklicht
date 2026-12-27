@@ -278,7 +278,7 @@ fs.rmSync(UIT, { recursive: true, force: true });
 fs.mkdirSync(UIT);
 for (const m of ["img", "lettertypen", "video"]) fs.cpSync(path.join(HIER, m), path.join(UIT, m), { recursive: true });
 fs.copyFileSync(path.join(HIER, "..", "huisstijl", "woordmerk-origineel.svg"), path.join(UIT, "img", "woordmerk.svg")); // naslagkaarten
-for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js", "naslagkaarten.pdf", "reference-cards.pdf"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
+for (const f of ["stijl.css", "toneel.js", "zoek.js", "les.js", "test.js", "naslagkaarten.pdf", "reference-cards.pdf"]) fs.copyFileSync(path.join(HIER, f), path.join(UIT, f));
 
 // De ingestuurde profielen, onder een naam die in elke link werkt.
 fs.mkdirSync(path.join(UIT, "profielen"));

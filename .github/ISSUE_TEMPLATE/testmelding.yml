@@ -1,0 +1,49 @@
+name: Sterklicht testen
+description: Vertel wat je opviel bij het testen. Ook als iets goed werkt.
+title: "Test: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Maak één melding per onderwerp. De opdrachten staan op https://bonzo261.github.io/sterklicht/testen.html
+        
+        Iedereen kan deze melding lezen. Zet er dus geen telefoonnummer, adres of wachtwoord in.
+  - type: input
+    id: onderwerp
+    attributes:
+      label: Waar gaat het over?
+      description: Gaat er iets mis, is iets onduidelijk, werkt iets goed of heb je een idee? En bij welke opdracht of welk apparaat?
+      placeholder: bijv. Iets is onduidelijk (Opdracht 4, cues maken)
+    validations:
+      required: true
+  - type: textarea
+    id: gedaan
+    attributes:
+      label: Wat deed je?
+  - type: textarea
+    id: gebeurde
+    attributes:
+      label: Wat gebeurde er, en wat had je verwacht?
+      description: Sleep een foto of schermafbeelding in dit vak als je die hebt.
+    validations:
+      required: true
+  - type: input
+    id: versie
+    attributes:
+      label: Versie van Sterklicht
+      description: Staat bij Beheer › Updates.
+      placeholder: bijv. 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: bijv. laptop met Windows 11
+    validations:
+      required: true
+  - type: input
+    id: apparatuur
+    attributes:
+      label: Aangesloten apparatuur
+      placeholder: bijv. Enttec Open DMX en 4 ledparren, of geen

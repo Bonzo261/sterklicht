@@ -1,0 +1,62 @@
+titel: Testing Sterklicht
+uitleg: Help test Sterklicht: five tasks from installing to a short show, and a form for what you noticed.
+nl: testen.html
+script: test.js
+
+<div class="tekst breedtekst">
+<h1>Testing Sterklicht</h1>
+<p class="inleiding">Thanks for joining in. You get five tasks, from installing to a short show. Then use the form at the bottom to say what you noticed.</p>
+<p>You need a PC or laptop with Windows or Linux. Lights are not required, though they make it more fun. Neither is experience: if you have never used a lighting desk, you are the one who sees what is unclear.</p>
+<p class="let"><strong>Don't use Sterklicht for a real performance yet</strong>, unless your usual lighting desk is ready to take over.</p>
+<p class="knoppen"><a class="knop geel" href="#tasks">Go to the tasks</a><a class="knop" href="#report">Report something</a></p>
+
+<h2 id="tasks">Five tasks</h2>
+<p>Try it without the instructions first. If you get stuck, use the help links and write down where it went wrong. That is what helps us most.</p>
+<ol class="stappen">
+<li><h3>Install Sterklicht</h3>
+<p>Download the program, install it and start it.</p>
+<p>Done when you see the welcome screen.</p>
+<p>Help: <a href="download.html">Download</a> and <a href="manual/installing.html">Installing</a></p></li>
+<li><h3>Watch the showcase</h3>
+<p>Open the showcase and play it. Have a look in 3D too. If you have lights connected, disconnect them first: the showcase also controls smoke and bright flashes.</p>
+<p>Done when the light on the stage changes with every cue.</p>
+<p>Help: <a href="manual/showcase.html">Showcase</a></p></li>
+<li><h3>Patch your own fixtures</h3>
+<p>Start a new show and add the fixtures you have. If you have none, use four dimmers and six LED pars. Connect your lights if you can.</p>
+<p>Done when you can turn a fixture on and off, for real or on the screen.</p>
+<p>Help: <a href="manual/patch.html">Patch</a>, <a href="manual/network.html">Art-Net and sACN</a> and <a href="manual/usb-dmx.html">USB-DMX adapter</a></p></li>
+<li><h3>Make three cues</h3>
+<p>Make three different looks and record them. Give one cue a fade of 5 seconds.</p>
+<p>Done when there are three cues in the list.</p>
+<p>Help: <a href="first-show.html#light">Your first show</a></p></li>
+<li><h3>Play your show</h3>
+<p>Start from the beginning and play the three cues with GO. Then quit Sterklicht and start it again.</p>
+<p>Done when the cues are right and your show is still there after the restart.</p>
+<p>Help: <a href="manual/playback.html">Playback</a></p></li>
+</ol>
+
+<h2 id="devices">Do you own one of these?</h2>
+<p>These were built from the documentation, but have not been tried on the real device yet. Connect it and tell us whether it works, even if everything goes well.</p>
+<ul>
+<li><strong>USB-DMX:</strong> Enttec DMX USB Pro, Enttec Open DMX, Martin M-DMX or SandBox UMX2. <a href="manual/usb-dmx.html">Connecting</a></li>
+<li><strong>Control surface:</strong> <a href="manual/midicon.html">Elation MIDIcon</a> or <a href="manual/midi.html">another MIDI device</a></li>
+<li><strong>Fixtures with RDM:</strong> find them and change an address remotely. This only works through a node or adapter with RDM. <a href="manual/rdm.html">How RDM works</a></li>
+</ul>
+
+<h2 id="report">Tell us what you noticed</h2>
+<p>Fill in the form once for each subject. You can send it without an account, for example in a chat message. Your computer and equipment are kept in this browser for your next report.</p>
+<form class="melding" id="melding" data-kop="Sterklicht test" data-github="{{repo}}/issues/new?template=test-report.yml" data-gekopieerd="Copied. Paste the report into a message or email to the person who asked you to test." data-zelf="Copying didn't work. Select the text below and copy it yourself." data-gedeeld="Shared. Thank you!">
+<div><label for="t-soort">What do you want to report?</label><select id="t-soort"><option>Something goes wrong</option><option>Something is unclear</option><option>This works well</option><option>I have an idea</option></select></div>
+<div><label for="t-onderdeel">What was it about?</label><select id="t-onderdeel"><option>Task 1: installing</option><option>Task 2: showcase</option><option>Task 3: patching</option><option>Task 4: making cues</option><option>Task 5: playing back</option><option>A device</option><option>Something else</option></select></div>
+<div class="breed"><label for="t-kort">In one sentence</label><input id="t-kort" type="text" maxlength="120" required placeholder="e.g. I couldn't find the Record button"></div>
+<div class="breed"><label for="t-gedaan">What did you do?</label><textarea id="t-gedaan" rows="3" maxlength="1500"></textarea></div>
+<div class="breed"><label for="t-gebeurde">What happened, and what did you expect?</label><textarea id="t-gebeurde" rows="3" maxlength="1500"></textarea></div>
+<div><label for="t-versie">Sterklicht version</label><input id="t-versie" type="text" maxlength="40" value="{{versie}}"><small>Shown under Settings › Updates</small></div>
+<div><label for="t-computer">Computer</label><input id="t-computer" type="text" maxlength="120" placeholder="e.g. laptop with Windows 11"></div>
+<div class="breed"><label for="t-apparatuur">Connected equipment</label><input id="t-apparatuur" type="text" maxlength="200" placeholder="e.g. Enttec Open DMX and 4 LED pars, or none"></div>
+<div class="breed knoppen"><button type="submit" class="knop geel" value="delen">Share or copy</button><button type="submit" class="knop" value="github">Send through GitHub</button></div>
+<div class="breed"><p id="t-status" role="status"></p><textarea id="t-tekst" rows="9" readonly hidden aria-label="Your report"></textarea></div>
+</form>
+<p><strong>Share or copy</strong> turns it into a message. You send that yourself to the person who asked you to test. Adding a photo or screenshot always helps.</p>
+<p><strong>Send through GitHub</strong> opens the report on GitHub, where you check it and send it. You need a free account there, and anyone can read your report.</p>
+</div>

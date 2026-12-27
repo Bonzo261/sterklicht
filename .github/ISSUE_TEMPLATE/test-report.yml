@@ -1,0 +1,49 @@
+name: Test Sterklicht
+description: Tell us what you noticed while testing, even if something works well.
+title: "Test: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please make one report per subject. The tasks are at https://bonzo261.github.io/sterklicht/en/testing.html
+        
+        Anyone can read this report, so leave out phone numbers, addresses and passwords.
+  - type: input
+    id: onderwerp
+    attributes:
+      label: What is it about?
+      description: Does something go wrong, is something unclear, does something work well, or do you have an idea? And for which task or device?
+      placeholder: e.g. Something is unclear (Task 4, making cues)
+    validations:
+      required: true
+  - type: textarea
+    id: gedaan
+    attributes:
+      label: What did you do?
+  - type: textarea
+    id: gebeurde
+    attributes:
+      label: What happened, and what did you expect?
+      description: Drag a photo or screenshot into this box if you have one.
+    validations:
+      required: true
+  - type: input
+    id: versie
+    attributes:
+      label: Sterklicht version
+      description: Shown under Settings › Updates.
+      placeholder: e.g. 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: e.g. laptop with Windows 11
+    validations:
+      required: true
+  - type: input
+    id: apparatuur
+    attributes:
+      label: Connected equipment
+      placeholder: e.g. Enttec Open DMX and 4 LED pars, or none
