@@ -44,8 +44,8 @@ script: test.js
 </ul>
 
 <h2 id="report">Tell us what you noticed</h2>
-<p>Fill in the form once for each subject. You can send it without an account, for example in a chat message. Your computer and equipment are kept in this browser for your next report.</p>
-<form class="melding" id="melding" data-kop="Sterklicht test" data-github="{{repo}}/issues/new?template=test-report.yml" data-gekopieerd="Copied. Paste the report into a message or email to the person who asked you to test." data-zelf="Copying didn't work. Select the text below and copy it yourself." data-gedeeld="Shared. Thank you!">
+<p>Fill in the form once for each subject. You don't need an account. Your name, computer and equipment are kept in this browser for your next report.</p>
+<form class="melding" id="melding" data-kop="Sterklicht test" data-sleutel="e6690eec-0a46-4d7b-84e1-d1c25c296b61" data-bezig="Sending…" data-verstuurd="Sent. Thank you! You can fill in the form again for another subject." data-mislukt="Sending didn't work. Try again, or use Share or copy." data-github="{{repo}}/issues/new?template=test-report.yml" data-gekopieerd="Copied. Paste the report into a message or email to the person who asked you to test." data-zelf="Copying didn't work. Select the text below and copy it yourself." data-gedeeld="Shared. Thank you!">
 <div><label for="t-soort">What do you want to report?</label><select id="t-soort"><option>Something goes wrong</option><option>Something is unclear</option><option>This works well</option><option>I have an idea</option></select></div>
 <div><label for="t-onderdeel">What was it about?</label><select id="t-onderdeel"><option>Task 1: installing</option><option>Task 2: showcase</option><option>Task 3: patching</option><option>Task 4: making cues</option><option>Task 5: playing back</option><option>A device</option><option>Something else</option></select></div>
 <div class="breed"><label for="t-kort">In one sentence</label><input id="t-kort" type="text" maxlength="120" required placeholder="e.g. I couldn't find the Record button"></div>
@@ -54,9 +54,12 @@ script: test.js
 <div><label for="t-versie">Sterklicht version</label><input id="t-versie" type="text" maxlength="40" value="{{versie}}"><small>Shown under Settings › Updates</small></div>
 <div><label for="t-computer">Computer</label><input id="t-computer" type="text" maxlength="120" placeholder="e.g. laptop with Windows 11"></div>
 <div class="breed"><label for="t-apparatuur">Connected equipment</label><input id="t-apparatuur" type="text" maxlength="200" placeholder="e.g. Enttec Open DMX and 4 LED pars, or none"></div>
-<div class="breed knoppen"><button type="submit" class="knop geel" value="delen">Share or copy</button><button type="submit" class="knop" value="github">Send through GitHub</button></div>
+<div class="breed"><label for="t-naam">Your name, and your email address if you want a reply</label><input id="t-naam" type="text" maxlength="120" autocomplete="name" placeholder="can be left empty"></div>
+<input type="checkbox" id="t-botcheck" hidden tabindex="-1" aria-hidden="true">
+<div class="breed knoppen"><button type="submit" class="knop geel" value="mail">Send</button><button type="submit" class="knop" value="delen">Share or copy</button><button type="submit" class="knop" value="github">Send through GitHub</button></div>
 <div class="breed"><p id="t-status" role="status"></p><textarea id="t-tekst" rows="9" readonly hidden aria-label="Your report"></textarea></div>
 </form>
-<p><strong>Share or copy</strong> turns it into a message. You send that yourself to the person who asked you to test. Adding a photo or screenshot always helps.</p>
-<p><strong>Send through GitHub</strong> opens the report on GitHub, where you check it and send it. You need a free account there, and anyone can read your report.</p>
+<p><strong>Send</strong> emails your report to the maker of Sterklicht. This goes through <a href="https://web3forms.com/">Web3Forms</a>, which also keeps the report for a while.</p>
+<p><strong>Share or copy</strong> turns it into a message that you send yourself to the person who asked you to test. Useful if you want to add a photo or screenshot.</p>
+<p><strong>Send through GitHub</strong> opens the report on GitHub, where you check it and send it. You need a free account there, and anyone can read your report. Your name is not included.</p>
 </div>
