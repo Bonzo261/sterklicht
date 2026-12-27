@@ -1,0 +1,61 @@
+titel: Sterklicht testen
+uitleg: Help mee Sterklicht te testen: vijf opdrachten van installeren tot een korte show, en een formulier voor wat je opvalt.
+script: test.js
+
+<div class="tekst breedtekst">
+<h1>Sterklicht testen</h1>
+<p class="inleiding">Fijn dat je meedoet. Je krijgt vijf opdrachten, van installeren tot een korte show. Daarna vul je onderaan in wat je opviel.</p>
+<p>Je hebt een pc of laptop met Windows of Linux nodig. Lampen zijn niet nodig, maar wel leuk. Ervaring ook niet: juist als je nog nooit met een lichttafel werkte, zie je wat onduidelijk is.</p>
+<p class="let"><strong>Gebruik Sterklicht nog niet voor een echte voorstelling</strong>, tenzij je gewone lichttafel klaarstaat om het over te nemen.</p>
+<p class="knoppen"><a class="knop geel" href="#opdrachten">Naar de opdrachten</a><a class="knop" href="#melden">Iets melden</a></p>
+
+<h2 id="opdrachten">Vijf opdrachten</h2>
+<p>Probeer het eerst zonder de uitleg. Blijf je ergens hangen, kijk dan bij de hulp en schrijf op waar het misging. Daar hebben we het meest aan.</p>
+<ol class="stappen">
+<li><h3>Installeer Sterklicht</h3>
+<p>Download het programma, installeer het en start het.</p>
+<p>Gelukt als je het welkomstscherm ziet.</p>
+<p>Hulp: <a href="downloaden.html">Downloaden</a> en <a href="handleiding/installeren.html">Installeren</a></p></li>
+<li><h3>Bekijk de demoshow</h3>
+<p>Open de demoshow en speel hem af. Kijk ook eens in 3D. Heb je lampen aangesloten, haal ze er dan eerst af: de demoshow stuurt ook rook en felle flitsen.</p>
+<p>Gelukt als het licht op het podium met elke cue verandert.</p>
+<p>Hulp: <a href="handleiding/demoshow.html">Demoshow</a></p></li>
+<li><h3>Patch je eigen lampen</h3>
+<p>Begin een nieuwe show en voeg de lampen toe die je hebt. Heb je er geen, neem dan vier dimmers en zes ledparren. Sluit je lampen aan als dat kan.</p>
+<p>Gelukt als je een lamp aan en uit kunt zetten, in het echt of op het scherm.</p>
+<p>Hulp: <a href="handleiding/patch.html">Patch</a>, <a href="handleiding/netwerk.html">Art-Net en sACN</a> en <a href="handleiding/usb-dmx.html">USB-DMX-adapter</a></p></li>
+<li><h3>Maak drie cues</h3>
+<p>Maak drie verschillende lichtbeelden en neem ze op. Geef één cue een fade van 5 seconden.</p>
+<p>Gelukt als er drie cues in de lijst staan.</p>
+<p>Hulp: <a href="eerste-show.html#licht">Je eerste show</a></p></li>
+<li><h3>Speel je show af</h3>
+<p>Begin vooraan en speel de drie cues met GO. Sluit Sterklicht daarna af en start het opnieuw.</p>
+<p>Gelukt als de cues kloppen en je show er na het herstarten nog is.</p>
+<p>Hulp: <a href="handleiding/afspelen.html">Afspelen</a></p></li>
+</ol>
+
+<h2 id="apparatuur">Heb je een van deze apparaten?</h2>
+<p>Deze zijn gebouwd volgens de documentatie, maar nog niet op het echte apparaat geprobeerd. Sluit het aan en laat weten of het werkt, ook als alles goed gaat.</p>
+<ul>
+<li><strong>USB-DMX:</strong> Enttec DMX USB Pro, Enttec Open DMX, Martin M-DMX of SandBox UMX2. <a href="handleiding/usb-dmx.html">Aansluiten</a></li>
+<li><strong>Bedieningspaneel:</strong> <a href="handleiding/midicon.html">Elation MIDIcon</a> of een <a href="handleiding/midi.html">ander MIDI-apparaat</a></li>
+<li><strong>Lampen met RDM:</strong> zoek ze op en verander een adres op afstand. Dat kan alleen via een node of adapter met RDM. <a href="handleiding/rdm.html">Zo werkt RDM</a></li>
+</ul>
+
+<h2 id="melden">Vertel wat je opviel</h2>
+<p>Vul het formulier per onderwerp één keer in. Je kunt het zonder account versturen, bijvoorbeeld in een appje. Je computer en apparatuur blijven in deze browser bewaard voor je volgende melding.</p>
+<form class="melding" id="melding" data-kop="Sterklicht-test" data-github="{{repo}}/issues/new?template=testmelding.yml" data-gekopieerd="Gekopieerd. Plak de melding in een appje of mail aan degene die je heeft gevraagd om te testen." data-zelf="Kopiëren lukte niet. Selecteer de tekst hieronder en kopieer hem zelf." data-gedeeld="Gedeeld. Bedankt!">
+<div><label for="t-soort">Wat wil je melden?</label><select id="t-soort"><option>Er gaat iets mis</option><option>Iets is onduidelijk</option><option>Dit werkt goed</option><option>Ik heb een idee</option></select></div>
+<div><label for="t-onderdeel">Waar ging het over?</label><select id="t-onderdeel"><option>Opdracht 1: installeren</option><option>Opdracht 2: demoshow</option><option>Opdracht 3: patchen</option><option>Opdracht 4: cues maken</option><option>Opdracht 5: afspelen</option><option>Een apparaat</option><option>Iets anders</option></select></div>
+<div class="breed"><label for="t-kort">In één zin</label><input id="t-kort" type="text" maxlength="120" required placeholder="bijv. Ik kon de knop Opnemen niet vinden"></div>
+<div class="breed"><label for="t-gedaan">Wat deed je?</label><textarea id="t-gedaan" rows="3" maxlength="1500"></textarea></div>
+<div class="breed"><label for="t-gebeurde">Wat gebeurde er, en wat had je verwacht?</label><textarea id="t-gebeurde" rows="3" maxlength="1500"></textarea></div>
+<div><label for="t-versie">Versie van Sterklicht</label><input id="t-versie" type="text" maxlength="40" value="{{versie}}"><small>Staat bij Beheer › Updates</small></div>
+<div><label for="t-computer">Computer</label><input id="t-computer" type="text" maxlength="120" placeholder="bijv. laptop met Windows 11"></div>
+<div class="breed"><label for="t-apparatuur">Aangesloten apparatuur</label><input id="t-apparatuur" type="text" maxlength="200" placeholder="bijv. Enttec Open DMX en 4 ledparren, of geen"></div>
+<div class="breed knoppen"><button type="submit" class="knop geel" value="delen">Delen of kopiëren</button><button type="submit" class="knop" value="github">Versturen via GitHub</button></div>
+<div class="breed"><p id="t-status" role="status"></p><textarea id="t-tekst" rows="9" readonly hidden aria-label="Je melding"></textarea></div>
+</form>
+<p><strong>Delen of kopiëren</strong> maakt er een bericht van. Dat stuur je zelf naar degene die je heeft gevraagd om te testen. Een foto of schermafbeelding erbij helpt altijd.</p>
+<p><strong>Versturen via GitHub</strong> opent de melding op GitHub, waar je hem nakijkt en verstuurt. Daar heb je een gratis account nodig, en iedereen kan je melding lezen.</p>
+</div>
