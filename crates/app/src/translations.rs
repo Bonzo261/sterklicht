@@ -63,6 +63,7 @@ const SAME: &[&str] = &[
     "Oops",
     "Pan",
     "Patch",
+    "Presets",
     "Pause",
     "Pixel",
     "Pixel 1, 3, 5, …",

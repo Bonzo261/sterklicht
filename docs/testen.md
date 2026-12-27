@@ -539,3 +539,12 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 7. Zet wifi uit en weer aan: de node krijgt vanzelf weer DMX.
 8. Druk in de melding op **Stoppen**: de app sluit en er gaat geen DMX meer uit. Open hem weer: de show staat er nog.
 9. Haal op de pc de koppeling weg met **Intrekken** en druk op de telefoon op **Show ophalen**: hij vraagt om opnieuw te koppelen.
+
+## Tabblad Presets
+
+1. Open een show van vóór dit tabblad: **Presets** staat naast Programmeren en je groepen en presets staan erin.
+2. Tik op een groep, een kleur en een positie: de lampen gaan mee en de tegels krijgen een gele rand.
+3. Sla iets op een lege plek op, sleep het met **Verplaatsen** ergens anders heen en open de show opnieuw: het staat er nog.
+4. Verwijder een preset: de andere blijven op hun plek. **Oops** zet hem terug.
+5. Doe hetzelfde op een touchscherm en op een tablet via **Volledig**, ook het slepen.
+6. Kijk of de stippen op de positietegels ongeveer kloppen met waar je moving heads echt schijnen.

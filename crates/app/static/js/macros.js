@@ -123,8 +123,9 @@ function renderMacroPool(box) {
 // --- Maken en wijzigen ---------------------------------------------------------
 let macroEdit = null; // { id, steps } in het venster
 
-function editMacro(m) {
-  macroEdit = { id: m ? m.id : null, steps: m ? JSON.parse(JSON.stringify(m.steps)) : [macroNewStep("go")] };
+/** `place`: plek op het tabblad Presets voor een nieuwe macro. */
+function editMacro(m, place) {
+  macroEdit = { id: m ? m.id : null, place, steps: m ? JSON.parse(JSON.stringify(m.steps)) : [macroNewStep("go")] };
   $("mac-title").textContent = m ? "Macro " + m.id : tx("Nieuwe macro");
   $("mac-name").value = m ? m.name : "";
   $("mac-delete").hidden = $("mac-copy").hidden = !m;
@@ -212,7 +213,7 @@ function saveMacro(id, name) {
   const problem = macroProblem(macroEdit.steps);
   $("mac-err").textContent = problem || "";
   if (problem) return;
-  cmd("macro_store", { id, name, steps: macroEdit.steps });
+  cmd("macro_store", { id, name, steps: macroEdit.steps, place: macroEdit.place });
   $("macrodlg").close();
 }
 $("mac-save").onclick = () => saveMacro(macroEdit.id, $("mac-name").value);

@@ -69,7 +69,7 @@ function cmdThrottled(key, op, extra) {
 // --- Schermen en tabbladen -------------------------------------------------
 // Elk venster is een "scherm" (1, 2 of 3) met zijn eigen tabbladen. Het nummer
 // staat in het adres (?scherm=2) of wordt onthouden in deze browser.
-const TAB_NAMES = { play: tx("Afspelen"), prog: tx("Programmeren"), stage: tx("Toneel"), faders: "Faders", patch: "Patch", chan: tx("Kanalen"), out: tx("Uitvoer") };
+const TAB_NAMES = { play: tx("Afspelen"), prog: tx("Programmeren"), presets: "Presets", stage: tx("Toneel"), faders: "Faders", patch: "Patch", chan: tx("Kanalen"), out: tx("Uitvoer") };
 let screenNo = Number(new URLSearchParams(location.search).get("scherm")) || Number(localStorage.getItem("sterklicht-scherm")) || 1;
 let currentTab = null;
 
@@ -93,7 +93,7 @@ function setScreen(n) {
 // scherm). De andere schermen tonen gewoon al hun tabbladen.
 const MODES = {
   build: ["patch", "stage", "chan", "out"],
-  prog: ["prog", "stage", "faders", "chan", "out"],
+  prog: ["prog", "presets", "stage", "faders", "chan", "out"],
   play: ["play", "faders", "stage"],
 };
 let mode = localStorage.getItem("sterklicht-stand") || "prog";

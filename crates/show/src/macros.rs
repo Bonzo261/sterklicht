@@ -198,6 +198,12 @@ impl Macros {
         Ok(id)
     }
 
+    pub fn rename(&mut self, id: u32, name: &str) -> bool {
+        let Some(m) = self.list.iter_mut().find(|m| m.id == id) else { return false };
+        m.name = name.trim().chars().take(40).collect();
+        true
+    }
+
     pub fn remove(&mut self, id: u32) {
         self.list.retain(|m| m.id != id);
     }
