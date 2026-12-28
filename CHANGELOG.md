@@ -15,6 +15,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **OSC koppelen met een code**: een nieuw OSC-apparaat keur je eerst goed op de
   lichttafel, net als een tablet. Gebruikte je OSC al, dan moet je dat apparaat
   na het bijwerken één keer goedkeuren.
+- **Paneel op de tablet**: grote faders, draaiwielen en toetsen die het hele
+  scherm vullen, met de standen Faders, Programmeren en Samen. Plak er **tape**
+  op en schrijf met je vinger je eigen namen bij de faders; de tape wordt
+  bewaard in je show. Een tablet die alleen mag afspelen krijgt de faders ook.
 - **Tabblad Presets**: groepen, kleur, positie en beam naast elkaar in rasters
   met vaste plekken. Tik op een lege plek om op te slaan, sleep tegels naar een
   andere plek en zie op de tegel de kleur, de positie op het toneel of de vorm

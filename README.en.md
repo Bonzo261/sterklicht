@@ -159,4 +159,5 @@ Rust ([axum](https://github.com/tokio-rs/axum), [midir](https://github.com/Boddl
 Sterklicht is free software under the [GNU General Public License version 3](LICENSE)
 (or later). You may use, share and modify it; anyone who distributes a modified
 version must also share it under the GPL, with its source code. The fixture
-profiles from the Open Fixture Library are covered by their own MIT licence.
+profiles from the Open Fixture Library are covered by their own MIT licence, the
+Permanent Marker font by the Apache licence 2.0.

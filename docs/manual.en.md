@@ -1332,6 +1332,22 @@ On a tablet or phone you get dedicated screens that scale along, in landscape an
 - **Cues**: the current and next cue, the cue list (tap twice = go to that cue), and large
   buttons **GO**, **Back** and **Pause**. With **Lock GO**, a phone in your pocket can't
   press anything.
+- **Panel**: a control panel that fills the screen. Choose the layout at the top;
+  **Close** takes you back.
+  - **Faders**: eight submasters at a time (◀ and ▶ for the others), the grandmaster,
+    Blackout and GO. Drag from anywhere on a fader; it does not jump to your finger.
+    **Flash** puts a fader at full for as long as you hold it. A cue list fader has **GO**
+    there, a group master **Out** or **Full**.
+  - **Programming**: select fixtures with a group or the keypad and roll the wheels with
+    your finger; up is more. Yellow = in the programmer. Your presets of the same kind are
+    below.
+  - **Both**: four faders next to the wheels and the keypad. This does not fit on a phone.
+  - **Tape**: tap **Tape** and then a **+** below a fader to stick a piece, or tap a piece
+    of tape to change it. Write with your finger or choose **Type**. You choose the colour of
+    the tape and the pen, and **Longer** extends the piece under the next faders. **Undo
+    stroke** removes the last line, **Wipe clean** everything and **Pull off** the whole
+    piece. The tape is saved in the show and appears on every tablet. It belongs to the
+    position of the fader: if you put something else on that fader, the tape stays.
 
 You have to **pair** a tablet first. When it opens the address for the first time, it asks for
 a name and shows a four-digit code. The desk then shows **Tablet wants to pair** with the name
@@ -1343,8 +1359,8 @@ approve tablets, quit Sterklicht and turn tablet access on or off.
 
 **Tablet permissions.** Next to each paired tablet you choose what it may do:
 
-- **All**: Keypad, Focusing and Cues (as above);
-- **Playback only**: only the Cues screen, with GO, Back, Pause, jumping to a cue, macros, the
+- **All**: Keypad, Focusing, Cues and Panel (as above);
+- **Playback only**: the faders of the Panel and the Cues screen, with GO, Back, Pause, jumping to a cue, macros, the
   smoke burst and the smoke emergency stop. Handy for a stage manager or a second operator;
 - **View only**: only see which cue is running and what comes next.
 

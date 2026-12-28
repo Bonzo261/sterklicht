@@ -549,6 +549,16 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 8. Druk in de melding op **Stoppen**: de app sluit en er gaat geen DMX meer uit. Open hem weer: de show staat er nog.
 9. Haal op de pc de koppeling weg met **Intrekken** en druk op de telefoon op **Show ophalen**: hij vraagt om opnieuw te koppelen.
 
+## Paneel op de tablet
+
+1. Open op een gekoppelde tablet **Paneel**. Schuif met twee vingers twee faders tegelijk: ze gaan allebei mee en springen niet.
+2. Houd **Flash** ingedrukt en laat los: de fader gaat terug naar waar hij stond. Zet wifi uit terwijl je Flash vasthoudt, laat los en zet wifi weer aan: hij gaat alsnog terug.
+3. Tik op **Tape** en op een **+**, maak het stuk langer en schrijf er met je vinger op. Loopt de lijn vlot mee? Tik op **Klaar**.
+4. Open de show opnieuw en kijk op een tweede tablet: de tape zit er nog, ook in de stand **Samen**.
+5. Kies bij **Programmeren** een groep en rol aan een draaiwiel: de lampen volgen zonder haperen.
+6. Draai de tablet een kwartslag en probeer het ook op een telefoon.
+7. Zet de tablet op **Alleen afspelen**: Paneel toont alleen de faders, zonder Tape.
+
 ## Tabblad Presets
 
 1. Open een show van vóór dit tabblad: **Presets** staat naast Programmeren en je groepen en presets staan erin.

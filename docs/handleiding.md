@@ -1373,6 +1373,24 @@ staand (met **Volledig** rechtsboven kom je bij de gewone bediening):
 - **Cues**: de huidige en volgende cue, de cuelijst (twee keer tikken = naar
   die cue), en grote knoppen **GO**, **Back** en **Pause**. Met **GO
   vergrendelen** kan een telefoon in je zak niets doordrukken.
+- **Paneel**: een bedieningspaneel dat het scherm vult. Bovenaan kies je de
+  stand; met **Sluiten** ga je terug.
+  - **Faders**: acht submasters per keer (◀ en ▶ voor de andere), de grandmaster,
+    Blackout en GO. Sleep vanaf elke plek op een fader; hij springt niet naar je
+    vinger. **Flash** zet een fader vol zolang je drukt. Bij een cuelijst-fader
+    staat daar **GO**, bij een groepsmaster **Uit** of **Vol**.
+  - **Programmeren**: kies lampen met een groep of de toetsen en rol met je vinger
+    aan de draaiwielen; omhoog is meer. Geel = staat in de programmer. Eronder
+    staan je presets van dezelfde soort.
+  - **Samen**: vier faders naast de draaiwielen en de toetsen. Op een telefoon
+    past dat niet.
+  - **Tape**: tik op **Tape** en dan op een **+** onder een fader om een stuk te
+    plakken, of op een stuk tape om het te wijzigen. Schrijf met je vinger of kies
+    **Typen**. Je kiest de kleur van de tape en de stift, en met **Langer** loopt
+    het stuk door onder de volgende faders. **Haal terug** haalt de laatste lijn
+    weg, **Uitvegen** alles en **Lostrekken** de hele tape. De tape wordt bewaard
+    in de show en is op elke tablet te zien. Hij hoort bij de plek van de fader:
+    zet je iets anders op die fader, dan blijft de tape zitten.
 
 Een tablet moet je eerst **koppelen**. Opent hij het adres voor het eerst, dan
 vraagt hij om een naam en toont hij een code van vier cijfers. Op de
@@ -1386,8 +1404,8 @@ Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
 
 **Tabletrechten.** Naast elke gekoppelde tablet kies je wat hij mag:
 
-- **Alles**: Toetsen, Stellen en Cues (zoals hierboven);
-- **Alleen afspelen**: alleen het scherm Cues, met GO, Back, Pause, naar een
+- **Alles**: Toetsen, Stellen, Cues en Paneel (zoals hierboven);
+- **Alleen afspelen**: de faders van het Paneel en het scherm Cues, met GO, Back, Pause, naar een
   cue springen, macro's, de rookstoot en de rook-noodstop. Handig voor een
   inspeciënt of een tweede operator;
 - **Meekijken**: alleen zien welke cue loopt en wat de volgende is.
