@@ -1,0 +1,46 @@
+/* Scènes op de tablet: grote knoppen, Alles uit en de felheid. */
+body:not(.scenes) .sc-only { display: none; }
+body.scenes .top .cuebadge, body.scenes .top .smokestop, body.scenes #smokeon { display: none; }
+body.scenes .seg.sc-only { flex: none; }
+
+#p-scenes { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+.sc-warn { background: #4a1d1b; color: #ffd9d6; border: 1px solid var(--bad); border-radius: 12px; padding: 12px 16px; font-size: 18px; flex: none; }
+.sc-light { min-height: 60px; flex: none; }
+.sc-grid { flex: 1; min-height: 0; display: grid; gap: 12px; }
+.scene { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; text-align: left; min-width: 0; min-height: 0; overflow: hidden;
+  container-type: size; border-radius: 18px; border-width: 2px; background: #1b1d22; padding: clamp(8px, 1.8vmin, 20px); touch-action: manipulation; }
+.scene i { flex: none; width: 56px; height: 10px; border-radius: 5px; background: var(--c); margin-bottom: auto; }
+.scene b { font-size: clamp(17px, 3.3vmin, 32px); line-height: 1.15; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; }
+.scene span { font-size: clamp(13px, 2.1vmin, 20px); color: var(--muted); flex: none; }
+/* Lage knop: de naam gaat voor; dat hij aan is, zie je aan de kleur. */
+@container (max-height: 84px) { .scene span { display: none; } }
+.scene.on { background: var(--c); border-color: #fff; color: #111; }
+.scene.on i { background: #111; }
+.scene.on span { color: #111; }
+.sc-foot { flex: none; display: flex; align-items: center; gap: 14px 24px; }
+.sc-off { background: #fff; color: #111; border: 0; border-radius: 16px; min-height: clamp(56px, 10vmin, 96px); min-width: min(26%, 300px); font-size: clamp(18px, 3.2vmin, 28px); font-weight: 700; }
+.sc-gm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; font-size: clamp(16px, 2.6vmin, 22px); }
+.sc-gm input { flex: 1; min-width: 0; }
+@supports selector(::-webkit-slider-thumb) {
+  .sc-gm input { -webkit-appearance: none; appearance: none; background: none; height: 52px; margin: 0; }
+  .sc-gm input::-webkit-slider-runnable-track { height: 18px; border-radius: 9px; background: linear-gradient(90deg, var(--yellow) var(--v, 100%), var(--btn-line) var(--v, 100%)); }
+  .sc-gm input::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 44px; margin-top: -13px; border-radius: 50%; background: #fff; border: 0; }
+}
+.sc-gm b { min-width: 3.2em; text-align: right; }
+.sc-foot .pager button { min-height: 56px; min-width: 56px; }
+
+@media (max-width: 620px) {
+  .sc-foot { flex-wrap: wrap; }
+  .sc-off { flex: 1; }
+  .sc-gm { flex-basis: 100%; }
+  body.scenes .seg button { padding: 0 10px; }
+  body.scenes .top .full { white-space: nowrap; padding: 8px; }
+  body.scenes .top .logo { display: none; }
+}
+/* Telefoon liggend: de kop blijft staan, want daar zit de schakelaar. */
+@media (orientation: landscape) and (max-height: 540px) {
+  body.scenes { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "nav top" "nav main"; }
+  .tabs { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  body.scenes .top { display: flex; min-height: 0; padding: 4px 12px; }
+  #p-scenes { gap: 8px; padding: 8px 12px; }
+}

@@ -1040,6 +1040,20 @@ In the playback bar, a cue list fader has **GO** below it with the running cue. 
 BCF2000 (Masters mode) the top button above such a fader is its GO, and on the Stream
 Deck you can put **GO cue list fader** on a key.
 
+**Scene buttons.** For people who control the light without faders, such as a teacher with a
+tablet, you can turn submasters into large buttons. Press **Scene buttons…** and tick the
+submasters that get a button. For each button you choose:
+
+- the **colour** of the button on the screen (this doesn't change the light);
+- **In and out**: how many seconds the light takes to fade in and out;
+- **Always separate**: this button doesn't go off when you choose another scene. Handy for
+  house lights.
+
+Use the arrows to put the buttons in order. At the top you choose whether the screen starts
+with **One at a time** or **Together**. A cue list fader can be a button too: turning it on
+starts its first cue. A group master can't be a button. How to use the buttons is explained
+under [Tablet or phone](#tablet-or-phone).
+
 ### Output
 
 What is really going out now, per DMX channel, as a percentage or 0–255: everything
@@ -1348,6 +1362,13 @@ On a tablet or phone you get dedicated screens that scale along, in landscape an
     stroke** removes the last line, **Wipe clean** everything and **Pull off** the whole
     piece. The tape is saved in the show and appears on every tablet. It belongs to the
     position of the fader: if you put something else on that fader, the tape stays.
+- **Scenes** (only if the show has [scene buttons](#faders)): large buttons to turn scenes on
+  and off. One tap is on, another tap is off; the light fades in and out smoothly.
+  - **One at a time**: if you choose another scene, the previous one fades out while the new
+    one fades in. A fixture that is in both stays on and changes colour.
+  - **Together**: scenes stay on over each other until you turn them off. If they share a
+    fixture, the highest brightness counts and the colour of the scene chosen last.
+  - **All off** fades out all scenes. **Brightness** is the grandmaster.
 
 You have to **pair** a tablet first. When it opens the address for the first time, it asks for
 a name and shows a four-digit code. The desk then shows **Tablet wants to pair** with the name
@@ -1362,6 +1383,7 @@ approve tablets, quit Sterklicht and turn tablet access on or off.
 - **All**: Keypad, Focusing, Cues and Panel (as above);
 - **Playback only**: the faders of the Panel and the Cues screen, with GO, Back, Pause, jumping to a cue, macros, the
   smoke burst and the smoke emergency stop. Handy for a stage manager or a second operator;
+- **Scenes only**: only the Scenes screen, without tabs or other buttons;
 - **View only**: only see which cue is running and what comes next.
 
 A restricted tablet doesn't get the full controls either (the desk's address sends it to the
@@ -1405,6 +1427,8 @@ too, but stutters sooner on Wi-Fi.
 1. Quit Sterklicht on the PC. If both are sending, the fixtures flicker.
 2. Press **Control the fixtures**. Only then does the phone send anything to your nodes.
 3. Press **Playback**. You get the Cues screen, with **GO**, **Back** and **Pause**.
+   If your show has [scene buttons](#faders), the Scenes screen opens; switch to Cues at the
+   bottom. Here, **All off** also fades out a cue that is still on.
 
 The light keeps running if you go to another app or turn the screen off. Meanwhile the Android
 notifications show **Sterklicht is running**; **Stop** closes the app completely. After

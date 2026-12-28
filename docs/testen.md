@@ -567,3 +567,14 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 4. Verwijder een preset: de andere blijven op hun plek. **Oops** zet hem terug.
 5. Doe hetzelfde op een touchscherm en op een tablet via **Volledig**, ook het slepen.
 6. Kijk of de stippen op de positietegels ongeveer kloppen met waar je moving heads echt schijnen.
+
+## Scèneknoppen
+
+1. Sla op **Faders** vier scènes op vier submasters op, druk op **Scèneknoppen…** en vink ze aan. Zet er een op **Altijd los**.
+2. Open op een gekoppelde tablet **Scènes** en tik een knop aan: het licht loopt rustig in. Nog een tik: het loopt uit.
+3. Kies met **Eén tegelijk** een andere scène: de vorige loopt uit, een lamp die in beide zit wordt niet even donker. De losse knop blijft aan.
+4. Zet **Samen** aan en kies twee scènes: ze staan allebei aan en de laatste bepaalt de kleur.
+5. Tik snel achter elkaar op verschillende knoppen: er blijft niets hangen en **Alles uit** maakt alles donker.
+6. Zet de tablet op **Alleen scènes**: er zijn geen tabbladen en geen andere knoppen meer.
+7. Haal de show op in de Android-app, zet het licht aan en druk op **Afspelen**: het scherm Scènes opent en stuurt je lampen aan.
+8. Zet wifi op de tablet uit: bovenaan staat dat er geen verbinding is. Zet wifi weer aan: de melding verdwijnt en de knoppen werken.

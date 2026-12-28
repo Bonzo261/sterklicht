@@ -87,6 +87,13 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/remote.js", "text/javascript; charset=utf-8", include_str!("../static/js/remote.js")),
     ("/js/panel.js", "text/javascript; charset=utf-8", include_str!("../static/js/panel.js")),
     ("/panel.css", "text/css; charset=utf-8", include_str!("../static/panel.css")),
+    ("/js/scenes.js", "text/javascript; charset=utf-8", include_str!("../static/js/scenes.js")),
+    ("/scenes.css", "text/css; charset=utf-8", include_str!("../static/scenes.css")),
+    (
+        "/js/scenesetup.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../static/js/scenesetup.js"),
+    ),
     ("/tablet.css", "text/css; charset=utf-8", include_str!("../static/tablet.css")),
 ];
 
@@ -2415,6 +2422,16 @@ fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
     match access {
         Access::Full => true,
         Access::View => false,
+        Access::Scenes => match msg {
+            ClientMsg::Show { cmd } => matches!(
+                **cmd,
+                ShowCmd::SceneTap { .. }
+                    | ShowCmd::SceneMode { .. }
+                    | ShowCmd::ScenesOff
+                    | ShowCmd::Grandmaster { .. }
+            ),
+            _ => false,
+        },
         Access::Play => match msg {
             ClientMsg::Show { cmd } => matches!(
                 **cmd,
@@ -2427,6 +2444,9 @@ fn tablet_allows(access: pairing::Access, msg: &ClientMsg) -> bool {
                     | ShowCmd::SubGo { .. }
                     | ShowCmd::SubBack { .. }
                     | ShowCmd::SubGoto { .. }
+                    | ShowCmd::SceneTap { .. }
+                    | ShowCmd::SceneMode { .. }
+                    | ShowCmd::ScenesOff
                     | ShowCmd::Grandmaster { .. }
                     | ShowCmd::Blackout { .. }
                     | ShowCmd::SmokeStop { .. }
@@ -2544,6 +2564,11 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
                         tr("Deze tablet mag alleen meekijken.", "This tablet may only view.")
                             .to_string()
                     }
+                    pairing::Access::Scenes => tr(
+                        "Deze tablet mag alleen de scèneknoppen gebruiken.",
+                        "This tablet may only use the scene buttons.",
+                    )
+                    .to_string(),
                     _ => tr("Deze tablet mag alleen afspelen.", "This tablet may only play back.")
                         .to_string(),
                 }),
@@ -2595,6 +2620,14 @@ mod tests {
         assert!(tablet_allows(Access::Play, &go) && tablet_allows(Access::Play, &fader));
         assert!(!tablet_allows(Access::Play, &prog) && !tablet_allows(Access::Play, &rec));
         assert!(!tablet_allows(Access::Play, &m(r#"{"type":"clear"}"#)));
+        // Alleen scènes: de knoppen wel, een losse fader of GO niet.
+        let tap = m(r#"{"type":"show","cmd":{"op":"scene_tap","sub":1}}"#);
+        let store = m(r#"{"type":"show","cmd":{"op":"scenes_store","scenes":{"buttons":[]}}}"#);
+        assert!(tablet_allows(Access::Scenes, &tap) && tablet_allows(Access::Play, &tap));
+        for x in [&go, &fader, &prog, &store] {
+            assert!(!tablet_allows(Access::Scenes, x));
+        }
+        assert!(!tablet_allows(Access::Play, &store));
         // Oude instellingen zonder rechten: alles.
         let d: pairing::Device =
             serde_json::from_str(r#"{"id":"a","name":"T","token":"x","added":""}"#).unwrap();

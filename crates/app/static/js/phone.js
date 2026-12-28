@@ -1,6 +1,6 @@
 "use strict";
 // Beginscherm van de telefoon-app: show openen, licht aanzetten en nodes kiezen.
-// Afspelen zelf gaat op het scherm Cues van de tablet (/tablet).
+// Afspelen zelf gaat op de schermen Cues en Scènes van de tablet (/tablet).
 
 const $ = (id) => document.getElementById(id);
 const P = { ws: null, retry: 500, show: null, phone: null, net: null, status: [], found: [] };
@@ -58,9 +58,9 @@ const HANDLERS = {
 function renderShow() {
   const s = P.show;
   $("s-name").textContent = s.name || "Show";
-  const cues = s.cues.length, lamps = s.fixtures.length;
-  $("s-info").textContent = cues || lamps ? tx`${lamps} lampen, ${cues} cues` : tx("Deze show is nog leeg. Open een bestand of haal je show van de pc.");
-  $("play").disabled = !cues;
+  const cues = s.cues.length, lamps = s.fixtures.length, scenes = s.scenes.buttons.length;
+  $("s-info").textContent = scenes ? tx`${lamps} lampen, ${cues} cues, ${scenes} scèneknoppen` : cues || lamps ? tx`${lamps} lampen, ${cues} cues` : tx("Deze show is nog leeg. Open een bestand of haal je show van de pc.");
+  $("play").disabled = !cues && !scenes;
 }
 
 /** Een andere show terwijl het licht aan staat: dan verspringt het toneel. */

@@ -8,6 +8,11 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Scèneknoppen**: grote knoppen op een tablet of in de Android-app waarmee
+  iemand zonder lichtkennis scènes aan en uit zet, bijvoorbeeld op een school.
+  Het licht loopt rustig in en uit. Met **Eén tegelijk** vervangt een scène de
+  vorige, met **Samen** staan ze over elkaar heen. Kies de knoppen op de pc bij
+  Faders › Scèneknoppen; een tablet kan het recht **Alleen scènes** krijgen.
 - **OSC-apps lopen mee**: bedien Sterklicht met je eigen layout in TouchOSC, Open
   Stage Control of een andere OSC-app. Faders en knoppen in de app volgen de
   lichttafel, en tekstvakken tonen cues en namen. Uitleg staat in de handleiding

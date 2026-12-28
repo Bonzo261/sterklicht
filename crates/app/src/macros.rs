@@ -29,6 +29,9 @@ pub enum Fader {
     Grandmaster,
 }
 
+/// Eigenaar van faders die een scèneknop beweegt (macro's beginnen bij 1).
+pub const SCENE: u32 = 0;
+
 /// Een fader die onderweg is.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Fade {
@@ -129,12 +132,26 @@ impl Runner {
     /// Stopt één macro, of (zonder `id`) alle macro's.
     pub fn stop(&mut self, id: Option<u32>) {
         self.runs.retain(|r| id.is_some_and(|i| i != r.id));
-        self.fades.retain(|_, f| id.is_some_and(|i| i != f.owner));
+        self.fades.retain(|_, f| f.owner == SCENE || id.is_some_and(|i| i != f.owner));
+    }
+
+    /// Staat submaster `id` aan, of loopt hij daarheen?
+    pub fn heads_up(&self, id: u32, levels: &BTreeMap<u32, u16>) -> bool {
+        match self.fades.get(&Fader::Sub(id)) {
+            Some(f) => f.to > 0,
+            None => levels.get(&id).is_some_and(|l| *l > 0),
+        }
     }
 
     /// Moet [`spawn`] iets doen?
     pub fn busy(&self) -> bool {
         !self.runs.is_empty() || !self.fades.is_empty() || !self.errors.is_empty()
+    }
+
+    /// Ook de faders van scèneknoppen stoppen (bij een andere show).
+    pub fn reset(&mut self) {
+        self.runs.clear();
+        self.fades.clear();
     }
 
     /// De volgende stap die aan de beurt is, als die er is.
@@ -163,7 +180,7 @@ impl Runner {
                 wait: Some(r.at.saturating_duration_since(now).as_secs_f64().ceil() as u64),
             })
             .collect();
-        for f in self.fades.values() {
+        for f in self.fades.values().filter(|f| f.owner != SCENE) {
             if !out.iter().any(|r| r.id == f.owner) {
                 out.push(RunInfo { id: f.owner, step: 0, steps: 0, wait: None });
             }
@@ -197,7 +214,7 @@ pub fn spawn(show: ShowControl, screens: broadcast::Sender<String>) {
             let (mut changed, errors, status) = show.macro_tick(now);
             // Lopende faders niet vaker dan nodig naar de schermen sturen.
             masters |= changed.masters;
-            changed.masters = masters && (now - masters_at >= SCREENS || status.is_empty());
+            changed.masters = masters && (now - masters_at >= SCREENS || !show.fading());
             if changed.masters {
                 masters = false;
                 masters_at = now;

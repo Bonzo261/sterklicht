@@ -10,6 +10,7 @@
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/tablet.css">
 <link rel="stylesheet" href="/panel.css">
+<link rel="stylesheet" href="/scenes.css">
 </head>
 <body>
 <header class="top">
@@ -25,6 +26,7 @@
   <span class="seg pn-only" id="pn-modes"></span>
   <button class="pn-only" id="pn-tape">Tape</button>
   <button class="pn-only" id="pn-close">Sluiten</button>
+  <span class="seg sc-only" id="sc-mode"></span>
   <a class="full" id="fulllink" href="/?scherm=1" title="Volledige bediening (voor een groot scherm)">Volledig</a>
 </header>
 
@@ -120,6 +122,18 @@
 
   <!-- ======================== PANEEL ========================= -->
   <section class="page" id="p-panel" hidden></section>
+
+  <!-- ======================== SCÈNES ========================= -->
+  <section class="page" id="p-scenes" hidden>
+    <div class="sc-warn" id="sc-warn" role="status" hidden></div>
+    <button class="danger sc-light" id="sc-light" hidden>Er gaat nog niets naar de lampen. Tik om ze aan te sturen.</button>
+    <div class="sc-grid" id="sc-grid"></div>
+    <div class="sc-foot">
+      <button class="sc-off" id="sc-off">Alles uit</button>
+      <span class="pager" id="sc-pager" hidden><button id="sc-prev" aria-label="Vorige scènes">◀</button><span id="sc-range"></span><button id="sc-next" aria-label="Volgende scènes">▶</button></span>
+      <label class="sc-gm"><span>Felheid</span><input type="range" id="sc-gm" min="0" max="100" step="1" value="100"><b id="sc-gmval">100%</b></label>
+    </div>
+  </section>
 </main>
 
 <nav class="tabs" id="tabs">
@@ -127,6 +141,7 @@
   <button data-p="check">Stellen</button>
   <button data-p="cues">Cues</button>
   <button data-p="panel">Paneel</button>
+  <button data-p="scenes" hidden>Scènes</button>
 </nav>
 
 <div class="toast" id="toast" hidden></div>
@@ -135,5 +150,6 @@
 <script src="/js/lang.js"></script>
 <script src="/js/remote.js"></script>
 <script src="/js/panel.js"></script>
+<script src="/js/scenes.js"></script>
 </body>
 </html>
