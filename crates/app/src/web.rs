@@ -104,6 +104,8 @@ pub struct NetworkControl {
     pub settings: Arc<Mutex<Settings>>,
     pub settings_path: Option<PathBuf>,
     pub warnings: Arc<Mutex<Vec<String>>>,
+    /// Eén netwerkwijziging tegelijk, zie [`change_network`].
+    pub changing: Arc<Mutex<()>>,
 }
 
 /// Gedeelde gegevens voor alle verbindingen.
@@ -264,8 +266,7 @@ impl AppState {
 
     /// Bouwt de uitgangen opnieuw met dezelfde instellingen.
     pub fn rebuild_outputs(&self) {
-        let (_, settings) = self.reserve_facts();
-        match apply_network(self, settings) {
+        match change_network(self, |now| now) {
             Ok(m) => {
                 let _ = self.tx.send(to_json(&m));
             }
@@ -1650,6 +1651,18 @@ fn check_universes(state: &AppState, count: u16) -> Result<(), String> {
 }
 
 fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, String> {
+    change_network(state, |_| new)
+}
+
+/// Past de netwerkinstellingen toe. `change` krijgt de instellingen van dat
+/// moment. Eén tegelijk: opent de telefoon de uitgangen opnieuw terwijl iemand
+/// nieuwe nodes kiest, dan mogen de oude nodes niet terugkomen.
+fn change_network(
+    state: &AppState,
+    change: impl FnOnce(NetworkSettings) -> NetworkSettings,
+) -> Result<ServerMsg, String> {
+    let _one = state.net.changing.lock().unwrap_or_else(|e| e.into_inner());
+    let new = change(state.settings().network);
     state.show.set_universes(new.universes);
     let mut plan = network::plan(&new, &network::list_interfaces());
     let priority = state.reserve_settings().sacn_priority();
@@ -1680,7 +1693,7 @@ fn apply_network(state: &AppState, new: NetworkSettings) -> Result<ServerMsg, St
 
 /// De uitgangen opnieuw openen met dezelfde instellingen.
 pub(crate) fn reopen_network(state: &AppState) {
-    if let Ok(m) = apply_network(state, state.settings().network) {
+    if let Ok(m) = change_network(state, |now| now) {
         let _ = state.tx.send(to_json(&m));
     }
 }
@@ -1725,17 +1738,12 @@ fn osnet_set(
     fixed: Option<crate::osnet::Fixed>,
 ) -> Result<(), String> {
     let (old, new) = crate::osnet::apply(mac, fixed)?;
-    let mut settings = state
-        .net
-        .settings
-        .lock()
-        .map_err(|_| tr("interne fout", "internal error"))?
-        .network
-        .clone();
-    if settings.interface.is_some_and(|ip| old.contains(&ip)) {
-        settings.interface = new;
-    }
-    apply_network(state, settings)?;
+    change_network(state, |mut now| {
+        if now.interface.is_some_and(|ip| old.contains(&ip)) {
+            now.interface = new;
+        }
+        now
+    })?;
     Ok(())
 }
 
@@ -1752,7 +1760,7 @@ pub fn watch_interface(state: AppState, mut present: bool) {
             .is_none_or(|ip| network::list_interfaces().iter().any(|i| i.ip == ip));
         if now && !present {
             log::info!("De gekozen netwerkkaart is er weer");
-            if let Ok(m) = apply_network(&state, settings) {
+            if let Ok(m) = change_network(&state, |now| now) {
                 let _ = state.tx.send(to_json(&m));
             }
         }
@@ -2641,6 +2649,7 @@ mod tests {
             settings: Arc::new(Mutex::new(Settings::default())),
             settings_path: path,
             warnings: Arc::new(Mutex::new(vec![])),
+            changing: Arc::default(),
         };
         AppState::new(
             Arc::new(RwLock::new(DmxState::new(2))),
@@ -2653,6 +2662,33 @@ mod tests {
 
     fn state() -> AppState {
         state_with_path(None)
+    }
+
+    /// De telefoon opent de uitgangen opnieuw terwijl iemand nodes kiest: de
+    /// nieuwe keuze blijft staan.
+    #[test]
+    fn opnieuw_openen_zet_geen_oude_nodes_terug() {
+        let s = state();
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reopening = {
+            let (s, stop) = (s.clone(), stop.clone());
+            std::thread::spawn(move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    reopen_network(&s);
+                }
+            })
+        };
+        let mut lost = 0;
+        for i in 0..200u8 {
+            let ip = std::net::Ipv4Addr::new(127, 0, 1, i);
+            let new = NetworkSettings { interface: Some(ip), ..Default::default() };
+            apply_network(&s, new).unwrap();
+            std::thread::sleep(std::time::Duration::from_micros(300));
+            lost += (s.settings().network.interface != Some(ip)) as u32;
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        reopening.join().unwrap();
+        assert_eq!(lost, 0);
     }
 
     #[tokio::test]

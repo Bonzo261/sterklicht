@@ -47,6 +47,8 @@ lichttafel; tot die tijd doet het niets.
 
 ### Opgelost
 
+- Wisselde het netwerk net terwijl je uitgangen instelde, dan konden de oude
+  instellingen terugkomen.
 - Tablet, scherm Toetsen: de regel "Selectie" bleef op de vorige selectie staan.
 - Beheer › Tijdcode en triggers: bij OSC stond soms "deze computer" in plaats van
   het IP-adres.

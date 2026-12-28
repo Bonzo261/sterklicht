@@ -334,6 +334,7 @@ pub async fn start(args: &Args) -> Result<Running, String> {
             warnings: Arc::new(std::sync::Mutex::new(
                 plan.warnings.into_iter().chain(show_warning).collect(),
             )),
+            changing: Default::default(),
         },
         surface_info.clone(),
         show_control.clone(),
