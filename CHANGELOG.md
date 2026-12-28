@@ -11,34 +11,53 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - **Schoolstand** in de Android-app: de tablet toont alleen de scèneknoppen en de
   rest zit achter een pincode. De lampen gaan vanzelf aan, en na een herstart
   komen dezelfde scènes terug. Het scherm dimt als niemand het gebruikt.
+
+## [0.10.0] - 2026-12-28
+
+Gebruik je al een OSC-apparaat? Keur het na het bijwerken één keer goed op de
+lichttafel; tot die tijd doet het niets.
+
+### Nieuw
+
+- **Tabblad Presets**: groepen, kleur, positie en beam naast elkaar in rasters
+  met vaste plekken. Tik op een lege plek om op te slaan, sleep tegels naar een
+  andere plek en zie op de tegel de kleur, de positie op het toneel of de vorm
+  van de bundel. Ook voor intensiteit en macro's, en op een tweede scherm.
+- **Paneel op de tablet**: grote faders, draaiwielen en toetsen die het hele
+  scherm vullen, met de standen Faders, Programmeren en Samen. Plak er **tape**
+  op en schrijf met je vinger je eigen namen bij de faders; de tape wordt
+  bewaard in je show. Een tablet die alleen mag afspelen krijgt de faders ook.
 - **Scèneknoppen**: grote knoppen op een tablet of in de Android-app waarmee
   iemand zonder lichtkennis scènes aan en uit zet, bijvoorbeeld op een school.
   Het licht loopt rustig in en uit. Met **Eén tegelijk** vervangt een scène de
   vorige, met **Samen** staan ze over elkaar heen. Kies de knoppen op de pc bij
   Faders › Scèneknoppen; een tablet kan het recht **Alleen scènes** krijgen.
-- **OSC-apps lopen mee**: bedien Sterklicht met je eigen layout in TouchOSC, Open
-  Stage Control of een andere OSC-app. Faders en knoppen in de app volgen de
-  lichttafel, en tekstvakken tonen cues en namen. Uitleg staat in de handleiding
-  bij OSC-apps op een tablet.
-- **OSC koppelen met een code**: een nieuw OSC-apparaat keur je eerst goed op de
-  lichttafel, net als een tablet. Gebruikte je OSC al, dan moet je dat apparaat
-  na het bijwerken één keer goedkeuren.
-- **Paneel op de tablet**: grote faders, draaiwielen en toetsen die het hele
-  scherm vullen, met de standen Faders, Programmeren en Samen. Plak er **tape**
-  op en schrijf met je vinger je eigen namen bij de faders; de tape wordt
-  bewaard in je show. Een tablet die alleen mag afspelen krijgt de faders ook.
-- **Tabblad Presets**: groepen, kleur, positie en beam naast elkaar in rasters
-  met vaste plekken. Tik op een lege plek om op te slaan, sleep tegels naar een
-  andere plek en zie op de tegel de kleur, de positie op het toneel of de vorm
-  van de bundel. Ook voor intensiteit en macro's, en op een tweede scherm.
-- **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
-  in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
-  van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
-  wifi in de mini-pc, dan werkt een wifi-stick.
 - **Android-app** (proefversie): een show afspelen vanaf je telefoon, zonder pc.
   Open een showbestand of haal de show van de pc met dezelfde koppeling als een
   tablet, kies je Art-Net-nodes en speel af met het scherm Cues. Afspelen loopt
   door als je naar een andere app gaat. Je vindt de app bij de downloads.
+- **OSC-apps lopen mee**: bedien Sterklicht met je eigen layout in TouchOSC, Open
+  Stage Control of een andere OSC-app. Faders en knoppen in de app volgen de
+  lichttafel, en tekstvakken tonen cues en namen. Uitleg staat in de handleiding
+  bij OSC-apps op een tablet, en op de site staat een layout voor TouchOSC.
+- **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
+  in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
+  van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
+  wifi in de mini-pc, dan werkt een wifi-stick.
+
+### Veranderd
+
+- **OSC koppelen met een code**: een nieuw OSC-apparaat keur je eerst goed op de
+  lichttafel, net als een tablet. Een programma op de lichttafel zelf hoeft dat
+  niet.
+
+### Opgelost
+
+- Wisselde het netwerk net terwijl je uitgangen instelde, dan konden de oude
+  instellingen terugkomen.
+- Tablet, scherm Toetsen: de regel "Selectie" bleef op de vorige selectie staan.
+- Beheer › Tijdcode en triggers: bij OSC stond soms "deze computer" in plaats van
+  het IP-adres.
 
 ## [0.9.0] - 2026-12-25
 
@@ -403,7 +422,8 @@ De eerste uitgave. Alles hieronder zit erin.
 - Licentie GPL-3.0-or-later, een nieuwe README en een handleiding in `docs/`.
   (#22)
 
-[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.9.0...main
+[Nog niet uitgebracht]: https://github.com/Bonzo261/sterklicht/compare/v0.10.0...main
+[0.10.0]: https://github.com/Bonzo261/sterklicht/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Bonzo261/sterklicht/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Bonzo261/sterklicht/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/Bonzo261/sterklicht/compare/v0.7.1...v0.7.2
