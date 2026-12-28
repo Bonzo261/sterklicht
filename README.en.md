@@ -23,8 +23,7 @@ Art-Net or sACN, or directly through a USB-DMX adapter. It works like a large
 lighting desk (command line, programmer, cue list with tracking), but without
 a thick manual: the **?** button shows you on every screen what a button does.
 
-The program speaks Dutch and English. English is included **from version 0.9.0**;
-older versions are in Dutch only. You choose the language on the welcome screen
+The program speaks Dutch and English. You choose the language on the welcome screen
 or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 
 ## What it can do
@@ -40,6 +39,7 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 **Programming**
 - Command line (`1 thru 4 @ 70`), keypad, tiles or a list with colour codes, and an encoder bar.
 - Groups and presets as tiles; presets by reference: change a preset and all cues that use it change too.
+- **Presets** tab: groups, colour, position and beam in grids with fixed places.
 - Colour wheel, Lee gel colours, pan/tilt pad.
 - LED strips and LED bars with a separate colour for each pixel, and effects that run across them.
 - Effects: waves (sine, sawtooth, …) and step chases, in cues and on submasters, also in time with the music.
@@ -60,7 +60,8 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 - Elation MIDIcon: faders, buttons, pads and wheels with a standard layout; you can give each control its own function.
 - Elgato Stream Deck without the Elgato software: pages with GO, masters, groups and presets; the buttons show live what is happening.
 - Other MIDI devices: learn buttons and faders for GO, masters, effects and smoke.
-- Tablet or phone as a remote control (paired with a code), at `http://sterklicht.local:8080`.
+- Tablet or phone as a remote control (paired with a code), at `http://sterklicht.local:8080`, also with a full-screen panel with faders and virtual tape, or with large scene buttons for people without lighting knowledge.
+- Your own layout in an OSC app such as TouchOSC or Open Stage Control, with faders and buttons that follow along.
 - Android app (trial version) that plays a show from your phone, without a PC.
 
 **Safe**

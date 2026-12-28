@@ -22,7 +22,7 @@ en stuurt DMX via Art-Net of sACN naar je nodes, of rechtstreeks via een
 USB-DMX-adapter. Het werkt zoals een grote lichttafel (commandoregel,
 programmer, cuelijst met tracking), maar zonder dikke handleiding: met de
 **?**-knop zie je op elk scherm wat een knop doet. Het programma is er in het
-Nederlands en, vanaf versie 0.9.0, ook in het Engels.
+Nederlands en het Engels.
 
 ## Wat het kan
 
@@ -37,6 +37,7 @@ Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 **Programmeren**
 - Commandoregel (`1 thru 4 @ 70`), keypad, tegels of lijst met kleurcode, en een encoderbalk.
 - Groepen en presets als tegels; presets by reference: pas je een preset aan, dan veranderen alle cues mee.
+- Tabblad **Presets**: groepen, kleur, positie en beam in rasters met vaste plekken.
 - Kleurenwiel, Lee-filterkleuren, pan/tilt-vlak.
 - Ledstrips en ledbars met een eigen kleur per pixel, en effecten die eroverheen lopen.
 - Effecten: golven (sinus, zaagtand, …) en stappen-chases, in cues en op submasters, ook op de maat van de muziek.
@@ -57,7 +58,8 @@ Nederlands en, vanaf versie 0.9.0, ook in het Engels.
 - Elation MIDIcon: faders, knoppen, pads en wielen met een standaardindeling; elk element een eigen functie te geven.
 - Elgato Stream Deck zonder de Elgato-software: pagina's met GO, masters, groepen en presets; de knoppen tonen live wat er gebeurt.
 - Andere MIDI-apparaten: knoppen en faders leren voor GO, masters, effecten en rook.
-- Tablet of telefoon als afstandsbediening (koppelen met een code), via `http://sterklicht.local:8080`.
+- Tablet of telefoon als afstandsbediening (koppelen met een code), via `http://sterklicht.local:8080`, ook met een schermvullend paneel met faders en virtuele tape, of met grote scèneknoppen voor wie geen lichtkennis heeft.
+- Je eigen layout in een OSC-app zoals TouchOSC of Open Stage Control, met faders en knoppen die meelopen.
 - Android-app (proefversie) die een show afspeelt vanaf je telefoon, zonder pc.
 
 **Veilig**
