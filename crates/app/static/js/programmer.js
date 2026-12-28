@@ -91,7 +91,10 @@ function valueOf(n, attr, pixel) {
 // --- Tegels ----------------------------------------------------------------
 function tileColor(n) {
   const o = S.output[n]; if (!o) return null;
-  if (S.pixels[n]) return meanColor(S.pixels[n]);
+  return S.pixels[n] ? meanColor(S.pixels[n]) : colorOf(n, o);
+}
+/** Kleur van lamp `n` met deze waarden. */
+function colorOf(n, o) {
   const c = (a) => (o[a] || 0) / FULL;
   const has = (a) => o[a] !== undefined;
   if (!COLOR_MIX.some(has)) return wheelColor(n, o);

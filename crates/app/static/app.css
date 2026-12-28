@@ -1054,3 +1054,36 @@ table.mactable td.act button { min-width: 44px; padding: 0; margin-left: 4px; }
 .planreport { max-height: 40vh; overflow: auto; }
 .planreport ul { margin: 6px 0; padding-left: 20px; }
 .planreport .bad { color: var(--bad, #ff8a80); }
+
+/* --- Tabblad Presets: vier rasters met vaste plekken --- */
+#page-presets { flex-direction: column; }
+.prpanes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.prpane { padding: 10px 12px; gap: 8px; }
+.prpane .cardhead { flex-wrap: nowrap; gap: 6px; }
+.prpick { min-height: 40px; font-size: 19px; font-weight: 700; border-color: transparent; background-color: transparent; padding-left: 4px; min-width: 0; }
+.prturn { min-height: 40px; min-width: 44px; padding: 0; font-size: 12px; }
+.prrange { white-space: nowrap; }
+.prgrid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(7, minmax(60px, 1fr)); gap: 7px; overflow: auto; padding: 2px; }
+.prtile { min-height: 0; min-width: 0; padding: 5px 8px; overflow: hidden; }
+.prtile.on { box-shadow: 0 0 0 1px var(--yellow); }
+.prtile.dim { opacity: .45; }
+.prcap { display: flex; align-items: baseline; gap: 5px; min-width: 0; width: 100%; }
+.prtile.pic .prcap { position: relative; margin-top: auto; }
+.prtile.pic .pname { font-size: 13px; -webkit-line-clamp: 1; word-break: break-all; }
+.prtile .pname { min-width: 0; overflow-wrap: anywhere; }
+.prtile.pic .pid { font-size: 11px; }
+.prcol { position: absolute; left: 0; right: 0; top: 0; bottom: 27px; }
+.pric { position: absolute; left: 0; right: 0; top: 3px; margin: 0 auto; width: 100%; height: calc(100% - 31px); object-fit: contain; }
+.pric circle { fill: #fff; }
+.pric .prstage { fill: #ffffff0f; stroke: #6b717a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.prlvl { position: absolute; left: 0; right: 0; top: 0; bottom: 27px; display: grid; place-items: center; font-size: 18px; font-weight: 700; }
+.prempty { background: transparent; border: 1px dashed #33373e; color: #565c66; align-items: center; justify-content: center; }
+.prempty .plus { font-size: 22px; line-height: 1; }
+.prtile.from, .prtile.over { outline: 2px dashed var(--yellow); outline-offset: -3px; }
+#page-presets.moving .prgrid { touch-action: none; }
+#page-presets.moving .prtile { cursor: grab; touch-action: none; }
+.prbar { flex: none; }
+.prmodes { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .prpanes { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(520px, 1fr); overflow: auto; }
+}

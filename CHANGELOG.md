@@ -8,6 +8,10 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Tabblad Presets**: groepen, kleur, positie en beam naast elkaar in rasters
+  met vaste plekken. Tik op een lege plek om op te slaan, sleep tegels naar een
+  andere plek en zie op de tegel de kleur, de positie op het toneel of de vorm
+  van de bundel. Ook voor intensiteit en macro's, en op een tweede scherm.
 - **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
   in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
   van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
