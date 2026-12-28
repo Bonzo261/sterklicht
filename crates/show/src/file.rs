@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::cue::{CueList, CueNumber};
 use crate::fixture::builtin_types;
 use crate::master::Submasters;
-use crate::palette::Palettes;
+use crate::palette::{Palettes, PresetKind};
 use crate::patch::Patch;
 
 /// Herkenning van een Sterklicht-show.
@@ -27,12 +27,13 @@ pub const VERSION: u32 = 1;
 pub struct Screen {
     pub id: u32,
     pub name: String,
-    /// Tabbladen in volgorde: "play", "prog", "stage", "faders", "patch", "chan", "out".
+    /// Tabbladen in volgorde: "play", "prog", "presets", "stage", "faders", "patch",
+    /// "chan", "out".
     pub tabs: Vec<String>,
 }
 
 /// Bekende tabbladen.
-pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out", "stage"];
+pub const TABS: &[&str] = &["play", "prog", "faders", "patch", "chan", "out", "stage", "presets"];
 
 /// Tabbladen van vóór het Toneel: oudere shows kenden alleen deze. Wat een
 /// show nog niet kende, komt er bij het openen bij (zie [`Show::add_new_tabs`]).
@@ -56,9 +57,13 @@ pub fn default_screens() -> Vec<Screen> {
         s(
             1,
             tr("Afspelen", "Playback"),
-            &["play", "prog", "stage", "faders", "patch", "chan", "out"],
+            &["play", "prog", "presets", "stage", "faders", "patch", "chan", "out"],
         ),
-        s(2, tr("Programmeren", "Programming"), &["prog", "stage", "patch", "chan", "out"]),
+        s(
+            2,
+            tr("Programmeren", "Programming"),
+            &["prog", "presets", "stage", "patch", "chan", "out"],
+        ),
         s(3, "Faders", &["faders", "chan", "out"]),
     ]
 }
@@ -73,6 +78,9 @@ pub struct Show {
     pub patch: Patch,
     #[serde(default)]
     pub palettes: Palettes,
+    /// Vaste plekken van groepen, presets en macro's op het tabblad Presets.
+    #[serde(default, skip_serializing_if = "crate::pools::Places::is_empty")]
+    pub places: crate::pools::Places,
     #[serde(default)]
     pub cues: CueList,
     #[serde(default)]
@@ -112,6 +120,7 @@ impl Default for Show {
             name: tr("Nieuwe show", "New show").into(),
             patch: Patch { types: builtin_types(), fixtures: Vec::new() },
             palettes: Palettes::default(),
+            places: Default::default(),
             cues: CueList::default(),
             submasters: Submasters::default(),
             screens: default_screens(),
@@ -141,6 +150,7 @@ impl Show {
             ));
         }
         show.add_new_tabs();
+        show.tidy_places();
         show.refresh_default_names();
         Ok(show)
     }
@@ -165,6 +175,29 @@ impl Show {
             own(&mut s.name, "Afspelen", "Playback");
             own(&mut s.name, "Programmeren", "Programming");
         }
+    }
+
+    /// Iets nieuws op een gekozen plek in zijn raster zetten.
+    pub fn set_place(&mut self, pool: crate::pools::Pool, place: Option<u32>, id: u32) {
+        if let Some(place) = place {
+            self.places.put(pool, place, id);
+        }
+    }
+
+    /// De rasters gelijk maken aan de groepen, presets en macro's die er zijn.
+    pub fn tidy_places(&mut self) {
+        use crate::pools::Pool;
+        let groups: Vec<u32> = self.palettes.groups.iter().map(|g| g.id).collect();
+        self.places.tidy(Pool::Group, &groups);
+        for kind in
+            [PresetKind::Intensity, PresetKind::Color, PresetKind::Position, PresetKind::Beam]
+        {
+            let of_kind = self.palettes.presets.iter().filter(|p| p.kind == kind);
+            let ids: Vec<u32> = of_kind.map(|p| p.id).collect();
+            self.places.tidy(kind.into(), &ids);
+        }
+        let macros: Vec<u32> = self.macros.list.iter().map(|m| m.id).collect();
+        self.places.tidy(Pool::Macro, &macros);
     }
 
     /// Nieuwe tabbladen (zoals Toneel) ook tonen in een show die van vóór dat
@@ -330,15 +363,15 @@ mod tests {
         let mut v: serde_json::Value = serde_json::from_str(&old.to_json()).unwrap();
         v.as_object_mut().unwrap().remove("known_tabs");
         let show = Show::from_json(&v.to_string()).unwrap();
-        assert_eq!(show.screens[0].tabs, ["play", "prog", "stage", "faders"]);
-        assert_eq!(show.screens[1].tabs, ["prog", "stage", "patch"]);
+        assert_eq!(show.screens[0].tabs, ["play", "prog", "presets", "stage", "faders"]);
+        assert_eq!(show.screens[1].tabs, ["prog", "presets", "stage", "patch"]);
         assert_eq!(show.screens[2].tabs, ["faders"]);
 
         // Zelf uitgezet na het bijwerken: blijft uit.
         let mut s = show.clone();
         s.screens[0].tabs.retain(|t| t != "stage");
         let again = Show::from_json(&s.to_json()).unwrap();
-        assert_eq!(again.screens[0].tabs, ["play", "prog", "faders"]);
+        assert_eq!(again.screens[0].tabs, ["play", "prog", "presets", "faders"]);
     }
 
     #[test]

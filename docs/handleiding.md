@@ -593,6 +593,24 @@ ook een palet met **Lee-filterkleuren**.
   passen. De laatste tegel (**+**) slaat de selectie op als groep, of de
   waarden van de selectie als preset. Lang drukken of rechts klikken =
   verwijderen.
+- **Tabblad Presets**: vier rasters naast elkaar, standaard Groepen, Kleur,
+  Positie en Beam. Met de keuzelijst boven een raster zet je er iets anders
+  neer, zoals Intensiteit of Macro's; elk scherm onthoudt zijn eigen keuze.
+  - Tik op een groep en dan op presets om ze toe te passen. Een gele rand =
+    staat nu aan. Een vage tegel heeft niets voor de gekozen lampen.
+  - Elke tegel heeft een vaste plek: verwijder je er een, dan blijft die plek
+    leeg. Tik op een lege plek (**+**) om daar op te slaan. Per bladzijde zijn er
+    21 plekken; met ◀ en ▶ blader je.
+  - Kleurtegels tonen de kleuren van de lampen, positietegels het toneel van
+    boven met een stip waar elke lamp de vloer raakt (zaal onder), en beamtegels
+    de vorm van de bundel. Bij veel lampen zie je er een paar.
+  - **Verplaatsen**: sleep een tegel, of tik erop en dan op de nieuwe plek. Staat
+    daar al iets, dan wisselen ze. Tik weer op Verplaatsen (of Esc) als je klaar
+    bent. Het nummer van een preset verandert niet, dus cues, panelen en de
+    commandoregel blijven kloppen.
+  - **Bijwerken**, **Naam** en **Verwijderen**: tik op de knop en dan op de tegel.
+  - Zet het tabblad ook op een tweede scherm bij Beheer › Schermen, of open het
+    op een tablet via **Volledig**.
 - **Presets** worden by reference bewaard: cues onthouden welke preset ze
   gebruiken. Pas je de preset later aan, dan veranderen al die cues mee.
 - **Armaturen** zie je als **tegels** of als **lijst**. De lijst toont per lamp
