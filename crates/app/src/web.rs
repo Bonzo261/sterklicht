@@ -38,6 +38,8 @@ const PAIR_HTML: &str = include_str!("../static/koppelen.html");
 const TABLET_HTML: &str = include_str!("../static/tablet.html");
 pub(crate) const PHONE_HTML: &str = include_str!("../static/telefoon.html");
 const WORDMARK: &[u8] = include_bytes!("../static/wordmark-dark.png");
+/// Permanent Marker, voor getypte tekst op de tape van het paneel (Apache 2.0).
+const MARKER_FONT: &[u8] = include_bytes!("../static/fonts/permanent-marker.woff2");
 const ICON: &[u8] = include_bytes!("../static/icon-dark.png");
 
 /// Overige bestanden van de bedienpagina: pad, type en inhoud.
@@ -83,6 +85,8 @@ const FILES: &[(&str, &str, &str)] = &[
     ("/js/library.js", "text/javascript; charset=utf-8", include_str!("../static/js/library.js")),
     ("/js/tablet.js", "text/javascript; charset=utf-8", include_str!("../static/js/tablet.js")),
     ("/js/remote.js", "text/javascript; charset=utf-8", include_str!("../static/js/remote.js")),
+    ("/js/panel.js", "text/javascript; charset=utf-8", include_str!("../static/js/panel.js")),
+    ("/panel.css", "text/css; charset=utf-8", include_str!("../static/panel.css")),
     ("/tablet.css", "text/css; charset=utf-8", include_str!("../static/tablet.css")),
 ];
 
@@ -830,6 +834,10 @@ pub fn router(state: AppState) -> Router {
         .route("/tablet", get(|| async { Html(TABLET_HTML) }))
         .route("/logo.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], WORDMARK) }))
         .route("/icon.png", get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON) }))
+        .route(
+            "/fonts/permanent-marker.woff2",
+            get(|| async { ([(header::CONTENT_TYPE, "font/woff2")], MARKER_FONT) }),
+        )
         .route("/ws", get(ws_handler))
         .route("/show.json", get(download_show))
         .route("/bibliotheek.json", get(library_index))
