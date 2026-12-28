@@ -590,6 +590,24 @@ also a palette of **gel colours (Lee)**.
   Intensity, Colour, Position and Beam. Tap a tile to apply it. The last tile
   (**+**) saves the selection as a group, or the values of the selection as a
   preset. Long press or right-click = delete.
+- **Presets tab**: four grids side by side, by default Groups, Colour, Position
+  and Beam. With the list above a grid you put something else there, such as
+  Intensity or Macros; each screen remembers its own choice.
+  - Tap a group and then presets to apply them. A yellow border = active now. A
+    faint tile has nothing for the selected fixtures.
+  - Every tile has a fixed place: if you delete one, that place stays empty. Tap
+    an empty place (**+**) to store there. Each page has 21 places; use ◀ and ▶ to
+    turn pages.
+  - Colour tiles show the colours of the fixtures, position tiles show the stage
+    from above with a dot where each fixture hits the floor (house at the bottom),
+    and beam tiles show the shape of the beam. With many fixtures you see a few.
+  - **Move**: drag a tile, or tap it and then the new place. If something is
+    already there, they swap. Tap Move again (or Esc) when you are done. The number
+    of a preset does not change, so cues, control surfaces and the command line
+    stay correct.
+  - **Update**, **Name** and **Delete**: tap the button and then the tile.
+  - You can also put the tab on a second screen under Settings › Screens, or open
+    it on a tablet via **Full**.
 - **Presets** are stored by reference: cues remember which preset they use. If you
   change the preset later, all those cues change too.
 - **Fixtures** are shown as **tiles** or as a **list**. The list shows for each

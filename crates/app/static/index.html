@@ -21,6 +21,7 @@
   <nav class="tabs" id="tabs" aria-label="Schermen">
     <button type="button" data-tab="play">Afspelen</button>
     <button type="button" data-tab="prog">Programmeren</button>
+    <button type="button" data-tab="presets">Presets</button>
     <button type="button" data-tab="stage">Toneel</button>
     <button type="button" data-tab="faders">Faders</button>
     <button type="button" data-tab="patch">Patch</button>
@@ -140,6 +141,22 @@
     </div>
     <button type="button" id="pl-reset">Alles naar beginstand</button>
     <p class="muted small" id="pl-prog"></p>
+  </div>
+</section>
+
+<!-- ======================= PRESETS ======================== -->
+<section class="page" id="page-presets">
+  <div class="prpanes" id="prpanes"></div>
+  <div class="card recbar prbar">
+    <span id="prinfo" aria-live="polite"></span>
+    <span class="spacer"></span>
+    <div class="prmodes" id="prmodes">
+      <button type="button" data-do="update" title="Een groep of preset bijwerken met wat je nu hebt gekozen">Bijwerken</button>
+      <button type="button" data-do="move" title="Tegels een andere plek geven; op een bezette plek wisselen ze">Verplaatsen</button>
+      <button type="button" data-do="name" title="Een groep, preset of macro een andere naam geven">Naam</button>
+      <button type="button" data-do="delete" class="danger" title="Een groep, preset of macro verwijderen">Verwijderen</button>
+    </div>
+    <button type="button" class="primary" id="prrecord" title="Wat in de programmer staat opnemen als nieuwe cue">Cue opnemen</button>
   </div>
 </section>
 
@@ -1213,6 +1230,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/admin.js"></script>
 <script src="/js/reserve.js"></script>
 <script src="/js/macros.js"></script>
+<script src="/js/presets.js"></script>
 <script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>
 <script src="/js/midicon.js"></script>

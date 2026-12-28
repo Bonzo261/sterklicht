@@ -549,3 +549,12 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 5. Kies bij **Programmeren** een groep en rol aan een draaiwiel: de lampen volgen zonder haperen.
 6. Draai de tablet een kwartslag en probeer het ook op een telefoon.
 7. Zet de tablet op **Alleen afspelen**: Paneel toont alleen de faders, zonder Tape.
+
+## Tabblad Presets
+
+1. Open een show van vóór dit tabblad: **Presets** staat naast Programmeren en je groepen en presets staan erin.
+2. Tik op een groep, een kleur en een positie: de lampen gaan mee en de tegels krijgen een gele rand.
+3. Sla iets op een lege plek op, sleep het met **Verplaatsen** ergens anders heen en open de show opnieuw: het staat er nog.
+4. Verwijder een preset: de andere blijven op hun plek. **Oops** zet hem terug.
+5. Doe hetzelfde op een touchscherm en op een tablet via **Volledig**, ook het slepen.
+6. Kijk of de stippen op de positietegels ongeveer kloppen met waar je moving heads echt schijnen.

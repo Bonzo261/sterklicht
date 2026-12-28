@@ -28,8 +28,8 @@ use sterklicht_show::values::has_pixels;
 use sterklicht_show::{
     file::{Screen, TABS},
     media, mvr, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
-    MacroStep, PatchedFixture, Playback, PlaybackStatus, PresetKind, Programmer, Range, RecordMode,
-    Show, Value, Values, FULL,
+    MacroStep, PatchedFixture, Playback, PlaybackStatus, Pool, PresetKind, Programmer, Range,
+    RecordMode, Show, Value, Values, FULL,
 };
 
 /// Alles wat bij de lopende show hoort.
@@ -181,6 +181,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         StoreGroup { .. } => (tr("groep opslaan", "store group"), None),
         DeleteGroup { .. } => (tr("groep verwijderen", "delete group"), None),
         StorePreset { .. } => (tr("preset opslaan", "store preset"), None),
+        PoolMove { .. } => (tr("verplaatsen in raster", "move in grid"), None),
+        PoolRename { .. } => (tr("naam wijzigen", "rename"), None),
         ApplyPreset { .. } => (tr("preset toepassen", "apply preset"), None),
         DeletePreset { .. } => (tr("preset verwijderen", "delete preset"), None),
         Record { .. } => (tr("cue opnemen", "record cue"), None),
@@ -980,6 +982,9 @@ pub enum ShowCmd {
     StoreGroup {
         id: Option<u32>,
         name: String,
+        /// Plek in het raster op Presets, als hij nieuw is.
+        #[serde(default)]
+        place: Option<u32>,
     },
     SelectGroup {
         id: u32,
@@ -992,6 +997,20 @@ pub enum ShowCmd {
         name: String,
         kind: PresetKind,
         merge: bool,
+        #[serde(default)]
+        place: Option<u32>,
+    },
+    /// Verplaatsen in een raster op Presets; op een bezette plek wisselen ze.
+    PoolMove {
+        pool: Pool,
+        from: u32,
+        to: u32,
+    },
+    /// Groep, preset of macro een andere naam geven.
+    PoolRename {
+        pool: Pool,
+        id: u32,
+        name: String,
     },
     ApplyPreset {
         id: u32,
@@ -1261,6 +1280,8 @@ pub enum ShowCmd {
         #[serde(default)]
         name: String,
         steps: Vec<MacroStep>,
+        #[serde(default)]
+        place: Option<u32>,
     },
     MacroDelete {
         id: u32,
@@ -1356,7 +1377,8 @@ fn number(s: &str) -> Result<CueNumber, String> {
 }
 
 impl ShowControl {
-    pub fn new(show: Show, path: Option<PathBuf>, universes: u16) -> Self {
+    pub fn new(mut show: Show, path: Option<PathBuf>, universes: u16) -> Self {
+        show.tidy_places();
         let needed = show.patch.highest_universe().min(UNIVERSE_LIMIT);
         Self {
             duty: Arc::default(),
@@ -1618,6 +1640,7 @@ impl ShowControl {
             }
         };
         if changed.show {
+            core.show.tidy_places();
             self.fit_universes(&core.show);
             core.rev += 1;
             let current = core.show.active_cue;
@@ -2196,9 +2219,10 @@ impl ShowControl {
                 programmer.home(show);
                 PROG
             }
-            ShowCmd::StoreGroup { id, name } => {
+            ShowCmd::StoreGroup { id, name, place } => {
                 let id = id.unwrap_or_else(|| show.palettes.next_group_id());
                 show.palettes.store_group(id, name, programmer.selection.clone())?;
+                show.set_place(Pool::Group, place, id);
                 *message = Some(tr!("Groep {id} opgeslagen" => "Group {id} stored"));
                 SHOW
             }
@@ -2215,12 +2239,36 @@ impl ShowControl {
                 show.palettes.groups.retain(|g| g.id != id);
                 SHOW
             }
-            ShowCmd::StorePreset { id, name, kind, merge } => {
+            ShowCmd::StorePreset { id, name, kind, merge, place } => {
                 let id = id.unwrap_or_else(|| show.palettes.next_preset_id());
                 let levels = programmer.levels_for(show, kind);
                 show.palettes.store_preset(id, name, kind, levels, merge)?;
+                show.set_place(kind.into(), place, id);
                 *message =
                     Some(tr!("{}-preset {id} opgeslagen" => "{} preset {id} stored", kind.label()));
+                SHOW
+            }
+            ShowCmd::PoolMove { pool, from, to } => {
+                show.tidy_places();
+                show.places.shift(pool, from, to)?;
+                SHOW
+            }
+            ShowCmd::PoolRename { pool, id, name } => {
+                let name = name.trim().to_string();
+                if name.is_empty() {
+                    return Err(tr("vul een naam in", "enter a name").into());
+                }
+                let p = &mut show.palettes;
+                let found = match pool {
+                    Pool::Group => {
+                        p.groups.iter_mut().find(|g| g.id == id).map(|g| g.name = name).is_some()
+                    }
+                    Pool::Macro => show.macros.rename(id, &name),
+                    _ => p.presets.iter_mut().find(|p| p.id == id).map(|p| p.name = name).is_some(),
+                };
+                if !found {
+                    return Err(tr("dit bestaat niet meer", "this no longer exists").into());
+                }
                 SHOW
             }
             ShowCmd::ApplyPreset { id } => {
@@ -2836,8 +2884,9 @@ impl ShowControl {
                 *message = Some(tr("Alle effecten gestopt", "All effects stopped").into());
                 PROG
             }
-            ShowCmd::MacroStore { id, name, steps } => {
+            ShowCmd::MacroStore { id, name, steps, place } => {
                 let id = show.macros.store(id, &name, steps)?;
+                show.set_place(Pool::Macro, place, id);
                 *message = Some(tr!("Macro {id} opgeslagen" => "Macro {id} saved"));
                 SHOW
             }
@@ -3295,6 +3344,20 @@ pub struct PresetInfo {
     pub fixtures: Vec<u32>,
     /// Kleur om op de knop te tonen (alleen bij kleurpresets), als "#rrggbb".
     pub swatch: Option<String>,
+    /// Waarden van hooguit [`SAMPLE`] lampen, voor het tekeningetje op de tegel.
+    pub sample: BTreeMap<u32, BTreeMap<Attribute, u16>>,
+}
+
+/// Zoveel lampen per preset gaan mee voor het tekeningetje.
+const SAMPLE: usize = 8;
+
+/// Een paar lampen, gelijk verdeeld over de preset, zonder losse pixels.
+fn sample(values: &Levels) -> BTreeMap<u32, BTreeMap<Attribute, u16>> {
+    let step = values.len().div_ceil(SAMPLE).max(1);
+    let whole = |m: &BTreeMap<Attribute, u16>| {
+        m.iter().filter(|(a, _)| *a.base() == **a).map(|(a, v)| (a.clone(), *v)).collect()
+    };
+    values.iter().step_by(step).map(|(f, m)| (*f, whole(m))).collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3304,6 +3367,8 @@ pub struct ShowData {
     pub fixtures: Vec<FixtureInfo>,
     pub groups: Vec<sterklicht_show::FixtureGroup>,
     pub presets: Vec<PresetInfo>,
+    /// Vaste plekken in de rasters op Presets.
+    pub places: sterklicht_show::Places,
     pub cues: Vec<CueInfo>,
     pub submasters: Vec<SubInfo>,
     pub tapes: sterklicht_show::Tapes,
@@ -3423,6 +3488,7 @@ pub fn show_data(show: &Show) -> ShowData {
             kind: p.kind,
             fixtures: p.values.keys().copied().collect(),
             swatch: if p.kind == PresetKind::Color { swatch(&p.values) } else { None },
+            sample: sample(&p.values),
         })
         .collect();
     let cues = show
@@ -3453,6 +3519,7 @@ pub fn show_data(show: &Show) -> ShowData {
         fixtures,
         groups: show.palettes.groups.clone(),
         presets,
+        places: show.places.clone(),
         cues,
         tapes: show.tapes.clone(),
         submasters: show
@@ -4292,6 +4359,26 @@ mod tests {
         let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_796_565_909);
         assert_eq!(timestamp(t), "2026-12-06_14-05-09");
         assert_eq!(timestamp(std::time::UNIX_EPOCH), "1970-01-01_00-00-00");
+    }
+
+    #[test]
+    fn plekken_in_de_rasters() {
+        let c = macro_show();
+        let at = |n| c.lock().show.places.at(Pool::Group, n);
+        c.apply(cmd(r#"{"op":"select","fixtures":[1,2]}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"store_group","name":"Zaal","place":13}"#)).unwrap();
+        assert_eq!((at(1), at(2), at(13)), (Some(1), None, Some(2)));
+        c.apply(cmd(r#"{"op":"pool_move","pool":"group","from":13,"to":4}"#)).unwrap();
+        assert_eq!((at(13), at(4)), (None, Some(2)));
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        assert_eq!((at(13), at(4)), (Some(2), None));
+        c.apply(cmd(r#"{"op":"pool_rename","pool":"group","id":2,"name":" Balkon "}"#)).unwrap();
+        assert_eq!(c.lock().show.palettes.group(2).unwrap().name, "Balkon");
+        assert!(c.apply(cmd(r#"{"op":"pool_rename","pool":"beam","id":2,"name":"x"}"#)).is_err());
+        c.apply(cmd(r#"{"op":"delete_group","id":1}"#)).unwrap();
+        assert_eq!((at(1), at(13)), (None, Some(2)));
+        let text = c.lock().show.to_json();
+        assert_eq!(Show::from_json(&text).unwrap().places, c.lock().show.places);
     }
 
     #[test]

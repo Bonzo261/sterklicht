@@ -18,6 +18,7 @@ function captureView() {
     tab: currentTab,
     attr: JSON.parse(JSON.stringify(attrPrefs)),
     pool: poolTab,
+    panes: panes().map((p) => ({ ...p })),
     fixView,
     kp: { ...kpPrefs },
     stage: st.mode,
@@ -32,6 +33,7 @@ function applyView(v) {
   applyScreen();
   if (s.attr) { Object.assign(attrPrefs, s.attr); saveAttrPrefs(); renderAttrs(); renderEnc(); }
   if (s.pool) { poolTab = s.pool; localStorage.setItem("sterklicht-pool", poolTab); renderGroups(); }
+  if (s.panes) { setPanes(s.panes); savePanes(); renderPresets(); }
   if (s.fixView) setFixView(s.fixView);
   if (s.stage) setStageMode(s.stage);
   if (s.stage3d !== undefined) set3d(s.stage3d);
