@@ -39,6 +39,7 @@ function connect() {
   };
   R.ws.onclose = () => {
     $("dot").classList.remove("ok");
+    if (window.SC_READY) sceneLink(false);
     // Ingetrokken? Dan terug naar Koppelen.
     fetch("/tablet", { cache: "no-store" }).then((r) => {
       if (r.redirected && /\/koppelen/.test(r.url)) location.replace("/koppelen?terug=" + encodeURIComponent(location.pathname));
@@ -50,7 +51,7 @@ function connect() {
 
 const HANDLERS = {
   you: (m) => applyAccess(m.access || "full"),
-  showdata: (m) => { R.show = m; renderGroups(); renderFixtures(); renderCues(); renderMacros(); },
+  showdata: (m) => { R.show = m; renderTabs(); if (R.page) showPage(R.page); renderGroups(); renderFixtures(); renderCues(); renderMacros(); },
   macros: (m) => { R.macros = m.running; updateMacros(); },
   programmer: (m) => {
     R.prog = m;
@@ -149,39 +150,59 @@ function applyAccess(a) {
   const full = a === "full";
   document.body.classList.toggle("access-play", a === "play");
   document.body.classList.toggle("access-view", a === "view");
-  // Alleen afspelen: Cues en de faders van het paneel. Meekijken: alleen Cues.
-  for (const b of $("tabs").children) b.hidden = !full && b.dataset.p !== "cues" && b.dataset.p !== "panel";
-  $("tabs").hidden = a === "view";
+  renderTabs();
   $("fulllink").hidden = !full;
   const badge = $("accessbadge");
-  badge.hidden = full;
+  badge.hidden = full || a === "scenes";
   badge.textContent = a === "play" ? tx("Alleen afspelen") : a === "view" ? tx("Meekijken") : "";
   if (!full) showPage(R.page);
 }
 
+/** De schermen die dit toestel mag zien; het eerste is de terugval. */
+function pages() {
+  const scenes = R.show && R.show.scenes.buttons.length ? ["scenes"] : [];
+  if (R.phone) return ["cues", ...scenes];
+  if (R.access === "scenes") return ["scenes"];
+  if (R.access === "view") return ["cues"];
+  // Alleen afspelen: Cues, de faders van het paneel en de scèneknoppen.
+  if (R.access === "play") return ["cues", "panel", ...scenes];
+  return ["keys", "check", "cues", "panel", ...scenes];
+}
+function renderTabs() {
+  const ok = pages();
+  for (const b of $("tabs").children) b.hidden = !ok.includes(b.dataset.p);
+  $("tabs").hidden = ok.length < 2;
+}
+
 // ---------------- Telefoon-app ----------------
-// Zonder pc: alleen Cues, en de show en het licht regel je op /telefoon.
+// Zonder pc: alleen Cues en Scènes, en de show en het licht regel je op /telefoon.
 function applyPhone(m) {
+  const first = !R.phone;
   R.phone = true;
   document.body.classList.add("phone");
   $("fulllink").href = "/telefoon";
   $("fulllink").textContent = "‹ " + tx("Show en licht");
   $("fulllink").removeAttribute("title");
-  $("q-light").hidden = m.sending;
-  showPage("cues");
+  $("q-light").hidden = $("sc-light").hidden = m.sending;
+  renderTabs();
+  // Heeft de show scèneknoppen, dan is dat het scherm waar je voor komt.
+  if (first) showPage(pages().at(-1));
 }
-$("q-light").onclick = () => { buzz(); send({ type: "phone_light", on: true }); };
+$("q-light").onclick = $("sc-light").onclick = () => { buzz(); send({ type: "phone_light", on: true }); };
 
 // ---------------- Tabbladen ----------------
 function showPage(p) {
-  if (R.phone || R.access === "view" || (R.access !== "full" && p !== "panel")) p = "cues";
+  // Vóór de show er is, is nog niet bekend of er scèneknoppen zijn.
+  if (!pages().includes(p) && (R.show || p !== "scenes")) p = pages()[0];
   if (R.page && R.page !== "panel") R.before = R.page;
   R.page = p;
   document.body.classList.toggle("panel", p === "panel");
+  document.body.classList.toggle("scenes", p === "scenes");
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.p === p);
   for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== "p-" + p;
   localStorage.setItem("sterklicht-tabletpagina", p);
   if (p === "panel" && window.PN_READY) renderPanel();
+  if (p === "scenes" && window.SC_READY) renderScenes();
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) showPage(b.dataset.p); };
 

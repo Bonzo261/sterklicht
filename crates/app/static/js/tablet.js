@@ -18,7 +18,7 @@ function fmtAdded(t) {
   return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
-const ACCESS = [["full", tx("Alles")], ["play", tx("Alleen afspelen")], ["view", tx("Meekijken")]];
+const ACCESS = [["full", tx("Alles")], ["play", tx("Alleen afspelen")], ["scenes", tx("Alleen scènes")], ["view", tx("Meekijken")]];
 
 /** Keuzelijst met de rechten van een tablet. */
 function accessSelect(d) {

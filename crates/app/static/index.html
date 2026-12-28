@@ -474,6 +474,7 @@
       <h2>Submasters</h2>
       <span class="muted small uitleg">Een submaster onthoudt armaturen met hun waarden; met de fader zet je ze erbij.</span>
       <span class="spacer"></span>
+      <button type="button" id="sub-scenes" title="Knoppen voor een tablet: met één tik een submaster rustig aan of uit">Scèneknoppen…</button>
       <button type="button" id="sub-group" title="Een fader die een groep dimt, bovenop alles">Nieuwe groepsmaster…</button>
       <button type="button" id="sub-list" title="Een fader met een eigen cuelijst, met GO en Back">Nieuwe cuelijst-fader…</button>
       <button type="button" id="sub-store" class="primary">Programmer opslaan op submaster…</button>
@@ -1118,6 +1119,28 @@ sudo udevadm control --reload-rules</pre>
   </div>
 </dialog>
 
+<dialog id="scenedlg" aria-labelledby="scd-title">
+  <div class="fb">
+    <h2 id="scd-title">Scèneknoppen</h2>
+    <p class="muted small">Kies welke submasters een knop krijgen op het scherm Scènes van een tablet of de Android-app. Eén tik laat het licht rustig inlopen, nog een tik weer uit. De volgorde hier is de volgorde op het scherm.</p>
+    <label class="field">Het scherm begint met
+      <select id="scd-single"><option value="1">Eén tegelijk: een nieuwe scène vervangt de vorige</option><option value="">Samen: scènes blijven over elkaar heen aan</option></select>
+    </label>
+    <div class="tablewrap">
+      <table class="mactable">
+        <thead><tr><th>Knop</th><th>Submaster</th><th>Kleur</th><th>In en uit</th><th title="Gaat niet uit als je een andere scène kiest, bijvoorbeeld zaallicht">Altijd los</th><th></th></tr></thead>
+        <tbody id="scd-rows"></tbody>
+      </table>
+    </div>
+    <p id="scd-err" class="warn" role="alert"></p>
+    <div class="actions wrap">
+      <span class="spacer"></span>
+      <button type="button" id="scd-cancel">Annuleren</button>
+      <button type="button" id="scd-save" class="primary">Opslaan</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="welcome" aria-labelledby="wl-title">
   <div class="wl">
     <img class="wllogo" src="/logo.png" alt="Sterklicht">
@@ -1242,6 +1265,7 @@ sudo udevadm control --reload-rules</pre>
 <script src="/js/admin.js"></script>
 <script src="/js/reserve.js"></script>
 <script src="/js/macros.js"></script>
+<script src="/js/scenesetup.js"></script>
 <script src="/js/presets.js"></script>
 <script src="/js/rdm.js"></script>
 <script src="/js/deck.js"></script>

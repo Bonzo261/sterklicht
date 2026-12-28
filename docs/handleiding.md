@@ -1060,6 +1060,20 @@ In de speelbalk staat onder een cuelijst-fader **GO** met de cue die speelt.
 Op de BCF2000 (stand Masters) is de bovenste knop boven zo'n fader zijn GO, en
 op de Stream Deck kun je **GO cuelijst-fader** op een knop leggen.
 
+**Scèneknoppen.** Voor wie het licht bedient zonder faders, zoals een leerkracht
+met een tablet, maak je van submasters grote knoppen. Druk op
+**Scèneknoppen…** en vink aan welke submasters een knop krijgen. Per knop kies je:
+
+- de **kleur** van de knop op het scherm (die verandert niets aan het licht);
+- **In en uit**: in hoeveel seconden het licht in- en uitloopt;
+- **Altijd los**: deze knop gaat niet uit als je een andere scène kiest.
+  Handig voor zaallicht.
+
+Met de pijltjes zet je de knoppen op volgorde. Bovenaan kies je of het scherm
+begint met **Eén tegelijk** of **Samen**. Een cuelijst-fader mag ook een knop
+zijn: aanzetten start zijn eerste cue. Een groepsmaster kan geen knop zijn.
+Hoe je de knoppen gebruikt, staat bij [Tablet of telefoon](#tablet-of-telefoon).
+
 ### Uitvoer
 
 Wat er nu echt naar buiten gaat, per DMX-kanaal, als percentage of 0–255: alles
@@ -1391,6 +1405,14 @@ staand (met **Volledig** rechtsboven kom je bij de gewone bediening):
     weg, **Uitvegen** alles en **Lostrekken** de hele tape. De tape wordt bewaard
     in de show en is op elke tablet te zien. Hij hoort bij de plek van de fader:
     zet je iets anders op die fader, dan blijft de tape zitten.
+- **Scènes** (alleen als de show [scèneknoppen](#faders) heeft): grote knoppen om
+  scènes aan en uit te zetten. Eén tik is aan, nog een tik is uit; het licht
+  loopt rustig in en uit.
+  - **Eén tegelijk**: kies je een andere scène, dan loopt de vorige uit terwijl de
+    nieuwe inloopt. Een lamp die in beide zit, blijft aan en verandert van kleur.
+  - **Samen**: scènes blijven over elkaar heen aan tot je ze uitzet. Delen ze een
+    lamp, dan telt de hoogste felheid en de kleur van de laatst gekozen scène.
+  - **Alles uit** laat alle scènes uitlopen. **Felheid** is de grandmaster.
 
 Een tablet moet je eerst **koppelen**. Opent hij het adres voor het eerst, dan
 vraagt hij om een naam en toont hij een code van vier cijfers. Op de
@@ -1408,6 +1430,7 @@ Sterklicht afsluiten en de tablet-toegang aan- of uitzetten.
 - **Alleen afspelen**: de faders van het Paneel en het scherm Cues, met GO, Back, Pause, naar een
   cue springen, macro's, de rookstoot en de rook-noodstop. Handig voor een
   inspeciënt of een tweede operator;
+- **Alleen scènes**: alleen het scherm Scènes, zonder tabbladen of andere knoppen;
 - **Meekijken**: alleen zien welke cue loopt en wat de volgende is.
 
 Een beperkte tablet krijgt ook de volledige bediening niet (het adres van de
@@ -1453,7 +1476,9 @@ hangen. Vindt de app er een niet, vul dan het IP-adres in. **Het hele netwerk**
 1. Sluit Sterklicht op de pc af. Sturen ze allebei, dan gaan de lampen flikkeren.
 2. Druk op **Lampen aansturen**. Pas dan stuurt de telefoon iets naar je nodes.
 3. Druk op **Afspelen**. Je krijgt het scherm Cues, met **GO**, **Back** en
-   **Pause**.
+   **Pause**. Heeft je show [scèneknoppen](#faders), dan opent het scherm
+   Scènes; onderaan wissel je naar Cues. **Alles uit** laat hier ook de cue
+   uitlopen die nog aan staat.
 
 Het licht loopt door als je naar een andere app gaat of het scherm uitzet. In de
 meldingen van Android staat zolang **Sterklicht draait**; met **Stoppen** sluit

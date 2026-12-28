@@ -88,6 +88,9 @@ pub struct Show {
     /// Virtuele tape onder de faders op de tablet.
     #[serde(default, skip_serializing_if = "crate::tape::Tapes::is_empty")]
     pub tapes: crate::tape::Tapes,
+    /// Knoppen die een submaster met één tik in- en uit laten lopen.
+    #[serde(default, skip_serializing_if = "crate::scene::Scenes::is_default")]
+    pub scenes: crate::scene::Scenes,
     /// Indeling van de schermen (welke tabbladen op welk scherm).
     #[serde(default = "default_screens")]
     pub screens: Vec<Screen>,
@@ -127,6 +130,7 @@ impl Default for Show {
             cues: CueList::default(),
             submasters: Submasters::default(),
             tapes: Default::default(),
+            scenes: Default::default(),
             screens: default_screens(),
             known_tabs: all_tabs(),
             stage: Default::default(),

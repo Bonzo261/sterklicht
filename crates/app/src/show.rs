@@ -23,6 +23,7 @@ use sterklicht_show::master::{
     apply_fader, apply_group_masters, apply_master, apply_submasters, scale_direct,
 };
 use sterklicht_show::render::{combine, render};
+use sterklicht_show::scene::apply_scenes;
 use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::values::has_pixels;
 use sterklicht_show::{
@@ -64,6 +65,8 @@ pub struct Core {
     pub sub_speed: BTreeMap<u32, f64>,
     /// Afspelen van de cuelijst-faders.
     pub sub_play: BTreeMap<u32, ListPlayback>,
+    /// Stand van de scèneknoppen.
+    scenes: SceneState,
     /// De eigen tijdcodeklok.
     pub clock: crate::timecode::Clock,
     /// De maat van de muziek.
@@ -202,6 +205,7 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         SubCueEdit { .. } => (tr("cue van fader wijzigen", "edit cue on fader"), None),
         TapeStore { .. } => (tr("tape plakken", "stick tape"), None),
         TapeRemove { .. } => (tr("tape lostrekken", "pull off tape"), None),
+        ScenesStore { .. } => (tr("scèneknoppen wijzigen", "edit scene buttons"), None),
         Screens { .. } => (tr("schermindeling", "screen layout"), None),
         EffectStart { .. } => (tr("effect starten", "start effect"), None),
         EffectEdit { effect } => {
@@ -414,6 +418,41 @@ impl Effects {
     }
 }
 
+/// Hoe de scèneknoppen er nu voor staan.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SceneState {
+    /// Eén tegelijk, of samen.
+    single: bool,
+    /// Submasters op volgorde van aanzetten; de laatste bepaalt de kleur.
+    order: Vec<u32>,
+}
+
+impl SceneState {
+    /// De beginstand die bij deze show hoort.
+    fn follow(&mut self, show: &Show) {
+        *self = SceneState { single: show.scenes.single, order: Vec::new() };
+    }
+
+    fn on_top(&mut self, sub: u32) {
+        self.order.retain(|s| *s != sub);
+        self.order.push(sub);
+    }
+
+    /// Plek in de volgorde; wie er niet in staat, ligt onderop.
+    fn rank(&self, sub: u32) -> Option<usize> {
+        self.order.iter().position(|s| *s == sub)
+    }
+}
+
+/// Welke scènes aan staan, voor de knoppen.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SceneInfo {
+    pub single: bool,
+    /// Submasters die aan staan of inlopen.
+    pub on: Vec<u32>,
+}
+
 /// De stand van het afspelen en de bediening, zonder de show zelf: alles wat
 /// een reservecomputer nodig heeft om op dit punt verder te gaan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -433,6 +472,7 @@ pub struct Live {
     fx_speed: f64,
     sub_speed: BTreeMap<u32, f64>,
     sub_play: BTreeMap<u32, ListPlayback>,
+    scenes: SceneState,
     clock: crate::timecode::Clock,
     beat: Option<BeatClock>,
     macros: Runner,
@@ -511,6 +551,7 @@ impl Core {
             fx_speed: 1.0,
             sub_speed: BTreeMap::new(),
             sub_play: BTreeMap::new(),
+            scenes: SceneState::default(),
             clock: Default::default(),
             beat: BeatClock::new(Instant::now()),
             macros: Runner::default(),
@@ -518,6 +559,7 @@ impl Core {
             fx_cache: Default::default(),
             last: None,
         };
+        core.scenes.follow(&core.show);
         if let Some(n) = core.show.active_cue {
             let Core { show, playback, .. } = &mut core;
             if playback.goto(show, 0, Instant::now(), n, true).is_ok() {
@@ -544,6 +586,7 @@ impl Core {
             fx_speed: self.fx_speed,
             sub_speed: self.sub_speed.clone(),
             sub_play: self.sub_play.clone(),
+            scenes: self.scenes.clone(),
             clock: self.clock.snapshot(now),
             beat: Some(self.beat.snapshot(now)),
             macros: self.macros.clone(),
@@ -566,6 +609,7 @@ impl Core {
         self.fx_speed = live.fx_speed;
         self.sub_speed = live.sub_speed;
         self.sub_play = live.sub_play;
+        self.scenes = live.scenes;
         self.clock = live.clock;
         if let Some(b) = live.beat {
             self.beat.adopt(b);
@@ -597,6 +641,7 @@ impl Core {
             sub_play,
             beat,
             fx_cache,
+            scenes,
             ..
         } = self;
         let fx_speed = *fx_speed;
@@ -620,9 +665,14 @@ impl Core {
         apply_submasters(
             &mut pb,
             &show.submasters,
-            &|id| sub_levels.get(&id).copied().unwrap_or(0),
+            // Scènes komen hieronder, in de volgorde waarin ze zijn aangezet.
+            &|id| match show.scenes.get(id) {
+                Some(_) => 0,
+                None => sub_levels.get(&id).copied().unwrap_or(0),
+            },
             &show.palettes,
         );
+        let mut layers = Vec::new();
         // Cuelijst-faders: hun eigen cue, met de fader als sterkte.
         let mut list_fx: BTreeMap<u32, Vec<Effect>> = BTreeMap::new();
         for s in &show.submasters.list {
@@ -634,11 +684,27 @@ impl Core {
                 continue;
             }
             let content = lp.levels(list, &show.palettes, now);
-            apply_fader(&mut pb, content, level);
+            if show.scenes.get(s.id).is_some() {
+                layers.push((scenes.rank(s.id), content, level));
+            } else {
+                apply_fader(&mut pb, content, level);
+            }
             if let Some(i) = lp.current() {
                 list_fx.insert(s.id, list.tracked_effects(i));
             }
         }
+        for b in &show.scenes.buttons {
+            let level = sub_levels.get(&b.sub).copied().unwrap_or(0);
+            let Some(s) = show.submasters.get(b.sub).filter(|s| s.cues.is_none()) else { continue };
+            if level > 0 {
+                layers.push((scenes.rank(s.id), show.palettes.resolve_all(&s.values), level));
+            }
+        }
+        layers.sort_by_key(|l| l.0);
+        apply_scenes(
+            &mut pb,
+            layers.into_iter().map(|(_, content, level)| (content, level)).collect(),
+        );
         // Effecten op submasters: de fader is de sterkte.
         let mut wanted = Vec::new();
         let mut scales = BTreeMap::new();
@@ -696,6 +762,14 @@ impl Core {
         }
     }
 
+    fn scene_info(&self) -> SceneInfo {
+        let ids = self.show.scenes.buttons.iter().map(|b| b.sub);
+        SceneInfo {
+            single: self.scenes.single,
+            on: ids.filter(|id| self.macros.heads_up(*id, &self.sub_levels)).collect(),
+        }
+    }
+
     pub fn masters(&self) -> Masters {
         let mut subs: BTreeMap<u32, u16> =
             self.sub_levels.iter().filter(|(_, v)| **v > 0).map(|(k, v)| (*k, *v)).collect();
@@ -708,6 +782,7 @@ impl Core {
             subs,
             fx_speed: self.fx_speed,
             sub_speed: self.sub_speed.clone(),
+            scenes: self.scene_info(),
         }
     }
 }
@@ -1096,6 +1171,20 @@ pub enum ShowCmd {
     TapeRemove {
         from: u32,
     },
+    /// Bewaart welke submasters een scèneknop zijn, op volgorde.
+    ScenesStore {
+        scenes: sterklicht_show::Scenes,
+    },
+    /// Tik op een scèneknop: aan, of uit als hij al aan stond.
+    SceneTap {
+        sub: u32,
+    },
+    /// Eén tegelijk (`true`) of samen.
+    SceneMode {
+        single: bool,
+    },
+    /// Alle scènes laten uitlopen.
+    ScenesOff,
     /// Maakt een lege cuelijst-fader.
     SubList {
         id: Option<u32>,
@@ -1652,6 +1741,11 @@ impl ShowControl {
         Ok(changed)
     }
 
+    /// Loopt er een fader van een macro of scène?
+    pub fn fading(&self) -> bool {
+        !self.lock().macros.fades.is_empty()
+    }
+
     /// Macro's bijwerken: stappen die aan de beurt zijn en lopende faders.
     /// Geeft wat er veranderde, stappen die niet lukten en wat er nog loopt.
     pub fn macro_tick(&self, now: Instant) -> (Changed, Vec<String>, Vec<macros::RunInfo>) {
@@ -1804,6 +1898,7 @@ impl ShowControl {
             fx_speed,
             sub_speed,
             sub_play,
+            scenes,
             clock,
             beat,
             macros,
@@ -1818,23 +1913,27 @@ impl ShowControl {
             ShowCmd::Undo | ShowCmd::Redo => NONE,
             ShowCmd::NewShow => {
                 self.backup(show, "voor-nieuwe-show");
+                close_scenes(show, sub_levels, sub_play);
                 *show = Show::default();
                 clock.stop_at_start();
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
-                macros.stop(None);
+                macros.reset();
+                scenes.follow(show);
                 SHOW
             }
             ShowCmd::OpenShow { text } => {
                 let new = Show::from_json(&text)?;
                 self.backup(show, "voor-openen");
+                close_scenes(show, sub_levels, sub_play);
                 *show = new;
                 clock.stop_at_start();
                 programmer.clear();
                 effects.stop_all();
                 *playback = Playback::default();
-                macros.stop(None);
+                macros.reset();
+                scenes.follow(show);
                 if let Some(n) = show.active_cue {
                     let _ = playback.goto(show, *rev + 1, now, n, true);
                 }
@@ -2542,6 +2641,7 @@ impl ShowControl {
                 SHOW
             }
             ShowCmd::DeleteSub { id } => {
+                show.scenes.remove(id);
                 show.submasters.remove(id);
                 sub_levels.remove(&id);
                 sub_play.remove(&id);
@@ -2567,6 +2667,66 @@ impl ShowControl {
             ShowCmd::TapeRemove { from } => {
                 show.tapes.remove(from)?;
                 SHOW
+            }
+            ShowCmd::ScenesStore { scenes: new } => {
+                let new = new.checked(&show.submasters)?;
+                let mode_changed = new.single != show.scenes.single;
+                // Een knop die verdwijnt, laat zijn licht niet achter.
+                for b in show.scenes.buttons.iter().filter(|b| new.get(b.sub).is_none()) {
+                    macros.fades.remove(&Fader::Sub(b.sub));
+                    sub_levels.remove(&b.sub);
+                    sub_play.remove(&b.sub);
+                }
+                show.scenes = new;
+                if mode_changed {
+                    scenes.single = show.scenes.single;
+                }
+                SHOW
+            }
+            ShowCmd::SceneTap { sub } => {
+                let Some(button) = show.scenes.get(sub) else {
+                    return Err(
+                        tr!("scèneknop {sub} bestaat niet" => "scene button {sub} does not exist"),
+                    );
+                };
+                let on = macros.heads_up(sub, sub_levels);
+                let mut fade_to = |id: u32, to: u16| {
+                    let from = sub_levels.get(&id).copied().unwrap_or(0);
+                    let fade =
+                        Fade { owner: macros::SCENE, from, to, start: now, seconds: button.fade };
+                    macros.fades.insert(Fader::Sub(id), fade);
+                };
+                if on {
+                    fade_to(sub, 0);
+                    return Ok(MASTERS);
+                }
+                // De vorige loopt uit in de tijd van de nieuwe: dan sluiten ze op elkaar aan.
+                if scenes.single && !button.free {
+                    for b in show.scenes.buttons.iter().filter(|b| !b.free && b.sub != sub) {
+                        if sub_levels.get(&b.sub).copied().unwrap_or(0) > 0 {
+                            fade_to(b.sub, 0);
+                        }
+                    }
+                }
+                fade_to(sub, FULL);
+                scenes.on_top(sub);
+                MASTERS
+            }
+            ShowCmd::SceneMode { single } => {
+                scenes.single = single;
+                MASTERS
+            }
+            ShowCmd::ScenesOff => {
+                for b in &show.scenes.buttons {
+                    let from = sub_levels.get(&b.sub).copied().unwrap_or(0);
+                    macros.fades.remove(&Fader::Sub(b.sub));
+                    if from > 0 {
+                        let fade =
+                            Fade { owner: macros::SCENE, from, to: 0, start: now, seconds: b.fade };
+                        macros.fades.insert(Fader::Sub(b.sub), fade);
+                    }
+                }
+                MASTERS
             }
             ShowCmd::SubList { id, name } => {
                 let id = id.unwrap_or_else(|| {
@@ -2636,6 +2796,7 @@ impl ShowControl {
                 // Staat de fader dicht, dan gaat hij open: anders zie je niets.
                 if sub_levels.get(&id).copied().unwrap_or(0) == 0 {
                     sub_levels.insert(id, FULL);
+                    scenes.on_top(id);
                 }
                 Changed { masters: true, ..PLAY }
             }
@@ -2650,6 +2811,7 @@ impl ShowControl {
                 sub_play.entry(id).or_default().goto(list, &show.palettes, now, n)?;
                 if sub_levels.get(&id).copied().unwrap_or(0) == 0 {
                     sub_levels.insert(id, FULL);
+                    scenes.on_top(id);
                 }
                 Changed { masters: true, ..PLAY }
             }
@@ -2663,6 +2825,9 @@ impl ShowControl {
                 macros.fades.remove(&Fader::Sub(id));
                 let was = sub_levels.get(&id).copied().unwrap_or(0);
                 sub_levels.insert(id, level);
+                if was == 0 && level > 0 && show.scenes.get(id).is_some() {
+                    scenes.on_top(id);
+                }
                 // Cuelijst-fader: omhoog vanaf 0 start de eerste cue, dicht = los.
                 if let Some(list) = &sub.cues {
                     let lp = sub_play.entry(id).or_default();
@@ -3040,6 +3205,18 @@ impl ShowControl {
 pub type PixelColors = BTreeMap<u32, Vec<String>>;
 
 /// Laat een fader in `seconds` naar `percent` lopen.
+/// De scènes van een show die dichtgaat, horen niet bij de volgende.
+fn close_scenes(
+    show: &Show,
+    levels: &mut BTreeMap<u32, u16>,
+    play: &mut BTreeMap<u32, ListPlayback>,
+) {
+    for b in &show.scenes.buttons {
+        levels.remove(&b.sub);
+        play.remove(&b.sub);
+    }
+}
+
 fn start_fade(
     core: &mut Core,
     owner: u32,
@@ -3215,6 +3392,7 @@ pub struct Masters {
     pub fx_speed: f64,
     /// Snelheid van de effecten per submaster (alleen als die niet 1 is).
     pub sub_speed: BTreeMap<u32, f64>,
+    pub scenes: SceneInfo,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3372,6 +3550,7 @@ pub struct ShowData {
     pub cues: Vec<CueInfo>,
     pub submasters: Vec<SubInfo>,
     pub tapes: sterklicht_show::Tapes,
+    pub scenes: sterklicht_show::Scenes,
     pub screens: Vec<Screen>,
     pub stage: sterklicht_show::Stage,
     pub mib: sterklicht_show::MoveInBlack,
@@ -3522,6 +3701,7 @@ pub fn show_data(show: &Show) -> ShowData {
         places: show.places.clone(),
         cues,
         tapes: show.tapes.clone(),
+        scenes: show.scenes.clone(),
         submasters: show
             .submasters
             .list
@@ -4435,6 +4615,81 @@ mod tests {
         assert_eq!((status.len(), status[0].wait), (1, None));
         assert!(c.macro_tick(at(t, 4.0)).2.is_empty());
         assert_eq!(c.lock().sub_level(1), FULL);
+    }
+
+    #[test]
+    fn scenes_een_tegelijk_en_samen() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        for (id, attr) in [(1, "red"), (2, "blue"), (3, "green")] {
+            c.apply(cmd(r#"{"op":"clear"}"#)).unwrap();
+            c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+            for a in ["red", "green", "blue"] {
+                let v = if a == attr { FULL } else { 0 };
+                c.apply(cmd(&format!(r#"{{"op":"set","attr":"{a}","value":{v}}}"#))).unwrap();
+            }
+            c.apply(cmd(&format!(
+                r#"{{"op":"store_sub","id":{id},"name":"S{id}","merge":false}}"#
+            )))
+            .unwrap();
+        }
+        c.apply(cmd(r#"{"op":"clear"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"scenes_store","scenes":{"buttons":[
+            {"sub":1},{"sub":2,"color":"blue"},{"sub":3,"free":true,"fade":0}],"single":true}}"#))
+            .unwrap();
+        let t = Instant::now() + Duration::from_secs(10);
+        let tap = |id: u32, s: f64| {
+            c.apply_at(cmd(&format!(r#"{{"op":"scene_tap","sub":{id}}}"#)), at(t, s)).unwrap();
+        };
+        let on = || c.lock().masters().scenes.on;
+        let look = |s: f64| {
+            c.macro_tick(at(t, s));
+            let l = c.lock().levels(at(t, s));
+            let l = &l[&1];
+            (l[&Attribute::Dimmer], l[&Attribute::Red], l[&Attribute::Green], l[&Attribute::Blue])
+        };
+        tap(1, 0.0);
+        assert_eq!(on(), [1], "de knop licht meteen op");
+        let (d, red, ..) = look(1.0);
+        assert_eq!((d.abs_diff(FULL / 2) < 2, red), (true, FULL), "halverwege, meteen rood");
+        assert_eq!(look(2.0), (FULL, FULL, 0, 0));
+        assert!(!c.fading() && c.macro_tick(at(t, 2.0)).2.is_empty(), "geen macro op de schermen");
+        // Een tegelijk: 2 neemt het over, zonder dip.
+        tap(2, 3.0);
+        assert_eq!(on(), [2]);
+        let (d, red, _, blue) = look(4.0);
+        assert!(d >= FULL - 2 && red.abs_diff(blue) < 3, "{d} {red} {blue}");
+        assert_eq!(look(5.0), (FULL, 0, 0, FULL));
+        assert_eq!(c.lock().sub_level(1), 0);
+        // Een losse knop laat de rest staan, en gaat niet uit bij een wissel.
+        tap(3, 6.0);
+        assert_eq!(look(6.1), (FULL, 0, FULL, 0));
+        tap(1, 7.0);
+        assert_eq!(on(), [1, 3]);
+        assert_eq!(look(9.0), (FULL, FULL, 0, 0), "de laatste bepaalt de kleur");
+        // Samen: alles blijft; de laatste uitzetten geeft de vorige terug.
+        c.apply(cmd(r#"{"op":"scene_mode","single":false}"#)).unwrap();
+        tap(2, 10.0);
+        look(12.0);
+        assert_eq!(on(), [1, 2, 3]);
+        tap(2, 13.0);
+        assert_eq!(look(15.0), (FULL, FULL, 0, 0));
+        // Halverwege omdraaien.
+        tap(2, 16.0);
+        look(17.0);
+        tap(2, 17.0);
+        assert_eq!(on(), [1, 3]);
+        // Alle macro's stoppen laat een scène doorlopen.
+        c.apply(cmd(r#"{"op":"macro_stop"}"#)).unwrap();
+        c.apply_at(cmd(r#"{"op":"scenes_off"}"#), at(t, 20.0)).unwrap();
+        assert!(on().is_empty());
+        assert_eq!(look(22.0).0, 0);
+        // Bewaard in de show; een verwijderde fader neemt zijn knop mee.
+        let again = Show::from_json(&c.lock().show.to_json()).unwrap();
+        assert_eq!(again.scenes.buttons.len(), 3);
+        c.apply(cmd(r#"{"op":"delete_sub","id":2}"#)).unwrap();
+        assert_eq!(c.data().scenes.buttons.len(), 2);
+        assert!(c.apply(cmd(r#"{"op":"scene_tap","sub":2}"#)).is_err());
     }
 
     #[test]

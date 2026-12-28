@@ -52,6 +52,8 @@ pub enum Access {
     /// Alleen afspelen: GO, Back, Pause, naar een cue, faders, grandmaster,
     /// blackout en de rook-noodstop.
     Play,
+    /// Alleen de scèneknoppen: aan, uit, wisselen en de felheid.
+    Scenes,
     /// Alleen meekijken.
     View,
 }

@@ -80,6 +80,7 @@ const SAME: &[&str] = &[
     "Sterklicht",
     "Sterklicht · Tablet",
     "Stream Deck",
+    "Submaster",
     "Submasters",
     "Tablet",
     "Thru",
