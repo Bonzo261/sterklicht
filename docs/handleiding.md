@@ -1273,6 +1273,9 @@ werkt gewoon: die 0 telt niet. Alleen `blackout` luistert ook naar de 0.
 
 ### OSC-apps op een tablet
 
+Een kant-en-klare layout voor TouchOSC staat op de site, bij
+[Koppelingen](https://bonzo261.github.io/sterklicht/koppelingen.html).
+
 Met een app als TouchOSC of Open Stage Control maak je je eigen bedienpaneel op
 een tablet. De faders en knoppen in de app lopen mee met Sterklicht, ook als
 iemand anders ze op de lichttafel of de BCF2000 verzet.

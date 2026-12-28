@@ -111,6 +111,7 @@ De website staat in `site/` en komt op GitHub Pages
   naam en modi leest `profielen.js` uit het bestand. Alleen profielen die met
   Sterklicht zijn gemaakt, want die van fabrikanten mogen we niet verspreiden.
   `cargo test` controleert of ze in te lezen zijn.
+- De layouts voor TouchOSC (`site/layouts/`) maakt `tools/touchosc.py`.
 - De versie en de downloadknoppen komen van GitHub en worden na elke release
   bijgewerkt.
 
