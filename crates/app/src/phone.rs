@@ -13,9 +13,9 @@
 use std::io::Read;
 use std::time::Duration;
 
-use axum::extract::{Query, State};
+use axum::extract::{Query, RawQuery, State};
 use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -39,6 +39,8 @@ pub struct PhoneSettings {
     pub pc: String,
     /// De sleutel die de pc bij het koppelen gaf.
     pub token: String,
+    /// De schoolstand: alleen de knoppen, de rest achter een pincode.
+    pub school: Option<crate::school::SchoolSettings>,
 }
 
 /// Voor het beginscherm.
@@ -48,12 +50,15 @@ pub struct PhoneInfo {
     pub sending: bool,
     /// Adres van de gekoppelde pc.
     pub pc: Option<String>,
+    /// De schoolstand, als die aan staat.
+    pub school: Option<crate::school::SchoolInfo>,
 }
 
 pub fn info(state: &AppState) -> PhoneInfo {
     let s = state.settings().phone;
     PhoneInfo {
         sending: state.reserve().gate().get() == Sending::All,
+        school: crate::school::info(state),
         pc: Some(s.pc).filter(|p| !p.is_empty() && !s.token.is_empty()),
     }
 }
@@ -72,10 +77,19 @@ pub fn set_light(state: &AppState, on: bool) -> Result<ServerMsg, String> {
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/telefoon", get(|| async { Html(web::PHONE_HTML) }))
+        .route("/telefoon", get(home))
         .route("/telefoon/zoeken", get(search))
         .route("/telefoon/koppelen", post(pair).get(pair_status))
         .route("/telefoon/ophalen", post(fetch))
+}
+
+/// Het beginscherm. In de schoolstand gaan de knoppen voor; met `?pincode`
+/// komt het scherm dat om de pincode vraagt.
+async fn home(State(state): State<AppState>, RawQuery(query): RawQuery) -> Response {
+    if crate::school::locked(&state) && query.as_deref() != Some("pincode") {
+        return Redirect::to("/tablet").into_response();
+    }
+    Html(web::PHONE_HTML).into_response()
 }
 
 /// Wat er misging, voor op het scherm.
@@ -110,6 +124,14 @@ async fn blocking<T: Send + 'static>(
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|_| Problem::Other(tr("interne fout", "internal error").into()))?
+}
+
+/// In de schoolstand mag dit pas na de pincode.
+fn open(state: &AppState) -> Result<(), Problem> {
+    if crate::school::locked(state) {
+        return Err(Problem::Other(crate::school::refused()));
+    }
+    Ok(())
 }
 
 async fn search() -> Result<Json<Vec<String>>, Problem> {
@@ -185,7 +207,11 @@ struct Asked {
     address: String,
 }
 
-async fn pair(Json(ask): Json<PairAsk>) -> Result<Json<Asked>, Problem> {
+async fn pair(
+    State(state): State<AppState>,
+    Json(ask): Json<PairAsk>,
+) -> Result<Json<Asked>, Problem> {
+    open(&state)?;
     let address = clean_address(&ask.address)?;
     blocking(move || {
         let body = serde_json::json!({ "name": ask.name }).to_string();
@@ -237,8 +263,11 @@ async fn pair_status(
         let token = r.header("set-cookie").and_then(pairing::token_from_cookie).map(str::to_string);
         let now: PairState = read_json(r)?;
         if let Some(token) = token.filter(|_| now.state == "approved") {
-            web::save_settings(&state, |s| s.phone = PhoneSettings { pc: address, token })
-                .map_err(Problem::Other)?;
+            web::save_settings(&state, |s| {
+                s.phone.pc = address;
+                s.phone.token = token;
+            })
+            .map_err(Problem::Other)?;
             let _ = state.sender().send(web::to_json(&ServerMsg::Phone(info(&state))));
         }
         Ok(Json(now))
@@ -253,6 +282,7 @@ struct Fetched {
 
 /// Haalt de show die nu open is op de pc, en opent hem hier.
 async fn fetch(State(state): State<AppState>) -> Result<Json<Fetched>, Problem> {
+    open(&state)?;
     blocking(move || {
         let link = state.settings().phone;
         if link.pc.is_empty() || link.token.is_empty() {

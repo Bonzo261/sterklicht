@@ -453,6 +453,15 @@ pub struct SceneInfo {
     pub on: Vec<u32>,
 }
 
+/// Wat een tablet op een school na een herstart weer moet laten zien.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneMemory {
+    pub single: bool,
+    /// Scènes die aan stonden, op volgorde van aanzetten.
+    pub on: Vec<u32>,
+    pub grandmaster: u16,
+}
+
 /// De stand van het afspelen en de bediening, zonder de show zelf: alles wat
 /// een reservecomputer nodig heeft om op dit punt verder te gaan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1418,6 +1427,8 @@ const NONE: Changed = Changed { show: false, programmer: false, playback: false,
 pub struct Duty {
     /// Loopt mee: bediening doet hier niets.
     passive: AtomicBool,
+    /// Schoolstand: alleen de scèneknoppen geven licht, de cuelijst speelt niet.
+    scenes_only: AtomicBool,
     /// Telt de uitgerekende frames: zo zie je dat de uitvoerlus nog leeft.
     frames: AtomicU64,
     /// Wanneer hier voor het laatst iets is bediend.
@@ -1538,6 +1549,45 @@ impl ShowControl {
 
     pub fn set_passive(&self, on: bool) {
         self.duty.passive.store(on, Ordering::SeqCst);
+    }
+
+    pub fn set_scenes_only(&self, on: bool) {
+        self.duty.scenes_only.store(on, Ordering::SeqCst);
+    }
+
+    /// Welke scènes nu aan staan.
+    pub fn scene_memory(&self) -> SceneMemory {
+        let core = self.lock();
+        let mut info = core.scene_info();
+        info.on.sort_by_key(|s| core.scenes.rank(*s));
+        SceneMemory { single: info.single, on: info.on, grandmaster: core.grandmaster }
+    }
+
+    /// Begint schoon, zonder cue of programmer, met alleen deze scènes aan.
+    /// Vanaf nu speelt de cuelijst niet mee.
+    pub fn start_scenes(&self, memory: &SceneMemory) -> Changed {
+        self.set_scenes_only(true);
+        let now = Instant::now();
+        let mut guard = self.lock();
+        let core = &mut *guard;
+        let mut show = core.show.clone();
+        show.active_cue = None;
+        let clean = Core::new(show).live(now);
+        core.set_live(clean);
+        core.cue_fx_for = None;
+        core.scenes.single = memory.single;
+        core.grandmaster = memory.grandmaster;
+        for id in &memory.on {
+            // Een knop die er niet meer is, blijft uit.
+            if core.show.scenes.get(*id).is_none() {
+                continue;
+            }
+            let on = ShowCmd::SubLevel { id: *id, level: FULL };
+            if let Err(e) = self.apply_core(core, on, now, None) {
+                log::warn!("Scène {id} niet aangezet: {e}");
+            }
+        }
+        SHOW
     }
 
     /// Aantal uitgerekende frames sinds het starten.
@@ -1679,6 +1729,19 @@ impl ShowControl {
 
     fn apply_at(&self, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         self.check_active()?;
+        // Ook een cue op tijdstip mag het licht op een school niet overnemen.
+        if self.duty.scenes_only.load(Ordering::SeqCst)
+            && matches!(
+                cmd,
+                ShowCmd::Go | ShowCmd::Back | ShowCmd::Goto { .. } | ShowCmd::GoTo { .. }
+            )
+        {
+            return Err(tr(
+                "In de schoolstand speelt de cuelijst niet mee.",
+                "The cue list does not play in school mode.",
+            )
+            .into());
+        }
         let mut guard = self.lock();
         let core = &mut *guard;
         let started = matches!(cmd, ShowCmd::MacroRun { .. });
@@ -4615,6 +4678,50 @@ mod tests {
         assert_eq!((status.len(), status[0].wait), (1, None));
         assert!(c.macro_tick(at(t, 4.0)).2.is_empty());
         assert_eq!(c.lock().sub_level(1), FULL);
+    }
+
+    #[test]
+    fn schoolstand_zet_scenes_terug() {
+        let c = control();
+        c.apply(cmd(r#"{"op":"patch_add","count":1,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#)).unwrap();
+        let vol = || c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        for id in [1, 2, 3] {
+            vol();
+            c.apply(cmd(&format!(
+                r#"{{"op":"store_sub","id":{id},"name":"S{id}","merge":false}}"#
+            )))
+            .unwrap();
+        }
+        vol();
+        c.apply(cmd(r#"{"op":"record","number":"1","mode":"track"}"#)).unwrap();
+        c.apply(cmd(
+            r#"{"op":"scenes_store","scenes":{"buttons":[{"sub":1},{"sub":2}],"single":true}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"sub_level","id":3,"level":65535}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"scene_mode","single":false}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"scene_tap","sub":2}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"scene_tap","sub":1}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"grandmaster","level":30000}"#)).unwrap();
+        let m = c.scene_memory();
+        assert_eq!(m, SceneMemory { single: false, on: vec![2, 1], grandmaster: 30000 });
+        // Een herstart: dezelfde show, met een cue die nog actief was.
+        let mut show = c.lock().show.clone();
+        show.active_cue = Some("1".parse().unwrap());
+        let c = ShowControl::new(show, None, 2);
+        assert!(c.playback().current.is_some());
+        c.start_scenes(&m);
+        assert_eq!(c.scene_memory(), m);
+        assert!(c.playback().current.is_none(), "de cuelijst speelt niet mee");
+        let level = |id| c.lock().sub_level(id);
+        assert_eq!((level(2), level(3)), (FULL, 0), "meteen vol aan");
+        assert!(c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).is_err());
+        // Een knop die intussen weg is, geeft geen licht.
+        c.start_scenes(&SceneMemory { on: vec![3, 9, 1], ..m });
+        assert_eq!(c.scene_memory().on, [1]);
+        c.set_scenes_only(false);
+        c.apply(cmd(r#"{"op":"goto","number":"1"}"#)).unwrap();
     }
 
     #[test]

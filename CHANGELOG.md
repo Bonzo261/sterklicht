@@ -6,6 +6,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Schoolstand** in de Android-app: de tablet toont alleen de scèneknoppen en de
+  rest zit achter een pincode. De lampen gaan vanzelf aan, en na een herstart
+  komen dezelfde scènes terug. Het scherm dimt als niemand het gebruikt.
+
 ## [0.10.0] - 2026-12-28
 
 Gebruik je al een OSC-apparaat? Keur het na het bijwerken één keer goed op de

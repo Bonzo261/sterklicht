@@ -8,4 +8,5 @@
     <string name="retry">Try again</string>
     <string name="close">Close</string>
     <string name="no_files">There is no app to choose files with.</string>
+    <string name="no_home_settings">Choose Sterklicht as the home app in the Android settings.</string>
 </resources>

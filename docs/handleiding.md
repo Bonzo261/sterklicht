@@ -1491,6 +1491,35 @@ nodes zelf ook aan wifi, dan krijgt elke node het signaal op een iets ander
 moment. Je ziet dat vooral bij snelle, harde wissels: lampen aan verschillende
 nodes gaan dan niet precies tegelijk om. Lampen aan dezelfde node wel.
 
+**Schoolstand.** Voor een tablet op een vaste plek, waar iemand zonder
+lichtkennis scènes aan en uit zet. Je show heeft daarvoor
+[scèneknoppen](#faders) nodig. Kies op het beginscherm van de app onder
+**Schoolstand** een pincode, druk op **Aanzetten** en dan op **Naar de knoppen**.
+
+- De tablet toont alleen de knoppen. **Instellingen** vraagt om de pincode, en
+  gaat na vijf minuten zonder aanraking vanzelf weer op slot.
+- De lampen gaan vanzelf aan. Start de tablet of de app opnieuw, dan komen
+  dezelfde scènes terug.
+- De cuelijst speelt niet mee, ook geen cues op een tijdstip.
+- Raakt twee minuten niemand het scherm aan, dan wordt het donker. De eerste
+  aanraking maakt het alleen weer licht en wisselt nog geen scène.
+- Met **Openen als de tablet aangaat** wordt Sterklicht het startscherm van de
+  tablet. Zonder deze keuze gaat het licht na het opstarten wel verder, maar moet
+  je de app zelf openen om de knoppen te zien.
+
+Zet op de tablet de schermvergrendeling van Android uit: anders begint het licht
+pas als iemand de tablet ontgrendelt. Laat de tablet aan de lader en geef de
+nodes een eigen wifi-router; het netwerk van een school laat apparaten elkaar
+vaak niet zien. Wil je dat niemand de app kan verlaten, zet hem dan ook vast met
+[App vastzetten](https://support.google.com/android/answer/9455138?hl=nl) van
+Android.
+
+Ben je de pincode kwijt, dan moet je de app verwijderen en opnieuw installeren.
+De show is dan ook weg, dus bewaar hem op de pc.
+
+Noodverlichting en het gewone licht om veilig binnen te komen horen nooit op deze
+tablet. Die moeten altijd zonder tablet werken.
+
 **Wat de app niet doet:** programmeren, sACN, USB-DMX-adapters, MIDI-panelen,
 Stream Deck en effecten op live muziek.
 

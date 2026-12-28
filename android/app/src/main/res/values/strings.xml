@@ -9,4 +9,5 @@
     <string name="retry">Opnieuw</string>
     <string name="close">Sluiten</string>
     <string name="no_files">Er is geen app om bestanden mee te kiezen.</string>
+    <string name="no_home_settings">Kies Sterklicht bij de instellingen van Android als startapp.</string>
 </resources>

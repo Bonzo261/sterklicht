@@ -50,8 +50,12 @@ class CoreService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        // De schoolstand kan net aan- of uitgezet zijn: dan verandert de knop Stoppen.
+        showNotification()
+        // Ruimt Android de app op, dan moet het licht op een school vanzelf terugkomen.
+        return if (School.read(this).on) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -72,14 +76,17 @@ class CoreService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, CoreService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.running))
             .setContentText(getString(R.string.tap_to_open))
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
-            .build()
+        // Op een school is stoppen iets voor achter de pincode.
+        if (!School.read(this).on) {
+            builder.addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
+        }
+        val notification = builder.build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
