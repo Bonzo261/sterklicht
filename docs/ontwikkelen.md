@@ -10,7 +10,7 @@ Terug naar de [README](../README.md).
 | `crates/lang` | De taal van meldingen uit het programma: `tr("nl", "en")` en `tr!("nl {x}" => "en {x}")` |
 | `crates/core` | DMX-universes en de uitvoerlus (44 keer per seconde, in een eigen thread), met een haakje voor de show |
 | `crates/output` | Art-Net- en sACN-pakketten, en Art-Net-tijdcode ontvangen |
-| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten, MTC, LTC en de maat van muziek (geluid, via cpal), MIDI Show Control en OSC lezen, en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
+| `crates/control` | Bedieningspanelen: de abstractielaag, de BCF2000-driver, andere MIDI-apparaten, MTC, LTC en de maat van muziek (geluid, via cpal), MIDI Show Control, OSC lezen en schrijven, en de Stream Deck (USB-HID, knopbeelden met de letter Inter, SIL OFL in `fonts/`) |
 | `crates/show` | Armaturen, OFL-import en ingebouwde bibliotheek (`ofl/`), GDTF en MVR inlezen (`gdtf.rs`, `mvr.rs`) en opslaan (`gdtf_write.rs`, `mvr_write.rs`), patch, groepen, presets, programmer, cuelijst, afspelen en cues op tijdcode |
 | `crates/app` | De kern van het programma (opties, webserver en bedienpagina) en de browserversie `sterklicht` |
 | `crates/desktop` | Het programmavenster (Tauri 2): start dezelfde kern en toont de bedienpagina in eigen vensters |
@@ -111,6 +111,7 @@ De website staat in `site/` en komt op GitHub Pages
   naam en modi leest `profielen.js` uit het bestand. Alleen profielen die met
   Sterklicht zijn gemaakt, want die van fabrikanten mogen we niet verspreiden.
   `cargo test` controleert of ze in te lezen zijn.
+- De layouts voor TouchOSC (`site/layouts/`) maakt `tools/touchosc.py`.
 - De versie en de downloadknoppen komen van GitHub en worden na elke release
   bijgewerkt.
 

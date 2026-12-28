@@ -130,6 +130,8 @@ pub struct Settings {
     pub midicon: crate::midicon::MidiconSettings,
     /// Tijdcode en triggers van buitenaf (OSC, MIDI Show Control).
     pub time: crate::timecode::TimeSettings,
+    /// Gekoppelde OSC-apps en andere OSC-apparaten.
+    pub osc_devices: Vec<crate::oscapp::OscDevice>,
     /// Meeluisteren met de muziek, voor effecten op de maat.
     pub music: crate::music::MusicSettings,
     /// Ook bereikbaar vanaf andere apparaten in het netwerk (tablet).

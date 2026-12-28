@@ -8,6 +8,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **OSC-apps lopen mee**: bedien Sterklicht met je eigen layout in TouchOSC, Open
+  Stage Control of een andere OSC-app. Faders en knoppen in de app volgen de
+  lichttafel, en tekstvakken tonen cues en namen. Uitleg staat in de handleiding
+  bij OSC-apps op een tablet.
+- **OSC koppelen met een code**: een nieuw OSC-apparaat keur je eerst goed op de
+  lichttafel, net als een tablet. Gebruikte je OSC al, dan moet je dat apparaat
+  na het bijwerken één keer goedkeuren.
 - **Paneel op de tablet**: grote faders, draaiwielen en toetsen die het hele
   scherm vullen, met de standen Faders, Programmeren en Samen. Plak er **tape**
   op en schrijf met je vinger je eigen namen bij de faders; de tape wordt

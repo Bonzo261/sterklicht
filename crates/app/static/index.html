@@ -801,7 +801,12 @@ sudo udevadm control --reload-rules</pre>
         <h2>Triggers van buitenaf</h2>
         <label class="row"><input type="checkbox" id="ts-osc"> OSC ontvangen via het netwerk</label>
         <label id="ts-port-row">Poort (UDP) <input type="number" id="ts-port" min="1024" max="65535"></label>
+        <label id="ts-reply-row">Poort voor terugmelding (UDP) <input type="number" id="ts-reply" min="1024" max="65535"></label>
         <p class="small" id="ts-osc-info"></p>
+        <div id="ts-osc-paired">
+          <div class="field">Gekoppelde OSC-apps</div>
+          <ul class="types" id="osc-devices"></ul>
+        </div>
         <label class="row"><input type="checkbox" id="ts-msc"> MIDI Show Control ontvangen</label>
         <label id="ts-device-row">Apparaatnummer <input type="number" id="ts-device" min="0" max="111"></label>
         <p class="small" id="ts-last"></p>
@@ -821,7 +826,14 @@ sudo udevadm control --reload-rules</pre>
             <tr><td><code>/sterklicht/beattap</code></td><td>Maat tikken, voor effecten op muziek</td></tr>
             <tr><td><code>/sterklicht/tijdcode/start</code></td><td>Eigen klok; ook <code>stop</code> en <code>begin</code></td></tr>
           </tbody></table>
-          <p>Een knop die bij loslaten nog een 0 stuurt (zoals TouchOSC) werkt gewoon: de 0 telt niet.</p>
+          <p>Een knop die bij loslaten nog een 0 stuurt (zoals TouchOSC) werkt gewoon: de 0 telt niet. Alleen <code>blackout</code> luistert ook naar de 0: maak daar een schakelaar van.</p>
+          <p>Faders en knoppen in de app lopen mee: Sterklicht stuurt de stand terug op hetzelfde adres. Zet daarvoor in de app de ontvangstpoort op de poort voor terugmelding.</p>
+          <p>Voor een tekstvak in de app:</p>
+          <table class="maps osctable"><tbody>
+            <tr><td><code>/sterklicht/tekst/koppelen</code></td><td>De code bij het koppelen</td></tr>
+            <tr><td><code>/sterklicht/tekst/cue</code></td><td>De huidige cue; <code>tekst/volgende</code> is de volgende</td></tr>
+            <tr><td><code>/sterklicht/tekst/sub/3</code></td><td>Naam van submaster 3; ook <code>group</code>, <code>preset</code> en <code>macro</code></td></tr>
+          </tbody></table>
         </details>
       </div>
     </div>

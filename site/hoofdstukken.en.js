@@ -43,7 +43,7 @@ module.exports = [
     h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element"),
     h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings"),
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
-    h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers"]),
+    h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"]),
     h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button"),
     h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes"),
   ] },

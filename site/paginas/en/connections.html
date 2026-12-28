@@ -1,0 +1,30 @@
+titel: Connections
+uitleg: Control Sterklicht from an OSC app such as TouchOSC on your tablet, with a ready-made layout, or start cues from another program.
+nl: koppelingen.html
+
+<div class="tekst breedtekst">
+<h1>Connections</h1>
+<p class="inleiding">You can also control Sterklicht from other apps and programs: with your own control panel on a tablet, or from a sound computer that starts cues.</p>
+
+<h2 id="touchosc">TouchOSC on your tablet {{straks 0.9.0}}</h2>
+<p><a href="https://hexler.net/touchosc">TouchOSC</a> is a paid app in which you draw your own control panel. With this layout you can start right away. The faders follow the desk, and the names of your submasters and macros come from your show.</p>
+<beeld naam="touchosc" alt="Drawing of the layout: eight submasters and the grandmaster, buttons for blackout, smoke and tapping the beat, four macros, four cue list faders, Back, Pause and a large GO">
+<p class="knoppen"><a class="knop geel" href="../layouts/sterklicht-touchosc-en.tosc" download>Download the layout</a></p>
+<p class="noot">The layout has not been tried in TouchOSC itself yet; the picture is a drawing. If something doesn't work, <a href="{{repo}}/issues">let us know</a>. It is for the new TouchOSC and doesn't open in TouchOSC Mk1.</p>
+<ol class="stappen">
+<li><h3>Turn on OSC in Sterklicht</h3><p>Go to <strong>Settings</strong> › <strong>Timecode and triggers</strong> and tick <strong>Receive OSC over the network</strong>. The IP address of the desk is shown there too.</p></li>
+<li><h3>Open the layout and connect</h3><p>Open the file in TouchOSC. In the connections, under OSC, enter the IP address as UDP: send to port 8000, receive on port 9000.</p></li>
+<li><h3>Pair with the code</h3><p>Start the panel in TouchOSC and tap <strong>GO</strong>. A code appears on the desk, and at the top right of the layout too. If they match, press <strong>Allow</strong>. After that everything works; no cue has been started yet.</p></li>
+</ol>
+
+<h2 id="osc">Your own layout or another app {{straks 0.9.0}}</h2>
+<p>Any app that sends OSC can join in, including TouchOSC Mk1 and Open Stage Control. The manual lists <a href="manual/triggers.html">all addresses</a> for faders, buttons and texts.</p>
+
+<h2 id="more">Other connections</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Sound computer</th><td>Start cues from another program, with OSC or MIDI Show Control. <a href="manual/triggers.html">More</a></td></tr>
+<tr><th scope="row">Timecode</th><td>Let cues follow a soundtrack, over MIDI, Art-Net or LTC. <a href="manual/timecode.html">More</a></td></tr>
+<tr><th scope="row">MIDI devices</th><td>Put functions on the buttons and faders of a MIDI controller. <a href="manual/midi.html">More</a></td></tr>
+<tr><th scope="row">Tablet without an app</th><td>Sterklicht has its own tablet screens in the browser, so you don't need an app. <a href="manual/tablet.html">More</a></td></tr>
+</tbody></table></div>
+</div>

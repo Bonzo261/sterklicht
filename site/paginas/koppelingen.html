@@ -1,0 +1,29 @@
+titel: Koppelingen
+uitleg: Bedien Sterklicht met een OSC-app zoals TouchOSC op je tablet, met een kant-en-klare layout, of start cues vanuit een ander programma.
+
+<div class="tekst breedtekst">
+<h1>Koppelingen</h1>
+<p class="inleiding">Je kunt Sterklicht ook bedienen vanuit andere apps en programma's: met een eigen bedienpaneel op je tablet, of vanaf een geluidscomputer die cues start.</p>
+
+<h2 id="touchosc">TouchOSC op je tablet {{straks 0.9.0}}</h2>
+<p><a href="https://hexler.net/touchosc">TouchOSC</a> is een betaalde app waarin je zelf een bedienpaneel tekent. Met deze layout kun je meteen beginnen. De faders lopen mee met de lichttafel, en de namen van je submasters en macro's komen uit je show.</p>
+<beeld naam="touchosc" alt="Tekening van de layout: acht submasters en de grandmaster, knoppen voor blackout, rook en maat tikken, vier macro's, vier cuelijst-faders, Back, Pause en een grote GO">
+<p class="knoppen"><a class="knop geel" href="layouts/sterklicht-touchosc.tosc" download>Layout downloaden</a></p>
+<p class="noot">De layout is nog niet in TouchOSC zelf geprobeerd; het plaatje is een tekening. Werkt er iets niet, <a href="{{repo}}/issues">laat het weten</a>. Hij is voor de nieuwe TouchOSC en opent niet in TouchOSC Mk1.</p>
+<ol class="stappen">
+<li><h3>Zet OSC aan in Sterklicht</h3><p>Ga naar <strong>Beheer</strong> › <strong>Tijdcode en triggers</strong> en zet het vinkje aan bij <strong>OSC ontvangen via het netwerk</strong>. Daar staat ook het IP-adres van de lichttafel.</p></li>
+<li><h3>Open de layout en verbind</h3><p>Open het bestand in TouchOSC. Vul bij de verbindingen, onder OSC, het IP-adres in als UDP: versturen naar poort 8000, ontvangen op poort 9000.</p></li>
+<li><h3>Koppel met de code</h3><p>Start het paneel in TouchOSC en tik op <strong>GO</strong>. Op de lichttafel verschijnt een code, en rechtsboven in de layout ook. Zijn ze gelijk, druk dan op <strong>Toestaan</strong>. Daarna werkt alles; er is nog geen cue gestart.</p></li>
+</ol>
+
+<h2 id="osc">Je eigen layout of een andere app {{straks 0.9.0}}</h2>
+<p>Elke app die OSC stuurt kan meedoen, ook TouchOSC Mk1 en Open Stage Control. In de handleiding staan <a href="handleiding/triggers.html">alle adressen</a> voor faders, knoppen en teksten.</p>
+
+<h2 id="meer">Andere koppelingen</h2>
+<div class="scroll"><table class="feiten"><tbody>
+<tr><th scope="row">Geluidscomputer</th><td>Start cues vanuit een ander programma, met OSC of MIDI Show Control. <a href="handleiding/triggers.html">Uitleg</a></td></tr>
+<tr><th scope="row">Tijdcode</th><td>Laat cues meelopen met een geluidsband, via MIDI, Art-Net of LTC. <a href="handleiding/tijdcode.html">Uitleg</a></td></tr>
+<tr><th scope="row">MIDI-apparaten</th><td>Leg functies op de knoppen en faders van een MIDI-paneel. <a href="handleiding/midi.html">Uitleg</a></td></tr>
+<tr><th scope="row">Tablet zonder app</th><td>Sterklicht heeft eigen tabletschermen in de browser, daar is geen app voor nodig. <a href="handleiding/tablet.html">Uitleg</a></td></tr>
+</tbody></table></div>
+</div>

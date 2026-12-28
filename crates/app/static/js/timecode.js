@@ -114,6 +114,7 @@ function renderTimeAdmin() {
   set("ts-source", s.source);
   set("ts-rate", s.rate);
   set("ts-port", s.osc_port);
+  set("ts-reply", s.osc_reply_port);
   set("ts-device", s.msc_device);
   $("ts-follow").checked = s.follow;
   $("ts-osc").checked = s.osc;
@@ -121,14 +122,14 @@ function renderTimeAdmin() {
   $("ts-ltc-row").hidden = s.source !== "ltc";
   fillInputs($("ts-ltc"), t.ltc.inputs, s.ltc_input);
   $("ts-rate-row").hidden = s.source !== "intern";
-  $("ts-port-row").hidden = !s.osc;
+  for (const id of ["ts-port-row", "ts-reply-row", "ts-osc-paired"]) $(id).hidden = !s.osc;
   $("ts-device-row").hidden = !s.msc;
   const [state, bad] = tcState(t);
   $("ts-state").textContent = tx`Nu: ${t.code}, ${state}.`;
   $("ts-state").classList.toggle("warn", bad);
   const ips = ((admin && admin.addresses) || []).map((a) => new URL(a).hostname).filter((h) => /^[\d.]+$/.test(h));
   $("ts-osc-info").textContent = !s.osc ? "" : t.osc_error ? t.osc_error
-    : tx`Stuur naar ${ips.length ? ips.join(tx(" of ")) : tx("deze computer")}, poort ${s.osc_port}. Iedereen op dit netwerk kan zo cues starten.`;
+    : tx`Stuur naar ${ips.length ? ips.join(tx(" of ")) : tx("deze computer")}, poort ${s.osc_port}. Een nieuw apparaat moet je hier eerst goedkeuren.`;
   $("ts-osc-info").classList.toggle("warn", !!t.osc_error);
   $("ts-last").textContent = t.last ? tx`Laatst ontvangen: ${t.last}` : s.osc || s.msc ? tx("Nog niets ontvangen.") : "";
 }
@@ -143,12 +144,14 @@ function saveTime() {
     ltc_input: $("ts-ltc").value,
     osc: $("ts-osc").checked,
     osc_port: num("ts-port", old.osc_port),
+    osc_reply_port: num("ts-reply", old.osc_reply_port),
     msc: $("ts-msc").checked,
     msc_device: device > 255 ? 255 : device,
   } });
   // Keurt de lichttafel iets af, dan weer tonen wat er echt staat.
   setTimeout(renderTimeAdmin, 400);
 }
-for (const id of ["ts-source", "ts-rate", "ts-ltc", "ts-follow", "ts-osc", "ts-port", "ts-msc", "ts-device"]) $(id).onchange = saveTime;
+for (const id of ["ts-source", "ts-rate", "ts-ltc", "ts-follow", "ts-osc", "ts-port", "ts-reply", "ts-msc", "ts-device"]) $(id).onchange = saveTime;
 $("ts-ltc-scan").onclick = () => send({ type: "time_inputs" });
-on("admin", () => renderTimeAdmin());
+// Na de andere: admin.js bewaart eerst de nieuwe adressen.
+on("admin", () => queueMicrotask(renderTimeAdmin));

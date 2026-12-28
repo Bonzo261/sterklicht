@@ -1266,8 +1266,8 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 - **OSC**: via het netwerk, bijvoorbeeld vanaf een geluidscomputer, een
   tablet-app of een Raspberry Pi. Zet het aan en stuur naar het adres en de
   poort die er staan (standaard poort 8000, UDP). Vraagt Windows of Sterklicht
-  het netwerk op mag, kies dan **Toestaan**. OSC kent geen wachtwoord: iedereen
-  op het netwerk kan dan cues starten.
+  het netwerk op mag, kies dan **Toestaan**. Een nieuw apparaat moet je eerst
+  [koppelen](#osc-apps-op-een-tablet).
 - **MIDI Show Control**: GO (met of zonder cuenummer), STOP (= Pause), RESUME,
   ALL OFF (= blackout), RESTORE en RESET. Zet hetzelfde apparaatnummer in het
   andere programma.
@@ -1287,7 +1287,58 @@ mogen starten. Bij **Laatst ontvangen** zie je wat er binnenkwam en of het lukte
 | `/sterklicht/beattap` | Maat tikken, zie [Effecten op muziek](#effecten-op-muziek) |
 
 Elk adres begint met `/sterklicht`. Een knop die bij loslaten nog een 0 stuurt,
-werkt gewoon: die 0 telt niet.
+werkt gewoon: die 0 telt niet. Alleen `blackout` luistert ook naar de 0.
+
+### OSC-apps op een tablet
+
+Een kant-en-klare layout voor TouchOSC staat op de site, bij
+[Koppelingen](https://bonzo261.github.io/sterklicht/koppelingen.html).
+
+Met een app als TouchOSC of Open Stage Control maak je je eigen bedienpaneel op
+een tablet. De faders en knoppen in de app lopen mee met Sterklicht, ook als
+iemand anders ze op de lichttafel of de BCF2000 verzet.
+
+1. Zet in **Beheer** › **Tijdcode en triggers** het vinkje **OSC ontvangen via
+   het netwerk** aan.
+2. Vul in de app het IP-adres in dat daar staat. Versturen gaat naar poort 8000,
+   ontvangen op poort 9000 (de **poort voor terugmelding**). In TouchOSC staat
+   dit bij de verbindingen (Connections), onder OSC, als UDP.
+3. Raak in de app een knop of fader aan. Op de lichttafel verschijnt **OSC-app
+   wil koppelen**, met een code en het IP-adres. Heeft je layout een tekstvak met
+   het adres `/sterklicht/tekst/koppelen`, dan staat daar dezelfde code. Klopt
+   het, druk dan op **Toestaan**.
+
+Tot je op Toestaan drukt, doet de app niets, ook die eerste aanraking niet. Kies
+je **Weigeren**, dan vraagt dat apparaat niet meer, tot je OSC uit en weer aan
+zet of Sterklicht opnieuw start. Bij **Gekoppelde OSC-apps** kun je een koppeling
+weer intrekken. Dit geldt voor elk apparaat dat OSC stuurt, dus ook voor een
+geluidscomputer. Een programma op de lichttafel zelf hoeft niet te koppelen.
+
+Een gekoppelde app mag alles uit de tabel hierboven. Sterklicht herkent de app aan
+zijn IP-adres: krijgt de tablet een ander adres, dan koppel je opnieuw. Dat is
+minder streng dan bij een gewone tablet, dus gebruik OSC op een netwerk met een
+wachtwoord, niet op de wifi van de zaal.
+
+**Een eigen layout maken.** Geef een fader of knop een adres uit de tabel, met
+waarden van 0 tot 1. Sterklicht stuurt de stand terug op hetzelfde adres. Schrijf
+de adressen in kleine letters.
+
+- Maak van knoppen een drukknop (Momentary). Hij licht op zolang de functie aan
+  staat, bijvoorbeeld bij `pause`, `smokestop`, `subtoggle/3`, `macro/3`,
+  `group/2` en `cue/5`.
+- Maak van `blackout` een schakelaar (Toggle).
+- Een tekstvak krijgt een naam of cue van een van deze adressen:
+
+| Adres voor een tekstvak | Wat er staat |
+| --- | --- |
+| `/sterklicht/tekst/cue`, `/tekst/volgende` | De huidige en de volgende cue |
+| `/sterklicht/tekst/sub/3` | Naam van submaster 3 |
+| `/sterklicht/tekst/subgo/3` | De huidige cue van cuelijst-fader 3 |
+| `/sterklicht/tekst/group/2`, `/preset/4`, `/macro/3` | Naam van een groep, preset of macro |
+| `/sterklicht/tekst/koppelen` | De code, daarna "Gekoppeld" |
+
+Terwijl je zelf een fader schuift, laat Sterklicht hem met rust. Een kwart seconde
+nadat je stopt, krijgt de app de echte stand.
 
 ### Updates
 
