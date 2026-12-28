@@ -6,7 +6,7 @@
 //! dat is, bepaalt [`sterklicht_show::timecode`]. Triggers van buitenaf komen
 //! binnen als OSC (UDP) of als MIDI Show Control.
 
-use std::net::{Ipv4Addr, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -23,11 +23,15 @@ use sterklicht_show::{Chase, ClockChase, CueNumber, Rate, TimeCode, Trigger};
 use tokio::sync::broadcast;
 
 use crate::actions::{self, Action};
+use crate::oscapp::{self, Feedback, Gate, OscDevice, Peers};
+use crate::pairing::Request;
 use crate::show::{ShowCmd, ShowControl};
 use crate::web::{show_msgs, to_json, ServerMsg};
 
 /// Hoe vaak we kijken of er een cue moet starten.
 const TICK: Duration = Duration::from_millis(10);
+/// Hoe vaak OSC-apps horen wat er veranderd is.
+const OSC_TICK: Duration = Duration::from_millis(40);
 /// Zo lang loopt de tijd door als er even niets binnenkomt.
 const HOLD: Duration = Duration::from_millis(300);
 /// Zo lang blijft de MIDI-tijdcode van één apparaat gelden boven die van een ander.
@@ -60,6 +64,8 @@ pub struct TimeSettings {
     pub ltc_input: String,
     pub osc: bool,
     pub osc_port: u16,
+    /// Hier luisteren de OSC-apps, voor de terugmelding.
+    pub osc_reply_port: u16,
     pub msc: bool,
     /// Apparaatnummer voor MIDI Show Control (0–111).
     pub msc_device: u8,
@@ -74,6 +80,7 @@ impl Default for TimeSettings {
             ltc_input: String::new(),
             osc: false,
             osc_port: 8000,
+            osc_reply_port: 9000,
             msc: false,
             msc_device: 0,
         }
@@ -82,14 +89,22 @@ impl Default for TimeSettings {
 
 impl TimeSettings {
     pub fn check(self) -> Result<Self, String> {
-        if self.osc_port < 1024 {
+        if self.osc_port.min(self.osc_reply_port) < 1024 {
             return Err(tr(
                 "de OSC-poort gaat van 1024 tot 65535",
                 "the OSC port goes from 1024 to 65535",
             )
             .into());
         }
-        if self.osc_port == 6454 {
+        // Anders praat Sterklicht met zichzelf.
+        if self.osc_port == self.osc_reply_port {
+            return Err(tr(
+                "kies voor ontvangen en terugmelden twee verschillende poorten",
+                "choose two different ports for receiving and feedback",
+            )
+            .into());
+        }
+        if self.osc_port == 6454 || self.osc_reply_port == 6454 {
             return Err(tr(
                 "poort 6454 is van Art-Net; kies een andere OSC-poort",
                 "port 6454 belongs to Art-Net; choose another OSC port",
@@ -210,6 +225,7 @@ struct Inner {
     record: Option<Option<usize>>,
     last: Option<String>,
     osc_error: Option<String>,
+    osc_peers: Peers,
     artnet_error: Option<String>,
     ltc: LtcState,
     /// Liep deze computer bij de vorige blik nog mee als reserve?
@@ -241,6 +257,9 @@ pub struct TimeInfo {
     /// Laatste seintje van buitenaf, met wat ermee gebeurde.
     pub last: Option<String>,
     pub osc_error: Option<String>,
+    /// OSC-apps die willen koppelen.
+    pub osc_requests: Vec<Request>,
+    pub osc_devices: Vec<OscDevice>,
     pub artnet_error: Option<String>,
     pub ltc: LtcState,
 }
@@ -279,9 +298,27 @@ impl TimeCtl {
         }
         if !settings.osc {
             i.osc_error = None;
+            i.osc_peers.forget_denied();
         }
         self.show.lock().clock.set_rate(settings.rate, Instant::now());
         i.settings = settings;
+    }
+
+    pub fn set_osc_devices(&self, devices: Vec<OscDevice>) {
+        self.lock().osc_peers = Peers::new(devices);
+    }
+
+    /// Een OSC-app toestaan of weigeren. Geeft de lijst, om te bewaren.
+    pub fn osc_answer(&self, id: &str, ok: bool) -> Result<Vec<OscDevice>, String> {
+        let peers = &mut self.lock().osc_peers;
+        peers.answer(id, ok)?;
+        Ok(peers.devices().to_vec())
+    }
+
+    pub fn osc_revoke(&self, ip: IpAddr) -> Vec<OscDevice> {
+        let peers = &mut self.lock().osc_peers;
+        peers.revoke(ip);
+        peers.devices().to_vec()
     }
 
     /// Zet het volgen aan of uit. Geeft de instellingen, om te bewaren.
@@ -333,6 +370,8 @@ impl TimeCtl {
             recording: i.record.is_some(),
             last: i.last.clone(),
             osc_error: i.osc_error.clone(),
+            osc_requests: i.osc_peers.requests(),
+            osc_devices: i.osc_peers.devices().to_vec(),
             artnet_error: i.artnet_error.clone(),
             ltc: i.ltc.clone(),
             settings: i.settings.clone(),
@@ -522,6 +561,44 @@ impl TimeCtl {
         self.report(tr!("OSC {} van {from}" => "OSC {} from {from}", m.addr), result)
     }
 
+    /// Een OSC-bericht van een apparaat: uitvoeren als het gekoppeld is.
+    fn osc_from(&self, m: &OscMsg, ip: IpAddr, feedback: &mut Feedback) -> Vec<ServerMsg> {
+        if !m.addr.to_lowercase().starts_with("/sterklicht/") {
+            return Vec::new();
+        }
+        let gate = self.lock().osc_peers.knock(ip);
+        feedback.touch(ip, &m.addr, Instant::now());
+        match oscapp::refusal(&gate) {
+            None => self.osc(m, &ip.to_string()),
+            Some(why) => {
+                self.report(tr!("OSC {} van {ip}" => "OSC {} from {ip}", m.addr), Err(why))
+            }
+        }
+    }
+
+    /// Wat de OSC-apps nu moeten horen.
+    fn osc_feedback(&self, feedback: &mut Feedback, now: Instant) -> Vec<(IpAddr, OscMsg)> {
+        // Loopt deze computer mee als reserve, dan vertelt de andere het.
+        if self.show.passive() {
+            return Vec::new();
+        }
+        let list = self.lock().osc_peers.listeners(feedback.heard());
+        feedback.keep(&list);
+        if list.is_empty() {
+            return Vec::new();
+        }
+        let state = oscapp::show_state(&self.show.lock(), now);
+        let mut out = Vec::new();
+        for (ip, gate) in list {
+            let msgs = match gate {
+                Gate::Open => feedback.step(ip, &state, now),
+                _ => feedback.step(ip, &oscapp::pair_state(&gate), now),
+            };
+            out.extend(msgs.into_iter().map(|m| (ip, m)));
+        }
+        out
+    }
+
     /// Onthoudt het laatste seintje voor Beheer, met de reden als het niet lukte.
     fn report(&self, what: String, result: Result<Vec<ServerMsg>, String>) -> Vec<ServerMsg> {
         let (text, mut out) = match result {
@@ -580,6 +657,10 @@ fn osc_order(m: &OscMsg) -> Result<Option<Order>, String> {
     let addr = m.addr.to_lowercase();
     let Some(path) = addr.strip_prefix("/sterklicht/") else { return Ok(None) };
     let parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
+    // Tekstvakken krijgen iets van ons; wat ze zelf sturen telt niet.
+    if parts[0] == "tekst" {
+        return Ok(None);
+    }
     let value = m.args.first();
     let number = match value {
         Some(OscArg::Number(n)) => Some(*n),
@@ -702,11 +783,14 @@ fn run_artnet(ctl: TimeCtl) {
 
 fn run_osc(ctl: TimeCtl, screens: broadcast::Sender<String>) {
     let mut socket: Option<(u16, UdpSocket)> = None;
+    let mut feedback = Feedback::default();
+    let mut told = Instant::now();
     let mut buf = [0u8; 8192];
     loop {
         let s = ctl.settings();
         if !s.osc {
             socket = None;
+            feedback = Feedback::default();
             thread::sleep(Duration::from_millis(300));
             continue;
         }
@@ -714,7 +798,7 @@ fn run_osc(ctl: TimeCtl, screens: broadcast::Sender<String>) {
             socket = None;
             let open = || {
                 let u = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, s.osc_port))?;
-                u.set_read_timeout(Some(Duration::from_millis(200)))?;
+                u.set_read_timeout(Some(OSC_TICK))?;
                 std::io::Result::Ok(u)
             };
             match open() {
@@ -731,9 +815,16 @@ fn run_osc(ctl: TimeCtl, screens: broadcast::Sender<String>) {
             }
         }
         let Some((_, u)) = &socket else { continue };
-        let Ok((n, from)) = u.recv_from(&mut buf) else { continue };
+        let got = u.recv_from(&mut buf);
+        if told.elapsed() >= OSC_TICK {
+            told = Instant::now();
+            for (ip, m) in ctl.osc_feedback(&mut feedback, told) {
+                let _ = u.send_to(&osc::write(&m), (ip, s.osc_reply_port));
+            }
+        }
+        let Ok((n, from)) = got else { continue };
         for m in osc::parse(&buf[..n]) {
-            send_all(&screens, ctl.osc(&m, &from.ip().to_string()));
+            send_all(&screens, ctl.osc_from(&m, from.ip(), &mut feedback));
         }
     }
 }
@@ -971,6 +1062,7 @@ mod tests {
             Ok(Some(Order::Cmd(Box::new(ShowCmd::TcRun { on: Some(true) }))))
         );
         assert_eq!(order("/eos/go", &[]), Ok(None), "niet voor ons");
+        assert_eq!(order("/sterklicht/tekst/cue", &[Text("x".into())]), Ok(None));
         for bad in [
             "/sterklicht/",
             "/sterklicht/x",
@@ -983,11 +1075,36 @@ mod tests {
     }
 
     #[test]
+    fn osc_app_eerst_koppelen() {
+        let c = ctl();
+        let mut f = Feedback::default();
+        let ip: IpAddr = "10.0.0.5".parse().unwrap();
+        let go = OscMsg { addr: "/sterklicht/go".into(), args: vec![] };
+        c.osc_from(&OscMsg { addr: "/eos/go".into(), args: vec![] }, ip, &mut f);
+        assert!(c.info().osc_requests.is_empty(), "niet voor ons, dus geen vraag");
+        c.osc_from(&go, ip, &mut f);
+        assert_eq!(cue(&c), "", "nog niet gekoppeld");
+        let r = c.info().osc_requests[0].clone();
+        let told = c.osc_feedback(&mut f, Instant::now());
+        assert_eq!(told.len(), 1, "alleen de code, niets over de show");
+        assert_eq!(told[0].1.args, [OscArg::Text(format!("Code {}", r.code))]);
+        assert_eq!(c.osc_answer(&r.id, true).unwrap().len(), 1);
+        c.osc_from(&go, ip, &mut f);
+        assert_eq!(cue(&c), "1");
+        let told = c.osc_feedback(&mut f, Instant::now());
+        assert!(told.iter().any(|(_, m)| m.addr == "/sterklicht/cue/1"));
+        assert!(c.osc_revoke(ip).is_empty());
+        c.osc_from(&go, ip, &mut f);
+        assert_eq!(cue(&c), "1", "ingetrokken");
+    }
+
+    #[test]
     fn instellingen_controleren() {
         let s = TimeSettings::default();
         assert!(s.clone().check().is_ok());
         assert!(TimeSettings { osc_port: 80, ..s.clone() }.check().is_err());
         assert!(TimeSettings { osc_port: 6454, ..s.clone() }.check().is_err());
+        assert!(TimeSettings { osc_port: 9000, ..s.clone() }.check().is_err(), "twee keer 9000");
         assert!(TimeSettings { msc_device: 112, ..s }.check().is_err());
         let old: crate::settings::Settings = serde_json::from_str("{}").unwrap();
         assert!(old.time.follow && !old.time.osc);

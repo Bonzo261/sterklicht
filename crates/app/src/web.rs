@@ -150,6 +150,9 @@ impl AppState {
             show.clone(),
             net.settings.lock().map(|s| s.time.clone()).unwrap_or_default(),
         );
+        time.set_osc_devices(
+            net.settings.lock().map(|s| s.osc_devices.clone()).unwrap_or_default(),
+        );
         let music = crate::music::MusicCtl::new(
             show.clone(),
             net.settings.lock().map(|s| s.music.clone()).unwrap_or_default(),
@@ -615,6 +618,16 @@ pub enum ClientMsg {
     #[serde(rename = "pair_deny")]
     PairDeny {
         id: String,
+    },
+    /// Een OSC-app toestaan of weigeren.
+    #[serde(rename = "osc_pair")]
+    OscPair {
+        id: String,
+        ok: bool,
+    },
+    #[serde(rename = "osc_revoke")]
+    OscRevoke {
+        ip: std::net::IpAddr,
     },
     #[serde(rename = "pair_revoke")]
     PairRevoke {
@@ -2023,6 +2036,16 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             state.pairing.deny(&id);
             pairing_msg(state)
         }
+        ClientMsg::OscPair { id, ok } => {
+            let devices = state.time.osc_answer(&id, ok)?;
+            save_settings(state, |s| s.osc_devices = devices)?;
+            ServerMsg::Time(state.time.info())
+        }
+        ClientMsg::OscRevoke { ip } => {
+            let devices = state.time.osc_revoke(ip);
+            save_settings(state, |s| s.osc_devices = devices)?;
+            ServerMsg::Time(state.time.info())
+        }
         ClientMsg::PairRevoke { id } => {
             save_settings(state, |s| s.devices.retain(|d| d.id != id))?;
             let _ = state.revoked.send(id);
@@ -2341,6 +2364,8 @@ fn console_only(msg: &ClientMsg) -> bool {
         ClientMsg::PairApprove { .. }
             | ClientMsg::PairDeny { .. }
             | ClientMsg::PairRevoke { .. }
+            | ClientMsg::OscPair { .. }
+            | ClientMsg::OscRevoke { .. }
             | ClientMsg::PairAccess { .. }
             | ClientMsg::Remote { .. }
             | ClientMsg::Quit

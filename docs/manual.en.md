@@ -1216,8 +1216,8 @@ cues. **Last received** shows what came in and whether it worked.
 
 - **OSC**: over the network, for example from a sound computer, a tablet app or a Raspberry
   Pi. Turn it on and send to the address and port shown there (port 8000 by default, UDP). If
-  Windows asks whether Sterklicht may use the network, choose **Allow**. OSC has no
-  password: anyone on the network can then start cues.
+  Windows asks whether Sterklicht may use the network, choose **Allow**. You need to
+  [pair](#osc-apps-on-a-tablet) a new device first.
 - **MIDI Show Control**: GO (with or without a cue number), STOP (= Pause), RESUME, ALL OFF
   (= blackout), RESTORE and RESET. Set the same device number in the other program.
 
@@ -1236,7 +1236,49 @@ cues. **Last received** shows what came in and whether it worked.
 | `/sterklicht/beattap` | Tap the beat, see [Effects to music](#effects-to-music) |
 
 Every address begins with `/sterklicht`. A button that also sends a 0 on release works fine:
-that 0 doesn't count.
+that 0 doesn't count. Only `blackout` listens to the 0 as well.
+
+### OSC apps on a tablet
+
+With an app such as TouchOSC or Open Stage Control you build your own control panel on a
+tablet. The faders and buttons in the app follow Sterklicht, also when someone else moves
+them on the desk or the BCF2000.
+
+1. In **Settings** › **Timecode and triggers**, tick **Receive OSC over the network**.
+2. In the app, enter the IP address shown there. Send to port 8000, receive on port 9000
+   (the **feedback port**). In TouchOSC you find this under Connections, OSC, as UDP.
+3. Touch a button or fader in the app. On the desk **OSC app wants to pair** appears, with a
+   code and the IP address. If your layout has a text field with the address
+   `/sterklicht/tekst/koppelen`, it shows the same code. If it matches, press **Allow**.
+
+Until you press Allow, the app does nothing, and that first touch doesn't count either. If
+you choose **Deny**, that device doesn't ask again until you turn OSC off and on or restart
+Sterklicht. Under **Paired OSC apps** you can revoke a pairing. This applies to every device
+that sends OSC, so also to a sound computer. A program on the desk itself doesn't need to pair.
+
+A paired app may do everything in the table above. Sterklicht recognises the app by its IP
+address: if the tablet gets another address, you pair again. That is less strict than with a
+regular tablet, so use OSC on a network with a password, not on the venue's public Wi-Fi.
+
+**Making your own layout.** Give a fader or button an address from the table, with values
+from 0 to 1. Sterklicht sends the state back on the same address. Write the addresses in
+lower case.
+
+- Make buttons momentary. They light up while the function is on, for example with `pause`,
+  `smokestop`, `subtoggle/3`, `macro/3`, `group/2` and `cue/5`.
+- Make `blackout` a toggle.
+- A text field gets a name or cue from one of these addresses:
+
+| Address for a text field | What it shows |
+| --- | --- |
+| `/sterklicht/tekst/cue`, `/tekst/volgende` | The current and the next cue |
+| `/sterklicht/tekst/sub/3` | Name of submaster 3 |
+| `/sterklicht/tekst/subgo/3` | The current cue of cue list fader 3 |
+| `/sterklicht/tekst/group/2`, `/preset/4`, `/macro/3` | Name of a group, preset or macro |
+| `/sterklicht/tekst/koppelen` | The code, then "Paired" |
+
+While you are moving a fader yourself, Sterklicht leaves it alone. A quarter of a second
+after you stop, the app gets the real state.
 
 ### Updates
 

@@ -1,4 +1,4 @@
-//! OSC-berichten (Open Sound Control 1.0) lezen, ook in bundels.
+//! OSC-berichten (Open Sound Control 1.0) lezen, ook in bundels, en schrijven.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum OscArg {
@@ -86,6 +86,33 @@ fn message(packet: &[u8]) -> Option<OscMsg> {
     Some(OscMsg { addr, args })
 }
 
+fn put_text(out: &mut Vec<u8>, s: &str) {
+    out.extend(s.bytes().filter(|b| *b != 0));
+    // Altijd minstens één 0, aangevuld tot een veelvoud van 4.
+    out.resize((out.len() + 4) & !3, 0);
+}
+
+/// Eén bericht als pakket. Getallen gaan als float, zoals OSC-apps verwachten.
+pub fn write(m: &OscMsg) -> Vec<u8> {
+    let mut out = Vec::new();
+    put_text(&mut out, &m.addr);
+    let types = m.args.iter().map(|a| match a {
+        OscArg::Number(_) => 'f',
+        OscArg::Text(_) => 's',
+        OscArg::Bool(true) => 'T',
+        OscArg::Bool(false) => 'F',
+    });
+    put_text(&mut out, &std::iter::once(',').chain(types).collect::<String>());
+    for a in &m.args {
+        match a {
+            OscArg::Number(n) => out.extend((*n as f32).to_be_bytes()),
+            OscArg::Text(s) => put_text(&mut out, s),
+            OscArg::Bool(_) => {}
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +141,23 @@ mod tests {
                 OscArg::Bool(true),
                 OscArg::Bool(false)
             ]
+        );
+    }
+
+    #[test]
+    fn schrijven_en_teruglezen() {
+        for addr in ["/a", "/ab", "/abc", "/abcd"] {
+            let m = OscMsg {
+                addr: addr.into(),
+                args: vec![OscArg::Number(0.5), OscArg::Text("Zaal é".into()), OscArg::Bool(true)],
+            };
+            let p = write(&m);
+            assert_eq!(p.len() % 4, 0);
+            assert_eq!(parse(&p), [m]);
+        }
+        assert_eq!(
+            write(&OscMsg { addr: "/go".into(), args: vec![OscArg::Text(String::new())] }),
+            b"/go\0,s\0\0\0\0\0\0"
         );
     }
 

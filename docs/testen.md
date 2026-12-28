@@ -385,11 +385,20 @@ Voor een mini-pc met Sterklicht OS (zie [sterklicht-os.md](sterklicht-os.md)):
 Met andere apparaten of programma's:
 
 7. **MTC**: kies in Beheer › Tijdcode en triggers de bron MIDI-tijdcode en laat een audioprogramma MTC sturen. De tijd in Sterklicht loopt gelijk; bij stop staat hij stil.
-8. **OSC**: zet OSC aan en stuur vanaf een ander apparaat `/sterklicht/go` naar het adres dat er staat. Bij **Laatst ontvangen** zie je het bericht.
+8. **OSC**: zet OSC aan en stuur vanaf een ander apparaat `/sterklicht/go` naar het adres dat er staat. Keur het apparaat de eerste keer goed en stuur het nog een keer. Bij **Laatst ontvangen** zie je het bericht.
 9. **MIDI Show Control**: zet het aan met het juiste apparaatnummer en stuur GO voor een cue.
 10. Leer bij Bediening › MIDI-apparaten **GO naar cue** op een knop en druk erop.
 11. **LTC**: kies de bron LTC (geluidssignaal) en de goede geluidsingang. Zonder kabel staat er "geen geluid op de ingang"; met muziek erop "er komt geluid binnen, maar geen LTC". Speel een LTC-bestand af vanaf een telefoon of ander apparaat: de tijd loopt gelijk en stopt als je op pauze drukt.
 12. Trek de USB-geluidskaart eruit terwijl LTC loopt: er komt een melding en het licht blijft staan. Steek hem er weer in: na een paar tellen loopt de tijd verder.
+
+## Test voor OSC-apps
+
+1. Zet in Beheer › Tijdcode en triggers OSC aan. Open op een tablet TouchOSC (of een andere OSC-app) met een fader op `/sterklicht/sub/1`, een knop op `/sterklicht/go` en een tekstvak op `/sterklicht/tekst/koppelen`. Verstuur naar poort 8000 en ontvang op 9000.
+2. Tik op de knop: er start nog geen cue. Op de lichttafel verschijnt **OSC-app wil koppelen** met dezelfde code als in de app. Druk op **Toestaan**: in de app staat "Gekoppeld".
+3. Tik nog een keer op de knop: nu start de cue. Schuif de fader: submaster 1 gaat mee, zonder dat de fader in de app terugspringt.
+4. Schuif submaster 1 op de lichttafel: de fader in de app loopt mee.
+5. Start Sterklicht opnieuw: de app werkt meteen weer, zonder code.
+6. Trek de koppeling in en tik in de app: de lichttafel vraagt het opnieuw. Kies **Weigeren** en tik nog een paar keer: de vraag blijft weg.
 
 ## Test voor macro's
 

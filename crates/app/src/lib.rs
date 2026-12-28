@@ -17,6 +17,7 @@ mod midi;
 mod midicon;
 mod music;
 mod network;
+mod oscapp;
 mod osnet;
 mod pairing;
 mod phone;

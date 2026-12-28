@@ -8,6 +8,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **OSC-apps lopen mee**: bedien Sterklicht met je eigen layout in TouchOSC, Open
+  Stage Control of een andere OSC-app. Faders en knoppen in de app volgen de
+  lichttafel, en tekstvakken tonen cues en namen. Uitleg staat in de handleiding
+  bij OSC-apps op een tablet.
+- **OSC koppelen met een code**: een nieuw OSC-apparaat keur je eerst goed op de
+  lichttafel, net als een tablet. Gebruikte je OSC al, dan moet je dat apparaat
+  na het bijwerken één keer goedkeuren.
 - **Internet via wifi in Sterklicht OS**: kies je netwerk en vul het wachtwoord
   in bij Beheer › Netwerk. Zo haalt de lichttafel updates op terwijl het netwerk
   van je nodes gesloten blijft; het licht gaat gewoon via de kabel. Zit er geen
