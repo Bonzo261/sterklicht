@@ -578,3 +578,13 @@ Doe dit niet voor het eerst op de dag van een voorstelling.
 6. Zet de tablet op **Alleen scènes**: er zijn geen tabbladen en geen andere knoppen meer.
 7. Haal de show op in de Android-app, zet het licht aan en druk op **Afspelen**: het scherm Scènes opent en stuurt je lampen aan.
 8. Zet wifi op de tablet uit: bovenaan staat dat er geen verbinding is. Zet wifi weer aan: de melding verdwijnt en de knoppen werken.
+
+## Schoolstand (Android-app)
+
+1. Open een show met scèneknoppen, kies je nodes en zet onderaan de **Schoolstand** aan met een pincode. Druk op **Naar de knoppen**: de lampen gaan aan zonder dat je op **Lampen aansturen** drukt.
+2. Zet twee scènes aan en start de tablet opnieuw op. Het licht komt vanzelf terug met dezelfde scènes. Kijk hoelang dat duurt en wat je node intussen doet.
+3. Trek tijdens een scène de stekker uit de router en steek hem weer in: het licht gaat vanzelf verder.
+4. Druk op **Instellingen** en geef vijf keer een verkeerde pincode: je moet even wachten. Met de goede code kom je op het beginscherm.
+5. Zet **Openen als de tablet aangaat** aan en kies Sterklicht als startscherm. Start opnieuw op: de knoppen staan er vanzelf. Zet je de schoolstand uit, dan komt het gewone startscherm van Android terug.
+6. Laat de tablet twee minuten liggen: het scherm wordt donker en het licht blijft. De eerste aanraking wisselt geen scène.
+7. Laat de tablet een nacht aan de lader staan met een scène aan: de volgende dag werkt alles nog.

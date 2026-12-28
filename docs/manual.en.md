@@ -1441,6 +1441,31 @@ gets the signal at a slightly different moment. You notice this mostly with fast
 fixtures on different nodes then don't switch at exactly the same time. Fixtures on the same
 node do.
 
+**School mode.** For a tablet in a fixed place, where someone without lighting knowledge turns
+scenes on and off. Your show needs [scene buttons](#faders) for this. On the start screen of the
+app, under **School mode**, choose a PIN, press **Turn on** and then **To the buttons**.
+
+- The tablet only shows the buttons. **Settings** asks for the PIN, and locks itself again after
+  five minutes without a touch.
+- The light comes on by itself. If the tablet or the app restarts, the same scenes come back.
+- The cue list does not play, and neither do cues at a set time.
+- If nobody touches the screen for two minutes, it goes dark. The first touch only lights it up
+  again and doesn't change a scene yet.
+- With **Open when the tablet starts**, Sterklicht becomes the home screen of the tablet. Without
+  this, the light does continue after a restart, but you have to open the app yourself to see the
+  buttons.
+
+Turn off the Android screen lock on the tablet: otherwise the light only starts once someone
+unlocks the tablet. Keep the tablet on its charger and give the nodes their own Wi-Fi router; a
+school network often doesn't let devices see each other. If nobody should be able to leave the
+app, also use Android's [app pinning](https://support.google.com/android/answer/9455138?hl=en).
+
+If you lose the PIN, you have to uninstall the app and install it again. The show is then gone
+too, so keep it on the PC.
+
+Emergency lighting and the normal light for entering a room safely never belong on this tablet.
+They must always work without it.
+
 **What the app doesn't do:** programming, sACN, USB-DMX adapters, MIDI control surfaces, Stream
 Deck and effects to live music.
 

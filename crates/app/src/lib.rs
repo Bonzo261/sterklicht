@@ -23,6 +23,7 @@ mod pairing;
 mod phone;
 mod rdm;
 mod reserve;
+mod school;
 mod settings;
 mod show;
 mod smoke;
@@ -283,6 +284,11 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         let core = show_control.lock();
         show_control.backup(&core.show, "bij-start");
     }
+    if args.phone && saved.phone.school.is_some() {
+        // Op een school moet het licht vanzelf terugkomen, ook na stroomuitval.
+        school::resume(&show_control, settings_path.as_deref());
+        reserve.gate().set(sterklicht_core::Sending::All);
+    }
     let renderer: Arc<dyn sterklicht_core::Renderer> = Arc::new(show_control.renderer());
     let engine =
         OutputEngine::start_gated(state.clone(), outputs, args.fps, Some(renderer), reserve.gate());
@@ -344,7 +350,9 @@ pub async fn start(args: &Args) -> Result<Running, String> {
     .with_reserve(reserve.clone());
     app_state = if args.phone { app_state.with_phone() } else { app_state.with_welcome() };
     // Vóór de panelen en triggers: loopt deze computer mee, dan doen die niets.
-    if !args.phone {
+    if args.phone {
+        school::watch(app_state.clone());
+    } else {
         reserve::spawn(app_state.clone(), reserve_events, args.reserve_port);
     }
     if args.no_bcf2000 || args.phone {

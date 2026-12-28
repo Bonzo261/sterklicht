@@ -8,6 +8,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Schoolstand** in de Android-app: de tablet toont alleen de scèneknoppen en de
+  rest zit achter een pincode. De lampen gaan vanzelf aan, en na een herstart
+  komen dezelfde scènes terug. Het scherm dimt als niemand het gebruikt.
 - **Scèneknoppen**: grote knoppen op een tablet of in de Android-app waarmee
   iemand zonder lichtkennis scènes aan en uit zet, bijvoorbeeld op een school.
   Het licht loopt rustig in en uit. Met **Eén tegelijk** vervangt een scène de

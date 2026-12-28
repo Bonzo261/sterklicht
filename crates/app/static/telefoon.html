@@ -22,6 +22,13 @@
   .home .list button.on span:last-child { color: #fff; }
   #light { min-height: 72px; font-size: 20px; font-weight: 700; }
   #light.on { background: var(--yellow); color: #141414; border: 0; }
+  .home .row input[type=text]#sch-pin { letter-spacing: 4px; }
+  /* Schoolstand op slot: alleen de vraag om de pincode. */
+  body.locked .home .block:not(#lock), body:not(.locked) #lock { display: none; }
+  #lock { max-width: 380px; width: 100%; margin: 0 auto; }
+  #lock .dots { font-size: 34px; letter-spacing: 8px; min-height: 48px; text-align: center; }
+  #lock .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  #lock .pad button { min-height: 68px; font-size: 26px; }
   .bottom { grid-area: nav; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
   .bottom button { width: 100%; min-height: 64px; font-size: 22px; }
 </style>
@@ -33,6 +40,13 @@
 </header>
 
 <main class="home"><div class="col">
+  <div class="block" id="lock">
+    <div class="label">Pincode</div>
+    <div class="dots" id="lock-dots" aria-live="polite"></div>
+    <div class="pad" id="lock-pad"></div>
+    <p class="bad" id="lock-error" role="alert"></p>
+  </div>
+
   <div class="block">
     <div class="label">Show</div>
     <h2 id="s-name">–</h2>
@@ -88,6 +102,22 @@
       <input type="text" id="n-address" placeholder="IP-adres van een node" inputmode="decimal" autocomplete="off">
       <button type="button" id="n-add">Toevoegen</button>
     </div>
+  </div>
+
+  <div class="block">
+    <div class="label">Schoolstand</div>
+    <p class="hint">Voor een vaste plek, zoals een school. Je ziet alleen de scèneknoppen; dit scherm zit achter een pincode. De lampen gaan vanzelf aan, ook na een herstart. De cuelijst speelt niet mee.</p>
+    <p id="sch-state" hidden>De schoolstand staat aan.</p>
+    <div class="row">
+      <input type="text" id="sch-pin" placeholder="Pincode, 4 tot 8 cijfers" inputmode="numeric" maxlength="8" autocomplete="off">
+      <button type="button" id="sch-on">Aanzetten</button>
+    </div>
+    <div class="list" id="sch-more" hidden>
+      <button type="button" id="sch-home"><span>Openen als de tablet aangaat</span><span></span></button>
+      <p class="hint">Android vraagt daarna welk startscherm je wilt. Kies Sterklicht. Zo kom je met de thuisknop ook altijd weer op de knoppen uit.</p>
+      <button type="button" class="danger" id="sch-off">Schoolstand uitzetten</button>
+    </div>
+    <p class="hint">Pincode vergeten? Dan moet je de app verwijderen en opnieuw installeren. Bewaar je show dus ook op de pc.</p>
   </div>
 </div></main>
 

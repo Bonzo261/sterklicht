@@ -161,6 +161,7 @@ function applyAccess(a) {
 /** De schermen die dit toestel mag zien; het eerste is de terugval. */
 function pages() {
   const scenes = R.show && R.show.scenes.buttons.length ? ["scenes"] : [];
+  if (R.school) return ["scenes"];
   if (R.phone) return ["cues", ...scenes];
   if (R.access === "scenes") return ["scenes"];
   if (R.access === "view") return ["cues"];
@@ -180,8 +181,11 @@ function applyPhone(m) {
   const first = !R.phone;
   R.phone = true;
   document.body.classList.add("phone");
-  $("fulllink").href = "/telefoon";
-  $("fulllink").textContent = "‹ " + tx("Show en licht");
+  // Schoolstand: alleen de knoppen. Wie hier komt, doet de instellingen weer op slot.
+  R.school = !!m.school;
+  if (m.school && !m.school.locked) send({ type: "school", cmd: { op: "lock" } });
+  $("fulllink").href = R.school ? "/telefoon?pincode" : "/telefoon";
+  $("fulllink").textContent = R.school ? tx("Instellingen", "schoolstand") : "‹ " + tx("Show en licht");
   $("fulllink").removeAttribute("title");
   $("q-light").hidden = $("sc-light").hidden = m.sending;
   renderTabs();

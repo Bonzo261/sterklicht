@@ -20,3 +20,5 @@ if adb logcat -d | grep -q "FATAL EXCEPTION.*\|Fatal signal"; then
   adb logcat -d | grep -A25 "FATAL EXCEPTION\|Fatal signal" | head -60
   exit 1
 fi
+# Als laatste: hierna is het toestel opnieuw opgestart.
+node "$HIER/proef.js" "$UIT" school

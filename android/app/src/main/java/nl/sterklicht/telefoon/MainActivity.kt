@@ -10,8 +10,13 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,6 +30,13 @@ import android.widget.Toast
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var chooser: ValueCallback<Array<Uri>>? = null
+    private var school = false
+
+    /** Het scherm staat gedimd; de volgende aanraking maakt het alleen weer licht. */
+    private var dimmed = false
+    private var swallow = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val dim = Runnable { setDimmed(true) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,10 +60,13 @@ class MainActivity : Activity() {
         Core.listener = ::show
         if (Core.state is Core.State.Stopped) startCore()
         show(Core.state)
+        followSchool()
     }
 
     override fun onStop() {
         Core.listener = null
+        handler.removeCallbacks(dim)
+        setDimmed(false)
         super.onStop()
     }
 
@@ -63,6 +78,65 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         web.destroy()
         super.onDestroy()
+    }
+
+    /** Knoppen vullen het hele scherm in de schoolstand, en het scherm dimt als niemand het gebruikt. */
+    private fun followSchool() {
+        val now = School.read(this)
+        School.offerHome(this, now.home)
+        // Geen systeembalken om per ongeluk aan te komen; vegen vanaf de rand haalt ze even terug.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.apply {
+                systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (now.on) hide(WindowInsets.Type.systemBars()) else show(WindowInsets.Type.systemBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                if (now.on) {
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                        View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                } else {
+                    View.SYSTEM_UI_FLAG_VISIBLE
+                }
+        }
+        if (now.on != school) {
+            school = now.on
+            if (Core.state is Core.State.Running) startCore()
+        }
+        restartDim()
+    }
+
+    private fun restartDim() {
+        handler.removeCallbacks(dim)
+        if (school) handler.postDelayed(dim, DIM_AFTER)
+    }
+
+    private fun setDimmed(on: Boolean) {
+        if (dimmed == on) return
+        dimmed = on
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (on) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) swallow = dimmed
+        setDimmed(false)
+        restartDim()
+        // Wie een donker scherm aanraakt, wil het zien; niet meteen een scène wisselen.
+        return if (swallow) true else super.dispatchTouchEvent(event)
+    }
+
+    /** Vragen van het beginscherm aan de app zelf. */
+    private fun appLink(path: String) {
+        followSchool()
+        if (path != "startscherm") return
+        try {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_home_settings, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun startCore() {
@@ -100,9 +174,18 @@ class MainActivity : Activity() {
         settings.allowFileAccess = false
         // Grote letters in Android mogen de knoppen niet uit het scherm duwen.
         settings.textZoom = 100
+        settings.userAgentString += " SterklichtApp"
         webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                !request.url.toString().startsWith(Core.ORIGIN + "/")
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (url.startsWith(APP_LINK)) {
+                    appLink(url.removePrefix(APP_LINK))
+                    return true
+                }
+                return !url.startsWith(Core.ORIGIN + "/")
+            }
+
+            override fun onPageFinished(view: WebView, url: String) = followSchool()
         }
         webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -136,11 +219,17 @@ class MainActivity : Activity() {
         chooser = null
     }
 
-    /** Terug vanaf Cues gaat naar het beginscherm; daar naar de achtergrond. De show loopt door. */
+    /** Terug vanaf Cues gaat naar het beginscherm; daar naar de achtergrond. De show loopt door. In de schoolstand stuurt het beginscherm meteen door naar de knoppen. */
     @Deprecated("Deprecated in Java")
     @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
-        if (web.url != null && web.url != HOME) web.loadUrl(HOME) else moveTaskToBack(true)
+        val atHome = web.url == null || web.url == HOME
+        when {
+            !atHome -> web.loadUrl(HOME)
+            // Als startscherm is er niets om naar terug te gaan.
+            School.read(this).home -> Unit
+            else -> moveTaskToBack(true)
+        }
     }
 
     /** Ruimte voor de statusbalk, de camera en het toetsenbord. */
@@ -165,6 +254,8 @@ class MainActivity : Activity() {
 
     private companion object {
         const val HOME = Core.ORIGIN + "/telefoon"
+        const val APP_LINK = Core.ORIGIN + "/app/"
         const val PICK_FILE = 1
+        const val DIM_AFTER = 2 * 60 * 1000L
     }
 }

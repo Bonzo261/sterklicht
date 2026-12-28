@@ -85,7 +85,7 @@ $("sc-off").onclick = () => {
   buzz();
   cmd("scenes_off");
   // Zonder pc speelt er niemand anders: dan gaat ook een cue uit die nog aan staat.
-  if (R.phone && R.play && R.play.current) cmd("reset");
+  if (R.phone && !R.school && R.play && R.play.current) cmd("reset");
 };
 $("sc-prev").onclick = () => { SC.page--; renderScenes(); };
 $("sc-next").onclick = () => { SC.page++; renderScenes(); };

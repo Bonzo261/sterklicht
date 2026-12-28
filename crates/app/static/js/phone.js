@@ -43,7 +43,7 @@ const HANDLERS = {
   hello: (m) => langCheck(m.lang),
   language: (m) => langCheck(m.lang),
   showdata: (m) => { P.show = m; renderShow(); },
-  phone: (m) => { P.phone = m; renderLight(); renderPc(); },
+  phone: (m) => { P.phone = m; renderLight(); renderPc(); renderSchool(); },
   network: (m) => { P.net = m; renderNodes(); renderLight(); },
   status: (m) => { P.status = m.outputs; renderLight(); },
   artnet_nodes: (m) => {
@@ -51,7 +51,7 @@ const HANDLERS = {
     $("n-info").textContent = m.searching ? tx("Zoeken…", "bezig") : m.error || (m.nodes.length ? "" : tx("Geen nodes gevonden. Staan ze aan, en zit de telefoon op hetzelfde netwerk?"));
     if (!m.searching) { P.found = m.nodes; renderNodes(); }
   },
-  error: (m) => toast(m.message, true),
+  error: (m) => { if (document.body.classList.contains("locked")) lockError(m.message); else toast(m.message, true); },
 };
 
 // ---------------- Show ----------------
@@ -211,6 +211,60 @@ $("n-add").onclick = () => {
   $("n-address").value = "";
   if (!P.net.settings.artnet_nodes.some((n) => n.ip === ip)) setNodes([...P.net.settings.artnet_nodes, { ip, universes: [] }]);
 };
+
+// ---------------- Schoolstand ----------------
+let pin = "";
+let schoolKey = "";
+const inApp = /SterklichtApp/.test(navigator.userAgent);
+
+/** De app zelf laten kijken of de schoolstand veranderd is (`/app/…` vangt hij af). */
+function tellApp(what) { if (inApp) location.href = "/app/" + what; }
+
+function renderSchool() {
+  const s = P.phone.school;
+  document.body.classList.toggle("locked", !!s && s.locked);
+  if (s && !s.locked && location.search) history.replaceState(null, "", "/telefoon");
+  $("sch-state").hidden = $("sch-more").hidden = !s;
+  $("sch-on").textContent = s ? tx("Pincode wijzigen") : tx("Aanzetten");
+  $("play").textContent = !s ? tx("Afspelen") : s.locked ? tx("Terug naar de knoppen") : tx("Naar de knoppen");
+  $("sch-home").classList.toggle("on", !!s && s.home);
+  $("sch-home").lastElementChild.textContent = s && s.home ? tx("Aan", "scène") : tx("Uit", "scène");
+  const key = s ? "aan" + s.home : "uit";
+  if (schoolKey && key !== schoolKey) tellApp(s && s.home ? "startscherm" : "school");
+  schoolKey = key;
+}
+
+$("sch-on").onclick = () => {
+  const p = $("sch-pin").value.trim();
+  if (!/^\d{4,8}$/.test(p)) { toast(tx("Kies een pincode van 4 tot 8 cijfers."), true); return; }
+  const change = !!P.phone.school;
+  $("sch-pin").value = "";
+  send({ type: "school", cmd: { op: "on", pin: p } });
+  if (change) toast(tx("De pincode is gewijzigd."));
+};
+$("sch-off").onclick = () => send({ type: "school", cmd: { op: "off" } });
+$("sch-home").onclick = () => send({ type: "school", cmd: { op: "home", on: !P.phone.school.home } });
+
+function lockError(text) { $("lock-error").textContent = text || ""; }
+function lockKey(k) {
+  lockError("");
+  if (k === "ok") { if (pin) send({ type: "school", cmd: { op: "unlock", pin } }); pin = ""; }
+  else if (k === "back") pin = pin.slice(0, -1);
+  else if (pin.length < 8) pin += k;
+  $("lock-dots").textContent = "●".repeat(pin.length);
+}
+$("lock-pad").append(...["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"].map((k) =>
+  el("button", { type: "button", class: k === "ok" ? "primary" : "", "aria-label": k === "back" ? tx("Wissen", "pincode") : "", onclick: () => lockKey(k) }, k === "back" ? "⌫" : k === "ok" ? "OK" : k)));
+
+// Vergeet iemand terug te gaan, dan gaat dit scherm vanzelf weer op slot.
+let idle = null;
+function stayOpen() {
+  clearTimeout(idle);
+  idle = setTimeout(() => { if (P.phone && P.phone.school) location.replace("/tablet"); }, 5 * 60 * 1000);
+}
+addEventListener("pointerdown", stayOpen);
+addEventListener("input", stayOpen);
+stayOpen();
 
 $("play").onclick = () => { location.href = "/tablet"; };
 connect();

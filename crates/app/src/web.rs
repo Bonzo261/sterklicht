@@ -145,6 +145,8 @@ pub struct AppState {
     quit: Arc<tokio::sync::Notify>,
     /// Dit is de telefoon-app (zie [`crate::phone`]).
     phone: bool,
+    /// Schoolstand: zijn de instellingen open (zie [`crate::school`])?
+    school: crate::school::SchoolLock,
     tx: broadcast::Sender<String>,
 }
 
@@ -199,6 +201,7 @@ impl AppState {
             welcome: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             quit: Arc::new(tokio::sync::Notify::new()),
             phone: false,
+            school: Default::default(),
             tx,
         }
     }
@@ -325,6 +328,14 @@ impl AppState {
 
     pub fn is_phone(&self) -> bool {
         self.phone
+    }
+
+    pub fn school_lock(&self) -> &crate::school::SchoolLock {
+        &self.school
+    }
+
+    pub fn settings_path(&self) -> Option<std::path::PathBuf> {
+        self.net.settings_path.clone()
     }
 
     pub(crate) fn settings(&self) -> Settings {
@@ -661,6 +672,10 @@ pub enum ClientMsg {
     #[serde(rename = "phone_light")]
     PhoneLight {
         on: bool,
+    },
+    /// Telefoon-app: de schoolstand.
+    School {
+        cmd: crate::school::SchoolCmd,
     },
     /// Volledig armatuurtype opvragen (voor de fixture builder).
     #[serde(rename = "get_type")]
@@ -1776,6 +1791,7 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             ServerMsg::Clear
         }
         ClientMsg::GetNetwork => network_msg(state),
+        ClientMsg::School { cmd } => return crate::school::apply(state, cmd),
         ClientMsg::PhoneLight { on } => crate::phone::set_light(state, on)?,
         ClientMsg::Network { settings } => {
             check_universes(state, settings.universes)?;
@@ -2404,6 +2420,7 @@ fn console_only(msg: &ClientMsg) -> bool {
             | ClientMsg::MusicInputs
             | ClientMsg::Reserve { .. }
             | ClientMsg::PhoneLight { .. }
+            | ClientMsg::School { .. }
             | ClientMsg::ArtnetDiscover
             | ClientMsg::ArtnetProgram { .. }
             | ClientMsg::ArtnetWeb { .. }
@@ -2559,6 +2576,9 @@ async fn serve_socket(socket: WebSocket, state: AppState, device: Option<pairing
                     "This can only be done on the desk itself.",
                 )
                 .to_string()),
+                Ok(m) if crate::school::locked(&recv_state) && !crate::school::allows(&m) => {
+                    Err(crate::school::refused())
+                }
                 Ok(m) if !tablet_allows(access, &m) => Err(match access {
                     pairing::Access::View => {
                         tr("Deze tablet mag alleen meekijken.", "This tablet may only view.")
@@ -2809,6 +2829,87 @@ mod tests {
         apply(&s, msg(true)).unwrap();
         assert_eq!(s.reserve().gate().get(), Sending::All);
         assert!(console_only(&msg(true)), "een tablet mag dit niet");
+    }
+
+    #[test]
+    fn schoolstand_met_pincode() {
+        use crate::school::{allows, locked, resume};
+        use sterklicht_core::Sending;
+        let m = |t: &str| serde_json::from_str::<ClientMsg>(t).unwrap();
+        let school = |t: &str| m(&format!(r#"{{"type":"school","cmd":{t}}}"#));
+        let dir = std::env::temp_dir().join(format!("sterklicht-school-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("instellingen.json");
+        let file = dir.join("schoolstand.json");
+        let on = || school(r#"{"op":"on","pin":"2468"}"#);
+        assert!(apply(&state(), on()).is_err(), "een gewone lichttafel heeft dit niet");
+        let s = state_with_path(Some(path.clone())).with_phone();
+        assert!(apply(&s, on()).unwrap_err().contains("scèneknoppen"));
+        {
+            let mut core = s.show.lock();
+            core.show = crate::demoshow::build(&|k| {
+                sterklicht_show::library::Library::bundled().fixture(k)
+            })
+            .unwrap();
+        }
+        let sub = s.show.lock().show.submasters.list.iter().find(|x| x.group.is_none()).unwrap().id;
+        let store = format!(
+            r#"{{"type":"show","cmd":{{"op":"scenes_store","scenes":{{"buttons":[{{"sub":{sub}}}]}}}}}}"#
+        );
+        apply(&s, m(&store)).unwrap();
+        assert!(apply(&s, school(r#"{"op":"on","pin":"12a4"}"#)).is_err());
+        assert!(!locked(&s) && !file.exists());
+        let out = apply(&s, on()).unwrap();
+        assert!(!to_json(out.last().unwrap()).contains("2468"), "de pincode gaat niet mee");
+        assert!(file.exists() && !locked(&s));
+        apply(&s, school(r#"{"op":"home","on":true}"#)).unwrap();
+        assert!(std::fs::read_to_string(&file).unwrap().contains(r#""home":true"#));
+
+        // Naar de knoppen: op slot, en het licht gaat vanzelf aan.
+        apply(&s, school(r#"{"op":"lock"}"#)).unwrap();
+        assert!(locked(&s));
+        assert_eq!(s.reserve().gate().get(), Sending::All);
+        let tap = m(&format!(r#"{{"type":"show","cmd":{{"op":"scene_tap","sub":{sub}}}}}"#));
+        assert!(allows(&tap));
+        for no in [
+            r#"{"type":"show","cmd":{"op":"new_show"}}"#,
+            r#"{"type":"phone_light","on":false}"#,
+            r#"{"type":"school","cmd":{"op":"off"}}"#,
+            r#"{"type":"school","cmd":{"op":"on","pin":"1111"}}"#,
+        ] {
+            assert!(!allows(&m(no)), "{no}");
+        }
+        apply(&s, tap).unwrap();
+
+        // Vijf keer mis: ook de goede code moet dan even wachten.
+        for _ in 0..5 {
+            assert!(apply(&s, school(r#"{"op":"unlock","pin":"0000"}"#)).is_err());
+        }
+        let right = || school(r#"{"op":"unlock","pin":"2468"}"#);
+        assert!(apply(&s, right()).unwrap_err().contains("seconden"));
+
+        // Koppelen met een pc wist de schoolstand niet, en een herstart ook niet.
+        assert_eq!(settings::load(&path).phone.school.unwrap().pin, "2468");
+        std::fs::write(
+            &file,
+            format!(r#"{{"scenes":{{"single":true,"on":[{sub}],"grandmaster":40000}}}}"#),
+        )
+        .unwrap();
+        let again = state_with_path(Some(path.clone())).with_phone();
+        *again.net.settings.lock().unwrap() = settings::load(&path);
+        again.show.lock().show = s.show.lock().show.clone();
+        resume(&again.show, Some(&path));
+        assert!(locked(&again), "na een herstart op slot");
+        assert_eq!(again.show.scene_memory().on, [sub]);
+        assert_eq!(again.show.scene_memory().grandmaster, 40000);
+        std::fs::write(&file, "kapot").unwrap();
+        resume(&again.show, Some(&path));
+
+        apply(&again, right()).unwrap();
+        assert!(!locked(&again));
+        apply(&again, school(r#"{"op":"off"}"#)).unwrap();
+        assert!(!file.exists() && settings::load(&path).phone.school.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
