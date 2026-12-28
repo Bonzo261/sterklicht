@@ -198,6 +198,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         SubRecord { .. } => (tr("cue opnemen op fader", "record cue on fader"), None),
         SubCueDelete { .. } => (tr("cue van fader verwijderen", "delete cue from fader"), None),
         SubCueEdit { .. } => (tr("cue van fader wijzigen", "edit cue on fader"), None),
+        TapeStore { .. } => (tr("tape plakken", "stick tape"), None),
+        TapeRemove { .. } => (tr("tape lostrekken", "pull off tape"), None),
         Screens { .. } => (tr("schermindeling", "screen layout"), None),
         EffectStart { .. } => (tr("effect starten", "start effect"), None),
         EffectEdit { effect } => {
@@ -1066,6 +1068,14 @@ pub enum ShowCmd {
         group: u32,
         #[serde(default)]
         name: String,
+    },
+    /// Plakt of wijzigt een stuk virtuele tape onder de faders.
+    TapeStore {
+        tape: sterklicht_show::Tape,
+    },
+    /// Trekt het stuk tape los dat op fader `from` begint.
+    TapeRemove {
+        from: u32,
     },
     /// Maakt een lege cuelijst-fader.
     SubList {
@@ -2502,6 +2512,14 @@ impl ShowControl {
                 *message = Some(tr!("Groepsmaster {id} gemaakt" => "Group master {id} created"));
                 SHOW
             }
+            ShowCmd::TapeStore { tape } => {
+                show.tapes.store(tape)?;
+                SHOW
+            }
+            ShowCmd::TapeRemove { from } => {
+                show.tapes.remove(from)?;
+                SHOW
+            }
             ShowCmd::SubList { id, name } => {
                 let id = id.unwrap_or_else(|| {
                     show.submasters.list.iter().map(|s| s.id).max().unwrap_or(0) + 1
@@ -3288,6 +3306,7 @@ pub struct ShowData {
     pub presets: Vec<PresetInfo>,
     pub cues: Vec<CueInfo>,
     pub submasters: Vec<SubInfo>,
+    pub tapes: sterklicht_show::Tapes,
     pub screens: Vec<Screen>,
     pub stage: sterklicht_show::Stage,
     pub mib: sterklicht_show::MoveInBlack,
@@ -3435,6 +3454,7 @@ pub fn show_data(show: &Show) -> ShowData {
         groups: show.palettes.groups.clone(),
         presets,
         cues,
+        tapes: show.tapes.clone(),
         submasters: show
             .submasters
             .list
@@ -4407,6 +4427,21 @@ mod tests {
         // En hij staat in het showbestand.
         let text = c.lock().show.to_json();
         assert_eq!(Show::from_json(&text).unwrap().macros, c.lock().show.macros);
+    }
+
+    #[test]
+    fn tape_hoort_bij_de_show() {
+        let c = macro_show();
+        c.apply(cmd(
+            r#"{"op":"tape_store","tape":{"from":1,"to":2,"color":"red","ink":"white","texts":["","Afblijven"],"strokes":[{"points":[1,2,3,4]}]}}"#,
+        ))
+        .unwrap();
+        c.apply(cmd(r#"{"op":"tape_remove","from":1}"#)).unwrap();
+        assert!(c.lock().show.tapes.is_empty());
+        c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
+        let text = c.lock().show.to_json();
+        let again = Show::from_json(&text).unwrap();
+        assert_eq!(again.tapes.get(1).unwrap().texts[1], "Afblijven");
     }
 
     #[test]

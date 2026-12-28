@@ -149,13 +149,14 @@ function applyAccess(a) {
   const full = a === "full";
   document.body.classList.toggle("access-play", a === "play");
   document.body.classList.toggle("access-view", a === "view");
-  for (const b of $("tabs").children) b.hidden = !full && b.dataset.p !== "cues";
-  $("tabs").hidden = !full;
+  // Alleen afspelen: Cues en de faders van het paneel. Meekijken: alleen Cues.
+  for (const b of $("tabs").children) b.hidden = !full && b.dataset.p !== "cues" && b.dataset.p !== "panel";
+  $("tabs").hidden = a === "view";
   $("fulllink").hidden = !full;
   const badge = $("accessbadge");
   badge.hidden = full;
   badge.textContent = a === "play" ? tx("Alleen afspelen") : a === "view" ? tx("Meekijken") : "";
-  if (!full) showPage("cues");
+  if (!full) showPage(R.page);
 }
 
 // ---------------- Telefoon-app ----------------
@@ -173,19 +174,23 @@ $("q-light").onclick = () => { buzz(); send({ type: "phone_light", on: true }); 
 
 // ---------------- Tabbladen ----------------
 function showPage(p) {
-  if (R.phone || (R.access && R.access !== "full")) p = "cues";
+  if (R.phone || R.access === "view" || (R.access !== "full" && p !== "panel")) p = "cues";
+  if (R.page && R.page !== "panel") R.before = R.page;
+  R.page = p;
+  document.body.classList.toggle("panel", p === "panel");
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.p === p);
   for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== "p-" + p;
   localStorage.setItem("sterklicht-tabletpagina", p);
+  if (p === "panel" && window.PN_READY) renderPanel();
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) showPage(b.dataset.p); };
 
 // ---------------- Toetsen ----------------
-function info(text, bad) { const i = $("cmdinfo"); i.textContent = text || ""; i.classList.toggle("bad", !!bad); }
+// De commandoregel staat ook op het paneel.
+function info(text, bad) { R.selInfo = false; for (const i of document.querySelectorAll(".cmdinfo")) { i.textContent = text || ""; i.classList.toggle("bad", !!bad); } }
 
 function renderLine() {
-  const c = $("cmd");
-  c.replaceChildren(R.line ? R.line : el("span", { class: "ph" }, tx("Typ bijv. 1 Thru 4 @ 70")));
+  for (const c of document.querySelectorAll(".cmd")) c.replaceChildren(R.line ? R.line : el("span", { class: "ph" }, tx("Typ bijv. 1 Thru 4 @ 70")));
 }
 
 function enter() {
@@ -226,7 +231,8 @@ function renderSelection() {
   }
   $("lvl").disabled = !sel.length;
   for (const b of document.querySelectorAll("[data-lvl]")) b.disabled = !sel.length;
-  if (!R.line && !$("cmdinfo").textContent) info(sel.length ? tx`Selectie: ${compact(sel)}` : "");
+  // Alleen een lege regel of de vorige selectie vervangen, geen melding.
+  if (!R.line && (R.selInfo || !$("cmdinfo").textContent)) { info(sel.length ? tx`Selectie: ${compact(sel)}` : ""); R.selInfo = true; }
 }
 
 /** [1,2,3,5] → "1 t/m 3, 5" */
