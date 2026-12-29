@@ -1,10 +1,10 @@
 // Verdeelt docs/manual.en.md over de pagina's van de Engelse site; zie
 // hoofdstukken.js. `nl` is de slug van hetzelfde hoofdstuk in het Nederlands.
-// Beeld, `smal` en `na` komen daarvandaan, alleen de titels en `alt` staan hier.
+// Beeld, `smal` en `na` komen daarvandaan, alleen de titels, `alt` en `film` staan hier.
 const NL = new Map(require("./hoofdstukken.js").flatMap((g) => g.lijst).map((p) => [p.slug, p]));
-const h = (nl, slug, titel, koppen, alt) => {
+const h = (nl, slug, titel, koppen, alt, film) => {
   const { beeld, smal, na } = NL.get(nl);
-  return { nl, slug, titel, koppen, beeld, smal, na, alt };
+  return { nl, slug, titel, koppen, beeld, smal, na, alt, film };
 };
 module.exports = [
   { groep: "Getting started", lijst: [
@@ -21,10 +21,10 @@ module.exports = [
     h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
   ] },
   { groep: "Building a show", lijst: [
-    h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show"),
+    h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show", { naam: "Patching fixtures", duur: 88 }),
     h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"]),
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
-    h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel"),
+    h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel", { naam: "Programming", duur: 88 }),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
     h("muziek", "music", "Effects to music", ["Effects to music"]),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
@@ -32,7 +32,7 @@ module.exports = [
     h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
   ] },
   { groep: "Playing a show", lijst: [
-    h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button"),
+    h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button", { naam: "Running a show", duur: 78 }),
     h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"]),
     h("macros", "macros", "Macros", ["Macros"], "A macro with three steps"),
     h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster"),

@@ -102,7 +102,11 @@ De website staat in `site/` en komt op GitHub Pages
 - **Filmpjes** staan in `site/video/` en de Engelse in `site/video/en/`, met een
   stilstaand beeld (`.webp`) van dezelfde naam. In een pagina zet je
   `<film naam="promo" alt="Wat er te zien is">`. Houd ze klein (720p, een paar
-  MB): alles in deze map blijft voorgoed in de geschiedenis van de repo.
+  MB): alles in deze map blijft voorgoed in de geschiedenis van de repo. Een filmpje
+  bij een hoofdstuk van de handleiding heet in beide talen `les-<slug>.mp4`, met
+  de Nederlandse slug. Zet naam en duur bij `film` in `hoofdstukken.js` en
+  `hoofdstukken.en.js`; het komt dan bovenaan het hoofdstuk en op het begin van
+  de handleiding.
 - **Ingestuurde profielen** komen binnen als melding op GitHub (formulieren in
   `.github/ISSUE_TEMPLATE/`). Lees de zip in met Sterklicht en kijk de kanalen na
   met de handleiding van de lamp. Zet daarna het `.gdtf`-bestand uit de zip in
