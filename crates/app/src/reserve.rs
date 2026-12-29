@@ -23,6 +23,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use sterklicht_core::{Gate, Sending};
 use sterklicht_lang::tr;
@@ -47,6 +49,11 @@ const SEARCH_EVERY: Duration = Duration::from_secs(10);
 const TAKE_TIMEOUT: Duration = Duration::from_secs(1);
 /// Verschil dat telt bij de vraag wie er het laatst is bediend.
 const CLEARLY: f64 = 1.0;
+
+/// Een video gaat in stukken naar de reserve; blijft er een uit, dan na deze
+/// tijd opnieuw vragen.
+const VIDEO_PIECE: usize = 128 * 1024;
+const VIDEO_RETRY: Duration = Duration::from_secs(5);
 
 const PROTOCOL: u32 = 1;
 const QUESTION: &[u8] = b"sterklicht-reserve?";
@@ -338,6 +345,19 @@ enum Msg {
     /// Van wie meeloopt: ik ben er nog.
     Beat,
     Facts(Facts),
+    /// Van wie meeloopt: stuur dit stuk van een video die ik nog niet heb.
+    Want {
+        hash: String,
+        from: usize,
+    },
+    /// Een stuk van een videobestand (base64). In stukken, zodat de stand van
+    /// het licht er gewoon tussendoor kan.
+    Video {
+        hash: String,
+        from: usize,
+        size: usize,
+        data: String,
+    },
     /// Geef mij het licht.
     Take,
     /// Ik word met opzet afgesloten.
@@ -606,6 +626,18 @@ fn read_loop(
     let _ = tx.send(Event::Closed(id, error));
 }
 
+/// Een video die van de andere computer komt.
+struct Fetch {
+    hash: String,
+    got: Vec<u8>,
+    asked: Instant,
+}
+
+/// Het stuk van een videobestand vanaf `from`.
+fn video_piece(bytes: &[u8], from: usize) -> Option<&[u8]> {
+    bytes.get(from..).filter(|b| !b.is_empty()).map(|b| &b[..b.len().min(VIDEO_PIECE)])
+}
+
 struct Worker {
     state: AppState,
     events: Receiver<Event>,
@@ -615,6 +647,7 @@ struct Worker {
     run: u64,
     set: ReserveSettings,
     info: ReserveInfo,
+    fetch: Option<Fetch>,
     duty: Duty,
     /// Wanneer deze computer het licht kreeg of kwijtraakte.
     since: Instant,
@@ -659,6 +692,7 @@ pub fn spawn(state: AppState, events: Events, port: u16) {
         set,
         since: now,
         synced: false,
+        fetch: None,
         listener: None,
         answer: None,
         conn: None,
@@ -1278,6 +1312,82 @@ impl Worker {
                 }
             }
             Msg::Sync(s) => self.sync(*s, show),
+            Msg::Want { hash, from } => self.send_video(hash, from),
+            Msg::Video { hash, from, size, data } => self.video_part(hash, from, size, &data),
+        }
+    }
+
+    // --- Video's ----------------------------------------------------------------------
+
+    fn send_video(&mut self, hash: String, from: usize) {
+        let show = self.state.show_control().lock().show.clone();
+        let Some(clip) = show.media.iter().filter_map(|m| m.frames.clip()).find(|c| c.hash == hash)
+        else {
+            return;
+        };
+        let Some((bytes, part)) = clip.bytes().and_then(|b| Some((b, video_piece(b, from)?)))
+        else {
+            return;
+        };
+        let m = Msg::Video { hash, from, size: bytes.len(), data: BASE64.encode(part) };
+        if let Some(c) = &mut self.conn {
+            c.send(&m);
+        }
+    }
+
+    fn video_part(&mut self, hash: String, from: usize, size: usize, data: &str) {
+        let Some(f) = self.fetch.as_mut().filter(|f| f.hash == hash && f.got.len() == from) else {
+            return;
+        };
+        let part = BASE64.decode(data).unwrap_or_default();
+        if part.is_empty() || size > MAX_MESSAGE || f.got.len() + part.len() > size {
+            self.fetch = None;
+            return;
+        }
+        f.got.extend(part);
+        if f.got.len() < size {
+            self.ask_video();
+            return;
+        }
+        // De aanvraag blijft staan: zo wordt hij niet meteen opnieuw gevraagd.
+        f.asked = Instant::now();
+        let got = std::mem::take(&mut f.got);
+        // Op schijf zetten kan even duren; de regelthread mag niet stilvallen.
+        let (sc, tx) = (self.state.show_control().clone(), self.state.sender());
+        std::thread::spawn(move || match sterklicht_show::video::add(got) {
+            Ok(_) => {
+                log::info!("Reservecomputer: video ontvangen");
+                for m in show_msgs(&sc, Changed { show: true, ..Changed::default() }) {
+                    let _ = tx.send(to_json(&m));
+                }
+            }
+            Err(e) => log::warn!("Reservecomputer: video niet overgenomen: {e}"),
+        });
+    }
+
+    fn ask_video(&mut self) {
+        if let (Some(f), Some(c)) = (&mut self.fetch, &mut self.conn) {
+            f.asked = Instant::now();
+            c.send(&Msg::Want { hash: f.hash.clone(), from: f.got.len() });
+        }
+    }
+
+    /// Haalt video's op die in de show staan maar niet op deze computer.
+    fn fetch_videos(&mut self, now: Instant) {
+        if self.fetch.as_ref().is_some_and(|f| now - f.asked < VIDEO_RETRY) {
+            return;
+        }
+        let missing = {
+            let core = self.state.show_control().lock();
+            let clips = core.show.media.iter().filter_map(|m| m.frames.clip());
+            clips.filter(|c| c.missing()).map(|c| c.hash.clone()).collect::<Vec<_>>()
+        };
+        // Na een stilte de volgende proberen: misschien heeft de ander deze niet.
+        let last = self.fetch.take().and_then(|f| missing.iter().position(|h| *h == f.hash));
+        let next = last.map_or(0, |i| (i + 1) % missing.len());
+        if let Some(hash) = missing.get(next) {
+            self.fetch = Some(Fetch { hash: hash.clone(), got: Vec::new(), asked: now });
+            self.ask_video();
         }
     }
 
@@ -1428,6 +1538,9 @@ impl Worker {
                 self.beat(now);
             } else {
                 self.beat(now);
+                if self.synced {
+                    self.fetch_videos(now);
+                }
             }
         }
     }
@@ -1653,5 +1766,20 @@ mod tests {
         b.set_passive(false);
         assert!(b.macro_tick(later).0.masters);
         assert!(b.lock().grandmaster < gm);
+    }
+
+    #[test]
+    fn video_gaat_in_stukken() {
+        let bytes: Vec<u8> = (0..VIDEO_PIECE * 2 + 5).map(|i| i as u8).collect();
+        let mut got = Vec::new();
+        while let Some(p) = video_piece(&bytes, got.len()) {
+            got.extend_from_slice(p);
+        }
+        assert_eq!(got, bytes);
+        assert!(video_piece(&bytes, bytes.len() + 1).is_none());
+        // Een stuk past ruim in een bericht en gaat heen en terug.
+        let m = Msg::Want { hash: "ab".into(), from: 3 };
+        let text = serde_json::to_string(&m).unwrap();
+        assert!(matches!(serde_json::from_str(&text), Ok(Msg::Want { from: 3, .. })));
     }
 }

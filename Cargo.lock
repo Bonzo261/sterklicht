@@ -4130,6 +4130,7 @@ name = "sterklicht"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "chrono",
  "clap",
  "dirs 6.0.0",
@@ -4235,6 +4236,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "sterklicht-core",
  "sterklicht-lang",
  "zip",

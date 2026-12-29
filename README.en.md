@@ -43,7 +43,7 @@ or under **Settings** › **Program** (in Dutch: **Beheer** › **Programma**).
 - Colour wheel, Lee gel colours, pan/tilt pad.
 - LED strips and LED bars with a separate colour for each pixel, and effects that run across them.
 - Effects: waves (sine, sawtooth, …) and step chases, in cues and on submasters, also in time with the music.
-- Photos and GIFs across your fixtures and LED strips.
+- Photos, GIFs and videos across your fixtures and LED strips.
 - **Oops**: undo up to 50 steps.
 
 **Run**

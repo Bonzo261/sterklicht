@@ -41,7 +41,7 @@ Nederlands en het Engels.
 - Kleurenwiel, Lee-filterkleuren, pan/tilt-vlak.
 - Ledstrips en ledbars met een eigen kleur per pixel, en effecten die eroverheen lopen.
 - Effecten: golven (sinus, zaagtand, …) en stappen-chases, in cues en op submasters, ook op de maat van de muziek.
-- Foto's en GIF's over je lampen en ledstrips.
+- Foto's, GIF's en video's over je lampen en ledstrips.
 - **Oops**: tot 50 stappen ongedaan maken.
 
 **Spelen**

@@ -32,6 +32,7 @@ mod timecode;
 #[cfg(test)]
 mod translations;
 pub mod update;
+mod video;
 mod web;
 mod wifi;
 
@@ -270,6 +271,10 @@ pub async fn start(args: &Args) -> Result<Running, String> {
         log::info!("Uitgang: {}", o.name());
     }
     let show_path = show::default_path();
+    // Vóór het openen van de show: die zoekt zijn video's in deze map.
+    if let Some(dir) = show_path.as_ref().and_then(|p| p.parent()) {
+        sterklicht_show::video::set_dir(dir.join("videos"));
+    }
     let (loaded, show_warning) = show::load(show_path.as_ref());
     if let Some(p) = &show_path {
         log::info!("Show: {} ({})", loaded.name, p.display());

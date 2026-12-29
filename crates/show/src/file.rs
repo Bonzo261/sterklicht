@@ -113,7 +113,7 @@ pub struct Show {
     /// Macro's: meerdere handelingen onder één knop.
     #[serde(default)]
     pub macros: crate::macros::Macros,
-    /// Foto's en GIF's voor effecten.
+    /// Foto's, GIF's en video's voor effecten.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media: Vec<crate::media::Media>,
 }
@@ -245,6 +245,14 @@ impl Show {
 
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).expect("show is altijd te serialiseren")
+    }
+
+    /// Voor downloaden: ook de video's zitten erin, zodat de show op een andere
+    /// computer compleet is.
+    pub fn to_json_complete(&self) -> String {
+        let mut show = self.clone();
+        show.media.iter_mut().for_each(|m| m.embed = true);
+        show.to_json()
     }
 
     pub fn load(path: &Path) -> Result<Show, String> {

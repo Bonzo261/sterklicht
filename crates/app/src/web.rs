@@ -62,6 +62,7 @@ const FILES: &[(&str, &str, &str)] = &[
         "text/javascript; charset=utf-8",
         include_str!("../static/js/programmer.js"),
     ),
+    ("/js/video.js", "text/javascript; charset=utf-8", include_str!("../static/js/video.js")),
     ("/js/effects.js", "text/javascript; charset=utf-8", include_str!("../static/js/effects.js")),
     ("/js/smoke.js", "text/javascript; charset=utf-8", include_str!("../static/js/smoke.js")),
     ("/js/patch.js", "text/javascript; charset=utf-8", include_str!("../static/js/patch.js")),
@@ -882,6 +883,12 @@ pub fn router(state: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(sterklicht_show::media::MAX_FILE + 1024)),
         )
         .route("/beeld/{id}", get(media_png))
+        .route("/video", get(video_info).post(video_upload).layer(DefaultBodyLimit::disable()))
+        .route(
+            "/video-beelden",
+            axum::routing::post(video_frames)
+                .layer(DefaultBodyLimit::max(crate::video::MAX_RAW + 1024)),
+        )
         .route("/sterklicht", get(|| async { ALIVE }))
         .route("/js/taal.js", get(language_js))
         .fallback(static_file)
@@ -1333,6 +1340,16 @@ struct MediaName {
     naam: String,
 }
 
+/// Het antwoord voor een tablet die de show niet mag wijzigen.
+fn no_changes(peer: &Peer) -> Option<axum::response::Response> {
+    let limited = peer.device.as_ref().is_some_and(|d| !d.access.is_full());
+    limited.then(|| {
+        let text =
+            tr("deze tablet mag de show niet wijzigen", "this tablet may not change the show");
+        (axum::http::StatusCode::FORBIDDEN, text).into_response()
+    })
+}
+
 /// Leest een foto of GIF en zet hem in de show. Antwoordt met het id.
 async fn media_upload(
     State(state): State<AppState>,
@@ -1340,19 +1357,24 @@ async fn media_upload(
     axum::extract::Query(q): axum::extract::Query<MediaName>,
     body: axum::body::Bytes,
 ) -> axum::response::Response {
-    use axum::http::StatusCode;
-    if peer.device.is_some_and(|d| !d.access.is_full()) {
-        return (
-            StatusCode::FORBIDDEN,
-            tr("deze tablet mag de show niet wijzigen", "this tablet may not change the show"),
-        )
-            .into_response();
+    if let Some(no) = no_changes(&peer) {
+        return no;
     }
+    add_media(state, q.naam, move || sterklicht_show::media::decode(&body)).await
+}
+
+/// Leest beelden in en zet ze in de show. Antwoordt met het id.
+async fn add_media(
+    state: AppState,
+    name: String,
+    read: impl FnOnce() -> Result<sterklicht_show::media::Frames, String> + Send + 'static,
+) -> axum::response::Response {
+    use axum::http::StatusCode;
     let show = state.show.clone();
     // Inlezen kan even duren en mag de uitvoer niet ophouden.
     let result = tokio::task::spawn_blocking(move || {
-        let frames = Arc::new(sterklicht_show::media::decode(&body)?);
-        let changed = show.apply(ShowCmd::MediaAdd { name: q.naam, frames: frames.clone() })?;
+        let frames = Arc::new(read()?);
+        let changed = show.apply(ShowCmd::MediaAdd { name, frames: frames.clone() })?;
         let id = show
             .lock()
             .show
@@ -1365,11 +1387,7 @@ async fn media_upload(
     })
     .await
     .unwrap_or_else(|_| {
-        Err(tr(
-            "dit bestand is niet te lezen als foto of GIF",
-            "this file cannot be read as a photo or GIF",
-        )
-        .to_string())
+        Err(tr("dit bestand is niet te lezen", "this file cannot be read").to_string())
     });
     match result {
         Ok((msgs, id)) => {
@@ -1382,14 +1400,86 @@ async fn media_upload(
     }
 }
 
-/// Het eerste beeld van een foto of GIF, als plaatje op de knop.
+/// Kan deze computer zelf video's omzetten? Anders doet de browser het.
+async fn video_info() -> impl IntoResponse {
+    let ffmpeg = tokio::task::spawn_blocking(crate::video::has_ffmpeg).await.unwrap_or(false);
+    axum::Json(serde_json::json!({ "ffmpeg": ffmpeg }))
+}
+
+/// Verwijdert het tijdelijke bestand, ook als het inlezen halverwege stopt.
+struct TempFile(std::path::PathBuf);
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Een videobestand, om te zetten met ffmpeg. Het gaat in stukken naar de
+/// schijf: een video past niet altijd in het geheugen.
+async fn video_upload(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    axum::extract::Query(q): axum::extract::Query<MediaName>,
+    body: axum::body::Body,
+) -> axum::response::Response {
+    use std::io::Write;
+    if let Some(no) = no_changes(&peer) {
+        return no;
+    }
+    let failed = |e: String| (axum::http::StatusCode::BAD_REQUEST, e).into_response();
+    let saved = async {
+        let temp = TempFile(sterklicht_show::video::temp_file().map_err(|e| e.to_string())?);
+        let mut file = std::fs::File::create(&temp.0).map_err(|e| e.to_string())?;
+        let mut parts = body.into_data_stream();
+        let mut size = 0;
+        while let Some(part) = parts.next().await {
+            let part = part.map_err(|e| e.to_string())?;
+            size += part.len() as u64;
+            if size > crate::video::MAX_FILE {
+                return Err(tr("het bestand is te groot", "the file is too large").to_string());
+            }
+            file.write_all(&part).map_err(|e| e.to_string())?;
+        }
+        Ok(temp)
+    };
+    match saved.await {
+        Ok(temp) => add_media(state, q.naam, move || crate::video::convert(&temp.0)).await,
+        Err(e) => {
+            failed(tr!("de video kan niet worden bewaard: {e}" => "the video cannot be saved: {e}"))
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct RawVideo {
+    #[serde(default)]
+    naam: String,
+    breedte: u32,
+    hoogte: u32,
+}
+
+/// Een video die de browser al in kleine beelden heeft omgezet.
+async fn video_frames(
+    State(state): State<AppState>,
+    axum::Extension(peer): axum::Extension<Peer>,
+    axum::extract::Query(q): axum::extract::Query<RawVideo>,
+    body: axum::body::Bytes,
+) -> axum::response::Response {
+    if let Some(no) = no_changes(&peer) {
+        return no;
+    }
+    add_media(state, q.naam, move || crate::video::from_raw(q.breedte, q.hoogte, &body)).await
+}
+
+/// Een beeld van een foto, GIF of video, als plaatje op de knop.
 async fn media_png(
     State(state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<u32>,
 ) -> axum::response::Response {
     let frames = state.show.lock().show.media.iter().find(|m| m.id == id).map(|m| m.frames.clone());
-    match frames {
-        Some(f) => ([(header::CONTENT_TYPE, "image/png")], f.png()).into_response(),
+    match frames.and_then(|f| f.png()) {
+        Some(png) => ([(header::CONTENT_TYPE, "image/png")], png).into_response(),
         None => {
             (axum::http::StatusCode::NOT_FOUND, tr("Niet gevonden", "Not found")).into_response()
         }
@@ -1397,11 +1487,11 @@ async fn media_png(
 }
 
 async fn download_show(State(state): State<AppState>) -> impl IntoResponse {
-    let (name, text) = {
-        let core = state.show.lock();
-        (core.show.name.clone(), core.show.to_json())
-    };
-    let file = format!("{}.sterklicht.json", file_stem(&name));
+    let show = state.show.lock().show.clone();
+    let file = format!("{}.sterklicht.json", file_stem(&show.name));
+    // Met video's erbij kan dit groot zijn.
+    let text = tokio::task::spawn_blocking(move || show.to_json_complete()).await;
+    let text = text.unwrap_or_default();
     attachment("application/json; charset=utf-8", &file, text.into_bytes())
 }
 
@@ -1798,7 +1888,16 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
             surface_msg(state)
         }
         ClientMsg::Show { cmd } => {
-            let changed = state.show.apply(*cmd)?;
+            // Een show met video's lezen kost tijd. Hier alvast, zodat het licht
+            // daar niet op wacht; daarna staan de video's klaar.
+            let (cmd, _keep) = match *cmd {
+                ShowCmd::OpenShow { text } if text.contains("\"video_data\"") => {
+                    let show = sterklicht_show::Show::from_json(&text)?;
+                    (ShowCmd::OpenShow { text: show.to_json() }, Some(show))
+                }
+                cmd => (cmd, None),
+            };
+            let changed = state.show.apply(cmd)?;
             return Ok(show_msgs(&state.show, changed));
         }
         ClientMsg::GetBackups => ServerMsg::Backups { list: state.show.backups() },
@@ -2372,12 +2471,20 @@ pub fn apply(state: &AppState, msg: ClientMsg) -> Result<Vec<ServerMsg>, String>
     Ok(vec![one])
 }
 
+/// Grootste show om te openen, met alle video's erin.
+const MAX_SHOW: usize = 192 * 1024 * 1024;
+
 async fn ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<AppState>,
     peer: Option<axum::Extension<Peer>>,
 ) -> impl IntoResponse {
     let device = peer.and_then(|p| p.0.device);
+    // Een gedownloade show met video's openen: dat kan een groot bericht zijn.
+    let ws = match device {
+        None => ws.max_message_size(MAX_SHOW).max_frame_size(MAX_SHOW),
+        Some(_) => ws,
+    };
     ws.on_upgrade(move |socket| handle_socket(socket, state, device))
 }
 

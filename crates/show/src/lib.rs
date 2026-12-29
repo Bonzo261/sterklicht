@@ -46,6 +46,7 @@ pub mod swap;
 pub mod tape;
 pub mod timecode;
 pub mod values;
+pub mod video;
 
 pub use cue::{Cue, CueList, CueNumber, GroupTimes, Part, RecordMode, Timing, Trigger};
 pub use effect::{Effect, Order, Wave};

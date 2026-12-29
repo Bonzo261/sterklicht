@@ -368,6 +368,18 @@ impl Effects {
         }
     }
 
+    /// Weer bij het begin beginnen.
+    fn restart(&mut self, id: u32) -> Result<(), String> {
+        let run = self
+            .runs
+            .iter_mut()
+            .find(|r| r.effect.id == id && !r.stopping)
+            .ok_or(tr("dat effect loopt niet meer", "that effect is no longer running"))?;
+        run.phase = 0.0;
+        run.synced = false;
+        Ok(())
+    }
+
     pub fn stop_all(&mut self) {
         for r in &mut self.runs {
             r.stopping = true;
@@ -1306,6 +1318,10 @@ pub enum ShowCmd {
         effect: Effect,
     },
     EffectStop {
+        id: u32,
+    },
+    /// Opnieuw vanaf het begin (video).
+    EffectRestart {
         id: u32,
     },
     /// Stap aan een stappen-chase toevoegen: de stand uit de programmer, of
@@ -2942,14 +2958,23 @@ impl ShowControl {
                     "dat beeld zit niet meer in de show",
                     "that image is no longer in the show",
                 ))?;
+                if m.frames.clip().is_some_and(|c| c.missing()) {
+                    return Err(tr("het bestand van deze video staat niet op deze computer; kies de video opnieuw met Foto, GIF of video…", "the file of this video is not on this computer; choose the video again with Photo, GIF or video…").into());
+                }
                 let fixtures = programmer.selection.clone();
                 effects.start(Effect::with_media(0, fixtures, m), max_effect_id(show) + 1);
                 *message = Some(tr!("Beeld {} loopt" => "Image {} running", m.name));
                 PROG
             }
             ShowCmd::MediaAdd { name, frames } => {
-                let used: usize = show.media.iter().map(|m| m.frames.size()).sum();
-                if used + frames.size() > media::MAX_TOTAL {
+                let video = frames.clip().is_some();
+                let same = show.media.iter().filter(|m| m.frames.clip().is_some() == video);
+                let used: usize = same.map(|m| m.frames.size()).sum();
+                if video {
+                    if used + frames.size() > sterklicht_show::video::MAX_TOTAL {
+                        return Err(sterklicht_show::video::too_big());
+                    }
+                } else if used + frames.size() > media::MAX_TOTAL {
                     return Err(tr(
                         "er zitten te veel beelden in de show; haal er eerst een weg",
                         "there are too many images in the show; remove one first",
@@ -2959,8 +2984,12 @@ impl ShowControl {
                 let id = show.media.iter().map(|m| m.id).max().unwrap_or(0) + 1;
                 let name = name.trim().chars().take(40).collect::<String>();
                 let name = if name.is_empty() { tr!("Beeld {id}" => "Image {id}") } else { name };
-                *message = Some(tr!("Beeld {name} toegevoegd" => "Image {name} added"));
-                show.media.push(sterklicht_show::Media { id, name, frames });
+                *message = Some(if video && frames.count() >= sterklicht_show::video::MAX_FRAMES {
+                    tr!("Video {name} toegevoegd: alleen de eerste {} minuten" => "Video {name} added: only the first {} minutes", sterklicht_show::video::MAX_SECONDS / 60)
+                } else {
+                    tr!("Beeld {name} toegevoegd" => "Image {name} added")
+                });
+                show.media.push(sterklicht_show::Media { id, name, frames, embed: false });
                 SHOW
             }
             ShowCmd::MediaRemove { id } => {
@@ -3042,6 +3071,10 @@ impl ShowControl {
             }
             ShowCmd::EffectStop { id } => {
                 effects.stop(id);
+                PROG
+            }
+            ShowCmd::EffectRestart { id } => {
+                effects.restart(id)?;
                 PROG
             }
             ShowCmd::EffectStopAll => {
@@ -3565,6 +3598,9 @@ pub struct MediaInfo {
     pub name: String,
     pub frames: usize,
     pub seconds: f64,
+    pub video: bool,
+    /// Het videobestand staat niet op deze computer.
+    pub missing: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3749,8 +3785,10 @@ pub fn show_data(show: &Show) -> ShowData {
             .map(|m| MediaInfo {
                 id: m.id,
                 name: m.name.clone(),
-                frames: m.frames.delays.len(),
+                frames: m.frames.count(),
                 seconds: m.frames.seconds(),
+                video: m.frames.clip().is_some(),
+                missing: m.frames.clip().is_some_and(|c| c.missing()),
             })
             .collect(),
     }
@@ -4839,6 +4877,60 @@ mod tests {
         assert!(c.lock().show.media.is_empty());
         c.apply(cmd(r#"{"op":"undo"}"#)).unwrap();
         assert_eq!(c.lock().show.media.len(), 1);
+    }
+
+    /// Een video van twee seconden over een lamp: eerst rood, later blauw.
+    #[test]
+    fn video_afspelen_herstarten_en_bewaren() {
+        let c = ShowControl::new(Show::default(), None, 1);
+        let rgb: Vec<u8> = (0..50)
+            .flat_map(|i| if i < 25 { [255, 0, 0].repeat(4) } else { [0, 0, 255].repeat(4) })
+            .collect();
+        let frames = Arc::new(crate::video::from_raw(2, 2, &rgb).unwrap());
+        c.apply(ShowCmd::MediaAdd { name: "Golf".into(), frames }).unwrap();
+        let info = &show_data(&c.lock().show).media[0];
+        assert!(info.video && !info.missing && info.seconds == 2.0);
+        let t = sterklicht_show::fixture::builtin_types()
+            .into_iter()
+            .find(|t| t.modes[0].controls().contains(&Attribute::Blue))
+            .unwrap();
+        let patch = serde_json::json!({"op": "patch_add", "count": 1, "fixture": {
+            "number": 1, "type_key": t.key, "mode": t.modes[0].name, "universe": 1, "address": 1}});
+        c.apply(cmd(&patch.to_string())).unwrap();
+        c.apply(cmd(r#"{"op":"command","text":"1 @ vol"}"#)).unwrap();
+        c.apply(cmd(r#"{"op":"effect_media","media":1}"#)).unwrap();
+        let mut e = c.programmer().effects[0].clone();
+        assert_eq!(e.bpm, 30.0);
+        (e.bpm, e.fade) = (0.3, 0.0);
+        c.apply(ShowCmd::EffectEdit { effect: e.clone() }).unwrap();
+        assert_eq!(c.programmer().effects[0].bpm, 0.3, "een lange video mag langzaam");
+        e.bpm = 30.0;
+        if let effect::Kind::Media { once, .. } = &mut e.kind {
+            *once = true;
+        }
+        c.apply(ShowCmd::EffectEdit { effect: e }).unwrap();
+        let t = Instant::now();
+        let color = |s: f64| {
+            // De klok loopt hooguit een seconde per keer vooruit.
+            let l = c.lock().levels(at(t, s));
+            (l[&1][&Attribute::Red], l[&1][&Attribute::Blue])
+        };
+        color(0.0);
+        assert_eq!(color(0.5), (FULL, 0));
+        assert_eq!(color(1.4), (0, FULL));
+        for s in [2.3, 3.2, 4.1] {
+            assert_eq!(color(s), (0, FULL), "blijft op het laatste beeld");
+        }
+        let id = c.programmer().effects[0].id;
+        c.apply(cmd(&format!(r#"{{"op":"effect_restart","id":{id}}}"#))).unwrap();
+        assert_eq!(color(4.5), (FULL, 0));
+        assert!(c.apply(cmd(r#"{"op":"effect_restart","id":99}"#)).is_err());
+
+        // In het show-bestand staat alleen het kenmerk; gedownload zit alles erin.
+        let show = c.lock().show.clone();
+        assert!(!show.to_json().contains("video_data"));
+        assert!(show.to_json_complete().contains("video_data"));
+        assert_eq!(Show::from_json(&show.to_json_complete()).unwrap(), show);
     }
 
     /// De schermen krijgen het frame dat net naar buiten ging, maar na een

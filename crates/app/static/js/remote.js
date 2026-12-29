@@ -89,11 +89,13 @@ function renderFx() {
   const box = $("k-fx"); box.replaceChildren();
   for (const e of list) {
     const row = document.createElement("div"); row.className = "fxrow";
-    const name = document.createElement("span"); name.textContent = e.name + " · " + (e.beats ? tx("op de maat") : Math.round(e.bpm) + " BPM");
+    const name = document.createElement("span"); // Een video heeft geen maat: alleen de naam.
+    const video = e.kind.type === "media" && ((R.show && R.show.media) || []).some((m) => m.id === e.kind.media && m.video);
+    name.textContent = e.name + (video ? "" : " · " + (e.beats ? tx("op de maat") : Math.round(e.bpm) + " BPM"));
     const tap = document.createElement("button"); tap.textContent = "Tap"; tap.onclick = () => (e.beats ? cmd("beat_tap") : fxTapTablet(e));
     const stop = document.createElement("button"); stop.textContent = "Stop"; stop.className = "danger";
     stop.onclick = () => cmd("effect_stop", { id: e.id });
-    row.append(name, tap, stop); box.append(row);
+    row.append(...(video ? [name, stop] : [name, tap, stop])); box.append(row);
   }
   if (list.length > 1) {
     const all = document.createElement("button"); all.textContent = tx("Alle effecten stoppen"); all.className = "danger";

@@ -28,7 +28,7 @@ module.exports = [
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
     h("muziek", "music", "Effects to music", ["Effects to music"]),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
-    h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
+    h("beelden", "images", "Photos, GIFs and videos", ["Photos, GIFs and videos"]),
     h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
   ] },
   { groep: "Playing a show", lijst: [
