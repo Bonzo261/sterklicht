@@ -15,7 +15,7 @@ module.exports = [
     h("scherm", "screen", "The screen", ["The screen layout"]),
   ] },
   { groep: "Connecting DMX", lijst: [
-    h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters"),
+    h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters", { naam: "Connecting DMX", duur: 62 }),
     h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"]),
     h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"]),
     h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
@@ -25,7 +25,7 @@ module.exports = [
     h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"]),
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel", { naam: "Programming", duur: 88 }),
-    h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam"),
+    h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam", { naam: "Effects", duur: 76 }),
     h("muziek", "music", "Effects to music", ["Effects to music"]),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
     h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
@@ -44,7 +44,7 @@ module.exports = [
     h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings"),
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
     h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"]),
-    h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button"),
+    h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button", { naam: "Pairing a tablet", duur: 78 }),
     h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes"),
   ] },
   { groep: "Settings", lijst: [

@@ -18,7 +18,7 @@ module.exports = [
     { slug: "scherm", titel: "Het scherm", koppen: ["De indeling van het scherm"] },
   ] },
   { groep: "DMX aansluiten", lijst: [
-    { slug: "netwerk", titel: "Art-Net en sACN", koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
+    { slug: "netwerk", titel: "Art-Net en sACN", film: { naam: "DMX aansluiten", duur: 62 }, koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
     { slug: "usb-dmx", titel: "USB-DMX-adapter", koppen: ["USB-DMX-adapter (zonder node)"] },
     { slug: "nodes", titel: "Art-Net-nodes instellen", koppen: ["Art-Net-nodes vinden en instellen"] },
     { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
@@ -28,7 +28,7 @@ module.exports = [
     { slug: "gdtf-mvr", titel: "GDTF en MVR", koppen: ["GDTF en MVR"], na: "0.8.0" },
     { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", film: { naam: "Programmeren", duur: 88 }, koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
-    { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
+    { slug: "effecten", titel: "Effecten", film: { naam: "Effecten", duur: 74 }, koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
     { slug: "muziek", titel: "Effecten op muziek", koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
     { slug: "beelden", titel: "Foto's en GIF's", koppen: ["Foto's en GIF's"], na: "0.8.0" },
@@ -47,7 +47,7 @@ module.exports = [
     { slug: "stream-deck", titel: "Elgato Stream Deck", koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
     { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers", "OSC-apps op een tablet"], na: "0.7.2" },
-    { slug: "tablet", titel: "Tablet of telefoon", koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
+    { slug: "tablet", titel: "Tablet of telefoon", film: { naam: "Tablet koppelen", duur: 78 }, koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
     { slug: "android", titel: "Android-app", koppen: ["Android-app"], beeld: "android", smal: true, alt: "Het beginscherm van de Android-app: show kiezen, lampen aansturen en nodes kiezen", na: "0.9.0" },
   ] },
   { groep: "Beheer", lijst: [
