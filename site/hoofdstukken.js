@@ -4,6 +4,9 @@
 // vormen; de eerste bepaalt de plek, `titel` is de naam op de site. Een nieuwe
 // kop die hier niet staat, komt vanzelf als eigen pagina onder "Meer".
 //
+// `film`: een filmpje bovenaan de pagina: video/les-<slug>.mp4 met een beeld
+// (.webp) van dezelfde naam, Engels in video/en/. `duur` is de lengte in seconden.
+//
 // `na`: deze functie kwam na die versie. Zolang dat de nieuwste release is,
 // staat er "vanaf de volgende versie" bij.
 module.exports = [
@@ -21,10 +24,10 @@ module.exports = [
     { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
   ] },
   { groep: "Show maken", lijst: [
-    { slug: "patch", titel: "Patch", koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
+    { slug: "patch", titel: "Patch", film: { naam: "Lampen patchen", duur: 86 }, koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
     { slug: "gdtf-mvr", titel: "GDTF en MVR", koppen: ["GDTF en MVR"], na: "0.8.0" },
     { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
-    { slug: "programmeren", titel: "Programmeren", koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
+    { slug: "programmeren", titel: "Programmeren", film: { naam: "Programmeren", duur: 88 }, koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
     { slug: "muziek", titel: "Effecten op muziek", koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
@@ -32,7 +35,7 @@ module.exports = [
     { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
   ] },
   { groep: "Spelen", lijst: [
-    { slug: "afspelen", titel: "Afspelen en cues", koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
+    { slug: "afspelen", titel: "Afspelen en cues", film: { naam: "Show draaien", duur: 78 }, koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
     { slug: "tijdcode", titel: "Tijdcode en tijdstip", koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
     { slug: "macros", titel: "Macro's", koppen: ["Macro's"], beeld: "macro-maken", alt: "Een macro met drie stappen", na: "0.7.2" },
     { slug: "faders", titel: "Faders en submasters", koppen: ["Faders"], beeld: "faders", alt: "Het tabblad Faders met submasters en de grandmaster" },
