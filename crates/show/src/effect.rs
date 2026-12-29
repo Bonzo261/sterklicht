@@ -75,7 +75,7 @@ pub enum Kind {
         #[serde(default)]
         crossfade: f64,
     },
-    /// Een foto of GIF over de lampen: elke lamp (of pixel) krijgt de kleur
+    /// Een foto, GIF of video over de lampen: elke lamp (of pixel) krijgt de kleur
     /// van het beeld op zijn plek op het toneel.
     Media {
         /// Id van het beeld in de show.
@@ -86,6 +86,9 @@ pub enum Kind {
         view: View,
         #[serde(default)]
         motion: Motion,
+        /// Eén keer afspelen en dan op het laatste beeld blijven.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        once: bool,
     },
 }
 
@@ -303,6 +306,8 @@ fn default_fade() -> f64 {
 
 pub const MIN_BPM: f64 = 1.0;
 pub const MAX_BPM: f64 = 600.0;
+/// Een video van tien minuten, op een kwart van zijn snelheid.
+pub const MIN_BPM_MEDIA: f64 = 0.025;
 /// Zoveel tellen mag een rondje duren.
 pub const MIN_BEATS: f64 = 0.25;
 pub const MAX_BEATS: f64 = 64.0;
@@ -366,9 +371,9 @@ impl Effect {
         }
     }
 
-    /// Een foto of GIF. Een GIF speelt op zijn eigen snelheid.
+    /// Een foto, GIF of video. Bewegend beeld speelt op zijn eigen snelheid.
     pub fn with_media(id: u32, fixtures: Vec<u32>, media: &Media) -> Effect {
-        let moving = media.frames.delays.len() > 1;
+        let moving = media.frames.count() > 1;
         Effect {
             name: media.name.clone(),
             kind: Kind::Media {
@@ -376,6 +381,7 @@ impl Effect {
                 area: Area::Lamps,
                 view: View::Top,
                 motion: Motion::Still,
+                once: false,
             },
             bpm: if moving { 60.0 / media.frames.seconds() } else { 6.0 },
             size: 100.0,
@@ -411,7 +417,7 @@ impl Effect {
 
     /// Stopt dit effect na één keer?
     pub fn once(&self) -> bool {
-        matches!(self.kind, Kind::Steps { once: true, .. })
+        matches!(self.kind, Kind::Steps { once: true, .. } | Kind::Media { once: true, .. })
     }
 
     /// Waar het rondje begint op een tel: een puls is op de tel op zijn felst.
@@ -424,7 +430,8 @@ impl Effect {
 
     /// Waarden binnen de grenzen houden.
     pub fn clamp(&mut self) {
-        self.bpm = if self.bpm.is_finite() { self.bpm.clamp(MIN_BPM, MAX_BPM) } else { 60.0 };
+        let slowest = if matches!(self.kind, Kind::Media { .. }) { MIN_BPM_MEDIA } else { MIN_BPM };
+        self.bpm = if self.bpm.is_finite() { self.bpm.clamp(slowest, MAX_BPM) } else { 60.0 };
         self.beats = self.beats.filter(|b| b.is_finite()).map(|b| b.clamp(MIN_BEATS, MAX_BEATS));
         self.size = if self.size.is_finite() { self.size.clamp(0.0, 100.0) } else { 100.0 };
         self.spread = if self.spread.is_finite() { self.spread.clamp(0.0, 100.0) } else { 0.0 };
@@ -760,9 +767,10 @@ fn apply_all(show: &Show, cache: &mut Cache, out: &mut Levels, running: &[Runnin
         let (lamps, slots) = match cache.plan(show, e) {
             Layout::Row { lamps, slots } => (lamps, *slots),
             Layout::Picture(picture) => {
-                if let Kind::Media { media, motion, .. } = &e.kind {
+                if let Kind::Media { media, motion, once, .. } = &e.kind {
                     if let Some(m) = show.media.iter().find(|m| m.id == *media) {
-                        picture.apply(out, m, *motion, r.phase, depth);
+                        let end = if *once { r.phase.min(1.0 - 1e-9) } else { r.phase };
+                        picture.apply(out, m, *motion, end, depth);
                     }
                 }
                 continue;
@@ -954,7 +962,8 @@ impl Picture {
             Motion::Up => (0.0, p),
             Motion::Down => (0.0, -p),
         };
-        let frame = media.frames.at(p);
+        // Ontbreekt het videobestand, dan houden de lampen hun eigen kleur.
+        let Some(shot) = media.frames.shot(media.frames.at(p)) else { return };
         for (n, (f, controls, first, pixels)) in lamps.iter().enumerate() {
             let end = lamps.get(n + 1).map_or(spots.len(), |l| l.2);
             let attrs = out.entry(*f).or_default();
@@ -966,7 +975,7 @@ impl Picture {
                     return None;
                 }
                 let at = (u + mu, v + mv);
-                let rgb = media.frames.color(frame, at, (*du, *dv), motion != Motion::Still);
+                let rgb = shot.color(at, (*du, *dv), motion != Motion::Still);
                 Some((i as u16 + 1, rgb))
             });
             if *pixels {
@@ -1619,7 +1628,7 @@ mod tests {
     /// Een beeld van 8 × 4: links rood, rechts blauw.
     fn with_image(mut show: Show) -> Show {
         let frames = std::sync::Arc::new(crate::media::tests::half_half());
-        show.media.push(Media { id: 1, name: "Test".into(), frames });
+        show.media.push(Media { id: 1, name: "Test".into(), frames, embed: false });
         show
     }
 

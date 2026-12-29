@@ -28,7 +28,7 @@ module.exports = [
     { slug: "effecten", titel: "Effecten", koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
     { slug: "muziek", titel: "Effecten op muziek", koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
-    { slug: "beelden", titel: "Foto's en GIF's", koppen: ["Foto's en GIF's"], na: "0.8.0" },
+    { slug: "beelden", titel: "Foto's, GIF's en video's", koppen: ["Foto's, GIF's en video's"], na: "0.8.0" },
     { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
   ] },
   { groep: "Spelen", lijst: [

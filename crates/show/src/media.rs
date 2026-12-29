@@ -1,9 +1,11 @@
-//! Foto's en GIF's die een effect over de lampen legt.
+//! Foto's, GIF's en video's die een effect over de lampen legt. De beelden van
+//! een video staan in een eigen bestand, zie [`crate::video`].
 //!
 //! Een beeld wordt bij het inlezen meteen klein gemaakt: lampen en pixels zijn
 //! veel grover dan een foto, en zo past alles in het show-bestand. Dat bestand
 //! wordt bij elke GO bewaard, dus het moet klein blijven.
 
+use std::borrow::Cow;
 use std::io::{Cursor, Read, Write};
 use std::sync::Arc;
 use sterklicht_lang::tr;
@@ -12,6 +14,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
 use serde::{Deserialize, Serialize};
+
+use crate::video::{self, Clip};
 
 /// Langste zijde van een beeld in de show (beeldpunten).
 pub const MAX_SIDE: u32 = 64;
@@ -32,15 +36,31 @@ const MAX_ALLOC: u64 = 512 * 1024 * 1024;
 pub struct Frames {
     pub width: u32,
     pub height: u32,
-    /// Hoe lang elk beeld duurt (ms). Een foto heeft één beeld.
-    pub delays: Vec<u16>,
-    /// Rood, groen, blauw per punt, per beeld van linksboven naar rechtsonder.
-    rgb: Vec<u8>,
-    /// Hetzelfde, ingepakt voor het show-bestand (één keer uitgerekend).
-    packed: String,
+    dots: Dots,
 }
 
-/// Een foto of GIF in de show. Kopiëren is goedkoop (Ongedaan maken bewaart
+#[derive(Debug, PartialEq)]
+enum Dots {
+    /// Een foto of GIF, helemaal in de show.
+    Image {
+        /// Hoe lang elk beeld duurt (ms). Een foto heeft één beeld.
+        delays: Vec<u16>,
+        /// Rood, groen, blauw per punt, per beeld van linksboven naar rechtsonder.
+        rgb: Vec<u8>,
+        /// Hetzelfde, ingepakt voor het show-bestand (één keer uitgerekend).
+        packed: String,
+    },
+    Video(Arc<Clip>),
+}
+
+/// Eén beeld van een foto, GIF of video.
+pub struct Shot<'a> {
+    width: u32,
+    height: u32,
+    rgb: Cow<'a, [u8]>,
+}
+
+/// Een foto, GIF of video in de show. Kopiëren is goedkoop (Ongedaan maken bewaart
 /// kopieën van de hele show).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Stored", into = "Stored")]
@@ -48,6 +68,8 @@ pub struct Media {
     pub id: u32,
     pub name: String,
     pub frames: Arc<Frames>,
+    /// De beelden van een video ook in het show-bestand zetten (bij downloaden).
+    pub embed: bool,
 }
 
 /// Zoals het in het show-bestand staat.
@@ -59,18 +81,35 @@ struct Stored {
     width: u32,
     height: u32,
     frames: usize,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     data: String,
+    /// Kenmerk van een video; de beelden staan in een eigen bestand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    video: Option<String>,
+    /// Dat bestand zelf, in een gedownloade show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    video_data: Option<String>,
 }
 
 impl From<Media> for Stored {
     fn from(m: Media) -> Self {
+        let (data, video, video_data) = match &m.frames.dots {
+            Dots::Image { packed, .. } => (packed.clone(), None, None),
+            Dots::Video(c) => (
+                String::new(),
+                Some(c.hash.clone()),
+                c.bytes().filter(|_| m.embed).map(|b| BASE64.encode(b)),
+            ),
+        };
         Stored {
             id: m.id,
             name: m.name,
             width: m.frames.width,
             height: m.frames.height,
-            frames: m.frames.delays.len(),
-            data: m.frames.packed.clone(),
+            frames: m.frames.count(),
+            data,
+            video,
+            video_data,
         }
     }
 }
@@ -81,9 +120,22 @@ impl TryFrom<Stored> for Media {
         let bad = || tr!("beeld \"{}\" is beschadigd" => "image \"{}\" is damaged", s.name);
         if !(1..=MAX_SIDE).contains(&s.width)
             || !(1..=MAX_SIDE).contains(&s.height)
-            || !(1..=MAX_FRAMES).contains(&s.frames)
+            || !(1..=if s.video.is_some() { video::MAX_FRAMES } else { MAX_FRAMES })
+                .contains(&s.frames)
         {
             return Err(bad());
+        }
+        if let Some(hash) = &s.video {
+            if let Some(data) = &s.video_data {
+                let bytes = BASE64.decode(data).map_err(|_| bad())?;
+                let clip = video::add(bytes)?;
+                if clip.hash != *hash {
+                    return Err(bad());
+                }
+            }
+            let clip = video::find(hash, s.width, s.height, s.frames)?;
+            let frames = Arc::new(Frames::video(clip));
+            return Ok(Media { id: s.id, name: s.name, frames, embed: false });
         }
         let want = s.frames * 2 + s.frames * (s.width * s.height * 3) as usize;
         let zipped = BASE64.decode(&s.data).map_err(|_| bad())?;
@@ -97,8 +149,9 @@ impl TryFrom<Stored> for Media {
         }
         let rgb = raw.split_off(s.frames * 2);
         let delays = raw.chunks(2).map(|b| u16::from_le_bytes([b[0], b[1]]).max(1)).collect();
-        let frames = Frames { width: s.width, height: s.height, delays, rgb, packed: s.data };
-        Ok(Media { id: s.id, name: s.name, frames: Arc::new(frames) })
+        let dots = Dots::Image { delays, rgb, packed: s.data };
+        let frames = Frames { width: s.width, height: s.height, dots };
+        Ok(Media { id: s.id, name: s.name, frames: Arc::new(frames), embed: false })
     }
 }
 
@@ -109,46 +162,100 @@ impl Frames {
         // Schrijven naar geheugen mislukt niet.
         let _ = z.write_all(&head).and_then(|_| z.write_all(&rgb));
         let packed = BASE64.encode(z.finish().unwrap_or_default());
-        Frames { width, height, delays, rgb, packed }
+        Frames { width, height, dots: Dots::Image { delays, rgb, packed } }
+    }
+
+    pub fn video(clip: Arc<Clip>) -> Frames {
+        Frames { width: clip.width, height: clip.height, dots: Dots::Video(clip) }
+    }
+
+    /// De video, als het er een is.
+    pub fn clip(&self) -> Option<&Arc<Clip>> {
+        match &self.dots {
+            Dots::Image { .. } => None,
+            Dots::Video(c) => Some(c),
+        }
+    }
+
+    /// Aantal beelden; een foto heeft er één.
+    pub fn count(&self) -> usize {
+        match &self.dots {
+            Dots::Image { delays, .. } => delays.len(),
+            Dots::Video(c) => c.count,
+        }
     }
 
     /// Hoe lang één keer afspelen duurt (seconden).
     pub fn seconds(&self) -> f64 {
-        self.delays.iter().map(|d| *d as f64).sum::<f64>() / 1000.0
+        match &self.dots {
+            Dots::Image { delays, .. } => delays.iter().map(|d| *d as f64).sum::<f64>() / 1000.0,
+            Dots::Video(c) => c.count as f64 / video::FPS as f64,
+        }
     }
 
-    /// Hoeveel ruimte het beeld in het show-bestand inneemt.
+    /// Hoeveel ruimte het inneemt: een foto of GIF in het show-bestand, een
+    /// video in zijn eigen bestand.
     pub fn size(&self) -> usize {
-        self.packed.len()
+        match &self.dots {
+            Dots::Image { packed, .. } => packed.len(),
+            Dots::Video(c) => c.bytes().map_or(0, <[u8]>::len),
+        }
     }
 
     /// Welk beeld er op plek `p` (0..1) van het afspelen te zien is.
     pub fn at(&self, p: f64) -> usize {
-        let mut t = p.rem_euclid(1.0) * self.seconds() * 1000.0;
-        for (i, d) in self.delays.iter().enumerate() {
+        let p = p.rem_euclid(1.0);
+        let delays = match &self.dots {
+            Dots::Image { delays, .. } => delays,
+            Dots::Video(c) => return ((p * c.count as f64) as usize).min(c.count - 1),
+        };
+        let mut t = p * self.seconds() * 1000.0;
+        for (i, d) in delays.iter().enumerate() {
             t -= *d as f64;
             if t < 0.0 {
                 return i;
             }
         }
-        self.delays.len() - 1
+        delays.len() - 1
     }
 
-    fn dot(&self, frame: usize, x: u32, y: u32) -> [f64; 3] {
-        let i = (frame * (self.width * self.height) as usize + (y * self.width + x) as usize) * 3;
+    /// Beeld `i`. Geen beeld als het videobestand ontbreekt.
+    pub fn shot(&self, i: usize) -> Option<Shot<'_>> {
+        let len = (self.width * self.height * 3) as usize;
+        let rgb = match &self.dots {
+            Dots::Image { rgb, .. } => Cow::Borrowed(rgb.get(i * len..(i + 1) * len)?),
+            Dots::Video(c) => Cow::Owned(c.frame(i)?),
+        };
+        Some(Shot { width: self.width, height: self.height, rgb })
+    }
+
+    /// Een beeld als PNG, voor de knop op het scherm. Een video begint vaak
+    /// zwart: daarvan een beeld van iets verderop.
+    pub fn png(&self) -> Option<Vec<u8>> {
+        let i = self.clip().map_or(0, |c| c.count / 5);
+        let mut out = Cursor::new(Vec::new());
+        let _ = image::write_buffer_with_format(
+            &mut out,
+            &self.shot(i)?.rgb,
+            self.width,
+            self.height,
+            image::ExtendedColorType::Rgb8,
+            ImageFormat::Png,
+        );
+        Some(out.into_inner())
+    }
+}
+
+impl Shot<'_> {
+    fn dot(&self, x: u32, y: u32) -> [f64; 3] {
+        let i = (y * self.width + x) as usize * 3;
         [self.rgb[i] as f64, self.rgb[i + 1] as f64, self.rgb[i + 2] as f64]
     }
 
     /// Kleur (0..=1) rond een plek: `u` van links naar rechts en `v` van boven
     /// naar beneden (0..1), gemiddeld over een vakje van `du` bij `dv`. Met
     /// `wrap` sluit de rechterkant van het beeld aan op de linkerkant, enzovoort.
-    pub fn color(
-        &self,
-        frame: usize,
-        (u, v): (f64, f64),
-        (du, dv): (f64, f64),
-        wrap: bool,
-    ) -> [f64; 3] {
+    pub fn color(&self, (u, v): (f64, f64), (du, dv): (f64, f64), wrap: bool) -> [f64; 3] {
         let (w, h) = (self.width as f64, self.height as f64);
         let steps = |d: f64, n: f64| (d * n).ceil().clamp(1.0, 16.0) as u32;
         let (nx, ny) = (steps(du, w), steps(dv, h));
@@ -165,7 +272,7 @@ impl Frames {
                 let (x0, fx) = (x.floor(), x - x.floor());
                 for (yy, wy) in [(y0, 1.0 - fy), (y0 + 1.0, fy)] {
                     for (xx, wx) in [(x0, 1.0 - fx), (x0 + 1.0, fx)] {
-                        let c = self.dot(frame, index(xx, self.width), index(yy, self.height));
+                        let c = self.dot(index(xx, self.width), index(yy, self.height));
                         for (s, c) in sum.iter_mut().zip(c) {
                             *s += c * wx * wy;
                         }
@@ -174,21 +281,6 @@ impl Frames {
             }
         }
         sum.map(|s| (s / (nx * ny) as f64 / 255.0).clamp(0.0, 1.0))
-    }
-
-    /// Het eerste beeld als PNG, voor de knop op het scherm.
-    pub fn png(&self) -> Vec<u8> {
-        let len = (self.width * self.height * 3) as usize;
-        let mut out = Cursor::new(Vec::new());
-        let _ = image::write_buffer_with_format(
-            &mut out,
-            &self.rgb[..len],
-            self.width,
-            self.height,
-            image::ExtendedColorType::Rgb8,
-            ImageFormat::Png,
-        );
-        out.into_inner()
     }
 }
 
@@ -355,31 +447,31 @@ pub(crate) mod tests {
             }
         });
         let f = decode(&encode(&img, ImageFormat::Png)).unwrap();
-        assert_eq!((f.width, f.height, f.delays.len()), (64, 32, 1));
-        assert_eq!(f.color(0, (0.25, 0.5), (0.2, 0.2), false), [1.0, 0.0, 0.0]);
-        assert_eq!(f.color(0, (0.75, 0.5), (0.2, 0.2), false), [0.0, 0.0, 0.0]);
+        assert_eq!((f.width, f.height, f.count()), (64, 32, 1));
+        assert_eq!(f.shot(0).unwrap().color((0.25, 0.5), (0.2, 0.2), false), [1.0, 0.0, 0.0]);
+        assert_eq!(f.shot(0).unwrap().color((0.75, 0.5), (0.2, 0.2), false), [0.0, 0.0, 0.0]);
         assert!(decode(b"geen beeld").is_err());
         assert!(decode(b"GIF89a en dan onzin").is_err());
-        assert!(decode(&f.png()).is_ok());
+        assert!(decode(&f.png().unwrap()).is_ok());
     }
 
     #[test]
     fn gif_speelt_op_zijn_eigen_tijd() {
         let f = decode(&gif(4, 250)).unwrap();
-        assert_eq!(f.delays, [250; 4]);
+        assert_eq!(f.count(), 4);
         assert_eq!(f.seconds(), 1.0);
         assert_eq!([f.at(0.0), f.at(0.3), f.at(0.99), f.at(1.3)], [0, 1, 3, 1]);
-        assert!(f.color(1, (0.5, 0.5), (0.1, 0.1), false)[1] > 0.9);
+        assert!(f.shot(1).unwrap().color((0.5, 0.5), (0.1, 0.1), false)[1] > 0.9);
         // Een lange GIF: minder beelden, zelfde duur.
         let f = decode(&gif(400, 50)).unwrap();
-        assert_eq!(f.delays.len(), MAX_FRAMES);
+        assert_eq!(f.count(), MAX_FRAMES);
         assert!((f.seconds() - 20.0).abs() < 0.2, "{}", f.seconds());
     }
 
     #[test]
     fn aan_de_rand_loopt_het_beeld_door_of_niet() {
         let f = half_half();
-        let edge = |wrap| f.color(0, (1.0, 0.5), (0.02, 0.02), wrap);
+        let edge = |wrap| f.shot(0).unwrap().color((1.0, 0.5), (0.02, 0.02), wrap);
         assert_eq!(edge(false), [0.0, 0.0, 1.0]);
         let e = edge(true);
         assert!((e[0] - 0.5).abs() < 0.01 && (e[2] - 0.5).abs() < 0.01, "{e:?}");
@@ -387,8 +479,8 @@ pub(crate) mod tests {
 
     #[test]
     fn bewaren_en_teruglezen() {
-        let m =
-            Media { id: 3, name: "Zee".into(), frames: Arc::new(decode(&gif(3, 100)).unwrap()) };
+        let frames = Arc::new(decode(&gif(3, 100)).unwrap());
+        let m = Media { id: 3, name: "Zee".into(), frames, embed: false };
         let text = serde_json::to_string(&m).unwrap();
         assert_eq!(serde_json::from_str::<Media>(&text).unwrap(), m);
         // Beschadigd of met een verkeerde maat: een nette fout, geen crash.
@@ -398,5 +490,28 @@ pub(crate) mod tests {
         assert!(
             serde_json::from_str::<Media>(&text.replace("\"width\":20", "\"width\":0")).is_err()
         );
+    }
+
+    #[test]
+    fn video_staat_buiten_de_show_maar_gaat_mee_bij_downloaden() {
+        let clip = video::add(video::tests::clip_bytes(50, 9)).unwrap();
+        let hash = clip.hash.clone();
+        let mut m =
+            Media { id: 1, name: "Zee".into(), frames: Frames::video(clip).into(), embed: false };
+        assert_eq!((m.frames.count(), m.frames.seconds()), (50, 2.0));
+        assert_eq!([m.frames.at(0.0), m.frames.at(0.5), m.frames.at(0.999)], [0, 25, 49]);
+        let small = serde_json::to_string(&m).unwrap();
+        assert!(small.len() < 200 && small.contains(&hash), "{small}");
+        m.embed = true;
+        let whole = serde_json::to_string(&m).unwrap();
+        // Op een andere computer: zonder de beelden ontbreekt hij, en met wel.
+        drop(m);
+        let lost: Media = serde_json::from_str(&small).unwrap();
+        assert!(lost.frames.clip().unwrap().missing() && lost.frames.png().is_none());
+        let back: Media = serde_json::from_str(&whole).unwrap();
+        assert!(back.frames.png().is_some() && lost.frames.shot(3).is_some());
+        assert_eq!(back, lost);
+        let other = "0".repeat(64);
+        assert!(serde_json::from_str::<Media>(&whole.replace(&hash, &other)).is_err());
     }
 }

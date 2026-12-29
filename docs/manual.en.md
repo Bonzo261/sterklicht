@@ -674,7 +674,8 @@ effect. It runs at once and builds up over a second.
   the steps blend into each other (0% = hard jumps). Fixtures that have no
   intensity in a step are off in that step.
 
-- **Image**: a photo or GIF over your fixtures. See [Photos and GIFs](#photos-and-gifs).
+- **Image**: a photo, GIF or video over your fixtures. See
+  [Photos, GIFs and videos](#photos-gifs-and-videos).
 
 Fixtures that can't take part (a dimmer in a colour effect, a par in a circle) are
 simply skipped by the effect.
@@ -782,17 +783,17 @@ pixel. Turn it with the handle or the Rotation box: at 0° it lies from side to 
 with pixel 1 on the left. In 3D a strip is still one fixture, with the average
 colour of its pixels.
 
-### Photos and GIFs
+### Photos, GIFs and videos
 
-Lay a photo or GIF over your fixtures: each fixture takes the colour the image has
+Lay a photo, GIF or video over your fixtures: each fixture takes the colour the image has
 at its position. On LED strips and bars this applies per pixel. It works with all
 fixtures that mix colours: pars, spots, moving heads, bars and strips.
 
 1. Put the fixtures in their place on **Stage**.
 2. Select them on **Programming** and raise their intensity. The image controls
    only the colour.
-3. Under **Effects**, tap **Photo or GIF…** and choose a file (JPG, PNG, WebP, BMP
-   or GIF, at most 40 MB). The image runs at once and gets its own button, so you
+3. Under **Effects**, tap **Photo, GIF or video…** and choose a file: a photo or GIF
+   (JPG, PNG, WebP, BMP or GIF, at most 40 MB) or a video. The image runs at once and gets its own button, so you
    can use it again later.
 
 Then you set:
@@ -803,7 +804,8 @@ Then you set:
   fixtures above each other.
 - **Motion**: makes the image slide left, right, up or down, once around per
   cycle. That way an ordinary photo moves too.
-- **Speed**: a GIF starts at its own speed.
+- **Speed**: a GIF or video starts at its own speed. For a video, 100% is the speed
+  it was recorded at.
 - **Strength**: how much of the image covers the colour of the fixtures.
 
 Like any effect, an image goes into cues and onto faders. Good to know:
@@ -812,11 +814,32 @@ Like any effect, an image goes into cues and onto faders. Good to know:
   In that case choose images with large, bright colours.
 - Black in the image is off.
 - For moving heads it matters where they hang, not where they shine.
-- Sterklicht makes the image small (64 points wide or high, at most 150 frames) and
+- Sterklicht makes a photo or GIF small (64 points wide or high, at most 150 frames) and
   stores it in the show. With **×** you remove it, as long as no cue or fader uses
   it.
-- You can't import videos yet. Turn them into a GIF, preferably shorter than half a
-  minute.
+
+**Videos**
+
+- A video keeps starting again. With **Once** it plays one time and the last frame
+  stays. **From the start** restarts it. In a cue the video starts at the GO, on a
+  fader as soon as you raise it.
+- Sterklicht plays no sound, only the picture.
+- A video lasts at most ten minutes; of a longer one Sterklicht takes the beginning.
+  All videos in one show are at most 80 MB together, which is usually ten minutes or
+  more.
+- On Linux, Sterklicht uses the program **ffmpeg** if it is on the computer
+  (`sudo apt install ffmpeg`). It reads almost any format and finishes quickly.
+  Without ffmpeg, and on most Windows computers, Sterklicht plays the video in the
+  background itself. That takes about half as long as the video; keep the window open
+  meanwhile. An MP4 (H.264) works most often. If it fails, Sterklicht explains how to
+  install ffmpeg, with a link. On Windows that is `winget install
+  Gyan.FFmpeg.Essentials`; restart Sterklicht afterwards.
+- The reduced video is in the folder `videos` next to your show. **Download** also
+  puts it in the show file, so the show is complete on another computer. An automatic
+  backup does not contain the video. A backup computer fetches the videos by itself.
+- If the button shows **⚠**, the video file is missing on this computer. The fixtures
+  then keep their own colour.
+- Sterklicht OS has ffmpeg built in.
 
 ### Smoke and haze
 

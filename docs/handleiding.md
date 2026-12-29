@@ -678,7 +678,8 @@ tik op een effect. Het loopt meteen en zwelt in een seconde aan.
   springen). Lampen die in een stap geen intensiteit hebben, zijn in die stap
   uit.
 
-- **Beeld**: een foto of GIF over je lampen. Zie [Foto's en GIF's](#fotos-en-gifs).
+- **Beeld**: een foto, GIF of video over je lampen. Zie
+  [Foto's, GIF's en video's](#fotos-gifs-en-videos).
 
 Lampen die niet mee kunnen doen (een dimmer bij een kleureffect, een par bij
 een cirkel) slaat het effect gewoon over.
@@ -790,17 +791,17 @@ Draai hem met het hendeltje of het vakje Draaiing: bij 0° ligt hij dwars, met
 pixel 1 links. In 3D is een strip nog één lamp, met de gemiddelde kleur van zijn
 pixels.
 
-### Foto's en GIF's
+### Foto's, GIF's en video's
 
-Leg een foto of GIF over je lampen: elke lamp krijgt de kleur die het beeld op
+Leg een foto, GIF of video over je lampen: elke lamp krijgt de kleur die het beeld op
 zijn plek heeft. Bij ledstrips en bars geldt dat per pixel. Het werkt met alle
 lampen die kleur mengen: parren, spots, moving heads, bars en strips.
 
 1. Zet de lampen op het **Toneel** op hun plek.
 2. Kies ze op **Programmeren** en zet hun intensiteit open. Het beeld stuurt
    alleen de kleur.
-3. Tik bij **Effecten** op **Foto of GIF…** en kies een bestand (JPG, PNG, WebP,
-   BMP of GIF, hooguit 40 MB). Het beeld loopt meteen en krijgt een eigen knop,
+3. Tik bij **Effecten** op **Foto, GIF of video…** en kies een bestand: een foto
+   of GIF (JPG, PNG, WebP, BMP of GIF, hooguit 40 MB) of een video. Het beeld loopt meteen en krijgt een eigen knop,
    zodat je het later nog eens kunt gebruiken.
 
 Daarna stel je in:
@@ -811,7 +812,8 @@ Daarna stel je in:
   de lampen, handig voor lampen boven elkaar.
 - **Beweging**: laat het beeld naar links, rechts, omhoog of omlaag schuiven,
   één keer rond per rondje. Zo beweegt ook een gewone foto.
-- **Snelheid**: een GIF begint op zijn eigen snelheid.
+- **Snelheid**: een GIF of video begint op zijn eigen snelheid. Bij een video is
+  100% zoals hij is opgenomen.
 - **Sterkte**: hoeveel van het beeld over de kleur van de lampen heen komt.
 
 Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
@@ -820,11 +822,34 @@ Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
   kleurvlakken. Kies dan beelden met grote, heldere kleuren.
 - Zwart in het beeld is uit.
 - Bij moving heads telt waar ze hangen, niet waar ze heen schijnen.
-- Sterklicht maakt het beeld klein (64 punten breed of hoog, hooguit 150
+- Sterklicht maakt een foto of GIF klein (64 punten breed of hoog, hooguit 150
   beelden) en bewaart het in de show. Met **×** haal je het eruit, zolang geen
   cue of fader het gebruikt.
-- Video's kun je nog niet inlezen. Maak er een GIF van, liefst korter dan een
-  halve minuut.
+
+**Video's**
+
+- Een video begint steeds opnieuw. Met **Eén keer** speelt hij één keer en
+  blijft het laatste beeld staan. **Vanaf het begin** start hem opnieuw. In een
+  cue begint de video bij de GO, op een fader zodra je hem opentrekt.
+- Er komt geen geluid uit Sterklicht, alleen beeld.
+- Een video duurt hooguit tien minuten; van een langere neemt Sterklicht het
+  begin. Alle video's in één show zijn samen hooguit 80 MB, dat is meestal tien
+  minuten of meer.
+- Op Linux gebruikt Sterklicht het programma **ffmpeg** als dat op de computer
+  staat (`sudo apt install ffmpeg`). Dat leest bijna elk formaat en is snel
+  klaar. Zonder ffmpeg, en op de meeste Windows-computers, speelt Sterklicht de
+  video zelf even af op de achtergrond. Dat duurt ongeveer half zo lang als de
+  video; laat het venster zolang open. Een MP4 (H.264) werkt het vaakst. Lukt
+  het niet, dan legt Sterklicht uit hoe je ffmpeg installeert, met een link.
+  Op Windows is dat `winget install Gyan.FFmpeg.Essentials`; start Sterklicht
+  daarna opnieuw.
+- De verkleinde video staat in de map `videos` naast je show. **Downloaden**
+  zet hem ook in het showbestand, zodat de show op een andere computer compleet
+  is. Een automatische back-up bevat de video niet. Een reservecomputer haalt
+  de video's vanzelf op.
+- Staat er **⚠** op de knop, dan ontbreekt het videobestand op deze computer.
+  De lampen houden dan hun eigen kleur.
+- In Sterklicht OS zit ffmpeg al ingebouwd.
 
 ### Rook en haze
 

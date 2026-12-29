@@ -198,8 +198,26 @@ const mediaList = () => (S.show && S.show.media) || [];
 const mediaOf = (e) => mediaList().find((m) => m.id === e.kind.media);
 /** Een stilstaande foto heeft geen snelheid. */
 const isStill = (e) => e.kind.type === "media" && e.kind.motion === "still" && (mediaOf(e) || {}).frames === 1;
+/** De video van dit effect, als het er een is. */
+const videoOf = (e) => { const m = e.kind.type === "media" && mediaOf(e); return m && m.video ? m : null; };
+const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const mediaTime = (m) => (m.video ? clock(m.seconds) : m.seconds.toFixed(1).replace(".", DEC) + " s");
 
-/** Knoppen voor foto's en GIF's: starten, weghalen, en een bestand kiezen. */
+/** Snelheid van een video: 100% is zoals hij is opgenomen. */
+function videoSpeed(e, m) {
+  const normal = 60 / m.seconds;
+  return fxSlider(tx("Snelheid"), 25, 400, Math.round(e.bpm / normal * 100),
+    (v) => v + "% · " + clock(m.seconds * 100 / v), (v) => { e.bpm = normal * v / 100; sendEffect(e); });
+}
+function videoRow(e) {
+  const box = el("input", { type: "checkbox", checked: !!e.kind.once });
+  box.onchange = () => { e.kind.once = box.checked; cmd("effect_edit", { effect: e }); };
+  return el("div", { class: "fxrow" }, el("span", null, tx("Video")),
+    el("button", { type: "button", onclick: () => cmd("effect_restart", { id: e.id }) }, tx("Vanaf het begin")),
+    el("label", { class: "row", title: tx("Aan: na één keer blijft het laatste beeld staan. Uit: de video begint steeds opnieuw.") }, box, " " + tx("Eén keer")));
+}
+
+/** Knoppen voor foto's, GIF's en video's: starten, weghalen, en een bestand kiezen. */
 function renderMedia() {
   const box = $("fx-media"); if (!box) return;
   const list = mediaList();
@@ -207,26 +225,31 @@ function renderMedia() {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren(...list.map((m) => el("span", { class: "fxmedia" },
-    el("button", { type: "button", class: "fxbtn", title: m.name + (m.frames > 1 ? " (" + m.seconds.toFixed(1).replace(".", DEC) + " s)" : ""),
+    el("button", { type: "button", class: "fxbtn", title: m.missing ? tx`${m.name}: het videobestand staat niet op deze computer` : m.name + (m.frames > 1 ? " (" + mediaTime(m) + ")" : ""),
       onclick: () => cmd("effect_media", { media: m.id }) },
-      el("img", { src: "/beeld/" + m.id + "?n=" + encodeURIComponent(m.name), alt: "" }), el("span", { class: "naam" }, m.name)),
+      m.missing ? "⚠" : el("img", { src: "/beeld/" + m.id + "?n=" + encodeURIComponent(m.name), alt: "" }), el("span", { class: "naam" }, m.name)),
     el("button", { type: "button", class: "weg", title: tx`${m.name} uit de show halen`, "aria-label": tx`${m.name} uit de show halen`,
       onclick: () => cmd("media_remove", { id: m.id }) }, "×"))));
 }
 
-/** Foto's en GIF's inlezen; zijn er lampen gekozen, dan loopt de laatste meteen. */
+/** Foto's, GIF's en video's inlezen; zijn er lampen gekozen, dan loopt de laatste meteen. */
 async function addMedia(files) {
   const label = $("fx-medialabel");
+  const text0 = label.firstChild, was = text0.data;
   label.classList.add("bezig");
   let id = 0;
   for (const f of files) {
     try {
-      const r = await fetch("/beeld?naam=" + encodeURIComponent(f.name.replace(/\.[^.]+$/, "")), { method: "POST", body: f });
+      const name = encodeURIComponent(f.name.replace(/\.[^.]+$/, ""));
+      const r = isVideo(f)
+        ? await sendVideo(f, name, (p) => { text0.data = tx("Video inlezen…") + p; })
+        : await fetch("/beeld?naam=" + name, { method: "POST", body: f });
       const text = await r.text();
       if (!r.ok) throw new Error(r.status === 413 ? tx("het bestand is te groot") : text);
       id = Number(text);
     } catch (err) { errorUntil = performance.now() + 6000; message(f.name + ": " + err.message, true); }
   }
+  text0.data = was;
   label.classList.remove("bezig");
   if (id && selection().length) cmd("effect_media", { media: id });
 }
@@ -238,6 +261,7 @@ function mediaRows(e) {
   const places = (S.show && S.show.stage && S.show.stage.places) || {};
   const loose = e.fixtures.filter((n) => !places[n]).length;
   return [
+    videoOf(e) ? videoRow(e) : null,
     el("div", { class: "fxrow" }, el("span", null, tx("Vlak")), pick(MEDIA_AREAS, "area"), pick(MEDIA_VIEWS, "view")),
     el("div", { class: "fxrow" }, el("span", null, tx("Beweging")), pick(MEDIA_MOTIONS, "motion"), canPixels(e) ? pixelToggle(e) : null),
     loose ? el("p", { class: "muted small" }, loose === e.fixtures.length
@@ -273,13 +297,13 @@ function renderEffects() {
       el("div", { class: "fxhead" },
         el("b", null, e.name), el("span", { class: "muted small" }, lamps),
         el("span", { class: "spacer" }),
-        isStill(e) ? null : el("button", { type: "button", class: "tap",
+        isStill(e) || videoOf(e) ? null : el("button", { type: "button", class: "tap",
           [e.beats ? "onpointerdown" : "onclick"]: () => (e.beats ? cmd("beat_tap") : fxTap(e)),
           title: e.beats ? tx("Tik mee met de muziek; de eerste tik is de 1") : tx("Tik de snelheid") }, "Tap"),
-        isStill(e) ? null : el("button", { type: "button", class: "opmaat" + (e.beats ? " on" : ""), "aria-pressed": e.beats ? "true" : "false",
+        isStill(e) || videoOf(e) ? null : el("button", { type: "button", class: "opmaat" + (e.beats ? " on" : ""), "aria-pressed": e.beats ? "true" : "false",
           title: tx("Loopt mee met de maat van de muziek"), onclick: () => toggleBeats(e) }, tx("Op de maat")),
         el("button", { type: "button", class: "danger", onclick: () => cmd("effect_stop", { id: e.id }) }, "Stop")),
-      isStill(e) ? null : e.beats ? beatsRow(e) : fxSlider(tx("Snelheid"), 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
+      isStill(e) ? null : videoOf(e) ? videoSpeed(e, videoOf(e)) : e.beats ? beatsRow(e) : fxSlider(tx("Snelheid"), 0, 1000, bpmToSlider(e.bpm), (v) => speedLabel(sliderToBpm(v)), (v) => { e.bpm = sliderToBpm(v); sendEffect(e); }),
       fxSlider(["steps", "media"].includes(e.kind.type) ? tx("Sterkte") : tx("Grootte"), 0, 100, Math.round(e.size),
         POSITION_KINDS.includes(e.kind.type) ? (v) => tx`${v}% (max ${Math.round(v / 4)}% uitslag)` : (v) => v + "%",
         (v) => { e.size = v; sendEffect(e); }),

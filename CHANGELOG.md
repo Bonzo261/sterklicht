@@ -6,6 +6,13 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- **Video over je lampen**: kies bij Effecten een video en elke lamp of pixel
+  krijgt de kleur van het beeld op zijn plek, tot tien minuten lang. Laat hem
+  herhalen of één keer spelen, sneller of langzamer, vanuit een cue of op een
+  fader. De video gaat mee als je de show downloadt.
+
 ### Opgelost
 
 - Op een laptop viel op Programmeren de balk met **Opnemen**, **Preview…** en
