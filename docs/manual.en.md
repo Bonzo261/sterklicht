@@ -837,8 +837,7 @@ Like any effect, an image goes into cues and onto faders. Good to know:
   backup does not contain the video. A backup computer fetches the videos by itself.
 - If the button shows **⚠**, the video file is missing on this computer. The fixtures
   then keep their own colour.
-- Sterklicht OS does not include ffmpeg. If importing fails there, make the show on
-  another computer, download it and open it on the desk.
+- Sterklicht OS has ffmpeg built in.
 
 ### Smoke and haze
 

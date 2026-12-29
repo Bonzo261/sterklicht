@@ -846,8 +846,7 @@ Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
   de video's vanzelf op.
 - Staat er **⚠** op de knop, dan ontbreekt het videobestand op deze computer.
   De lampen houden dan hun eigen kleur.
-- Op Sterklicht OS staat geen ffmpeg. Lukt het inlezen daar niet, maak de show
-  dan op een andere computer, download hem en open hem op de lichttafel.
+- In Sterklicht OS zit ffmpeg al ingebouwd.
 
 ### Rook en haze
 
