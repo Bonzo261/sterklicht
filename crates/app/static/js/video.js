@@ -12,8 +12,27 @@ async function sendVideo(file, name, progress) {
   progress("");
   const info = await fetch("/video").then((r) => r.json()).catch(() => ({}));
   if (info.ffmpeg) return fetch("/video?naam=" + name, { method: "POST", body: file });
-  const v = await readVideo(file, (p) => progress(" " + Math.round(p * 100) + "%"));
+  let v;
+  try { v = await readVideo(file, (p) => progress(" " + Math.round(p * 100) + "%")); }
+  catch (e) { if (e.unreadable) ffmpegHelp(file.name, info.os); throw e; }
   return fetch(`/video-beelden?naam=${name}&breedte=${v.width}&hoogte=${v.height}`, { method: "POST", body: new Blob(v.frames) });
+}
+
+/** Alleen als een video echt niet lukt: hoe je ffmpeg op de lichttafel zet. */
+async function ffmpegHelp(name, os) {
+  const command = os === "windows" ? "winget install Gyan.FFmpeg.Essentials" : os === "linux" ? "sudo apt install ffmpeg" : "";
+  const fields = [
+    { text: tx`Sterklicht kan ${name} niet zelf openen. Met het gratis programma ffmpeg op de lichttafel lukt bijna elke video. Je hoeft het maar één keer te installeren.` },
+    command && { text: os === "windows"
+      ? tx("Open op de lichttafel het programma Terminal (of Opdrachtprompt), plak deze opdracht en druk op Enter. Start daarna Sterklicht opnieuw en kies de video nog eens.")
+      : tx("Open op de lichttafel een terminal, plak deze opdracht en druk op Enter. Kies daarna de video nog eens.") },
+    command && { id: "command", label: tx("Opdracht"), value: command, wide: true },
+    { link: "https://ffmpeg.org/download.html", label: tx("Meer over ffmpeg, en zelf downloaden (ffmpeg.org)") },
+    { text: tx("Liever niets installeren? Maak dan van de video een MP4 (H.264). Lukt het met ffmpeg ook niet, dan is het bestand waarschijnlijk beschadigd.") },
+  ].filter(Boolean);
+  if (await ask(tx("ffmpeg nodig voor deze video"), fields, command ? tx("Opdracht kopiëren") : "OK") && command) {
+    try { await navigator.clipboard.writeText(command); message(tx("Opdracht gekopieerd")); } catch (e) { message(command); }
+  }
 }
 
 /** Speelt de video onzichtbaar af en bewaart elk beeld klein. */
@@ -24,7 +43,7 @@ async function readVideo(file, progress) {
   let hide, guard;
   try {
     await new Promise((ok, no) => {
-      const bad = () => no(new Error(tx("deze video is hier niet te openen. Maak er een MP4 (H.264) van, of zet het programma ffmpeg op de lichttafel")));
+      const bad = () => no(Object.assign(new Error(tx("deze video is hier niet te openen")), { unreadable: true }));
       v.onloadeddata = ok; v.onerror = bad; setTimeout(bad, 20000);
       v.src = url;
     });

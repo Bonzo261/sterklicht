@@ -254,7 +254,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // --- Vraagvenster ----------------------------------------------------------
-/** Toont een venster met velden. `fields`: [{id, label, value, type, options, row}]. Velden met
+/** Toont een venster met velden. `fields`: [{id, label, value, type, options, row}], {text} of {link, label}. Velden met
  * dezelfde `row` staan naast elkaar. Geeft de waarden of null. */
 function ask(title, fields, okLabel) {
   return new Promise((resolve) => {
@@ -263,6 +263,7 @@ function ask(title, fields, okLabel) {
     const body = $("askbody"); body.replaceChildren();
     for (const f of fields || []) {
       if (f.text) { body.append(el("p", { class: "muted" }, f.text)); continue; }
+      if (f.link) { body.append(el("p", null, el("a", { href: f.link, target: "_blank", rel: "noopener" }, f.label))); continue; }
       let input;
       if (f.options) {
         input = el("select", { id: "ask-" + f.id });

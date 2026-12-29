@@ -839,7 +839,10 @@ Een beeld gaat net als elk effect mee in cues en op faders. Goed om te weten:
   staat (`sudo apt install ffmpeg`). Dat leest bijna elk formaat en is snel
   klaar. Zonder ffmpeg, en op de meeste Windows-computers, speelt Sterklicht de
   video zelf even af op de achtergrond. Dat duurt ongeveer half zo lang als de
-  video; laat het venster zolang open. Een MP4 (H.264) werkt het vaakst.
+  video; laat het venster zolang open. Een MP4 (H.264) werkt het vaakst. Lukt
+  het niet, dan legt Sterklicht uit hoe je ffmpeg installeert, met een link.
+  Op Windows is dat `winget install Gyan.FFmpeg.Essentials`; start Sterklicht
+  daarna opnieuw.
 - De verkleinde video staat in de map `videos` naast je show. **Downloaden**
   zet hem ook in het showbestand, zodat de show op een andere computer compleet
   is. Een automatische back-up bevat de video niet. Een reservecomputer haalt

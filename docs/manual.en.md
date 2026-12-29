@@ -831,7 +831,9 @@ Like any effect, an image goes into cues and onto faders. Good to know:
   (`sudo apt install ffmpeg`). It reads almost any format and finishes quickly.
   Without ffmpeg, and on most Windows computers, Sterklicht plays the video in the
   background itself. That takes about half as long as the video; keep the window open
-  meanwhile. An MP4 (H.264) works most often.
+  meanwhile. An MP4 (H.264) works most often. If it fails, Sterklicht explains how to
+  install ffmpeg, with a link. On Windows that is `winget install
+  Gyan.FFmpeg.Essentials`; restart Sterklicht afterwards.
 - The reduced video is in the folder `videos` next to your show. **Download** also
   puts it in the show file, so the show is complete on another computer. An automatic
   backup does not contain the video. A backup computer fetches the videos by itself.

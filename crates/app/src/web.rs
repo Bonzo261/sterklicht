@@ -1403,7 +1403,7 @@ async fn add_media(
 /// Kan deze computer zelf video's omzetten? Anders doet de browser het.
 async fn video_info() -> impl IntoResponse {
     let ffmpeg = tokio::task::spawn_blocking(crate::video::has_ffmpeg).await.unwrap_or(false);
-    axum::Json(serde_json::json!({ "ffmpeg": ffmpeg }))
+    axum::Json(serde_json::json!({ "ffmpeg": ffmpeg, "os": std::env::consts::OS }))
 }
 
 /// Verwijdert het tijdelijke bestand, ook als het inlezen halverwege stopt.
