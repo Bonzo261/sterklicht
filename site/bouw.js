@@ -154,6 +154,11 @@ function boek(taal) {
   const T = TALEN[taal], bron = `docs/${T.bron}`;
   const delen = koppen(fs.readFileSync(path.join(HIER, "..", bron), "utf8"));
   const groepen = require(T.hoofdstukken).map((g) => ({ groep: g.groep, lijst: g.lijst.map((p) => ({ ...p })) }));
+  // Een filmpje hoort bij de Nederlandse slug; zolang het er in deze taal niet is, staat het er niet bij.
+  for (const g of groepen) for (const p of g.lijst) if (p.film) {
+    const bron = p.nl || p.slug;
+    p.film = fs.existsSync(path.join(HIER, "video", T.map, `les-${bron}.mp4`)) ? { ...p.film, bron } : null;
+  }
   const gebruikt = new Set();
   for (const g of groepen) for (const p of g.lijst) for (const k of p.koppen) {
     if (!delen.has(k)) throw new Error(`Kop "${k}" staat niet (meer) in ${bron}; pas ${T.hoofdstukken} aan.`);
@@ -221,6 +226,12 @@ const taalnoot = (T, metBeeld) => {
   if (!T.programmaNa || !komtNog(T.programmaNa)) return "";
   return `<p class="noot">${T.nederlands}${metBeeld ? " " + T.beelden : ""}</p>`;
 };
+/** De filmpjes op het begin van de handleiding: een kaartje per hoofdstuk dat er een heeft. */
+const films = ({ T, alle }, diep) => {
+  const l = alle.filter((p) => p.film);
+  return l.length ? `<section class="filmpjes" id="filmpjes"><h2>${T.filmpjes[0]}</h2><p>${T.filmpjes[1]}</p>
+<div>${l.map((p) => `<a href="${p.slug}.html#film"><img src="${diep}video/${T.map}les-${p.film.bron}.webp" alt="" width="1280" height="720" loading="lazy"><strong>${esc(p.film.naam)}</strong><small>${T.seconden(p.film.duur)}</small></a>`).join("")}</div></section>\n` : "";
+};
 function bouwHandleiding(b) {
   const { taal, T, delen, groepen, alle } = b, render = tekenaar(b), diep = "../" + (T.map ? "../" : ""), zoek = [];
   const zij = (nu) => `<nav class="zij" aria-label="${T.handleiding}">
@@ -241,6 +252,7 @@ ${groepen.map((g) => `<h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="
       const eind = html.indexOf("</p>") + 4;
       html = html.slice(0, eind) + beeld(T, p.beeld, p.alt, p.smal, diep) + html.slice(eind);
     }
+    if (p.film) html = `<figure class="lesfilm" id="film">${film(T, "les-" + p.film.bron, T.filmpje(p.film.naam, p.film.duur), diep)}<figcaption>${T.filmpje(p.film.naam, p.film.duur)}</figcaption></figure>\n` + html;
     const vorige = alle[i - 1], volgende = alle[i + 1];
     const opPagina = a.rij.length > 2 ? `<nav class="oppagina" aria-label="${T.oppagina}">${a.rij.map((x) => `<a href="#${x.id}">${x.naam}</a>`).join("")}</nav>` : "";
     pagina({
@@ -266,7 +278,7 @@ ${opPagina}${html}
     inhoud: `<div class="boekgrid begin">${zij("")}
 <article class="tekst"><h1>${T.handleiding}</h1>${taalnoot(T, false)}
 ${T.inleiding}
-<div class="kaartjes">${groepen.map((g) => `<section><h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="${p.slug}.html">${esc(p.titel)}</a></li>`).join("")}</ul></section>`).join("")}</div>
+${films(b, diep)}<div class="kaartjes">${groepen.map((g) => `<section><h2>${g.groep}</h2><ul>${g.lijst.map((p) => `<li><a href="${p.slug}.html">${esc(p.titel)}</a></li>`).join("")}</ul></section>`).join("")}</div>
 ${T.hulp}
 </article></div>`,
   });
