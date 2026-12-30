@@ -23,10 +23,10 @@ module.exports = [
   { groep: "Building a show", lijst: [
     h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show", { naam: "Patching fixtures", duur: 88 }),
     h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"]),
-    h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures"),
+    h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures", { naam: "Stage and Live light", duur: 78 }),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel", { naam: "Programming", duur: 88 }),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam", { naam: "Effects", duur: 76 }),
-    h("muziek", "music", "Effects to music", ["Effects to music"]),
+    h("muziek", "music", "Effects to music", ["Effects to music"], undefined, { naam: "Effects to music", duur: 82 }),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
     h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
     h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
@@ -41,7 +41,7 @@ module.exports = [
   { groep: "Control surfaces and tablet", lijst: [
     h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element"),
     h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element"),
-    h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings"),
+    h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings", { naam: "Stream Deck", duur: 74 }),
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
     h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"]),
     h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button", { naam: "Pairing a tablet", duur: 78 }),
