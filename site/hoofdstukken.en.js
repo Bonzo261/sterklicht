@@ -18,11 +18,11 @@ module.exports = [
     h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters", { naam: "Connecting DMX", duur: 62 }),
     h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"], undefined, { naam: "USB-DMX adapter", duur: 102 }),
     h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"], undefined, { naam: "Setting up Art-Net nodes", duur: 98 }),
-    h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
+    h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"], undefined, { naam: "RDM", duur: 102 }),
   ] },
   { groep: "Building a show", lijst: [
     h("patch", "patch", "Patch", ["Patch"], "The Patch tab with the fixtures of the test show", { naam: "Patching fixtures", duur: 88 }),
-    h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"]),
+    h("gdtf-mvr", "gdtf-mvr", "GDTF and MVR", ["GDTF and MVR"], undefined, { naam: "GDTF and MVR", duur: 102 }),
     h("toneel", "stage", "Stage and Live light", ["Stage"], "The Stage tab: plan view with the beams of the fixtures", { naam: "Stage and Live light", duur: 78 }),
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel", { naam: "Programming", duur: 88 }),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam", { naam: "Effects", duur: 76 }),
@@ -36,7 +36,7 @@ module.exports = [
     h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"], undefined, { naam: "Timecode and clock time", duur: 106 }),
     h("macros", "macros", "Macros", ["Macros"], "A macro with three steps", { naam: "Macros", duur: 92 }),
     h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster", { naam: "Faders and submasters", duur: 104 }),
-    h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
+    h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels", { naam: "Output and channels", duur: 86 }),
   ] },
   { groep: "Control surfaces and tablet", lijst: [
     h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element", { naam: "Behringer BCF2000", duur: 102 }),
