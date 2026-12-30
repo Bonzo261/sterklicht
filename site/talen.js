@@ -40,7 +40,7 @@ module.exports = {
     hulp: "<p>In het programma zelf zit ook hulp: tik op <strong>?</strong> bovenin en daarna op een knop, dan zie je wat hij doet.</p>",
     volgendeversie: (v) => `Dit zit in de volgende versie van Sterklicht. In versie ${v} vind je het nog niet.`,
     filmpjes: ["Liever kijken?", "Korte filmpjes laten stap voor stap zien hoe het werkt, met gesproken uitleg en tekst in beeld."],
-    seconden: (n) => `${n} seconden`, filmpje: (naam, n) => `Filmpje van ${n} seconden: ${naam.replace(/^[A-Z](?![A-Z]|\w* [A-Z])/, (c) => c.toLowerCase())}, stap voor stap`,
+    seconden: (n) => `${n} seconden`, filmpje: (naam, n) => `Filmpje van ${n} seconden: ${naam.replace(/^[A-Z](?!rt-Net|terklicht|[A-Z]|\w* [A-Z])/, (c) => c.toLowerCase())}, stap voor stap`,
     zoeken: "Zoeken in de handleiding", zoekvoorbeeld: "bijv. blackout", inhoud: "Hoofdstukken", meer: "Meer",
     oppagina: "Op deze pagina", bladeren: "Bladeren", vorige: "Vorige", volgende: "Volgende",
     schermbeeld: "Het scherm Programmeren van Sterklicht",

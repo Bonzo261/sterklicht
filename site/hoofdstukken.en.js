@@ -17,7 +17,7 @@ module.exports = [
   { groep: "Connecting DMX", lijst: [
     h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters", { naam: "Connecting DMX", duur: 62 }),
     h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"], undefined, { naam: "USB-DMX adapter", duur: 102 }),
-    h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"]),
+    h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"], undefined, { naam: "Setting up Art-Net nodes", duur: 98 }),
     h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
   ] },
   { groep: "Building a show", lijst: [
@@ -33,7 +33,7 @@ module.exports = [
   ] },
   { groep: "Playing a show", lijst: [
     h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button", { naam: "Running a show", duur: 78 }),
-    h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"]),
+    h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"], undefined, { naam: "Timecode and clock time", duur: 106 }),
     h("macros", "macros", "Macros", ["Macros"], "A macro with three steps", { naam: "Macros", duur: 92 }),
     h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster", { naam: "Faders and submasters", duur: 104 }),
     h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
@@ -50,7 +50,7 @@ module.exports = [
   { groep: "Settings", lijst: [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"], undefined, { naam: "Saving your show", duur: 80 }),
     h("schermen", "screens", "Multiple screens", ["Multiple screens"], undefined, { naam: "Multiple screens", duur: 78 }),
-    h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"]),
+    h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"], undefined, { naam: "Backup computer", duur: 126 }),
     h("updates", "updates", "Settings and updates", ["Settings", "Updates"], undefined, { naam: "Settings and updates", duur: 78 }),
     h("opties", "options", "Start-up options", ["Options"]),
   ] },
