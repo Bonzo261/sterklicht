@@ -14,12 +14,12 @@ module.exports = [
     { slug: "installeren", titel: "Installeren", film: { naam: "Sterklicht installeren", duur: 96 }, koppen: ["Installeren"] },
     { slug: "starten", titel: "Starten en stoppen", film: { naam: "Starten en de testshow", duur: 92 }, koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
     { slug: "testshow", titel: "De testshow", koppen: ["Testshow"], beeld: "toneel-3", alt: "De testshow op het tabblad Toneel, met Live licht aan" },
-    { slug: "demoshow", titel: "De demoshow", koppen: ["Demoshow"], na: "0.8.0" },
+    { slug: "demoshow", titel: "De demoshow", film: { naam: "De demoshow", duur: 108 }, koppen: ["Demoshow"], na: "0.8.0" },
     { slug: "scherm", titel: "Het scherm", film: { naam: "Het scherm", duur: 86 }, koppen: ["De indeling van het scherm"] },
   ] },
   { groep: "DMX aansluiten", lijst: [
     { slug: "netwerk", titel: "Art-Net en sACN", film: { naam: "DMX aansluiten", duur: 62 }, koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
-    { slug: "usb-dmx", titel: "USB-DMX-adapter", koppen: ["USB-DMX-adapter (zonder node)"] },
+    { slug: "usb-dmx", titel: "USB-DMX-adapter", film: { naam: "USB-DMX-adapter", duur: 102 }, koppen: ["USB-DMX-adapter (zonder node)"] },
     { slug: "nodes", titel: "Art-Net-nodes instellen", koppen: ["Art-Net-nodes vinden en instellen"] },
     { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
   ] },
@@ -54,7 +54,7 @@ module.exports = [
     { slug: "bewaren", titel: "Show bewaren en back-ups", film: { naam: "Show bewaren", duur: 80 }, koppen: ["De show bewaren"] },
     { slug: "schermen", titel: "Meerdere schermen", film: { naam: "Meerdere schermen", duur: 78 }, koppen: ["Meerdere schermen"] },
     { slug: "reservecomputer", titel: "Reservecomputer", koppen: ["Reservecomputer"], na: "0.8.0" },
-    { slug: "updates", titel: "Beheer en updates", koppen: ["Beheer", "Updates"] },
+    { slug: "updates", titel: "Beheer en updates", film: { naam: "Beheer en updates", duur: 78 }, koppen: ["Beheer", "Updates"] },
     { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
   ] },
 ];

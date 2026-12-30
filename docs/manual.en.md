@@ -1123,7 +1123,7 @@ Open **Stage**, turn on **Live light** or choose **3D**, and press GO:
 | 10–17 Light show | A cue every 8 seconds, on timecode |
 | 18–19 Finish | Applause and end |
 
-- **Light show on timecode:** on **Playback**, press **Timecode** and then **Start**. Cues
+- **Light show on timecode:** on **Playback**, press **Start** under **Timecode** on the right. Cues
   10 to 17 run by themselves, in just under a minute. GO works too.
 - **On the beat:** without music the effects run at 120 beats per minute. Turn on
   **Listen** in **Settings** › **Music**, or tap along.
