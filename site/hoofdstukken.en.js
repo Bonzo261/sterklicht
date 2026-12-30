@@ -8,7 +8,7 @@ const h = (nl, slug, titel, koppen, alt, film) => {
 };
 module.exports = [
   { groep: "Getting started", lijst: [
-    h("installeren", "installing", "Installing", ["Installing"]),
+    h("installeren", "installing", "Installing", ["Installing"], undefined, { naam: "Installing Sterklicht", duur: 96 }),
     h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show", { naam: "Starting and the test show", duur: 92 }),
     h("testshow", "test-show", "The test show", ["Test show"], "The test show on the Stage tab, with Live light on"),
     h("demoshow", "showcase", "The showcase", ["Showcase"]),
@@ -39,7 +39,7 @@ module.exports = [
     h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
   ] },
   { groep: "Control surfaces and tablet", lijst: [
-    h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element"),
+    h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element", { naam: "Behringer BCF2000", duur: 102 }),
     h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element"),
     h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings", { naam: "Stream Deck", duur: 74 }),
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
@@ -49,7 +49,7 @@ module.exports = [
   ] },
   { groep: "Settings", lijst: [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"], undefined, { naam: "Saving your show", duur: 80 }),
-    h("schermen", "screens", "Multiple screens", ["Multiple screens"]),
+    h("schermen", "screens", "Multiple screens", ["Multiple screens"], undefined, { naam: "Multiple screens", duur: 78 }),
     h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"]),
     h("updates", "updates", "Settings and updates", ["Settings", "Updates"]),
     h("opties", "options", "Start-up options", ["Options"]),
