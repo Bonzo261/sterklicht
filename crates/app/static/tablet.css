@@ -183,7 +183,10 @@ body.phone .top .full { display: block; font-size: 15px; padding: 8px 12px; }
   body:not(.panel):not(.scenes) .top :is(.full, .smokestop, .checkbadge) { white-space: nowrap; }
 }
 @media (max-width: 520px) {
-  body.phone:not(.panel):not(.scenes) .top .logo { display: none; }
+  body.phone:not(.panel):not(.scenes) .top { gap: 8px; }
+  /* Alleen het lampje uit het logo: het hele woord past er niet naast de knoppen. */
+  body.phone:not(.panel):not(.scenes) .top .logo { content: url(/icon.png); height: 34px; }
+  body.phone:not(.panel):not(.scenes) .top .cuebadge { flex-basis: 66px; }
 }
 #q-light { min-height: 60px; }
 
