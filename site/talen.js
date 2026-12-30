@@ -31,7 +31,7 @@ module.exports = {
     anders: { kort: "EN", lang: "English", uitleg: "This page in English" },
     overslaan: "Naar de inhoud", hoofdmenu: "Hoofdmenu",
     voet: `<p>Sterklicht is vrije software onder de <a href="${REPO}/blob/main/LICENSE">GNU GPL 3</a>. De armatuurprofielen komen uit de <a href="https://open-fixture-library.org">Open Fixture Library</a> (MIT).</p>
-    <p><a href="${REPO}">Broncode op GitHub</a> <a href="${REPO}/blob/main/CHANGELOG.md">Wat is er nieuw</a> <a href="${REPO}/issues">Fout melden of iets vragen</a></p>`,
+    <p><a href="${REPO}">Broncode op GitHub</a> <a href="${REPO}/blob/main/CHANGELOG.md">Wat is er nieuw</a> <a href="${REPO}/issues">Fout melden of iets vragen</a> <a href="https://www.youtube.com/@Sterklicht">YouTube</a></p>`,
     straks: "vanaf de volgende versie",
     versieregel: (v, d) => `Versie ${v}, ${d}`, geenversie: "De nieuwste versie staat op GitHub",
     handleiding: "Handleiding", hoofdstuk: (t) => `Handleiding van Sterklicht: ${t}.`,
@@ -80,7 +80,7 @@ module.exports = {
     anders: { kort: "NL", lang: "Nederlands", uitleg: "Deze pagina in het Nederlands" },
     overslaan: "Skip to content", hoofdmenu: "Main menu",
     voet: `<p>Sterklicht is free software under the <a href="${REPO}/blob/main/LICENSE">GNU GPL 3</a>. The fixture profiles come from the <a href="https://open-fixture-library.org">Open Fixture Library</a> (MIT).</p>
-    <p><a href="${REPO}">Source code on GitHub</a> <a href="${REPO}/blob/main/CHANGELOG.md">Changelog (in Dutch)</a> <a href="${REPO}/issues">Report a problem or ask a question</a></p>`,
+    <p><a href="${REPO}">Source code on GitHub</a> <a href="${REPO}/blob/main/CHANGELOG.md">Changelog (in Dutch)</a> <a href="${REPO}/issues">Report a problem or ask a question</a> <a href="https://www.youtube.com/@Sterklicht">YouTube</a></p>`,
     straks: "from the next version",
     versieregel: (v, d) => `Version ${v}, ${d}`, geenversie: "The latest version is on GitHub",
     handleiding: "Manual", hoofdstuk: (t) => `Sterklicht manual: ${t}.`,

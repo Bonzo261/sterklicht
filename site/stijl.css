@@ -60,6 +60,7 @@ pre { background: var(--zwart); color: #fff; padding: 16px 18px; border-radius: 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; } .duo figure { margin-bottom: 14px; } .tekst h3 { margin: 1.3em 0 .35em; } .duo h3, .stappen h3 { margin-top: 0; }
 .slot p { max-width: 62ch; } .slot .knoppen { margin-bottom: 0; }
 .film { display: block; width: 100%; max-width: 1000px; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; background: #000; }
+.kanaal { margin-bottom: 0; } .kanaal svg { flex: none; margin-right: 12px; } .kanaal span { font-size: 16px; }
 .tekst figure.lesfilm { max-width: 760px; } .lesfilm figcaption { margin-top: .5em; color: var(--stil); font-size: 16px; }
 .filmpjes { margin: 32px 0; } .filmpjes h2 { font-size: 23px; margin: 0 0 .2em; } .filmpjes > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; } .filmpjes a { display: block; } .filmpjes img { border-radius: 10px; border: 1px solid #2a2d33; width: 100%; height: auto; } .filmpjes strong, .filmpjes small { display: block; } .filmpjes strong { margin-top: 6px; }
 figure img { border-radius: 10px; border: 1px solid #2a2d33; background: #0e0f11; width: 100%; }
