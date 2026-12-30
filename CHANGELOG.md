@@ -6,6 +6,12 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ## [Nog niet uitgebracht]
 
+### Nieuw
+
+- Het installatieprogramma voor Windows is er nu ook in het Engels. Het volgt de
+  taal van Windows: Nederlands op een Nederlandse Windows, Engels op elke andere.
+  Verwijderen gaat in dezelfde taal.
+
 ### Opgelost
 
 - Op een laptop viel op Programmeren de balk met **Opnemen**, **Preview…** en
