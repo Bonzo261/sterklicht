@@ -40,10 +40,10 @@ module.exports = [
   ] },
   { groep: "Control surfaces and tablet", lijst: [
     h("bcf2000", "bcf2000", "Behringer BCF2000", ["Behringer BCF2000"], "The drawing of the BCF2000 in Settings, with the function of each element", { naam: "Behringer BCF2000", duur: 102 }),
-    h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element"),
+    h("midicon", "midicon", "Elation MIDIcon", ["Elation MIDIcon"], "The drawing of the MIDIcon in Settings, with the function of each element", { naam: "Elation MIDIcon", duur: 102 }),
     h("stream-deck", "stream-deck", "Elgato Stream Deck", ["Elgato Stream Deck"], "The keys of the Stream Deck as you assign them in Settings", { naam: "Stream Deck", duur: 74 }),
-    h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
-    h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"]),
+    h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"], undefined, { naam: "Other MIDI devices", duur: 82 }),
+    h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"], undefined, { naam: "OSC and MIDI Show Control", duur: 104 }),
     h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button", { naam: "Pairing a tablet", duur: 78 }),
     h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes", { naam: "The Android app", duur: 92 }),
   ] },
@@ -52,6 +52,6 @@ module.exports = [
     h("schermen", "screens", "Multiple screens", ["Multiple screens"], undefined, { naam: "Multiple screens", duur: 78 }),
     h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"], undefined, { naam: "Backup computer", duur: 126 }),
     h("updates", "updates", "Settings and updates", ["Settings", "Updates"], undefined, { naam: "Settings and updates", duur: 78 }),
-    h("opties", "options", "Start-up options", ["Options"]),
+    h("opties", "options", "Start-up options", ["Options"], undefined, { naam: "Start-up options", duur: 80 }),
   ] },
 ];

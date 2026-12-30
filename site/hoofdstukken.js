@@ -43,10 +43,10 @@ module.exports = [
   ] },
   { groep: "Panelen en tablet", lijst: [
     { slug: "bcf2000", titel: "Behringer BCF2000", film: { naam: "Behringer BCF2000", duur: 102 }, koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
-    { slug: "midicon", titel: "Elation MIDIcon", koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
+    { slug: "midicon", titel: "Elation MIDIcon", film: { naam: "Elation MIDIcon", duur: 102 }, koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
     { slug: "stream-deck", titel: "Elgato Stream Deck", film: { naam: "Stream Deck", duur: 74 }, koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
-    { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
-    { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers", "OSC-apps op een tablet"], na: "0.7.2" },
+    { slug: "midi", titel: "Andere MIDI-apparaten", film: { naam: "Andere MIDI-apparaten", duur: 82 }, koppen: ["Andere MIDI-apparaten"] },
+    { slug: "triggers", titel: "OSC en MIDI Show Control", film: { naam: "OSC en MIDI Show Control", duur: 104 }, koppen: ["Tijdcode en triggers", "OSC-apps op een tablet"], na: "0.7.2" },
     { slug: "tablet", titel: "Tablet of telefoon", film: { naam: "Tablet koppelen", duur: 78 }, koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
     { slug: "android", titel: "Android-app", film: { naam: "De Android-app", duur: 92 }, koppen: ["Android-app"], beeld: "android", smal: true, alt: "Het beginscherm van de Android-app: show kiezen, lampen aansturen en nodes kiezen", na: "0.9.0" },
   ] },
@@ -55,6 +55,6 @@ module.exports = [
     { slug: "schermen", titel: "Meerdere schermen", film: { naam: "Meerdere schermen", duur: 78 }, koppen: ["Meerdere schermen"] },
     { slug: "reservecomputer", titel: "Reservecomputer", film: { naam: "Reservecomputer", duur: 126 }, koppen: ["Reservecomputer"], na: "0.8.0" },
     { slug: "updates", titel: "Beheer en updates", film: { naam: "Beheer en updates", duur: 78 }, koppen: ["Beheer", "Updates"] },
-    { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
+    { slug: "opties", titel: "Opties bij het starten", film: { naam: "Opties bij het starten", duur: 80 }, koppen: ["Opties"] },
   ] },
 ];
