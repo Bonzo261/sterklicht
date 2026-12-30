@@ -14,6 +14,8 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Opgelost
 
+- Op het tabblad **Uitvoer** vielen waarden half buiten hun vakje, en stond het
+  nummer van een armatuur er soms overheen. Alles is nu goed te lezen.
 - Op een laptop viel op Programmeren de balk met **Opnemen**, **Preview…** en
   **Clear** half achter de encoderbalk, als er meer dan één rij groepen of
   presets was. De balk is nu altijd helemaal te zien of naartoe te scrollen.

@@ -21,11 +21,11 @@ module.exports = [
     { slug: "netwerk", titel: "Art-Net en sACN", film: { naam: "DMX aansluiten", duur: 62 }, koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
     { slug: "usb-dmx", titel: "USB-DMX-adapter", film: { naam: "USB-DMX-adapter", duur: 102 }, koppen: ["USB-DMX-adapter (zonder node)"] },
     { slug: "nodes", titel: "Art-Net-nodes instellen", film: { naam: "Art-Net-nodes instellen", duur: 98 }, koppen: ["Art-Net-nodes vinden en instellen"] },
-    { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
+    { slug: "rdm", titel: "RDM", film: { naam: "RDM", duur: 102 }, koppen: ["RDM: lampen op afstand vinden en instellen"] },
   ] },
   { groep: "Show maken", lijst: [
     { slug: "patch", titel: "Patch", film: { naam: "Lampen patchen", duur: 86 }, koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
-    { slug: "gdtf-mvr", titel: "GDTF en MVR", koppen: ["GDTF en MVR"], na: "0.8.0" },
+    { slug: "gdtf-mvr", titel: "GDTF en MVR", film: { naam: "GDTF en MVR", duur: 102 }, koppen: ["GDTF en MVR"], na: "0.8.0" },
     { slug: "toneel", titel: "Toneel en Live licht", film: { naam: "Toneel en Live licht", duur: 78 }, koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", film: { naam: "Programmeren", duur: 88 }, koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", film: { naam: "Effecten", duur: 74 }, koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
@@ -39,7 +39,7 @@ module.exports = [
     { slug: "tijdcode", titel: "Tijdcode en tijdstip", film: { naam: "Tijdcode en tijdstip", duur: 106 }, koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
     { slug: "macros", titel: "Macro's", film: { naam: "Macro's", duur: 92 }, koppen: ["Macro's"], beeld: "macro-maken", alt: "Een macro met drie stappen", na: "0.7.2" },
     { slug: "faders", titel: "Faders en submasters", film: { naam: "Faders en submasters", duur: 104 }, koppen: ["Faders"], beeld: "faders", alt: "Het tabblad Faders met submasters en de grandmaster" },
-    { slug: "uitvoer", titel: "Uitvoer en kanalen", koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
+    { slug: "uitvoer", titel: "Uitvoer en kanalen", film: { naam: "Uitvoer en kanalen", duur: 86 }, koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
   ] },
   { groep: "Panelen en tablet", lijst: [
     { slug: "bcf2000", titel: "Behringer BCF2000", film: { naam: "Behringer BCF2000", duur: 102 }, koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
