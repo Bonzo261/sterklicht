@@ -11,7 +11,7 @@
 // staat er "vanaf de volgende versie" bij.
 module.exports = [
   { groep: "Beginnen", lijst: [
-    { slug: "installeren", titel: "Installeren", koppen: ["Installeren"] },
+    { slug: "installeren", titel: "Installeren", film: { naam: "Sterklicht installeren", duur: 96 }, koppen: ["Installeren"] },
     { slug: "starten", titel: "Starten en stoppen", film: { naam: "Starten en de testshow", duur: 92 }, koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
     { slug: "testshow", titel: "De testshow", koppen: ["Testshow"], beeld: "toneel-3", alt: "De testshow op het tabblad Toneel, met Live licht aan" },
     { slug: "demoshow", titel: "De demoshow", koppen: ["Demoshow"], na: "0.8.0" },
@@ -42,7 +42,7 @@ module.exports = [
     { slug: "uitvoer", titel: "Uitvoer en kanalen", koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
   ] },
   { groep: "Panelen en tablet", lijst: [
-    { slug: "bcf2000", titel: "Behringer BCF2000", koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
+    { slug: "bcf2000", titel: "Behringer BCF2000", film: { naam: "Behringer BCF2000", duur: 102 }, koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
     { slug: "midicon", titel: "Elation MIDIcon", koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
     { slug: "stream-deck", titel: "Elgato Stream Deck", film: { naam: "Stream Deck", duur: 74 }, koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
@@ -52,7 +52,7 @@ module.exports = [
   ] },
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", film: { naam: "Show bewaren", duur: 80 }, koppen: ["De show bewaren"] },
-    { slug: "schermen", titel: "Meerdere schermen", koppen: ["Meerdere schermen"] },
+    { slug: "schermen", titel: "Meerdere schermen", film: { naam: "Meerdere schermen", duur: 78 }, koppen: ["Meerdere schermen"] },
     { slug: "reservecomputer", titel: "Reservecomputer", koppen: ["Reservecomputer"], na: "0.8.0" },
     { slug: "updates", titel: "Beheer en updates", koppen: ["Beheer", "Updates"] },
     { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
