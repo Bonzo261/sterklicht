@@ -11,12 +11,12 @@ module.exports = [
     h("installeren", "installing", "Installing", ["Installing"], undefined, { naam: "Installing Sterklicht", duur: 96 }),
     h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show", { naam: "Starting and the test show", duur: 92 }),
     h("testshow", "test-show", "The test show", ["Test show"], "The test show on the Stage tab, with Live light on"),
-    h("demoshow", "showcase", "The showcase", ["Showcase"]),
+    h("demoshow", "showcase", "The showcase", ["Showcase"], undefined, { naam: "The showcase", duur: 108 }),
     h("scherm", "screen", "The screen", ["The screen layout"], undefined, { naam: "The screen", duur: 86 }),
   ] },
   { groep: "Connecting DMX", lijst: [
     h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters", { naam: "Connecting DMX", duur: 62 }),
-    h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"]),
+    h("usb-dmx", "usb-dmx", "USB-DMX adapter", ["USB-DMX adapter (without a node)"], undefined, { naam: "USB-DMX adapter", duur: 102 }),
     h("nodes", "nodes", "Setting up Art-Net nodes", ["Finding and setting up Art-Net nodes"]),
     h("rdm", "rdm", "RDM", ["RDM: finding and setting up fixtures remotely"]),
   ] },
@@ -51,7 +51,7 @@ module.exports = [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"], undefined, { naam: "Saving your show", duur: 80 }),
     h("schermen", "screens", "Multiple screens", ["Multiple screens"], undefined, { naam: "Multiple screens", duur: 78 }),
     h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"]),
-    h("updates", "updates", "Settings and updates", ["Settings", "Updates"]),
+    h("updates", "updates", "Settings and updates", ["Settings", "Updates"], undefined, { naam: "Settings and updates", duur: 78 }),
     h("opties", "options", "Start-up options", ["Options"]),
   ] },
 ];

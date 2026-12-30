@@ -1147,7 +1147,7 @@ Open **Toneel**, zet **Live licht** aan of kies **3D**, en druk GO:
 | 10–17 Lichtshow | Elke 8 seconden een cue, op tijdcode |
 | 18–19 Slot | Applaus en einde |
 
-- **Lichtshow op tijdcode:** druk op **Afspelen** op **Tijdcode** en dan op
+- **Lichtshow op tijdcode:** druk op **Afspelen**, rechts bij **Tijdcode**, op
   **Start**. Cue 10 t/m 17 gaan vanzelf, in een kleine minuut. Met GO kan ook.
 - **Op de maat:** zonder muziek lopen de effecten op 120 tellen per minuut. Zet
   **Meeluisteren** aan in **Beheer** › **Muziek**, of tik de maat mee.
