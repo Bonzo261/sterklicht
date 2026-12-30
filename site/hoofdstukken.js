@@ -26,10 +26,10 @@ module.exports = [
   { groep: "Show maken", lijst: [
     { slug: "patch", titel: "Patch", film: { naam: "Lampen patchen", duur: 86 }, koppen: ["Patch"], beeld: "patch", alt: "Het tabblad Patch met de lampen van de testshow" },
     { slug: "gdtf-mvr", titel: "GDTF en MVR", koppen: ["GDTF en MVR"], na: "0.8.0" },
-    { slug: "toneel", titel: "Toneel en Live licht", koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
+    { slug: "toneel", titel: "Toneel en Live licht", film: { naam: "Toneel en Live licht", duur: 78 }, koppen: ["Toneel"], beeld: "toneel", alt: "Het tabblad Toneel: bovenaanzicht met de bundels van de lampen" },
     { slug: "programmeren", titel: "Programmeren", film: { naam: "Programmeren", duur: 88 }, koppen: ["Programmeren"], beeld: "programmeren", alt: "Het tabblad Programmeren met vier washes geselecteerd en het kleurenwiel" },
     { slug: "effecten", titel: "Effecten", film: { naam: "Effecten", duur: 74 }, koppen: ["Effecten"], beeld: "effecten", smal: true, alt: "De knoppen voor effecten op intensiteit, kleur, positie en beam" },
-    { slug: "muziek", titel: "Effecten op muziek", koppen: ["Effecten op muziek"], na: "0.8.0" },
+    { slug: "muziek", titel: "Effecten op muziek", film: { naam: "Effecten op muziek", duur: 82 }, koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
     { slug: "beelden", titel: "Foto's en GIF's", koppen: ["Foto's en GIF's"], na: "0.8.0" },
     { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
@@ -44,7 +44,7 @@ module.exports = [
   { groep: "Panelen en tablet", lijst: [
     { slug: "bcf2000", titel: "Behringer BCF2000", koppen: ["Behringer BCF2000"], beeld: "bcf2000", alt: "De tekening van de BCF2000 in Beheer, met de functie bij elk element" },
     { slug: "midicon", titel: "Elation MIDIcon", koppen: ["Elation MIDIcon"], beeld: "midicon", alt: "De tekening van de MIDIcon in Beheer, met de functie bij elk element" },
-    { slug: "stream-deck", titel: "Elgato Stream Deck", koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
+    { slug: "stream-deck", titel: "Elgato Stream Deck", film: { naam: "Stream Deck", duur: 74 }, koppen: ["Elgato Stream Deck"], beeld: "streamdeck", smal: true, alt: "De knoppen van de Stream Deck zoals je ze in Beheer indeelt" },
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
     { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers", "OSC-apps op een tablet"], na: "0.7.2" },
     { slug: "tablet", titel: "Tablet of telefoon", film: { naam: "Tablet koppelen", duur: 78 }, koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
