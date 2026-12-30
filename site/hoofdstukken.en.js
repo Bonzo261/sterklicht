@@ -9,7 +9,7 @@ const h = (nl, slug, titel, koppen, alt, film) => {
 module.exports = [
   { groep: "Getting started", lijst: [
     h("installeren", "installing", "Installing", ["Installing"]),
-    h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show"),
+    h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show", { naam: "Starting and the test show", duur: 92 }),
     h("testshow", "test-show", "The test show", ["Test show"], "The test show on the Stage tab, with Live light on"),
     h("demoshow", "showcase", "The showcase", ["Showcase"]),
     h("scherm", "screen", "The screen", ["The screen layout"], undefined, { naam: "The screen", duur: 86 }),
@@ -29,7 +29,7 @@ module.exports = [
     h("muziek", "music", "Effects to music", ["Effects to music"], undefined, { naam: "Effects to music", duur: 82 }),
     h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"], undefined, { naam: "LED strips and LED bars", duur: 96 }),
     h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"], undefined, { naam: "Photos and GIFs", duur: 90 }),
-    h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
+    h("rook", "smoke", "Smoke and haze", ["Smoke and haze"], undefined, { naam: "Smoke and haze", duur: 88 }),
   ] },
   { groep: "Playing a show", lijst: [
     h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button", { naam: "Running a show", duur: 78 }),
@@ -45,7 +45,7 @@ module.exports = [
     h("midi", "midi", "Other MIDI devices", ["Other MIDI devices"]),
     h("triggers", "triggers", "OSC and MIDI Show Control", ["Timecode and triggers", "OSC apps on a tablet"]),
     h("tablet", "tablet", "Tablet or phone", ["Tablet or phone"], "The Cues screen on a phone, with a large GO button", { naam: "Pairing a tablet", duur: 78 }),
-    h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes"),
+    h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes", { naam: "The Android app", duur: 92 }),
   ] },
   { groep: "Settings", lijst: [
     h("bewaren", "saving", "Saving shows and backups", ["Saving the show"], undefined, { naam: "Saving your show", duur: 80 }),

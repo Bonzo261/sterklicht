@@ -12,7 +12,7 @@
 module.exports = [
   { groep: "Beginnen", lijst: [
     { slug: "installeren", titel: "Installeren", koppen: ["Installeren"] },
-    { slug: "starten", titel: "Starten en stoppen", koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
+    { slug: "starten", titel: "Starten en stoppen", film: { naam: "Starten en de testshow", duur: 92 }, koppen: ["Starten", "Werken met Sterklicht"], beeld: "welkom", alt: "Het welkomstscherm: verder met de vorige show, nieuwe show, testshow of show openen" },
     { slug: "testshow", titel: "De testshow", koppen: ["Testshow"], beeld: "toneel-3", alt: "De testshow op het tabblad Toneel, met Live licht aan" },
     { slug: "demoshow", titel: "De demoshow", koppen: ["Demoshow"], na: "0.8.0" },
     { slug: "scherm", titel: "Het scherm", film: { naam: "Het scherm", duur: 86 }, koppen: ["De indeling van het scherm"] },
@@ -32,7 +32,7 @@ module.exports = [
     { slug: "muziek", titel: "Effecten op muziek", film: { naam: "Effecten op muziek", duur: 82 }, koppen: ["Effecten op muziek"], na: "0.8.0" },
     { slug: "pixels", titel: "Ledstrips en ledbars", film: { naam: "Ledstrips en ledbars", duur: 96 }, koppen: ["Pixels: ledstrips en ledbars"], na: "0.8.0" },
     { slug: "beelden", titel: "Foto's en GIF's", film: { naam: "Foto's en GIF's", duur: 90 }, koppen: ["Foto's en GIF's"], na: "0.8.0" },
-    { slug: "rook", titel: "Rook en haze", koppen: ["Rook en haze"] },
+    { slug: "rook", titel: "Rook en haze", film: { naam: "Rook en haze", duur: 88 }, koppen: ["Rook en haze"] },
   ] },
   { groep: "Spelen", lijst: [
     { slug: "afspelen", titel: "Afspelen en cues", film: { naam: "Show draaien", duur: 78 }, koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
@@ -48,7 +48,7 @@ module.exports = [
     { slug: "midi", titel: "Andere MIDI-apparaten", koppen: ["Andere MIDI-apparaten"] },
     { slug: "triggers", titel: "OSC en MIDI Show Control", koppen: ["Tijdcode en triggers", "OSC-apps op een tablet"], na: "0.7.2" },
     { slug: "tablet", titel: "Tablet of telefoon", film: { naam: "Tablet koppelen", duur: 78 }, koppen: ["Tablet of telefoon"], beeld: "tablet-cues", smal: true, alt: "Het scherm Cues op een telefoon, met een grote knop GO" },
-    { slug: "android", titel: "Android-app", koppen: ["Android-app"], beeld: "android", smal: true, alt: "Het beginscherm van de Android-app: show kiezen, lampen aansturen en nodes kiezen", na: "0.9.0" },
+    { slug: "android", titel: "Android-app", film: { naam: "De Android-app", duur: 92 }, koppen: ["Android-app"], beeld: "android", smal: true, alt: "Het beginscherm van de Android-app: show kiezen, lampen aansturen en nodes kiezen", na: "0.9.0" },
   ] },
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", film: { naam: "Show bewaren", duur: 80 }, koppen: ["De show bewaren"] },
