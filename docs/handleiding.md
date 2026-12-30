@@ -26,6 +26,10 @@ Daarin zit:
 | `Sterklicht_…_android.apk` | Android 8 of nieuwer: shows afspelen zonder pc (zie [Android-app](#android-app)); als testversie een eigen download, `sterklicht-android` |
 | `sterklicht.exe` / `sterklicht` | De **browserversie**: geen eigen venster, de bedienpagina opent in je browser (handig zonder scherm, of om te testen) |
 
+Het installatieprogramma voor Windows volgt de taal van Windows: Nederlands op
+een Nederlandse Windows, Engels op elke andere (t/m versie 0.10.0 altijd
+Nederlands).
+
 Blijft het venster op Linux leeg (wit of grijs)? Na 10 seconden biedt Sterklicht aan om in de browser verder te werken. Op Zorin OS 18.1 ligt het vaak aan de lettertype-cache: `find ~/.cache/fontconfig -type l -delete && fc-cache -f` en daarna opnieuw opstarten. Ook handig: `STERKLICHT_DEVTOOLS=1 Sterklicht` opent de webinspecteur; het logboek staat in `~/.local/share/Sterklicht/logboek.txt`.
 
 ## Starten

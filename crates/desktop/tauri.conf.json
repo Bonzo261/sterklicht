@@ -19,7 +19,7 @@
     "longDescription": "Sterklicht stuurt theaterlicht via Art-Net, sACN of een USB-DMX-adapter (uDMX, Enttec), met patch, programmer, cuelijst, submasters, meerdere schermen en een Behringer BCF2000 en een Elgato Stream Deck.",
     "publisher": "Sterklicht",
     "windows": {
-      "nsis": { "installMode": "currentUser", "languages": ["Dutch"], "displayLanguageSelector": false }
+      "nsis": { "installMode": "currentUser", "languages": ["English", "Dutch"], "displayLanguageSelector": false }
     },
     "linux": {
       "deb": {

@@ -27,6 +27,9 @@ It contains:
 | `Sterklicht_…_android.apk` | Android 8 or later: play shows without a PC (see [Android app](#android-app)); as a test version it is a separate download, `sterklicht-android` |
 | `sterklicht.exe` / `sterklicht` | The **browser version**: no window of its own, the control page opens in your browser (handy without a screen, or for testing) |
 
+The Windows installer follows the language of Windows: Dutch on a Dutch
+Windows, English on any other (up to version 0.10.0 it is always in Dutch).
+
 Does the window stay empty (white or grey) on Linux? After 10 seconds Sterklicht offers to carry on in the browser. On Zorin OS 18.1 the font cache is often the cause: run `find ~/.cache/fontconfig -type l -delete && fc-cache -f` and start again. Also useful: `STERKLICHT_DEVTOOLS=1 Sterklicht` opens the web inspector; the log is in `~/.local/share/Sterklicht/logboek.txt`.
 
 ## Starting
