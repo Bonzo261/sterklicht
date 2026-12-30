@@ -12,7 +12,7 @@ module.exports = [
     h("starten", "starting", "Starting and stopping", ["Starting", "Working with Sterklicht"], "The welcome screen: continue with the last show, new show, test show or open show"),
     h("testshow", "test-show", "The test show", ["Test show"], "The test show on the Stage tab, with Live light on"),
     h("demoshow", "showcase", "The showcase", ["Showcase"]),
-    h("scherm", "screen", "The screen", ["The screen layout"]),
+    h("scherm", "screen", "The screen", ["The screen layout"], undefined, { naam: "The screen", duur: 86 }),
   ] },
   { groep: "Connecting DMX", lijst: [
     h("netwerk", "network", "Art-Net and sACN", ["Choosing a network", "Numbering"], "The DMX outputs window, with Art-Net, sACN and USB-DMX adapters", { naam: "Connecting DMX", duur: 62 }),
@@ -27,15 +27,15 @@ module.exports = [
     h("programmeren", "programming", "Programming", ["Programming"], "The Programming tab with four washes selected and the colour wheel", { naam: "Programming", duur: 88 }),
     h("effecten", "effects", "Effects", ["Effects"], "The buttons for effects on intensity, colour, position and beam", { naam: "Effects", duur: 76 }),
     h("muziek", "music", "Effects to music", ["Effects to music"], undefined, { naam: "Effects to music", duur: 82 }),
-    h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"]),
-    h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"]),
+    h("pixels", "pixels", "LED strips and LED bars", ["Pixels: LED strips and LED bars"], undefined, { naam: "LED strips and LED bars", duur: 96 }),
+    h("beelden", "images", "Photos and GIFs", ["Photos and GIFs"], undefined, { naam: "Photos and GIFs", duur: 90 }),
     h("rook", "smoke", "Smoke and haze", ["Smoke and haze"]),
   ] },
   { groep: "Playing a show", lijst: [
     h("afspelen", "playback", "Playback and cues", ["Playback"], "The Playback tab with the cue list and the GO button", { naam: "Running a show", duur: 78 }),
     h("tijdcode", "timecode", "Timecode and clock time", ["Timecode and clock time"]),
-    h("macros", "macros", "Macros", ["Macros"], "A macro with three steps"),
-    h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster"),
+    h("macros", "macros", "Macros", ["Macros"], "A macro with three steps", { naam: "Macros", duur: 92 }),
+    h("faders", "faders", "Faders and submasters", ["Faders"], "The Faders tab with submasters and the grandmaster", { naam: "Faders and submasters", duur: 104 }),
     h("uitvoer", "output", "Output and channels", ["Output", "Channels"], "The Output tab with all DMX channels"),
   ] },
   { groep: "Control surfaces and tablet", lijst: [
@@ -48,7 +48,7 @@ module.exports = [
     h("android", "android", "Android app", ["Android app"], "The start screen of the Android app: choose a show, control the fixtures and choose nodes"),
   ] },
   { groep: "Settings", lijst: [
-    h("bewaren", "saving", "Saving shows and backups", ["Saving the show"]),
+    h("bewaren", "saving", "Saving shows and backups", ["Saving the show"], undefined, { naam: "Saving your show", duur: 80 }),
     h("schermen", "screens", "Multiple screens", ["Multiple screens"]),
     h("reservecomputer", "backup-computer", "Backup computer", ["Backup computer"]),
     h("updates", "updates", "Settings and updates", ["Settings", "Updates"]),
