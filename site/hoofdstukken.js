@@ -20,7 +20,7 @@ module.exports = [
   { groep: "DMX aansluiten", lijst: [
     { slug: "netwerk", titel: "Art-Net en sACN", film: { naam: "DMX aansluiten", duur: 62 }, koppen: ["Netwerk kiezen", "Nummering"], beeld: "es-net", smal: true, alt: "Het venster DMX-uitgangen, met Art-Net, sACN en USB-DMX-adapters" },
     { slug: "usb-dmx", titel: "USB-DMX-adapter", film: { naam: "USB-DMX-adapter", duur: 102 }, koppen: ["USB-DMX-adapter (zonder node)"] },
-    { slug: "nodes", titel: "Art-Net-nodes instellen", koppen: ["Art-Net-nodes vinden en instellen"] },
+    { slug: "nodes", titel: "Art-Net-nodes instellen", film: { naam: "Art-Net-nodes instellen", duur: 98 }, koppen: ["Art-Net-nodes vinden en instellen"] },
     { slug: "rdm", titel: "RDM", koppen: ["RDM: lampen op afstand vinden en instellen"] },
   ] },
   { groep: "Show maken", lijst: [
@@ -36,7 +36,7 @@ module.exports = [
   ] },
   { groep: "Spelen", lijst: [
     { slug: "afspelen", titel: "Afspelen en cues", film: { naam: "Show draaien", duur: 78 }, koppen: ["Afspelen"], beeld: "afspelen", alt: "Het tabblad Afspelen met de cuelijst en de knop GO" },
-    { slug: "tijdcode", titel: "Tijdcode en tijdstip", koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
+    { slug: "tijdcode", titel: "Tijdcode en tijdstip", film: { naam: "Tijdcode en tijdstip", duur: 106 }, koppen: ["Tijdcode en tijdstip"], na: "0.7.2" },
     { slug: "macros", titel: "Macro's", film: { naam: "Macro's", duur: 92 }, koppen: ["Macro's"], beeld: "macro-maken", alt: "Een macro met drie stappen", na: "0.7.2" },
     { slug: "faders", titel: "Faders en submasters", film: { naam: "Faders en submasters", duur: 104 }, koppen: ["Faders"], beeld: "faders", alt: "Het tabblad Faders met submasters en de grandmaster" },
     { slug: "uitvoer", titel: "Uitvoer en kanalen", koppen: ["Uitvoer", "Kanalen"], beeld: "uitvoer", alt: "Het tabblad Uitvoer met alle DMX-kanalen" },
@@ -53,7 +53,7 @@ module.exports = [
   { groep: "Beheer", lijst: [
     { slug: "bewaren", titel: "Show bewaren en back-ups", film: { naam: "Show bewaren", duur: 80 }, koppen: ["De show bewaren"] },
     { slug: "schermen", titel: "Meerdere schermen", film: { naam: "Meerdere schermen", duur: 78 }, koppen: ["Meerdere schermen"] },
-    { slug: "reservecomputer", titel: "Reservecomputer", koppen: ["Reservecomputer"], na: "0.8.0" },
+    { slug: "reservecomputer", titel: "Reservecomputer", film: { naam: "Reservecomputer", duur: 126 }, koppen: ["Reservecomputer"], na: "0.8.0" },
     { slug: "updates", titel: "Beheer en updates", film: { naam: "Beheer en updates", duur: 78 }, koppen: ["Beheer", "Updates"] },
     { slug: "opties", titel: "Opties bij het starten", koppen: ["Opties"] },
   ] },
