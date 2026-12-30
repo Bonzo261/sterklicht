@@ -11,6 +11,9 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 - Op een laptop viel op Programmeren de balk met **Opnemen**, **Preview…** en
   **Clear** half achter de encoderbalk, als er meer dan één rij groepen of
   presets was. De balk is nu altijd helemaal te zien of naartoe te scrollen.
+- In de Android-app viel op een telefoon de rechterkant van het scherm **Cues**
+  buiten beeld, als er een rookmachine of hazer in de show zat. De kop past nu
+  op elk scherm, ook met de noodstop voor rook erbij.
 
 ## [0.10.0] - 2026-12-28
 

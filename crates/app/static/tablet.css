@@ -176,6 +176,15 @@ body.access-view .cues-ctl button, body.access-view .cues-ctl .toggle { opacity:
 .tabs[hidden] { display: none; }
 /* Telefoon-app: met een weg terug naar het beginscherm. */
 body.phone .top .full { display: block; font-size: 15px; padding: 8px 12px; }
+/* Smal scherm: met een rookmachine erbij past de kop niet altijd op één rij. */
+@media (max-width: 720px) {
+  body:not(.panel):not(.scenes) .top { flex-wrap: wrap; justify-content: flex-end; }
+  body:not(.panel):not(.scenes) .top .cuebadge { flex: 1 1 90px; }
+  body:not(.panel):not(.scenes) .top :is(.full, .smokestop, .checkbadge) { white-space: nowrap; }
+}
+@media (max-width: 520px) {
+  body.phone:not(.panel):not(.scenes) .top .logo { display: none; }
+}
 #q-light { min-height: 60px; }
 
 /* Macro's op Cues */
