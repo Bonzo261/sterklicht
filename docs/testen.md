@@ -205,6 +205,15 @@ schakelaar ingesteld; laat het me weten, dan pas ik dat aan.
 3. Druk **Highlight**: de lamp waar je aan werkt brandt vol in wit. Neem een cue op: daar staat de highlight niet in. Nog eens Highlight = uit.
 4. Zet alle 4 op 50%, zet **Fan** aan en sleep de Intensiteit-encoder omhoog: de eerste lamp gaat omlaag, de laatste omhoog, en de encoder toont bijv. `25–75%`.
 
+## Test voor solo en parkeren
+
+1. Zet vier lampen aan, kies er één en druk op **Solo**: alleen die brandt. Kies een andere: Solo gaat mee. Tik bovenin op **Solo**: alles brandt weer.
+2. Zet een lamp op rood 50% en druk op **Parkeren**: hij krijgt een oranje rand met VAST. Druk op **Clear**, op GO en op **Blackout**: hij blijft rood op 50%.
+3. Trek op Kanalen de faders van die lamp op: er verandert niets.
+4. Sluit Sterklicht af en start opnieuw: de lamp staat nog vast en bovenin staat "Lamp 1 vast".
+5. Kies de lamp en druk op **Losmaken**: hij volgt de show weer. **Oops** zet hem weer vast.
+6. Parkeer twee lampen en tik bovenin op **2 lampen vast**, dan **Alles losmaken**.
+
 ## Test voor de testshow
 
 1. Kies op het welkomstscherm **Testshow**: de show heet Testshow en heeft 23 lampen en 6 cues.

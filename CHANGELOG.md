@@ -8,6 +8,11 @@ de versienummers [Semantic Versioning](https://semver.org/lang/nl/).
 
 ### Nieuw
 
+- **Solo**: alleen de lampen waar je aan werkt branden, de rest gaat tijdelijk
+  uit. Solo gaat mee als je een andere lamp kiest.
+- **Parkeren**: zet lampen vast op hun stand van dat moment. Cues, faders,
+  grandmaster en blackout veranderen ze niet meer tot je ze losmaakt. Dat blijft
+  ook na een herstart zo; bovenin zie je hoeveel lampen er vaststaan.
 - Het installatieprogramma voor Windows is er nu ook in het Engels. Het volgt de
   taal van Windows: Nederlands op een Nederlandse Windows, Engels op elke andere.
   Verwijderen gaat in dezelfde taal.

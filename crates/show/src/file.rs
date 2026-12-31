@@ -116,6 +116,9 @@ pub struct Show {
     /// Foto's en GIF's voor effecten.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media: Vec<crate::media::Media>,
+    /// Geparkeerde lampen: de stand waarop ze vastgezet zijn.
+    #[serde(default, skip_serializing_if = "crate::values::Levels::is_empty")]
+    pub parked: crate::values::Levels,
 }
 
 impl Default for Show {
@@ -139,6 +142,7 @@ impl Default for Show {
             mib: Default::default(),
             macros: Default::default(),
             media: Vec::new(),
+            parked: Default::default(),
         }
     }
 }

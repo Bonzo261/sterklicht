@@ -76,6 +76,7 @@ const SAME: &[&str] = &[
     "Preview…",
     "RDM",
     "Show",
+    "Solo",
     "Start",
     "Sterklicht",
     "Sterklicht · Tablet",

@@ -2,6 +2,20 @@
 // Engelse teksten bij de Nederlandse uit de HTML en de scripts (zie lang.js).
 // Eén regel per tekst: "Nederlands": "Engels". cargo test controleert of er niets ontbreekt.
 const EN = {
+  "Solo: alleen de lampen waar je aan werkt branden, de rest gaat tijdelijk uit. Komt niet in een cue.": "Solo: only the fixtures you are working on stay lit, the rest go out for now. Not recorded in a cue.",
+  "Solo: alleen de gekozen lampen branden. Tik om Solo uit te zetten.": "Solo: only the selected fixtures are lit. Tap to turn Solo off.",
+  "Parkeren": "Park",
+  "Parkeren: de gekozen lampen vastzetten zoals ze nu staan. Cues, faders, grandmaster en blackout veranderen ze niet meer.": "Park: hold the selected fixtures exactly as they are now. Cues, faders, grandmaster and blackout no longer change them.",
+  "Deze lampen staan vast en luisteren nergens meer naar. Tik om ze los te maken.": "These fixtures are parked and no longer respond to anything. Tap to unpark them.",
+  "Losmaken": "Unpark",
+  "Alles losmaken": "Unpark all",
+  "VAST": "PARKED",
+  "Vast": "Parked",
+  "Lamp {0} vast": "Fixture {0} parked",
+  "{0} lampen vast": "{0} fixtures parked",
+  "Geparkeerde lampen": "Parked fixtures",
+  "Deze lampen staan vast: {0}.": "These fixtures are parked: {0}.",
+  "Maak je ze los, dan volgen ze meteen weer de show. Eén lamp losmaken doe je op Programmeren.": "Once unparked, they follow the show again right away. To unpark a single fixture, use Programming.",
   "{0} · leeg": "{0} · empty",
   "\"{0}\" staat nu op de telefoon.": "\"{0}\" is now on the phone.",
   "{0} lampen, {1} cues, {2} scèneknoppen": "{0} fixtures, {1} cues, {2} scene buttons",

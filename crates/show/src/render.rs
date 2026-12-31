@@ -6,6 +6,7 @@ use sterklicht_core::CHANNELS;
 
 use crate::file::Show;
 use crate::fixture::{Attribute, Mode, FULL};
+use crate::park::holds;
 use crate::values::{has_pixels, overlay, Levels};
 
 /// De waarden van losse pixels, per pixel bij elkaar: bij een lange strip veel
@@ -164,10 +165,13 @@ pub fn render(show: &Show, levels: &Levels, frames: &mut [(u16, [u8; CHANNELS])]
             changed = opts.apply(attrs);
             &changed
         };
+        let held = show.parked.get(&r.fixture.number);
         for (i, byte) in fixture_dmx(r.mode, attrs).into_iter().enumerate() {
             let ch = r.fixture.address as usize - 1 + i;
             if ch < CHANNELS {
-                data[ch] = data[ch].max(byte);
+                // Een geparkeerde lamp staat vast, ook voor de losse kanaalfaders.
+                let fixed = held.is_some_and(|h| holds(h, &r.mode.channels[i].attribute));
+                data[ch] = if fixed { byte } else { data[ch].max(byte) };
             }
         }
     }
