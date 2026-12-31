@@ -172,6 +172,9 @@ pub fn convert_show(show: &mut crate::Show, number: u32, old: &Mode, new: &Mode)
             stats.add(convert(m, old, new));
         }
     }
+    if let Some(m) = show.parked.get_mut(&number) {
+        stats.add(convert(m, old, new));
+    }
     stats
 }
 

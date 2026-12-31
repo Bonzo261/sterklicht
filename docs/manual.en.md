@@ -647,6 +647,29 @@ seeing the running cue. A blue **BLIND** then shows at the top. If you record, t
 cue goes into the list, but the cue list stays where it was. Turn Blind off to see
 the programmer live again.
 
+**Solo.** With **Solo** (next to Highlight) only the fixtures you are working on
+stay lit; the rest go out for now. Handy to see what a single fixture does. If you
+select another fixture, Solo follows, also with **Fixture ▶**. If nothing is
+selected, nothing changes. Meanwhile a yellow **Solo** button shows at the top; tap
+it, or Solo again, and everything is lit as it was. **Clear** turns Solo off as
+well. Solo never ends up in a cue, and in Blind nothing changes on stage.
+
+**Park.** With **Park** you hold the selected fixtures exactly as they are on stage
+at that moment: intensity, colour, position and beam. After that they no longer
+respond to anything, including GO, faders, Clear, Focusing, Solo, the grandmaster
+and **Blackout**. That is handy for work light that has to stay on, or for a
+broken fixture that has to stay off (set it to 0 and park it).
+
+- A parked fixture gets an orange edge with **PARKED**, and the top bar shows for
+  example **2 fixtures parked**.
+- **Unpark** (the same button, when all selected fixtures are parked) lets them
+  follow the show again. To unpark everything at once, tap **2 fixtures parked** at
+  the top.
+- Want to change a parked fixture? Unpark it, set it and park it again.
+- Parking is stored in the show: the fixtures are still parked after a restart.
+  Keep that in mind before a performance.
+- Smoke and haze cannot be parked, so **Smoke off** always works.
+
 **Preview.** With **Preview…** you choose a cue (the next one by default) and see
 on this screen what it looks like: tiles, list, Stage and Live light then show
 that cue, with a purple dotted border and **Preview cue 3 ✕** at the top. The

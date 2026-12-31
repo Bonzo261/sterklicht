@@ -25,6 +25,9 @@ pub struct Programmer {
     /// Highlight: de lampen waar je aan werkt vol in open wit (alleen
     /// zichtbaar, komt niet in cues).
     pub highlight: bool,
+    /// Solo: alleen de lampen waar je aan werkt branden, de rest is uit
+    /// (alleen zichtbaar, komt niet in cues).
+    pub solo: bool,
     /// Gekozen pixels (vanaf 1) van de geselecteerde bars en strips: kleur en
     /// intensiteit gaan dan alleen daarheen. Leeg = de hele lamp.
     pub pixels: Vec<u16>,
@@ -63,6 +66,7 @@ impl Programmer {
         self.pixels.clear();
         self.single = None;
         self.highlight = false;
+        self.solo = false;
     }
 
     /// De lampen waar je nu aan werkt: de hele selectie, of met

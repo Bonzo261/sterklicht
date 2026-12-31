@@ -331,8 +331,9 @@ function renderFixtures() {
   const box = $("c-fixtures"); box.replaceChildren();
   const on = new Set(R.check.fixtures);
   for (const f of fixtures()) {
+    const held = (R.show.parked || []).includes(f.number);
     box.append(el("button", { class: on.has(f.number) ? "on" : null, onclick: () => startCheck([f.number]) },
-      el("b", null, String(f.number)), el("span", null, f.label || f.type_name)));
+      el("b", null, String(f.number)), el("span", null, (held ? tx("Vast") + " · " : "") + (f.label || f.type_name))));
   }
   if (!box.children.length) box.append(el("p", { class: "hint" }, tx("Nog niets gepatcht.")));
 }

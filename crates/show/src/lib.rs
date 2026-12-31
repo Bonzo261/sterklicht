@@ -34,6 +34,7 @@ pub mod mvr;
 pub mod mvr_write;
 pub mod ofl;
 pub mod palette;
+pub mod park;
 pub mod patch;
 pub mod playback;
 pub mod pools;

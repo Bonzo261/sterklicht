@@ -143,7 +143,8 @@ function renderTiles() {
       el("span", { class: "n" }, String(f.number)),
       el("span", { class: "t", title: f.type_name }, f.label || f.type_name),
       lvl, sw,
-      f.moving_head ? el("span", { class: "mh" }, "MH") : null);
+      f.moving_head ? el("span", { class: "mh" }, "MH") : null,
+      el("span", { class: "park" }, tx("VAST")));
       tileEls.set(f.number, { box, lvl, sw, cls: "tile", text: "", color: null });
       return box;
     }));
@@ -151,7 +152,7 @@ function renderTiles() {
   const sel = new Set(selection());
   for (const [n, t] of tileEls) {
     const inProg = Object.keys(progValues(n)).length > 0;
-    const cls = "tile" + (sel.has(n) ? " sel" : "") + (inProg ? " prog" : "") + (S.prog && S.prog.single === n ? " cur" : "");
+    const cls = "tile" + (sel.has(n) ? " sel" : "") + (inProg ? " prog" : "") + (S.prog && S.prog.single === n ? " cur" : "") + (parked().includes(n) ? " parked" : "");
     if (t.cls !== cls) { t.cls = cls; t.box.className = cls; }
   }
   updateTiles();
@@ -234,7 +235,7 @@ function renderFixList() {
   const body = $("fixrows"); body.replaceChildren();
   const sel = selection();
   for (const f of fixtures()) {
-    const tr = el("tr", { dataset: { n: f.number }, class: (sel.includes(f.number) ? "sel" : "") + (S.prog && S.prog.single === f.number ? " cur" : "") || null, onclick: () => cmd("toggle", { fixture: f.number }) },
+    const tr = el("tr", { dataset: { n: f.number }, class: (sel.includes(f.number) ? "sel" : "") + (S.prog && S.prog.single === f.number ? " cur" : "") + (parked().includes(f.number) ? " parked" : "") || null, onclick: () => cmd("toggle", { fixture: f.number }) },
       el("td", { class: "num" }, String(f.number)),
       el("td", { class: "name", title: f.type_name }, f.label || f.type_name));
     for (const [k, test] of LIST_COLS) {
@@ -969,6 +970,15 @@ function renderStep() {
   for (const id of ["step-prev", "step-next"]) $(id).disabled = sel.length < 2;
   $("hl-btn").classList.toggle("on", !!(p && p.highlight));
   $("hl-btn").setAttribute("aria-pressed", p && p.highlight ? "true" : "false");
+  $("solo-btn").classList.toggle("on", !!(p && p.solo));
+  $("solo-btn").setAttribute("aria-pressed", p && p.solo ? "true" : "false");
+  $("solobadge").hidden = !(p && p.solo);
+  // Staan alle gekozen lampen al vast, dan maakt de knop ze los.
+  const held = allParked();
+  $("park-btn").disabled = !sel.length;
+  $("park-btn").textContent = held ? tx("Losmaken") : tx("Parkeren");
+  $("park-btn").classList.toggle("on", held);
+  $("park-btn").setAttribute("aria-pressed", held ? "true" : "false");
   $("fan-btn").classList.toggle("on", fanOn);
   $("fan-btn").setAttribute("aria-pressed", fanOn ? "true" : "false");
 }
@@ -978,6 +988,32 @@ $("step-all").onclick = () => cmd("step", { dir: 0 });
 $("hl-btn").onclick = () => cmd("highlight", {});
 $("fan-btn").onclick = () => { fanOn = !fanOn; renderStep(); updateEnc(); };
 on("programmer", renderStep);
+
+// --- Solo en parkeren ----------------------------------------------------------
+function parked() { return (S.show && S.show.parked) || []; }
+function allParked() {
+  const list = active(), held = parked();
+  return list.length > 0 && list.every((n) => held.includes(n));
+}
+$("solo-btn").onclick = () => cmd("solo", {});
+$("solobadge").onclick = () => cmd("solo", { on: false });
+$("park-btn").onclick = () => cmd("park", { fixtures: active(), on: !allParked() });
+$("parkbadge").onclick = async () => {
+  const list = parked();
+  if (!list.length) return;
+  const names = list.map((n) => { const f = fixture(n); return n + (f && f.label ? " (" + f.label + ")" : ""); });
+  const r = await ask(tx("Geparkeerde lampen"), [
+    { text: tx`Deze lampen staan vast: ${names.join(", ")}.` },
+    { text: tx("Maak je ze los, dan volgen ze meteen weer de show. Eén lamp losmaken doe je op Programmeren.") },
+  ], tx("Alles losmaken"));
+  if (r) cmd("park", { fixtures: list, on: false });
+};
+on("showdata", () => {
+  const n = parked().length;
+  $("parkbadge").hidden = !n;
+  $("parkbadge").textContent = n === 1 ? tx`Lamp ${parked()[0]} vast` : tx`${n} lampen vast`;
+  renderStep();
+});
 
 function encoder(c) {
   const ns = "http://www.w3.org/2000/svg";

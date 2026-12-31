@@ -651,6 +651,29 @@ blijft de lopende cue zien. Bovenin staat dan een blauw **BLIND**. Neem je op,
 dan komt de cue in de lijst, maar de cuelijst blijft staan waar hij stond.
 Zet Blind uit om de programmer weer live te zien.
 
+**Solo.** Met **Solo** (naast Highlight) branden alleen de lampen waar je aan
+werkt; de rest gaat tijdelijk uit. Handig om te zien wat één lamp doet. Kies je
+een andere lamp, dan gaat Solo mee, ook met **Lamp ▶**. Is er niets gekozen, dan
+verandert er niets. Bovenin staat zolang een gele knop **Solo**; tik erop, of
+nog eens op Solo, en alles brandt weer zoals het was. **Clear** zet Solo ook
+uit. Solo komt nooit in een cue, en in Blind verandert er niets op het toneel.
+
+**Parkeren.** Met **Parkeren** zet je de gekozen lampen vast zoals ze op dat
+moment op het toneel staan: intensiteit, kleur, positie en beam. Daarna
+luisteren ze nergens meer naar, ook niet naar GO, faders, Clear, Stellen, Solo,
+de grandmaster en **Blackout**. Dat is handig voor werklicht dat aan moet blijven, of
+voor een kapotte lamp die uit moet blijven (zet hem op 0 en parkeer hem).
+
+- Een geparkeerde lamp krijgt een oranje rand met **VAST**, en bovenin staat bijv.
+  **2 lampen vast**.
+- **Losmaken** (dezelfde knop, als alle gekozen lampen vaststaan) laat ze de show
+  weer volgen. Alles tegelijk losmaken: tik bovenin op **2 lampen vast**.
+- Wil je een geparkeerde lamp anders zetten? Maak hem los, stel hem in en parkeer
+  hem opnieuw.
+- Parkeren wordt bewaard in de show: ook na een herstart staan de lampen nog
+  vast. Let daar op vóór een voorstelling.
+- Rook en haze kun je niet parkeren, zodat **Rook uit** altijd werkt.
+
 **Preview.** Met **Preview…** kies je een cue (standaard de volgende) en zie je
 op dit scherm hoe die eruitziet: tegels, lijst, Toneel en Live licht tonen dan
 die cue, met een paarse stippelrand en bovenin **Preview cue 3 ✕**. De

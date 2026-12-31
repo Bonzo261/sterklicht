@@ -943,6 +943,12 @@ button.reservebadge { white-space: nowrap; font-size: 14px; }
 #rsv-role { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 #rsv-role button[aria-pressed="true"] { background: var(--yellow); color: #000; border-color: var(--yellow); }
 #rsv-code { font-size: 56px; font-weight: 800; letter-spacing: 10px; color: var(--yellow); }
+button.solobadge { background: var(--yellow); color: #141414; border: 0; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+button.parkbadge { background: #c2410c; color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
+.stepbar #park-btn.on { background: #c2410c; color: #fff; border-color: #c2410c; }
+.tile.parked, table.fixlist tr.parked td.num { box-shadow: inset 5px 0 0 #f97316; }
+.tile .park { color: #fb923c; font-size: 11px; font-weight: 800; line-height: 1; }
+.tile:not(.parked) .park { display: none; }
 button.previewbadge { background: #8a4df0; color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
 #prog-blind.on { background: #3a6df0; color: #fff; border-color: #3a6df0; }
 body.blind-on header { box-shadow: inset 0 -3px 0 #3a6df0; }

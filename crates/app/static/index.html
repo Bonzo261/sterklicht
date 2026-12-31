@@ -37,6 +37,8 @@
   <span id="smokeon" class="smokeon" hidden></span>
   <button id="smokestop" type="button" class="smokestop" hidden>Rook uit</button>
   <button id="blindbadge" type="button" class="blindbadge" hidden title="Blind: wat je programmeert komt niet op het toneel. Tik om Blind uit te zetten.">Blind</button>
+  <button id="solobadge" type="button" class="solobadge" hidden title="Solo: alleen de gekozen lampen branden. Tik om Solo uit te zetten.">Solo</button>
+  <button id="parkbadge" type="button" class="parkbadge" hidden title="Deze lampen staan vast en luisteren nergens meer naar. Tik om ze los te maken."></button>
   <button id="previewbadge" type="button" class="previewbadge" hidden title="Preview: de schermen tonen een cue in plaats van het toneel. Tik om te stoppen."></button>
   <button id="checkbtn" type="button" class="checkbtn" hidden title="Er worden lampen gesteld (vol aan om te richten). Tik om te stoppen.">Stellen</button>
   <button id="reservebadge" type="button" class="reservebadge" hidden></button>
@@ -256,6 +258,8 @@
       <span class="spacer"></span>
       <div class="stepbar" role="group" aria-label="Lamp voor lamp">
         <button type="button" id="hl-btn" class="small" aria-pressed="false" title="Highlight: de lampen waar je aan werkt vol in open wit. Komt niet in een cue.">Highlight</button>
+        <button type="button" id="solo-btn" class="small" aria-pressed="false" title="Solo: alleen de lampen waar je aan werkt branden, de rest gaat tijdelijk uit. Komt niet in een cue.">Solo</button>
+        <button type="button" id="park-btn" class="small" aria-pressed="false" title="Parkeren: de gekozen lampen vastzetten zoals ze nu staan. Cues, faders, grandmaster en blackout veranderen ze niet meer.">Parkeren</button>
         <button type="button" id="step-prev" class="small" title="Vorige lamp uit de selectie">◀ Lamp</button>
         <button type="button" id="step-next" class="small" title="Volgende lamp uit de selectie">Lamp ▶</button>
         <span class="muted small" id="step-info"></span>

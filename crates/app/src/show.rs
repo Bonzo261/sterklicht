@@ -28,7 +28,7 @@ use sterklicht_show::smoke::{Burst, CueSmoke, SmokeSettings, Timer};
 use sterklicht_show::values::has_pixels;
 use sterklicht_show::{
     file::{Screen, TABS},
-    media, mvr, ofl, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
+    media, mvr, ofl, park, Attribute, CueNumber, Group, Levels, ListPlayback, Macro, MacroAction,
     MacroStep, PatchedFixture, Playback, PlaybackStatus, Pool, PresetKind, Programmer, Range,
     RecordMode, Show, Value, Values, FULL,
 };
@@ -176,6 +176,8 @@ fn undo_info(cmd: &ShowCmd) -> Option<(String, Option<String>)> {
         }
         Aim { .. } => (tr("richten", "aim"), Some("aim".into())),
         Release { .. } => (tr("loslaten", "release"), None),
+        Park { on: true, .. } => (tr("parkeren", "park"), None),
+        Park { .. } => (tr("losmaken", "unpark"), None),
         MoveInBlack { .. } => ("move in black", Some("mib".into())),
         Step { .. } => (tr("volgende lamp", "next fixture"), Some("select".into())),
         Fan { attr, .. } => ("fan", Some(format!("fan:{}", attr.key()))),
@@ -748,8 +750,13 @@ impl Core {
             let hl = Check { fixtures: programmer.active(), solo: false };
             apply_check(&mut out, show, &prog, &hl);
         }
+        if programmer.solo && !*blind {
+            park::solo(&mut out, &programmer.active());
+        }
         apply_check(&mut out, show, &prog, check);
         apply_master(&mut out, *grandmaster, *blackout);
+        // Geparkeerd gaat voor alles, behalve voor de rook.
+        park::apply(&mut out, &show.parked);
         smoke.apply(show, &mut out, now);
         out
     }
@@ -1044,6 +1051,16 @@ pub enum ShowCmd {
     Highlight {
         #[serde(default)]
         on: Option<bool>,
+    },
+    /// Solo aan, uit of (zonder `on`) omzetten.
+    Solo {
+        #[serde(default)]
+        on: Option<bool>,
+    },
+    /// Lampen vastzetten zoals ze nu op het toneel staan, of weer losmaken.
+    Park {
+        fixtures: Vec<u32>,
+        on: bool,
     },
     /// Fan: een attribuut uitgespreid over de lampen, van `from` tot `to`.
     Fan {
@@ -1879,6 +1896,11 @@ impl ShowControl {
 
     fn run(&self, core: &mut Core, cmd: ShowCmd, now: Instant) -> Result<Changed, String> {
         let universes = self.universes();
+        // Parkeren zet vast wat er op dit moment naar buiten gaat.
+        let out = match &cmd {
+            ShowCmd::Park { on: true, .. } => core.levels(now),
+            _ => Levels::new(),
+        };
         let Core {
             show,
             rev,
@@ -2203,6 +2225,7 @@ impl ShowControl {
                 }
                 programmer.selection.retain(|f| !numbers.contains(f));
                 programmer.values.retain(|f, _| !numbers.contains(f));
+                show.parked.retain(|f, _| !numbers.contains(f));
                 SHOW
             }
             ShowCmd::Select { fixtures } => {
@@ -2296,6 +2319,35 @@ impl ShowControl {
             ShowCmd::Highlight { on } => {
                 programmer.highlight = on.unwrap_or(!programmer.highlight);
                 PROG
+            }
+            ShowCmd::Solo { on } => {
+                programmer.solo = on.unwrap_or(!programmer.solo);
+                PROG
+            }
+            ShowCmd::Park { fixtures, on: false } => {
+                show.parked.retain(|n, _| !fixtures.contains(n));
+                SHOW
+            }
+            ShowCmd::Park { fixtures, on: true } => {
+                if fixtures.is_empty() {
+                    return Err(tr("selecteer eerst armaturen", "select fixtures first").into());
+                }
+                let held: Levels = fixtures
+                    .iter()
+                    .filter(|n| show.patch.get(**n).is_some())
+                    .filter_map(|n| Some((*n, park::hold(&out, *n)?)))
+                    .collect();
+                if held.is_empty() {
+                    return Err(tr(
+                        "deze lampen kun je niet parkeren (rook en haze blijven altijd los)",
+                        "these fixtures cannot be parked (smoke and haze always stay free)",
+                    )
+                    .into());
+                }
+                let n = held.len();
+                *message = Some(tr!("{n} geparkeerd" => "{n} parked"));
+                show.parked.extend(held);
+                SHOW
             }
             ShowCmd::Fan { attr, from, to } => {
                 if programmer.selection.is_empty() {
@@ -3094,6 +3146,7 @@ impl ShowControl {
             values: core.programmer.values.clone(),
             single: core.programmer.single.and_then(|i| core.programmer.selection.get(i).copied()),
             highlight: core.programmer.highlight,
+            solo: core.programmer.solo,
             pixels: core.programmer.pixels.clone(),
             blind: core.blind,
             message,
@@ -3262,6 +3315,9 @@ fn rename_fixture(show: &mut Show, programmer: &mut Programmer, from: u32, to: u
         if let Some(x) = p.values.remove(&from) {
             p.values.insert(to, x);
         }
+    }
+    if let Some(x) = show.parked.remove(&from) {
+        show.parked.insert(to, x);
     }
     for g in &mut show.palettes.groups {
         for f in &mut g.fixtures {
@@ -3556,6 +3612,8 @@ pub struct ShowData {
     pub mib: sterklicht_show::MoveInBlack,
     pub macros: Vec<Macro>,
     pub media: Vec<MediaInfo>,
+    /// Nummers van de geparkeerde lampen.
+    pub parked: Vec<u32>,
 }
 
 /// Een foto of GIF; het plaatje zelf staat op `/beeld/{id}`.
@@ -3574,6 +3632,7 @@ pub struct ProgrammerData {
     /// Volgende/vorige: de ene lamp waar je nu aan werkt.
     pub single: Option<u32>,
     pub highlight: bool,
+    pub solo: bool,
     /// Gekozen pixels (leeg = de hele lamp).
     pub pixels: Vec<u16>,
     /// Blind: de programmer komt niet op het toneel.
@@ -3753,6 +3812,7 @@ pub fn show_data(show: &Show) -> ShowData {
                 seconds: m.frames.seconds(),
             })
             .collect(),
+        parked: show.parked.keys().copied().collect(),
     }
 }
 
@@ -4293,6 +4353,65 @@ mod tests {
         c.apply(cmd(r#"{"op":"blind","on":false}"#)).unwrap();
         c.apply(cmd(r#"{"op":"command","text":"2 @ vol"}"#)).unwrap();
         assert_eq!(c.output()[&2][&Attribute::Dimmer], FULL, "zonder blind weer op het toneel");
+    }
+
+    #[test]
+    fn parkeren_en_solo() {
+        let c = control();
+        let run = |j: &str| c.apply(cmd(j));
+        run(r#"{"op":"patch_add","count":3,"fixture":{"number":1,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#).unwrap();
+        let dim = |n: u32| c.output()[&n][&Attribute::Dimmer];
+        let half = sterklicht_show::values::from_percent(50.0);
+        run(r#"{"op":"command","text":"1 thru 3 @ 50"}"#).unwrap();
+        // Solo volgt de lampen waar je aan werkt.
+        run(r#"{"op":"select","fixtures":[1,2]}"#).unwrap();
+        run(r#"{"op":"solo"}"#).unwrap();
+        assert!(c.programmer().solo);
+        assert_eq!((dim(1), dim(2), dim(3)), (half, half, 0));
+        run(r#"{"op":"step","dir":1}"#).unwrap();
+        assert_eq!((dim(1), dim(2), dim(3)), (half, 0, 0), "alleen lamp 1");
+        run(r#"{"op":"blind","on":true}"#).unwrap();
+        run(r#"{"op":"blind","on":false}"#).unwrap();
+        run(r#"{"op":"solo","on":false}"#).unwrap();
+        assert_eq!((dim(1), dim(2), dim(3)), (half, half, half));
+
+        // Parkeren: niets krijgt lamp 1 nog van zijn plek.
+        assert!(run(r#"{"op":"park","fixtures":[],"on":true}"#).is_err());
+        run(r#"{"op":"park","fixtures":[1,99],"on":true}"#).unwrap();
+        assert_eq!(c.data().parked, [1]);
+        run(r#"{"op":"clear"}"#).unwrap();
+        assert_eq!((dim(1), dim(2)), (half, 0), "clear raakt hem niet");
+        run(r#"{"op":"command","text":"1 thru 3 @ vol"}"#).unwrap();
+        run(r#"{"op":"grandmaster","level":10}"#).unwrap();
+        run(r#"{"op":"blackout","on":true}"#).unwrap();
+        run(r#"{"op":"check","fixtures":[2],"solo":true}"#).unwrap();
+        assert_eq!((dim(1), dim(3)), (half, 0));
+        run(r#"{"op":"check"}"#).unwrap();
+        run(r#"{"op":"blackout","on":false}"#).unwrap();
+        run(r#"{"op":"grandmaster","level":65535}"#).unwrap();
+        // Ook een losse kanaalfader niet.
+        {
+            let mut core = c.lock();
+            let levels = core.levels(Instant::now());
+            let mut frames = [(1u16, [255u8; CHANNELS])];
+            render(&core.show, &levels, &mut frames);
+            assert_eq!(frames[0].1[0], 128);
+            // Hij staat in het show-bestand, en zonder parkeren staat er niets.
+            let back = Show::from_json(&core.show.to_json()).unwrap();
+            assert_eq!(back.parked, core.show.parked);
+            assert!(!Show::default().to_json().contains("parked"));
+        }
+        // Een ander nummer, ongedaan maken en losmaken.
+        run(r#"{"op":"patch_update","number":1,"fixture":{"number":9,"type_key":"sterklicht/rgb","mode":"3-kanaals","universe":1,"address":1}}"#).unwrap();
+        assert_eq!(c.data().parked, [9]);
+        run(r#"{"op":"undo"}"#).unwrap();
+        assert_eq!(c.data().parked, [1]);
+        run(r#"{"op":"park","fixtures":[1],"on":false}"#).unwrap();
+        assert_eq!(dim(1), FULL, "volgt de programmer weer");
+        // Uit de patch is ook niet meer geparkeerd.
+        run(r#"{"op":"park","fixtures":[2],"on":true}"#).unwrap();
+        run(r#"{"op":"patch_remove","numbers":[2]}"#).unwrap();
+        assert!(c.data().parked.is_empty());
     }
 
     #[test]
